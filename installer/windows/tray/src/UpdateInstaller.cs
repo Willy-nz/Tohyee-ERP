@@ -228,6 +228,9 @@ namespace Tohyee.Tray
                     FileName = setup,
                     Arguments = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /RESTARTTRAY=yes /LOG=\"" + log + "\"",
                     UseShellExecute = true,
+                    // Not this app's own folder: setup can't move a folder aside while it's
+                    // setup's current folder (why v0.49.0 wouldn't install from here).
+                    WorkingDirectory = Path.GetDirectoryName(setup),
                 });
                 return true;
             }

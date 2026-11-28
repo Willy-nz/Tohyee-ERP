@@ -31,6 +31,10 @@ namespace Tohyee.Tray
             // GitHub (news) and Tailscale's package server need TLS 1.2; older
             // Windows 10 builds don't offer it to .NET Framework apps by default.
             System.Net.ServicePointManager.SecurityProtocol |= System.Net.SecurityProtocolType.Tls12;
+            // Started by the installer or a Start menu shortcut, this app's current
+            // folder is its own (tray), which then can't be renamed or removed by an
+            // update, and everything this app starts would stand there too.
+            try { Directory.SetCurrentDirectory(Environment.SystemDirectory); } catch (Exception) { }
             if (args.Length >= 2 && args[0] == "--demo-screenshots")
             {
                 return DemoData.Screenshots(args[1]);
