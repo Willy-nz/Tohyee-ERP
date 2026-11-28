@@ -10,7 +10,7 @@
  */
 
 /** The plugins the app is built with (android/, package.json's devDependencies). */
-export type NativePluginName = "App" | "BackgroundGeolocation" | "Camera" | "LocalNotifications" | "TohyeeServer";
+export type NativePluginName = "App" | "BackgroundGeolocation" | "Camera" | "LocalNotifications" | "TohyeeServer" | "TohyeeUpdate";
 
 type PluginProxy = Record<string, unknown>;
 
@@ -81,6 +81,8 @@ export type NativeFeatures = {
   camera: boolean;
   /** The saved server address can be changed from inside Tohyee. */
   changeAddress: boolean;
+  /** The app can fetch and install its own newer release (apps from 0.50). */
+  appUpdate: boolean;
 };
 
 export function nativeFeatures(win?: WindowLike): NativeFeatures {
@@ -91,6 +93,7 @@ export function nativeFeatures(win?: WindowLike): NativeFeatures {
     notifications: app && hasNativeMethod("LocalNotifications", "schedule", win),
     camera: app && hasNativeMethod("Camera", "takePhoto", win),
     changeAddress: app && hasNativeMethod("TohyeeServer", "clear", win),
+    appUpdate: app && hasNativeMethod("TohyeeUpdate", "install", win),
   };
 }
 

@@ -3534,7 +3534,13 @@ that something happened.
   (pods and irrigator shifts, pond readings, effluent checks and servicing,
   your safety actions, the LINZ key; from `GET /api/app/reminders`,
   scheduled on the phone for two weeks, no push server), and the phone's
-  **camera and photo picker** into the same photo path. A workflow builds
+  **camera and photo picker** into the same photo path, and **the app
+  updates itself**: once a day it asks GitHub whether a newer release is
+  out and offers it; Update the app downloads that release's APK, checks
+  it against the release's `.sha256`, and opens Android's installer, which
+  asks before installing (and, the first time, to allow Tohyee to install
+  its own updates). Only Tohyee's own releases are downloaded, never an
+  address from a page. A workflow builds
   `Tohyee-<version>.apk` and `.sha256` on release tags, signed in its own
   job from repository secrets, or a clearly labelled test build without
   them. Get Tohyee on this device has the Android download and install

@@ -6,6 +6,7 @@ import { useHydrated } from "@/components/hooks";
 import { useWorkspace } from "@/components/workspace";
 import { inNativeApp, type NativeFeatures, nativeFeatures, nativePlugin } from "@/lib/native/bridge";
 import { cancelReminders, refreshDeviceReminders, tappedPath } from "@/lib/native/notifications";
+import { AppUpdatePrompt } from "@/components/app-update";
 
 /*
  * The Android app's part of every signed-in page. Nothing happens in a browser: the component renders nothing
@@ -16,6 +17,8 @@ import { cancelReminders, refreshDeviceReminders, tappedPath } from "@/lib/nativ
  * - A tapped reminder opens its page, in its organisation.
  * - Reminders on the phone are refreshed when Tohyee opens, comes back to
  *   the screen, gets its connection back, and every 30 minutes.
+ *
+ * - Once a day it asks whether a newer app is out, and offers it (AppUpdatePrompt).
  *
  * Links to other websites already open in the phone's browser: the app
  * only shows the Tohyee server's own address (android/).
@@ -125,10 +128,10 @@ export function NativeAppSupport() {
     };
   }, [user.id, organisationIds]);
 
-  return null;
+  return <AppUpdatePrompt />;
 }
 
-const NO_FEATURES: NativeFeatures = { app: false, backgroundLocation: false, notifications: false, camera: false, changeAddress: false };
+const NO_FEATURES: NativeFeatures = { app: false, backgroundLocation: false, notifications: false, camera: false, changeAddress: false, appUpdate: false };
 
 /** What the Android app around this page can do; nothing before hydration and in a browser. */
 export function useNativeFeatures(): NativeFeatures {
