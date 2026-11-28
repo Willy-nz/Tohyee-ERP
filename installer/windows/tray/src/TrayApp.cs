@@ -475,7 +475,15 @@ namespace Tohyee.Tray
         {
             try
             {
-                Directory.CreateDirectory(path);
+                try
+                {
+                    Directory.CreateDirectory(path);
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    // Tohyee's data folder (logs included) is for administrators only, and
+                    // this app doesn't run as one: File Explorer asks for permission itself.
+                }
                 Process.Start(new ProcessStartInfo { FileName = path, UseShellExecute = true });
             }
             catch (Exception error)

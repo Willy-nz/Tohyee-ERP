@@ -41,6 +41,11 @@ param(
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
+# Don't stand in the program folder ourselves: this script starts in whatever
+# folder setup was started in, and a folder can't be renamed while a running
+# program has it as its current folder.
+try { Set-Location -LiteralPath $env:SystemRoot; [System.Environment]::CurrentDirectory = $env:SystemRoot } catch { }
+
 $DataRoot = Join-Path $env:ProgramData 'Tohyee'
 $StateFile = Join-Path $DataRoot 'update-state.json'
 $StatusDir = Join-Path $DataRoot 'update-status'
@@ -262,8 +267,52 @@ function Get-InstalledVersion { return (Get-ItemProperty -LiteralPath $Uninstall
 # A plain rename of a folder, all or nothing. Not Move-Item: when a file in
 # the folder is open, Move-Item can fall back to copying the folder piece by
 # piece, leaving half of it in each place (seen in CI on 25 Nov 2026).
+#
+# When Windows won't rename the folder itself, what's in it is moved instead
+# (each a rename too) and the folder stays, empty, in its place. That's the
+# case when a running program has the folder as its current folder: the
+# server app's Install started setup "in" its own folder (tray), so v0.49.0
+# could never move tray aside (29 Nov 2026). Still all or nothing: if one
+# thing in it can't be moved, those already moved are put back.
 function Move-Folder([string]$From, [string]$To) {
-  [System.IO.Directory]::Move($From, $To)
+  try { [System.IO.Directory]::Move($From, $To); return } catch { $whole = $_.Exception.Message }
+  $made = -not (Test-Path -LiteralPath $To)
+  if (-not $made -and @(Get-ChildItem -LiteralPath $To -Force).Count -gt 0) { throw $whole }
+  if ($made) { New-Item -ItemType Directory -Path $To | Out-Null }
+  $done = @()
+  try {
+    foreach ($item in @(Get-ChildItem -LiteralPath $From -Force)) {
+      Move-Entry $item.FullName (Join-Path $To $item.Name)
+      $done += $item.Name
+    }
+  } catch {
+    $reason = $_.Exception.Message
+    foreach ($name in $done) {
+      try { Move-Entry (Join-Path $To $name) (Join-Path $From $name) } catch { Write-Log "Couldn't move $name back into $From`: $($_.Exception.Message)" }
+    }
+    if ($made) { Remove-Item -LiteralPath $To -Force -ErrorAction SilentlyContinue }
+    throw $reason
+  }
+  Write-Log "Windows wouldn't move $From itself ($whole), so what's in it was moved to $To."
+  # Gone if nothing is using it; left empty in its place otherwise.
+  try { [System.IO.Directory]::Delete($From) } catch { }
+}
+
+function Move-Entry([string]$From, [string]$To) {
+  if (Test-Path -LiteralPath $From -PathType Container) { [System.IO.Directory]::Move($From, $To) } else { [System.IO.File]::Move($From, $To) }
+}
+
+# Removes a folder and everything in it. A folder that's some running
+# program's current folder can be emptied but not removed: empty is enough.
+function Remove-Folder([string]$Path) {
+  try { Remove-Item -LiteralPath $Path -Recurse -Force; return } catch { $whole = $_.Exception.Message }
+  if (-not (Test-Path -LiteralPath $Path)) { return }
+  foreach ($item in @(Get-ChildItem -LiteralPath $Path -Force)) { Remove-Item -LiteralPath $item.FullName -Recurse -Force }
+  Write-Log "Emptied $Path (Windows wouldn't remove the folder itself: $whole)."
+}
+
+function Test-EmptyOrMissing([string]$Path) {
+  return (-not (Test-Path -LiteralPath $Path)) -or (@(Get-ChildItem -LiteralPath $Path -Force).Count -eq 0)
 }
 
 # Which program folders are in previous\ because this script moved them
@@ -276,7 +325,7 @@ function Get-MovedFolders($State) {
   if ($State -and $State.moved) { $recorded = @($State.moved | ForEach-Object { [string]$_ }) }
   return @($ProgramFolders | Where-Object {
       (Test-Path -LiteralPath (Join-Path $previous $_)) -and
-      (($recorded -contains $_) -or -not (Test-Path -LiteralPath (Join-Path $InstallDir $_)))
+      (($recorded -contains $_) -or (Test-EmptyOrMissing (Join-Path $InstallDir $_)))
     })
 }
 
@@ -286,7 +335,7 @@ function Move-PreviousBack($State) {
   foreach ($folder in Get-MovedFolders $State) {
     $kept = Join-Path $previous $folder
     $target = Join-Path $InstallDir $folder
-    if (Test-Path -LiteralPath $target) { Invoke-WithRetry { Remove-Item -LiteralPath $target -Recurse -Force } "remove the new $folder" }
+    if (Test-Path -LiteralPath $target) { Invoke-WithRetry { Remove-Folder $target } "remove the new $folder" }
     Invoke-WithRetry { Move-Folder $kept $target } "move the old $folder back"
     Write-Log "Put the old $folder back."
   }
