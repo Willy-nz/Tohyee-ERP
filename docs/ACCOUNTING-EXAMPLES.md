@@ -24411,6 +24411,11 @@ backed up before Update now starts.
   there with exit code 7: what it moved goes back, the services are set
   back and started, and the page says "Tohyee couldn't be stopped for the
   update to v1.1.0, so nothing was changed and v1.0.0 is still running".
+  A folder that's only in use as some program's current folder isn't a
+  reason to stop: the server app's Install starts setup in the app's own
+  folder, so setup itself "stands" there. Windows won't rename that folder,
+  so what's in it is moved aside instead and the folder stays, empty, for
+  the new files (and the same when the old version is put back, UPD11).
 - **UPD11 Fails before it starts, the old version comes back.** The old
   program isn't deleted any more: it's moved into a "previous" folder. If
   copying the new one fails, or setting up its services fails, before

@@ -45,10 +45,13 @@ function Get-TotpCode([string]$Secret, [long]$UnixSeconds = [DateTimeOffset]::Ut
   return ($binary % 1000000).ToString('000000')
 }
 
-function Install-Tohyee([string]$Label, [string[]]$Extra = @(), [int]$Expect = 0) {
+# -StartIn: the folder setup is started "in" (its current folder), as a program that starts it passes on its own.
+function Install-Tohyee([string]$Label, [string[]]$Extra = @(), [int]$Expect = 0, [string]$StartIn = '') {
   Write-Host "== Install ($Label)"
   $log = Join-Path $out "install-$Label.log"
-  $process = Start-Process -FilePath $setup.FullName -ArgumentList (@('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=`"$log`"") + $Extra) -Wait -PassThru
+  $start = @{ FilePath = $setup.FullName; ArgumentList = (@('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=`"$log`"") + $Extra) }
+  if ($StartIn) { $start.WorkingDirectory = $StartIn }
+  $process = Start-Process @start -Wait -PassThru
   if ($process.ExitCode -ne $Expect) { throw "Setup exited with $($process.ExitCode), expected $Expect" }
 }
 
@@ -384,6 +387,28 @@ try {
   $back = Invoke-RestMethod -Uri "$url/api/auth/session" -WebSession $again
   if (-not (@($back.organisations | ForEach-Object { $_.id }) -contains 'ci')) { throw 'The organisation was not there after putting the old version back.' }
   Write-Host 'Both failed updates left Tohyee running with its data.'
+
+  Write-Host '== An update started from inside the program folder (as the server app starts it) still works'
+  # The server app's Install starts setup "in" the app's own folder, so setup
+  # and everything it starts keep <install folder>\tray open as their current
+  # folder. Windows won't rename a folder like that (v0.49.0 stopped here:
+  # "Couldn't move ...\tray aside"), but its contents can still be moved.
+  $trayDir = Join-Path $installDir 'tray'
+  Install-Tohyee 'from-tray-folder-fails-before-start' -Extra @('/TESTFAILAT=before-start') -Expect 20 -StartIn $trayDir
+  Assert-Services
+  Wait-Healthy
+  Assert-NoUpdateLeftOver
+  if (-not (Test-Path -LiteralPath $marker)) { throw 'The old program was not put back after an update started from the tray folder.' }
+  if (-not (Test-Path -LiteralPath (Join-Path $trayDir 'TohyeeTray.exe'))) { throw 'The server app was not put back after an update started from the tray folder.' }
+  Install-Tohyee 'from-tray-folder' -StartIn $trayDir
+  Assert-Services
+  Wait-Healthy
+  $fromTray = Read-UpdaterStatus
+  if ($fromTray.state -ne 'installed' -or $fromTray.version -ne $setupVersion) { throw "Expected status.json to say installed v$setupVersion after the update started from the tray folder, got '$($fromTray.state)': $($fromTray.message)" }
+  Assert-NoUpdateLeftOver
+  if (Test-Path -LiteralPath $marker) { throw 'The update started from the tray folder left the old program in place (its marker file is still there).' }
+  if (-not (Test-Path -LiteralPath (Join-Path $trayDir 'TohyeeTray.exe'))) { throw 'The server app is missing after the update started from the tray folder.' }
+  Write-Host 'Updates started from inside the program folder: one put back, one installed.'
 
   $cloudflared = Join-Path $installDir 'cloudflared\cloudflared.exe'
   if (-not (Test-Path $cloudflared)) { throw 'cloudflared.exe was not installed.' }
