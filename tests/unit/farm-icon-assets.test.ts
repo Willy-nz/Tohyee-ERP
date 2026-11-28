@@ -28,18 +28,34 @@ function pngDimensionsAndType(filename: string) {
   return { width: header.readUInt32BE(16), height: header.readUInt32BE(20), colourType: header[25] };
 }
 
-// The app's copies are 192px: four times the largest size they're shown at (48px), and about 1.5 MB for all 35
-// where 512px was 6 MB for a phone to fetch and keep offline. The 1024px working copies are what they're made from.
-describe("farm illustration export files", () => {
-  it("has 35 corresponding transparent RGBA assets at both export sizes", () => {
+// The pictures are the illustrated set of 28-29 November 2026 (docs/ICON-MASTER-STYLE.md): square PNGs with a
+// transparent background, small enough for a phone to fetch and keep offline. The 35 farm pictures are 160px; the
+// shared ones are 160px or 120px. (design-assets/farm-icons/masters-1024 holds the earlier artwork's working copies.)
+describe("illustration files", () => {
+  const folder = path.resolve(import.meta.dirname, "../../public/illustrations/icons");
+  const pngs = fs.readdirSync(folder).filter((file) => file.endsWith(".png"));
+
+  it("has the 35 farm pictures at 160px", () => {
     expect(ICON_NAMES).toHaveLength(35);
     for (const name of ICON_NAMES) {
-      expect(pngDimensionsAndType(iconFile("public/illustrations/icons", name))).toEqual({
-        width: 192, height: 192, colourType: 6,
-      });
-      expect(pngDimensionsAndType(iconFile("design-assets/farm-icons/masters-1024", name))).toEqual({
-        width: 1024, height: 1024, colourType: 6,
-      });
+      const { width, height } = pngDimensionsAndType(iconFile("public/illustrations/icons", name));
+      expect({ name, width, height }).toEqual({ name, width: 160, height: 160 });
     }
+  });
+
+  it("keeps every picture square, big enough to show, with room for transparency, and light to fetch", () => {
+    expect(pngs.length).toBeGreaterThanOrEqual(100);
+    let bytes = 0;
+    for (const file of pngs) {
+      const { width, height, colourType } = pngDimensionsAndType(path.join(folder, file));
+      expect(width, file).toBe(height);
+      // 120px is 2.5 times the 48px they're mostly shown at; anything smaller is soft on a phone.
+      expect(width, file).toBeGreaterThanOrEqual(120);
+      // Palette (3, with a transparency table) or RGBA (6): never a format with no transparency.
+      expect([3, 6], file).toContain(colourType);
+      bytes += fs.statSync(path.join(folder, file)).size;
+    }
+    // All of them together stay under 1 MB.
+    expect(bytes).toBeLessThan(1_000_000);
   });
 });

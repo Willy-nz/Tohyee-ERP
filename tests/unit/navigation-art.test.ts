@@ -86,7 +86,9 @@ describe("illustrated module navigation", () => {
     expect(html).not.toMatch(/<p[ >]/);
     expect(html).toContain("Add company</button>");
     expect(html).toContain('aria-hidden="true"');
-    expect(html).toContain('focusable="false"');
+    // The picture is one of the illustrated PNGs, with no words of its own for a screen reader.
+    expect(html).toMatch(/src="\/illustrations\/icons\/[a-z-]+\.png"/);
+    expect(html).toContain('alt=""');
     state.path = null;
     expect(renderToStaticMarkup(createElement(PageHeader, { title: "Sign in" }))).not.toContain("<svg");
   });
@@ -154,12 +156,14 @@ describe("illustrated module navigation", () => {
     // A menu's picture is either an inline drawing with its SVG file, or one of the farm pictures kept as a PNG.
     const pictures = readdirSync(folder).filter((file) => file.endsWith(".png")).map((file) => file.replace(/\.png$/, ""));
     for (const name of routeIcons) if (name) expect([...files, ...pictures], name).toContain(name);
-    // No name is both: a farm picture's old sketch would be drawn as the PNG and fail the comparison below.
-    expect(files.filter((name) => pictures.includes(name))).toEqual([]);
+    // Since 29 Nov 2026 every picture is an illustrated PNG, and the earlier SVG sketches are kept beside them as
+    // editable source. A name with only an SVG is still drawn inline, and must match its file.
     const normalise = (svg: string) => svg.replace(/<title>.*?<\/title>/, "").replace(/^[\s\S]*?<g /, "<g ").replace(/<\/svg>[\s\S]*$/, "").replace(/><\/(path|circle|rect|ellipse)>/g, "/>").replace(/\s+/g, " ").trim();
-    for (const name of files) {
+    for (const name of files.filter((file) => !pictures.includes(file))) {
       const inline = renderToStaticMarkup(createElement(IllustratedIcon, { name: name as IllustratedIconName }));
       expect(normalise(inline), name).toBe(normalise(readFileSync(join(folder, `${name}.svg`), "utf8")));
     }
+    // Every picture a menu uses has its PNG.
+    for (const name of routeIcons) if (name) expect(pictures, name).toContain(name);
   });
 });
