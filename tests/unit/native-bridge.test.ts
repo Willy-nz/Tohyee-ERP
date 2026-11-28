@@ -31,7 +31,7 @@ describe("detecting the app", () => {
     expect(inNativeApp(app({}))).toBe(true);
     // Outside a browser altogether (the server, tests): no window.
     expect(inNativeApp()).toBe(false);
-    expect(nativeFeatures()).toEqual({ app: false, backgroundLocation: false, notifications: false, camera: false, changeAddress: false });
+    expect(nativeFeatures()).toEqual({ app: false, backgroundLocation: false, notifications: false, camera: false, changeAddress: false, appUpdate: false });
   });
 
   it("never throws, whatever the page's Capacitor does", () => {
@@ -46,7 +46,7 @@ describe("detecting the app", () => {
     expect(nativePlugin("BackgroundGeolocation", win)).toBeNull();
     expect(hasNativeMethod("Camera", "takePhoto", win)).toBe(true);
     expect(hasNativeMethod("Camera", "chooseFromGallery", win)).toBe(false);
-    expect(nativeFeatures(win)).toEqual({ app: true, backgroundLocation: false, notifications: true, camera: true, changeAddress: false });
+    expect(nativeFeatures(win)).toEqual({ app: true, backgroundLocation: false, notifications: true, camera: true, changeAddress: false, appUpdate: false });
     // A proxy Capacitor made up without the app listing it isn't used.
     const unlisted = app({});
     (unlisted.Capacitor!.Plugins as Record<string, unknown>).Camera = { takePhoto: async () => ({}) };

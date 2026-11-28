@@ -366,10 +366,35 @@ Get Tohyee on this device (in a browser on the phone) has the steps under
 6. You can turn **Allow from this source** off again afterwards (Settings ›
    Apps › Special app access › Install unknown apps).
 
-To update, install the newer `Tohyee-<version>.apk` over the old one; the
-address and what's saved stay. Every release's APK is signed with the same
-key, which is what lets Android accept it as an update (the release build
-checks the certificate matches the previous release's).
+### Updating it
+
+From 0.50 the app updates itself. Once a day, when Tohyee opens with a
+connection, the app asks GitHub for Tohyee's latest release. If it's newer
+than the app, a bar at the bottom of the page says "A newer Tohyee app is
+out: v0.51.0":
+
+- **Update the app** downloads `Tohyee-0.51.0.apk` from that release,
+  checks it against the release's `.sha256`, checks it's the Tohyee app,
+  and opens Android's installer. Android asks **Update?**; tap **Update**.
+  Tohyee closes while it installs: open it again afterwards. The address
+  and what's saved on the phone stay.
+- The first time, Android opens **Install unknown apps** for Tohyee
+  instead: turn on **Allow from this source**, go back, and tap **Update
+  the app** again. That's Android's rule for every app not from the Play
+  Store; it can't be skipped, and neither can the question at each update.
+- **Later** hides the bar for that version. It's still under your menu ›
+  **Get Tohyee on this device** › **Updating this app**, which also has
+  **Check now**.
+
+The app decides what to download, not the page it's showing: only files on
+Tohyee's own GitHub releases page, for the latest release. Android refuses
+any update that isn't signed with the same key as the app, or that's older
+than the app (every release's APK is signed with the same key; the release
+build checks the certificate matches the previous release's). A test build
+can't update itself (see below). Not yet tried on a real Android phone.
+
+Apps from before 0.50 don't have this: install the newer
+`Tohyee-<version>.apk` over the old one once, as when installing.
 
 `Tohyee-<version>-test.apk` is a test build, made when the release key
 isn't set up (the release notes say so). It installs separately as

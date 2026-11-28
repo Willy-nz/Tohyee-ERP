@@ -4,6 +4,7 @@ import { InfoTip, InfoPara } from "@/components/info-tip";
 import { useEffect, useState } from "react";
 import { useNativeFeatures } from "@/components/native-app";
 import { Button, Notice, ui } from "@/components/ui";
+import { AppUpdateSettings } from "@/components/app-update";
 import { callNative } from "@/lib/native/bridge";
 import { DEVICE_REMINDER_KINDS, DEVICE_REMINDER_LABELS } from "@/lib/native/reminders-shared";
 import { askNotificationPermission, cancelReminders, notificationPermission, refreshDeviceReminders, remindersOn, setRemindersOn } from "@/lib/native/notifications";
@@ -72,7 +73,7 @@ export function AndroidDownload({ origin }: { origin: string }) {
           <li>Play Protect&apos;s warning means Google hasn&apos;t checked this app, because it isn&apos;t on the Play Store. It doesn&apos;t mean Google found something wrong with it. Tohyee is open source: anyone can read the code it&apos;s built from.</li>
           <li>Each release lists a <strong>.sha256</strong> file next to the app: the fingerprint of the exact file, if you want to check your download wasn&apos;t changed.</li>
           <li>A <strong>-test.apk</strong> is built without Tohyee&apos;s signing key, for trying things out. It installs as &quot;Tohyee (test)&quot; beside the real app and can&apos;t be updated to it.</li>
-          <li>To update, download the newer APK and install it over the old one. Your address and what&apos;s saved on the phone stay.</li>
+          <li>To update, open Tohyee&apos;s menu › Get Tohyee on this device in the app and tap <strong>Update the app</strong> (apps from 0.50; before that, download the newer APK and install it over the old one). Your address and what&apos;s saved on the phone stay.</li>
         </ul>
       </details>
       <p className={styles.text}>The app needs an HTTPS address, like the web app. Not yet tried on a real Android phone: it was built and checked automatically.</p>
@@ -150,6 +151,19 @@ export function AndroidAppSettings() {
           Goes back to the first screen. What&apos;s saved on the phone for this address stays, for when you come back to it.
         </p>
       ) : null}
+      {native.appUpdate ? (
+        <AppUpdateSettings headingClass={styles.subheading} textClass={styles.text} />
+      ) : (
+        <p className={styles.text}>
+          To update this app, open{" "}
+          <a href={ANDROID_RELEASES_URL} target="_blank" rel="noreferrer">
+            Tohyee&apos;s releases on GitHub
+          </a>{" "}
+          on this phone, download the newer <strong>Tohyee-</strong>
+          <em>version</em>
+          <strong>.apk</strong> and install it over this one. From then on the app can update itself from here.
+        </p>
+      )}
       {native.notifications ? (
         <div>
           <h3 className={styles.subheading}>Reminders on this phone</h3>

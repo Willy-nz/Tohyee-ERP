@@ -14,6 +14,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(TohyeeServerPlugin.class);
+        registerPlugin(TohyeeUpdatePlugin.class);
         // Null (no address yet) loads the bundled first-run page from capacitor.config.json.
         config = TohyeeServer.configFor(this);
         super.onCreate(savedInstanceState);
