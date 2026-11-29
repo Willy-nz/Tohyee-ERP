@@ -43,6 +43,10 @@ export type ExtrasState = {
   fulfilmentOrdersDenied: boolean;
   discounts: unknown[];
   giftCards: unknown[];
+  /** SPD12: checkouts started and not finished. */
+  abandonedCheckouts: unknown[];
+  /** SPD14: each customer's email sign-up and lifetime orders. */
+  customerMarketing: unknown[];
   /** The full gift card codes Shopify holds (never asked for: the test checks they don't reach Tohyee). */
   fullCodes: string[];
   /** Extras for an order's GraphQL node, by order ID. */
@@ -110,6 +114,46 @@ export function extrasState(overrides: Partial<ExtrasState> = {}): ExtrasState {
       {
         id: gid("DiscountCodeNode", 803),
         discount: { __typename: "DiscountCodeFreeShipping", title: "FREESHIP", status: "SCHEDULED", startsAt: "2026-11-01T00:00:00Z", endsAt: null, asyncUsageCount: 0 },
+      },
+    ],
+    abandonedCheckouts: [
+      {
+        id: gid("AbandonedCheckout", 7001),
+        name: "#C7001",
+        createdAt: "2026-10-02T03:00:00Z",
+        updatedAt: "2026-10-02T03:05:00Z",
+        completedAt: null,
+        discountCodes: ["WELCOME10"],
+        totalPriceSet: { shopMoney: nzd("89.0") },
+        customer: { id: gid("Customer", 3301), displayName: "Never asked for", defaultEmailAddress: { emailAddress: "never@asked.example" } },
+        lineItems: { nodes: [{ title: "Paw print pendant", quantity: 1 }, { title: "Impression kit", quantity: 2 }], pageInfo: { hasNextPage: false } },
+      },
+      {
+        id: gid("AbandonedCheckout", 7002),
+        name: "#C7002",
+        createdAt: "2026-10-02T05:00:00Z",
+        updatedAt: "2026-10-02T06:00:00Z",
+        completedAt: "2026-10-02T06:00:00Z",
+        discountCodes: [],
+        totalPriceSet: { shopMoney: nzd("25.0") },
+        customer: null,
+        lineItems: { nodes: [{ title: "Impression kit", quantity: 1 }], pageInfo: { hasNextPage: false } },
+      },
+    ],
+    customerMarketing: [
+      {
+        id: gid("Customer", 3301),
+        createdAt: "2026-09-20T00:00:00Z",
+        numberOfOrders: "0",
+        amountSpent: nzd("0.0"),
+        defaultEmailAddress: { marketingState: "SUBSCRIBED", marketingUpdatedAt: "2026-09-20T00:00:00Z" },
+      },
+      {
+        id: gid("Customer", 3302),
+        createdAt: "2026-08-01T00:00:00Z",
+        numberOfOrders: "3",
+        amountSpent: nzd("310.5"),
+        defaultEmailAddress: { marketingState: "NOT_SUBSCRIBED", marketingUpdatedAt: null },
       },
     ],
     giftCards: [
@@ -221,6 +265,17 @@ export function fakeShopifyStoreWithExtras(state: StoreState, extras: ExtrasStat
       if (ql.includes("product_title")) return json(table([["day", "DAY_TIMESTAMP"], ["product_title", "STRING"], ...sales], extras.byProduct));
       if (ql.includes("sales_channel")) return json(table([["day", "DAY_TIMESTAMP"], ["sales_channel", "STRING"], ...sales], extras.byChannel));
       return json(table([["day", "DAY_TIMESTAMP"], ...sales], extras.sales));
+    }
+    if (query.includes("abandonedCheckouts(first")) {
+      extras.calls.push("abandonedCheckouts");
+      // Tohyee must never ask for who it was beyond the customer's id.
+      if (/emailAddress|displayName|firstName|lastName|shippingAddress|billingAddress|abandonedCheckoutUrl/.test(query)) return json({ errors: [{ message: "The test store refuses to give out who abandoned a checkout." }] });
+      return json({ data: { abandonedCheckouts: page(extras.abandonedCheckouts, variables) } });
+    }
+    if (query.includes("TohyeeCustomerMarketing")) {
+      extras.calls.push("customerMarketing");
+      if (/emailAddress|displayName|firstName|lastName|phoneNumber/.test(query)) return json({ errors: [{ message: "The test store refuses to give out names and emails here." }] });
+      return json({ data: { customers: page(extras.customerMarketing, variables) } });
     }
     if (query.includes("discountNodes(first")) {
       extras.calls.push("discounts");

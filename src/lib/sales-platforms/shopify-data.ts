@@ -1,5 +1,7 @@
 import { abs, add, dec, isDecimalString, mul, neg, sum, toPlainString, ZERO_DECIMAL, type Decimal } from "@/lib/money/decimal";
 import type {
+  PlatformAbandonedCheckout,
+  PlatformCustomerMarketing,
   ExtrasRequest,
   ExtrasResult,
   PlatformDailyStats,
@@ -492,6 +494,123 @@ async function fetchGiftCards(gql: Gql, notes: string[]): Promise<PlatformGiftCa
   return found;
 }
 
+// ---------------------------------------------------------------------------
+// Abandoned checkouts (SPD12-SPD13). The customer by id only: no name, email or address is asked for.
+
+export const ABANDONED_CHECKOUT_DAYS = 90;
+const CHECKOUTS_PER_PAGE = 50;
+const MAX_CHECKOUT_PAGES = 40;
+export const ITEMS_PER_CHECKOUT = 10;
+
+const ABANDONED_CHECKOUTS_QUERY = `query TohyeeAbandonedCheckouts($first: Int!, $after: String, $query: String) {
+  abandonedCheckouts(first: $first, after: $after, query: $query, sortKey: CREATED_AT, reverse: true) {
+    nodes {
+      id name createdAt updatedAt completedAt discountCodes
+      totalPriceSet { shopMoney { amount currencyCode } }
+      customer { id }
+      lineItems(first: ${ITEMS_PER_CHECKOUT}) {
+        nodes { title quantity }
+        pageInfo { hasNextPage }
+      }
+    }
+    pageInfo { hasNextPage endCursor }
+  }
+}`;
+
+export function shopifyAbandonedCheckoutFromGraphql(node: unknown): PlatformAbandonedCheckout | null {
+  const n = record(node);
+  const externalId = idOf(n.id);
+  const createdAt = timestamp(n.createdAt);
+  if (!externalId || !createdAt) return null;
+  const total = record(record(n.totalPriceSet).shopMoney);
+  const items = nodes(n.lineItems)
+    .map((line) => ({ title: (text(line.title) ?? "Item").slice(0, 255), quantity: Number(wholeNumber(line.quantity) ?? "1") }))
+    .filter((line) => Number.isSafeInteger(line.quantity) && line.quantity > 0);
+  const codes = Array.isArray(n.discountCodes) ? n.discountCodes.map((code) => text(code)).filter((code): code is string => code !== null) : [];
+  return {
+    externalId,
+    name: text(n.name)?.slice(0, 100) ?? null,
+    createdAt,
+    updatedAt: timestamp(n.updatedAt),
+    completedAt: timestamp(n.completedAt),
+    customerExternalId: idOf(record(n.customer).id),
+    total: decimalText(total.amount),
+    currency: text(total.currencyCode),
+    // Counted from the lines read; a checkout with more lines than are read has at least this many.
+    itemCount: items.reduce((sum, line) => sum + line.quantity, 0),
+    discountCodes: codes.slice(0, 10).map((code) => code.slice(0, 255)),
+    items,
+  };
+}
+
+async function fetchAbandonedCheckouts(gql: Gql, notes: string[], now: Date = new Date()): Promise<PlatformAbandonedCheckout[]> {
+  const since = new Date(now.getTime() - ABANDONED_CHECKOUT_DAYS * 86_400_000).toISOString();
+  const found: PlatformAbandonedCheckout[] = [];
+  let after: string | null = null;
+  for (let page = 0; page < MAX_CHECKOUT_PAGES; page += 1) {
+    const connection: unknown = (await gql(ABANDONED_CHECKOUTS_QUERY, { first: CHECKOUTS_PER_PAGE, after, query: `created_at:>='${since}'` })).abandonedCheckouts;
+    for (const node of nodes(connection)) {
+      const checkout = shopifyAbandonedCheckoutFromGraphql(node);
+      if (checkout) found.push(checkout);
+    }
+    if (!hasMore(connection) || !cursor(connection)) return found;
+    after = cursor(connection);
+  }
+  notes.push(`The store has more than ${CHECKOUTS_PER_PAGE * MAX_CHECKOUT_PAGES} abandoned checkouts in the last ${ABANDONED_CHECKOUT_DAYS} days; only the latest ${CHECKOUTS_PER_PAGE * MAX_CHECKOUT_PAGES} were read.`);
+  return found;
+}
+
+// ---------------------------------------------------------------------------
+// Email sign-ups (SPD14-SPD15). The marketing state only: never the address itself.
+
+const MARKETING_PER_PAGE = 250;
+const MAX_MARKETING_PAGES = 80;
+
+const CUSTOMER_MARKETING_QUERY = `query TohyeeCustomerMarketing($first: Int!, $after: String) {
+  customers(first: $first, after: $after, sortKey: ID) {
+    nodes {
+      id createdAt numberOfOrders
+      amountSpent { amount currencyCode }
+      defaultEmailAddress { marketingState marketingUpdatedAt }
+    }
+    pageInfo { hasNextPage endCursor }
+  }
+}`;
+
+export function shopifyCustomerMarketingFromGraphql(node: unknown): PlatformCustomerMarketing | null {
+  const n = record(node);
+  const customerExternalId = idOf(n.id);
+  if (!customerExternalId) return null;
+  const email = record(n.defaultEmailAddress);
+  const spent = record(n.amountSpent);
+  const orders = Number(wholeNumber(n.numberOfOrders) ?? "0");
+  return {
+    customerExternalId,
+    emailState: text(email.marketingState)?.toLowerCase().slice(0, 40) ?? null,
+    emailStateChangedAt: timestamp(email.marketingUpdatedAt),
+    ordersCount: Number.isSafeInteger(orders) && orders >= 0 ? orders : 0,
+    amountSpent: decimalText(spent.amount),
+    currency: text(spent.currencyCode),
+    createdAt: timestamp(n.createdAt),
+  };
+}
+
+async function fetchCustomerMarketing(gql: Gql, notes: string[]): Promise<PlatformCustomerMarketing[]> {
+  const found: PlatformCustomerMarketing[] = [];
+  let after: string | null = null;
+  for (let page = 0; page < MAX_MARKETING_PAGES; page += 1) {
+    const connection: unknown = (await gql(CUSTOMER_MARKETING_QUERY, { first: MARKETING_PER_PAGE, after })).customers;
+    for (const node of nodes(connection)) {
+      const customer = shopifyCustomerMarketingFromGraphql(node);
+      if (customer) found.push(customer);
+    }
+    if (!hasMore(connection) || !cursor(connection)) return found;
+    after = cursor(connection);
+  }
+  notes.push(`The store has more than ${MARKETING_PER_PAGE * MAX_MARKETING_PAGES} customers; email sign-ups were read for the first ${MARKETING_PER_PAGE * MAX_MARKETING_PAGES} only.`);
+  return found;
+}
+
 /** The parts asked for, each skipped when null. A refusal of shop reports is a note, not a failure. */
 export async function fetchShopifyExtras(gql: Gql, request: ExtrasRequest): Promise<ExtrasResult> {
   const notes: string[] = [];
@@ -505,6 +624,8 @@ export async function fetchShopifyExtras(gql: Gql, request: ExtrasRequest): Prom
   if (request.statsDays !== null) result.stats = await fetchStats(gql, request.statsDays, notes);
   if (request.discounts) result.discounts = await fetchDiscounts(gql, notes);
   if (request.giftCards) result.giftCards = await fetchGiftCards(gql, notes);
+  if (request.abandonedCheckouts) result.abandonedCheckouts = await fetchAbandonedCheckouts(gql, notes);
+  if (request.customerMarketing) result.customerMarketing = await fetchCustomerMarketing(gql, notes);
   return result;
 }
 

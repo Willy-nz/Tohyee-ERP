@@ -284,7 +284,34 @@ export type PlatformGiftCard = {
 };
 
 /** Which read-only parts to fetch this sync; statsDays null leaves stats out. */
-export type ExtrasRequest = { stock: boolean; statsDays: number | null; discounts: boolean; giftCards: boolean };
+/** A checkout started and not finished (SPD12): the customer by the platform's id only. */
+export type PlatformAbandonedCheckout = {
+  externalId: string;
+  name: string | null;
+  createdAt: string;
+  updatedAt: string | null;
+  /** Finished after all: an order was made. */
+  completedAt: string | null;
+  customerExternalId: string | null;
+  total: string | null;
+  currency: string | null;
+  itemCount: number | null;
+  discountCodes: string[];
+  items: Array<{ title: string; quantity: number }>;
+};
+
+/** A customer's email sign-up and lifetime orders, as the platform says (SPD14). */
+export type PlatformCustomerMarketing = {
+  customerExternalId: string;
+  emailState: string | null;
+  emailStateChangedAt: string | null;
+  ordersCount: number;
+  amountSpent: string | null;
+  currency: string | null;
+  createdAt: string | null;
+};
+
+export type ExtrasRequest = { stock: boolean; statsDays: number | null; discounts: boolean; giftCards: boolean; abandonedCheckouts?: boolean; customerMarketing?: boolean };
 
 /** Null: not fetched (what's stored stays). */
 export type ExtrasResult = {
@@ -295,6 +322,8 @@ export type ExtrasResult = {
   stats: { daily: PlatformDailyStats[]; breakdown: PlatformSalesBreakdown[]; days: number } | null;
   discounts: PlatformDiscount[] | null;
   giftCards: PlatformGiftCard[] | null;
+  abandonedCheckouts?: PlatformAbandonedCheckout[] | null;
+  customerMarketing?: PlatformCustomerMarketing[] | null;
   notes: string[];
 };
 

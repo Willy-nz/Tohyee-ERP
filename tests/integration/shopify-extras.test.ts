@@ -107,7 +107,8 @@ describeWithDatabase("Shopify's read-only extras: stock, shop stats, discounts, 
     const w = await setup({ scopes: BASE_SCOPES });
     w.state.orders.push(order1002());
     await w.sync("2026-10-03T01:00:00Z");
-    expect(w.extras.calls).toEqual([]);
+    // Abandoned checkouts come with read_orders and email sign-ups with read_customers, so those two are read.
+    expect(w.extras.calls).toEqual(["abandonedCheckouts", "customerMarketing"]);
     const log = await messages(w);
     expect(log).toContain("Stock levels aren't brought in: the app hasn't been given read_inventory and read_locations. Add them to the app's access scopes in Shopify, then test the connection.");
     expect(log).toContain("Shop stats aren't brought in: the app hasn't been given read_reports. Add it to the app's access scopes in Shopify, then test the connection.");
@@ -364,6 +365,8 @@ describeWithDatabase("Shopify's read-only extras: stock, shop stats, discounts, 
       expect(w.state.calls.length + w.extras.calls.length).toBe(calls);
       const tables = await listTables(w.org);
       expect([...tables.keys()].filter((name) => name.startsWith("shopify_")).sort()).toEqual([
+        "shopify_abandoned_checkouts",
+        "shopify_customers",
         "shopify_discounts",
         "shopify_fulfilments",
         "shopify_gift_card_transactions",
@@ -386,6 +389,14 @@ describeWithDatabase("Shopify's read-only extras: stock, shop stats, discounts, 
       }
       expect(await queryAnalytics(w.org, "select order_name, invoice_number, cast(total as varchar) as total, cast(discounts as varchar) as discounts, cast(shipping_charged as varchar) as shipping, fulfilment_status, shipping_region, shipping_town, shipping_country from shopify_orders")).toEqual([
         { order_name: "#1002", invoice_number: "INV-0001", total: "28.90", discounts: "5.00", shipping: "6.90", fulfilment_status: "FULFILLED", shipping_region: "Canterbury", shipping_town: "Christchurch", shipping_country: "NZ" },
+      ]);
+      // SPD12-SPD15: who left a checkout, and who signed up for emails and never ordered.
+      expect(await queryAnalytics(w.org, "select checkout_name, cast(total as varchar) as total, items, discount_codes, products, recovered, customer_id from shopify_abandoned_checkouts order by checkout_name")).toEqual([
+        { checkout_name: "#C7001", total: "89.00", items: 3, discount_codes: "WELCOME10", products: "1 x Paw print pendant; 2 x Impression kit", recovered: false, customer_id: "3301" },
+        { checkout_name: "#C7002", total: "25.00", items: 1, discount_codes: "", products: "1 x Impression kit", recovered: true, customer_id: null },
+      ]);
+      expect(await queryAnalytics(w.org, "select customer_id, marketing_state, orders from shopify_customers where subscribed and orders = 0")).toEqual([
+        { customer_id: "3301", marketing_state: "subscribed", orders: 0 },
       ]);
       expect(await queryAnalytics(w.org, "select ends_with from shopify_gift_cards order by ends_with")).toEqual([{ ends_with: "7XQ2" }, { ends_with: "K9MD" }]);
       // Tohyee's on hand and the difference sit on one row per variant, so adding up doesn't double them.
