@@ -612,7 +612,7 @@ export function FarmMore({ organisationId, farm }: FarmContext) {
   const pathname = usePathname();
   const modules = useModules(current?.id ?? null);
   const farmWorker = current?.role === "farm_worker";
-  // Everything on the farm that isn't one of the five tabs, as a phone shows its apps: the Farm menu's own groups.
+  // Everything on the farm, as a phone shows all its apps: the tabs first, then the Farm menu's own groups.
   const groups = farmAppGroups(visibleMenus("farm", { can, modules, farmWorker }));
   return (
     <div className={ui.stack}>

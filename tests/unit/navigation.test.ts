@@ -487,16 +487,20 @@ describe("Farm More as a grid of apps", () => {
     expect(FARM_MENUS.filter((menu) => menu.tiles).map((menu) => menu.label)).toEqual(["More"]);
   });
 
-  it("keeps the Farm menu's headings, with Effluent first", () => {
-    expect(owner.map((group) => group.heading)).toEqual(["Paddocks and feed", "Stock", "Weather", "Jobs and records", "Year end and money", "Apps and this device"]);
-    expect(owner[0].links[0]).toEqual({ href: "/operations/farm/effluent", label: "Effluent" });
+  it("starts with the tabs, then keeps the Farm menu's headings, with Effluent first", () => {
+    expect(owner.map((group) => group.heading)).toEqual(["Day to day", "Paddocks and feed", "Stock", "Weather", "Jobs and records", "Year end and money", "Apps and this device"]);
+    expect(owner[0].links.map((link) => link.label)).toEqual(["Today", "Map", "Log", "Chat", "Safety"]);
+    expect(owner[1].links[0]).toEqual({ href: "/operations/farm/effluent", label: "Effluent" });
   });
 
-  it("has every page of the More menu once, and nothing else", () => {
+  it("has every farm page once: the tabs, Effluent and the More menu", () => {
     const more = FARM_MENUS.find((menu) => menu.label === "More")!;
     const hrefs = owner.flatMap((group) => group.links.map((link) => link.href));
-    expect(hrefs).toEqual(["/operations/farm/effluent", ...more.groups.flatMap((group) => group.links.map((link) => link.href))]);
+    const tabs = ["/operations/farm", "/operations/farm/map", "/operations/farm/log", "/operations/farm/chat", "/operations/farm/safety"];
+    expect(hrefs).toEqual([...tabs, "/operations/farm/effluent", ...more.groups.flatMap((group) => group.links.map((link) => link.href))]);
     expect(new Set(hrefs).size).toBe(hrefs.length);
+    // Nothing in the Farm menu is left out.
+    for (const menu of FARM_MENUS) if (menu.href) expect(hrefs, menu.label).toContain(menu.href);
   });
 
   it("uses a short name under a picture only where the full one is long, and keeps it short", () => {
