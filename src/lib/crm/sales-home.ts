@@ -1,4 +1,6 @@
 import type { CrmScope } from "@/lib/crm/access";
+import { leadScopeSql } from "@/lib/crm/leads";
+import { seesMessages, type WhoSees } from "@/lib/social/service";
 import { type CurrencyAmount, salesDashboard } from "@/lib/crm/dashboard";
 import { todayIsoDate } from "@/lib/dates";
 import type { OrgTx } from "@/lib/db/org-transaction";
@@ -40,6 +42,12 @@ export type SalesHome = {
   baseCurrency: string;
   /** Figures are only the person's own (or their teams'). */
   scoped: boolean;
+  /**
+   * The tiles at the top of Home (CH1): leads still open and how many are
+   * new, conversations not linked to anyone (null when the person may not
+   * see messages, CH2), and whether the CRM has anything in it yet (CH4).
+   */
+  glance: { openLeads: number; newLeads: number; unlinkedConversations: number | null; started: boolean };
   pipeline: { count: number; totals: CurrencyAmount[]; stages: SalesHomeStage[] };
   /** Last quarter and this one, of the financial year. */
   conversion: SalesHomeQuarter[];
@@ -112,10 +120,30 @@ export async function salesHome(tx: OrgTx, scope: CrmScope, input: { today?: str
     contactName: row.contact_name,
   });
 
+  const leadParams: unknown[] = [];
+  const leadScope = leadScopeSql(scope, leadParams);
+  const leads = await tx.query<{ open: number; fresh: number; any_lead: boolean }>(
+    `select count(*) filter (where l.status in ('new', 'working'))::int as open, count(*) filter (where l.status = 'new')::int as fresh, count(*) > 0 as any_lead
+       from crm_leads l where ${leadScope}`,
+    leadParams,
+  );
+  const settings = await tx.query<{ who_sees: string }>("select who_sees from social_message_settings where id = true");
+  const mayRead = seesMessages(tx.actor.role, (settings.rows[0]?.who_sees ?? "admins") as WhoSees);
+  const unlinked = mayRead
+    ? (await tx.query<{ n: number }>("select count(*)::int as n from social_conversations where crm_person_id is null and crm_lead_id is null")).rows[0].n
+    : null;
+  const anything = await tx.query<{ found: boolean }>("select exists (select 1 from crm_people) or exists (select 1 from crm_opportunities) as found");
+
   return {
     today,
     baseCurrency: tx.baseCurrency,
     scoped: dashboard.scoped,
+    glance: {
+      openLeads: leads.rows[0].open,
+      newLeads: leads.rows[0].fresh,
+      unlinkedConversations: unlinked,
+      started: leads.rows[0].any_lead || anything.rows[0].found || (unlinked ?? 0) > 0,
+    },
     pipeline: { count: stages.reduce((total, stage) => total + stage.count, 0), totals: totalsOf(stages.flatMap((stage) => stage.amounts)), stages },
     conversion,
     nextActions: {

@@ -516,7 +516,7 @@ export function PeoplePage({ organisationId }: { organisationId: string }) {
   const { canCrm } = useWorkspace();
   const [search, setSearch] = useState("");
   const [showArchived, setShowArchived] = useState(false);
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState(useSearchParams().get("new") === "1"); // Home's "+ Person" opens the form (?new=1).
   const customSetup = useCustomFields(organisationId);
   const people = useApiData<{ people: Person[] }>("/api/crm/people", {
     organisationId,
@@ -1249,8 +1249,9 @@ export function CrmHomePage({ organisationId }: { organisationId: string }) {
   if (!home.data) return <p className={ui.muted}>Loading…</p>;
   const { today, opportunities, totals, tasks, activities } = home.data;
   // The CRM Home's cards: the sales ones come from crm-home.tsx, these three from the CRM's own Home (CRM10).
+  // A card with nothing in it isn't shown (CH3): Home's tiles already say "0".
   const cards: Record<string, ReactNode> = {
-    my_opportunities: (
+    my_opportunities: opportunities.length === 0 ? null : (
         <Card title="My open opportunities" href="/crm/pipeline" description="Excluding GST.">
           {opportunities.length === 0 ? (
             <Empty>You have no open opportunities.</Empty>
@@ -1296,7 +1297,7 @@ export function CrmHomePage({ organisationId }: { organisationId: string }) {
           )}
         </Card>
     ),
-    my_tasks: (
+    my_tasks: tasks.length === 0 ? null : (
         <Card title="My tasks due" href="/crm/tasks">
           {tasks.length === 0 ? (
             <Empty>Nothing due.</Empty>
@@ -1336,7 +1337,7 @@ export function CrmHomePage({ organisationId }: { organisationId: string }) {
           )}
         </Card>
     ),
-    recent_activities: (
+    recent_activities: activities.length === 0 ? null : (
         <Card title="Recent activities">
           {activities.length === 0 ? <Empty>Nothing logged yet.</Empty> : null}
           <ol className={ui.crmTimeline}>

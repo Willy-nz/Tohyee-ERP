@@ -11,6 +11,7 @@ import { coreQuery } from "@/lib/db/transactions";
 import { updateOrganisationSettings } from "@/lib/organisations/settings";
 import * as preferencesRoute from "@/app/api/dashboard-preferences/route";
 import * as salesHomeRoute from "@/app/api/crm/sales-home/route";
+import { createLead, updateLead } from "@/lib/crm/leads";
 import { apiRequest, createTestOrganisation, createTestUser, describeWithDatabase, inOrganisation, key, sessionCookieFor, startTestServer, type TestServer } from "../helpers/test-server";
 
 const ORG = "home-defaults";
@@ -117,6 +118,16 @@ describeWithDatabase("starting dashboards and the CRM Home", () => {
     // Jade owns none, so has no next actions of her own.
     expect(jade.nextActions).toEqual({ tasks: { count: 0, items: [] }, pastClose: { count: 0, items: [] }, noNextStep: { count: 0, items: [] } });
     expect(jade.conversion).toHaveLength(2);
+
+    // CH1, CH2: the tiles at the top. Ruby's own lead counts for her; Otto's doesn't. Messages are for owners and admins until the organisation says otherwise.
+    expect(jade.glance).toEqual({ openLeads: 0, newLeads: 0, unlinkedConversations: 0, started: true });
+    expect(ruby.glance).toMatchObject({ openLeads: 0, unlinkedConversations: null });
+    const rubysLead = (await as(rep, "sales_rep", (tx, scope) => createLead(tx, { firstName: "Kiri", idempotencyKey: key("glance"), source: "test" }, scope))).lead;
+    await as(otherRep, "sales_rep", (tx, scope) => createLead(tx, { firstName: "Otto's lead", idempotencyKey: key("glance2"), source: "test" }, scope));
+    expect((await as(rep, "sales_rep", (tx, scope) => salesHome(tx, scope, { today }))).glance).toMatchObject({ openLeads: 1, newLeads: 1 });
+    await as(rep, "sales_rep", (tx, scope) => updateLead(tx, rubysLead.id, { status: "working" }, scope));
+    expect((await as(rep, "sales_rep", (tx, scope) => salesHome(tx, scope, { today }))).glance).toMatchObject({ openLeads: 1, newLeads: 0 });
+    expect((await as(owner, "owner", (tx, scope) => salesHome(tx, scope, { today }))).glance).toMatchObject({ openLeads: 2, newLeads: 1 });
 
     // Through the route as Otto: his own only.
     const response = await salesHomeRoute.GET(apiRequest(`/api/crm/sales-home?organisationId=${ORG}`, { cookie: await sessionCookieFor(otherRep) }), undefined as never);
