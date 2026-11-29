@@ -692,17 +692,21 @@ export const FARM_MENUS: Menu[] = [
 ];
 
 /**
- * The Farm app's More page as a grid of apps: the More menu's groups as the
- * person may see them, with Effluent first (it has no tab on a phone).
+ * The Farm app's More page as a grid of apps: every farm page the person
+ * may see, as a phone shows all its apps. The tabs come first under "Day to
+ * day" (Today, Map, Log, Chat, Safety: they're in the bar at the bottom too),
+ * then the More menu's groups, with Effluent first (it has no tab on a phone).
  */
 export function farmAppGroups(menus: Menu[]): MenuGroup[] {
   const more = menus.find((menu) => menu.tiles);
   const effluent = menus.find((menu) => menu.href === "/operations/farm/effluent");
+  const tabs: MenuLink[] = menus.filter((menu) => menu.href && !menu.tiles && menu !== effluent).map((menu) => ({ href: menu.href!, label: menu.label }));
+  const daily: MenuGroup[] = tabs.length ? [{ heading: "Day to day", links: tabs }] : [];
   const groups = more?.groups ?? [];
-  if (!effluent?.href) return groups;
+  if (!effluent?.href) return [...daily, ...groups];
   const link: MenuLink = { href: effluent.href, label: effluent.label };
-  if (groups.length === 0) return [{ heading: "Paddocks and feed", links: [link] }];
-  return [{ ...groups[0], links: [link, ...groups[0].links] }, ...groups.slice(1)];
+  if (groups.length === 0) return [...daily, { heading: "Paddocks and feed", links: [link] }];
+  return [...daily, { ...groups[0], links: [link, ...groups[0].links] }, ...groups.slice(1)];
 }
 
 /** Which app's top bar a page shows: farm pages are in the Farm app, though they live under /operations. */
