@@ -37,3 +37,114 @@
   gap: 24px;
   min-width: 0;
 }
+
+/* The top of Home: what's waiting, as tiles to tap. */
+.glance {
+  display: grid;
+  gap: var(--space-3);
+  margin-bottom: var(--space-5);
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--space-3);
+}
+
+.tile {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  padding: var(--space-3) var(--space-4);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.tile:hover {
+  border-color: var(--accent);
+  text-decoration: none;
+}
+
+.attention {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.tileWords {
+  display: grid;
+  min-width: 0;
+}
+
+.figure {
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.tileLabel {
+  font-weight: 600;
+}
+
+.tileNote {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.quickLink {
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  padding: 6px 14px;
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.quickLink:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.start {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.start > li {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+}
+
+.start > li > span:last-child {
+  display: grid;
+  min-width: 0;
+}
+
+@media (max-width: 480px) {
+  .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .tile {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-2);
+    padding: var(--space-3);
+  }
+}

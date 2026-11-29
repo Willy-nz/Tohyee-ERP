@@ -5122,6 +5122,46 @@ is a made-up prospect. Today is the day the test runs.
 Tests: `tests/integration/home-defaults.test.ts` (SD1, SD3, SD4) and
 `tests/unit/dashboard-defaults.test.ts` (SD6 Jobs).
 
+
+### A friendlier CRM: Home's tiles and the lead page (CH1-CH7; built by Claude 30 Nov 2026, following common practice, not yet reviewed)
+
+The owner asked for the CRM to be more user friendly (30 Nov 2026), after
+asking for more pictures and less "wall of information" everywhere.
+
+- **CH1 What's waiting, first.** Home opens with tiles to tap, each with
+  its picture and one number: open leads (and how many are new), open
+  opportunities with their total excluding GST, and the person's tasks
+  due. Jade (owner) with Ruby's lead working and Otto's new sees "2 open
+  leads, 1 new"; Ruby (a sales rep) sees only her own: 1, none new. A tile
+  with something to do (a new lead, a task due) is tinted.
+- **CH2 Chats to link.** People who may see Instagram and Facebook
+  messages (SM3) also get a tile counting conversations not linked to
+  anyone in the CRM yet. Everyone else has no such tile.
+- **CH3 Empty cards don't show.** The cards below (pipeline, conversion,
+  next actions, my opportunities, my tasks, recent activities) show only
+  when there's something in them; Customise still chooses and orders
+  them. With none to show: "Nothing waiting."
+- **CH4 Start here.** Before the CRM has any lead, person, opportunity or
+  conversation, the cards are replaced by four places to start: add a
+  lead, add a person, bring in messages, add an opportunity.
+- **CH5 Adding from Home.** People who can change the CRM get + Lead,
+  + Person, + Opportunity and + Task under the tiles; the first three open
+  the page with its New form already open.
+- **CH6 The leads list is the page.** Email, where it came from and when
+  it was added show by default. Setting up the website form and the email
+  folder that bring leads in is folded under one line below the list.
+- **CH7 One lead.** A way back to Leads; the name with its status and
+  where it came from; email and phone to tap; what they want, set apart;
+  **Make a customer** (what Convert did), **Not a fit** (asks why; the
+  lead comes off the open list and nothing is deleted) and Edit. Email,
+  sequences and campaigns are folded under one line. Under "What's
+  happened", a box for what was said with **Add note**, **Log a call** and
+  **Log a meeting**, and the tasks, notes and emails listed with their
+  kind.
+
+Tests: `tests/integration/home-defaults.test.ts` (CH1, CH2). The screens
+were looked at on desktop and phone sizes; CH3-CH7 have no automated test.
+
 ## GST return
 
 The GST return is New Zealand's GST101A (boxes 5-15), worked out from

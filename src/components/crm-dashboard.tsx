@@ -242,7 +242,9 @@ export function DashboardPage({ organisationId }: { organisationId: string }) {
           <Card title="Quota attainment" description={<InfoTip label="How this is worked out">As the forecast works it out: Closed in {baseCurrency} by expected close date ÷ quota.</InfoTip>}>
             {d.quotas.length === 0 ? (
               <Empty>
-                No quotas set. Admins set them on <Link href="/crm/forecasts">Forecasts</Link>.
+                <span>
+                  No quotas set. Admins set them on <Link href="/crm/forecasts">Forecasts</Link>.
+                </span>
               </Empty>
             ) : (
               <div className={ui.tableWrap}>
