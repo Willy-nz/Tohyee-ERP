@@ -25222,5 +25222,51 @@ own Page and Instagram account needs no Meta review.
 Tests: `tests/unit/social-meta-messages.test.ts` (SM1, SM3-SM8) and
 `tests/integration/social-messages.test.ts` (SM1, SM3-SM7, SM9-SM12).
 
-Not built: replying from Tohyee, copying attachments, comments on posts,
-and AI tools that change the CRM (linking, starting leads).
+Not built: replying from Tohyee, copying attachments, comments on posts.
+The AI's tools that change the CRM are CAI1-CAI8.
+
+## The CRM for a connected AI (CAI1-CAI8; built by Claude 29 Nov 2026, following common practice, not yet reviewed)
+
+The owner wants her AI to look through Instagram and Facebook messages,
+Shopify customers and orders, and put what's useful into the CRM, adding or
+taking off people and leads as it sees fit. The AI uses the CRM screens'
+own rules. Adding and changing is at "Make drafts" (like contacts);
+archiving a person is at "Full access" and shows who first. Leads are never
+deleted in Tohyee, so "taking one off" is marking it unqualified with a
+reason. The person's own CRM role still applies: a viewer's AI can't change
+the CRM, and a sales rep's AI sees only that rep's leads.
+
+- **CAI1 Adding a lead.** create_lead with at least a name, company or
+  email; it's owned by the person the AI acts for. The same idempotencyKey
+  returns the same lead, so a retry doesn't add Kiri twice.
+- **CAI2 Changing and taking off a lead.** update_lead changes the fields
+  given, or the status: working, or unqualified with a reason ("Bought from
+  someone else"). It's then off the open list and can be made working
+  again on its page.
+- **CAI3 A Shopify customer into the CRM.** A Shopify customer is already a
+  contact (list_contacts). create_crm_person adds them as a person with
+  that contactId. Someone with the same email (any case) is returned
+  instead of added again.
+- **CAI4 Changing a person.** update_crm_person changes only the fields
+  given.
+- **CAI5 Archiving a person.** archive_crm_person first shows who
+  ("Sam", active) and a confirmHash and changes nothing; called again with
+  the hash it archives them. Their history stays.
+- **CAI6 Noting a call or a summary.** log_crm_activity adds a call,
+  meeting or note to a person, lead, company or opportunity, in the AI's
+  words (a summary of a conversation, say). The same idempotencyKey notes
+  nothing the second time.
+- **CAI7 The person's own rights.** A viewer's AI gets "Changing the CRM is
+  for bookkeepers and up, and sales roles, as in Tohyee." A sales rep's AI
+  lists only that rep's leads.
+- **CAI8 From a conversation.** start_lead_from_conversation does what
+  Start a lead does (SM10); link_social_conversation links or unlinks
+  (SM9), only for people who may see messages (SM3).
+
+Leads from web forms, email and Instagram or Facebook carry text from
+outside the organisation, and list_leads and get_lead say so.
+
+Tests: `tests/integration/ai-crm-tools.test.ts` (CAI1-CAI8).
+
+Not built: Shopify abandoned checkouts (not brought in yet), opportunities,
+tasks and companies for the AI.

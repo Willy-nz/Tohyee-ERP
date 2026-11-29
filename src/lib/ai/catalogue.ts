@@ -19,6 +19,7 @@ import { REPORT_READ_TOOLS, REPORT_WRITE_TOOLS } from "@/lib/ai/report-tools";
 import { SALES_PLATFORM_READ_TOOLS } from "@/lib/ai/sales-platform-tools";
 import { SIGNING_READ_TOOLS } from "@/lib/ai/signing-tools";
 import { SOCIAL_MESSAGE_READ_TOOLS } from "@/lib/ai/social-message-tools";
+import { CRM_READ_TOOLS, CRM_WRITE_TOOLS } from "@/lib/ai/crm-tools";
 import { SPREADING_ACTION_TOOLS, SPREADING_READ_TOOLS } from "@/lib/ai/spreading-tools";
 import { TAX_READ_TOOLS, TAX_WRITE_TOOLS } from "@/lib/ai/tax-tools";
 import { type AiTool, READ_TOOLS } from "@/lib/ai/tools";
@@ -51,6 +52,7 @@ export const AI_TOOLS: readonly AiTool[] = [
   ...ANALYTICS_READ_TOOLS,
   ...TEAM_CHAT_READ_TOOLS,
   ...SOCIAL_MESSAGE_READ_TOOLS,
+  ...CRM_READ_TOOLS,
   ...WRITE_TOOLS,
   ...REPORT_WRITE_TOOLS,
   ...BANK_WRITE_TOOLS,
@@ -68,6 +70,7 @@ export const AI_TOOLS: readonly AiTool[] = [
   ...SETTINGS_ACTION_TOOLS,
   ...SPREADING_ACTION_TOOLS,
   ...TEAM_CHAT_WRITE_TOOLS,
+  ...CRM_WRITE_TOOLS,
 ];
 
 export function findAiTool(name: unknown): AiTool | null {
