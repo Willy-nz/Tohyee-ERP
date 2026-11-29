@@ -481,7 +481,7 @@ export const CRM_MENUS: Menu[] = (
       label: "More",
       // Marketing and email: the mail picture, so the CRM card isn't on four menus.
       art: "mail",
-      area: ["/crm/campaigns", "/crm/mail", "/crm/follow-ups", "/crm/email-templates", "/crm/sequences"],
+      area: ["/crm/campaigns", "/crm/mail", "/crm/messages", "/crm/follow-ups", "/crm/email-templates", "/crm/sequences"],
       groups: [
         {
           heading: "Marketing",
@@ -492,8 +492,9 @@ export const CRM_MENUS: Menu[] = (
           ],
         },
         {
-          heading: "Email",
+          heading: "Email and messages",
           links: [
+            { href: "/crm/messages", label: "Instagram and Facebook messages", tile: "Messages" },
             { href: "/crm/mail", label: "Email and calendar" },
             { href: "/crm/email-templates", label: "Email templates", minRole: "admin" },
           ],

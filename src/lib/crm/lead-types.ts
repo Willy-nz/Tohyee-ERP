@@ -2,9 +2,9 @@
 export const LEAD_STATUSES = ["new", "working", "unqualified", "converted"] as const;
 export type LeadStatus = (typeof LEAD_STATUSES)[number];
 export const LEAD_STATUS_LABELS: Record<LeadStatus, string> = { new: "New", working: "Working", unqualified: "Unqualified", converted: "Converted" };
-export const LEAD_SOURCES = ["manual", "import", "web_form", "email"] as const;
+export const LEAD_SOURCES = ["manual", "import", "web_form", "email", "social"] as const;
 export type LeadSource = (typeof LEAD_SOURCES)[number];
-export const LEAD_SOURCE_LABELS: Record<LeadSource, string> = { manual: "Typed in", import: "Imported", web_form: "Web form", email: "Email" };
+export const LEAD_SOURCE_LABELS: Record<LeadSource, string> = { manual: "Typed in", import: "Imported", web_form: "Web form", email: "Email", social: "Instagram or Facebook" };
 
 /** At most this many rows in one lead import. */
 export const MAX_LEAD_IMPORT_ROWS = 2000;

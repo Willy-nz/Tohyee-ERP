@@ -57,6 +57,13 @@ export const META_TIME_ZONE = "America/Los_Angeles";
 export const META_PERMISSIONS = ["pages_show_list", "pages_read_engagement", "read_insights", "instagram_basic", "instagram_manage_insights"] as const;
 /** Only when the admin ticks "Also load ads". */
 export const META_ADS_PERMISSION = "ads_read";
+/**
+ * Reading the Page's and Instagram account's messages (SM1), asked for only
+ * when "Also bring in messages" is ticked. Meta names the Page and Instagram
+ * messaging permissions after sending too, and Instagram's needs business
+ * management with it; Tohyee only reads.
+ */
+export const META_MESSAGE_PERMISSIONS = ["pages_messaging", "pages_manage_metadata", "instagram_manage_messages", "business_management"] as const;
 /** Without these there's nothing to load. */
 export const META_PAGE_PERMISSIONS = ["pages_show_list", "pages_read_engagement", "read_insights"];
 export const META_INSTAGRAM_PERMISSIONS = ["instagram_basic", "instagram_manage_insights"];
@@ -69,7 +76,16 @@ export const META_PERMISSION_TEXT: Record<string, string> = {
   instagram_basic: "see the Instagram account linked to the Page",
   instagram_manage_insights: "read that Instagram account's insights",
   ads_read: "read your ad accounts' results",
+  pages_messaging: "read your Page's messages",
+  pages_manage_metadata: "have Meta send your Page's new messages to Tohyee",
+  instagram_manage_messages: "read your Instagram messages",
+  business_management: "read the Instagram account through your business",
 };
+
+/** Whether a sign-in allowed reading messages. */
+export function canReadMetaMessages(granted: readonly string[]): boolean {
+  return META_MESSAGE_PERMISSIONS.every((permission) => granted.includes(permission));
+}
 
 /** Instagram account figures are kept by Meta for 90 days; the first load asks for the last 89. */
 export const META_INSTAGRAM_HISTORY_DAYS = 89;
@@ -220,10 +236,10 @@ export function metaTable(name: string): MetaTable {
  * code). With a Facebook Login for Business configuration ID the
  * permissions are the configuration's; without, Tohyee names them.
  */
-export function metaAuthorisationUrl(input: { appId: string; redirectUri: string; state: string; configId: string | null; withAds: boolean }): string {
+export function metaAuthorisationUrl(input: { appId: string; redirectUri: string; state: string; configId: string | null; withAds: boolean; withMessages?: boolean }): string {
   const params = new URLSearchParams({ client_id: input.appId, redirect_uri: input.redirectUri, state: input.state, response_type: "code" });
   if (input.configId) params.set("config_id", input.configId);
-  else params.set("scope", [...META_PERMISSIONS, ...(input.withAds ? [META_ADS_PERMISSION] : [])].join(","));
+  else params.set("scope", [...META_PERMISSIONS, ...(input.withAds ? [META_ADS_PERMISSION] : []), ...(input.withMessages ? META_MESSAGE_PERMISSIONS : [])].join(","));
   return `${META_DIALOG}?${params}`;
 }
 

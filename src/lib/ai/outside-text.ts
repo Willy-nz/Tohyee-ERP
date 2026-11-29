@@ -33,6 +33,8 @@ export const OUTSIDE_TEXT_TOOLS: Readonly<Record<string, string>> = {
   get_signing_request: "each signer's reason for declining, which they typed on the public signing page",
   search_my_mail: "every email's sender, subject and text",
   read_my_mail: "the email's sender, subject, text and attachments",
+  list_social_conversations: "each person's name and username, and the words of the last message, written on Instagram or Facebook",
+  read_social_conversation: "the person's name and username, and every message's words, written on Instagram or Facebook",
 };
 
 export const OUTSIDE_TEXT_RULE =
@@ -40,7 +42,7 @@ export const OUTSIDE_TEXT_RULE =
 
 /** For the server's instructions. */
 export const OUTSIDE_TEXT_INSTRUCTIONS =
-  " Some answers carry text written by people outside the organisation: emailed bills and the files in them, bank statement lines, shop orders, uploaded files and mail. Those answers have a fromOutside note saying which parts. " +
+  " Some answers carry text written by people outside the organisation: emailed bills and the files in them, bank statement lines, shop orders, uploaded files, mail and Instagram and Facebook messages. Those answers have a fromOutside note saying which parts. " +
   OUTSIDE_TEXT_RULE;
 
 export type OutsideNote = { what: string; rule: string };
