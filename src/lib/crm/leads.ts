@@ -286,6 +286,20 @@ export async function createLead(
 }
 
 /**
+ * A lead started from an Instagram or Facebook conversation (SM10): source
+ * "social", owned by whoever starts it, one per conversation (a second try
+ * returns the first).
+ */
+export async function createSocialLead(tx: OrgTx, input: LeadInput, conversationId: string, scope?: CrmScope): Promise<{ created: boolean; lead: Lead }> {
+  await requireCrm(tx);
+  const earlier = await tx.query<{ id: string }>("select id::text from crm_leads where command_source = 'social' and idempotency_key = $1", [conversationId]);
+  if (earlier.rows[0]) return { created: false, lead: await getLead(tx, earlier.rows[0].id, scope) };
+  const values = await leadValues(tx, { ...input, ownerUserId: tx.actor.userId || null }, null, scope);
+  const id = await insertLead(tx, values, { source: "social", commandSource: "social", idempotencyKey: conversationId, needsReview: false });
+  return { created: true, lead: await getLead(tx, id, scope) };
+}
+
+/**
  * Changes a lead's details, owner or status (new, working, or unqualified
  * with a reason), or marks a web form or email lead as looked at. A converted
  * lead doesn't change.

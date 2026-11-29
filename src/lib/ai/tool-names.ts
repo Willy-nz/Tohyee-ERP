@@ -71,6 +71,8 @@ export const AI_TOOL_PLAIN_WORDS: readonly { name: string; level: AiAccessLevel;
   { name: "read_team_chat", level: "read", words: "The team chat (Everyone): who said what" },
   { name: "list_chats", level: "read", words: "The chats you're in, with what you haven't read" },
   { name: "read_chat", level: "read", words: "One of your chats: who said what" },
+  { name: "list_social_conversations", level: "read", words: "Instagram and Facebook Page conversations in CRM › Messages, if you may see them" },
+  { name: "read_social_conversation", level: "read", words: "One Instagram or Facebook conversation: who wrote what" },
   { name: "list_rain_gauges", level: "read", words: "A farm's rain gauges and their latest readings" },
   { name: "farm_home", level: "read", words: "What's happening on the farm and what's due: the farm Home's cards" },
   { name: "farm_calendar", level: "read", words: "Your farm calendar between two dates" },

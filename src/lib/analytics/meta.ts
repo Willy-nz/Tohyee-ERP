@@ -14,6 +14,7 @@ import {
   META_INSTAGRAM_METRICS,
   META_INSTAGRAM_PERMISSIONS,
   META_LOAD_TABLE_NAME,
+  canReadMetaMessages,
   META_MAX_POSTS,
   META_PAGE_CHUNK_DAYS,
   META_PAGE_HISTORY_DAYS,
@@ -95,6 +96,8 @@ export type MetaConnection = {
   adCurrency: string | null;
   adTimeZone: string | null;
   canReadAds: boolean;
+  /** The sign-in allowed reading Instagram and Page messages (SM1). */
+  canReadMessages: boolean;
   declined: string[];
   reloadDaily: boolean;
   needsReconnect: boolean;
@@ -170,6 +173,7 @@ function toConnection(row: ConnectionRow, isAdmin: boolean, now = new Date()): M
     adCurrency: row.ad_currency,
     adTimeZone: row.ad_time_zone,
     canReadAds: list(row.granted_permissions).includes(META_ADS_PERMISSION),
+    canReadMessages: canReadMetaMessages(list(row.granted_permissions)),
     declined: list(row.declined_permissions),
     reloadDaily: row.reload_daily,
     needsReconnect: row.needs_reconnect,
@@ -258,16 +262,17 @@ async function metaApp(tx: OrgTx): Promise<MetaApp> {
 // Connecting (META1) -------------------------------------------------------------------------
 
 /** Meta's sign-in address, with a one-time state tied to this admin. The route checks the role. */
-export async function startMetaConnect(tx: OrgTx, origin: string, options: { withAds?: unknown } = {}): Promise<{ url: string }> {
+export async function startMetaConnect(tx: OrgTx, origin: string, options: { withAds?: unknown; withMessages?: unknown } = {}): Promise<{ url: string }> {
   await requireAnalytics(tx);
   if (!tx.actor.userId) throw new ForbiddenError("Sign in to connect Meta.");
   if (!secretsAvailable()) throw new UnavailableError("The server has no TOHYEE_SECRET_KEY, so it can't store Meta's sign-in.");
   const app = await metaApp(tx);
   const withAds = options.withAds === true;
+  const withMessages = options.withMessages === true;
   const state = `${tx.organisationId}.${randomBytes(24).toString("base64url")}`;
   await tx.query("delete from analytics_meta_states where created_at < now() - interval '1 day'");
-  await tx.query("insert into analytics_meta_states (state, user_id, with_ads) values ($1, $2, $3)", [state, tx.actor.userId, withAds]);
-  return { url: metaAuthorisationUrl({ appId: app.appId, redirectUri: redirectUri(origin), state, configId: app.configId, withAds }) };
+  await tx.query("insert into analytics_meta_states (state, user_id, with_ads, with_messages) values ($1, $2, $3, $4)", [state, tx.actor.userId, withAds, withMessages]);
+  return { url: metaAuthorisationUrl({ appId: app.appId, redirectUri: redirectUri(origin), state, configId: app.configId, withAds, withMessages }) };
 }
 
 /** Checks a sign-in's state (unused, under 15 minutes old, the same admin) and marks it used, before the code is exchanged. */
@@ -442,11 +447,11 @@ function regainMinutes(headers: Headers): number | null {
  * Meta says the wait is longer than two minutes: then Tohyee stops calling,
  * as Meta asks.
  */
-async function graph<T>(url: string, what: string): Promise<T> {
+async function graph<T>(url: string, what: string, method: "GET" | "POST" = "GET"): Promise<T> {
   for (let attempt = 0; ; attempt += 1) {
     let response: Response;
     try {
-      response = await providerFetch(url, { method: "GET", headers: { Accept: "application/json" }, redirect: "error", signal: AbortSignal.timeout(TIMEOUT_MS) });
+      response = await providerFetch(url, { method, headers: { Accept: "application/json" }, redirect: "error", signal: AbortSignal.timeout(TIMEOUT_MS) });
     } catch (error) {
       if (attempt < retryDelaysMs.length) {
         await new Promise((resolve) => setTimeout(resolve, retryDelaysMs[attempt]));
@@ -500,6 +505,57 @@ async function loadConnection(organisation: OrganisationRecord, actor: Actor): P
     if (!row) throw new NotFoundError("Meta isn't connected.");
     return { row, app: await metaApp(tx) };
   });
+}
+
+// For messages (SM1-SM12) ----------------------------------------------------------------------
+
+/** One call to Meta's Graph API for messages: retried as loads are; a refused sign-in is an error whose `metaSignIn` is true. */
+export async function metaGraphCall<T>(url: string, what: string, method: "GET" | "POST" = "GET"): Promise<T> {
+  return graph<T>(url, what, method);
+}
+
+/** Whether an error from metaGraphCall is Meta refusing the sign-in. */
+export function isMetaSignInRefusal(error: unknown): boolean {
+  return error instanceof MetaApiError && error.kind === "signin";
+}
+
+/** Marks the connection to connect again after Meta refused its sign-in (never returns). */
+export async function markMetaReconnect(organisation: OrganisationRecord, actor: Actor, error: unknown): Promise<never> {
+  if (error instanceof MetaApiError) return markReconnect(organisation, actor, error);
+  throw error;
+}
+
+export type MetaMessagingAccess = {
+  pageId: string;
+  pageName: string | null;
+  pageToken: string;
+  instagramId: string | null;
+  instagramUsername: string | null;
+  appSecret: string;
+  canReadMessages: boolean;
+  needsReconnect: boolean;
+};
+
+/**
+ * What reading messages needs from the Meta connection (server only): the
+ * chosen Page's token, its Instagram account and the app's secret (which
+ * signs Meta's webhooks). Null when Meta isn't connected, no Page is chosen
+ * or the app isn't saved.
+ */
+export async function metaMessagingAccess(tx: OrgTx): Promise<MetaMessagingAccess | null> {
+  const row = await connectionRow(tx);
+  const app = await appRow(tx);
+  if (!row || !app || !row.page_id || !row.page_token_ciphertext) return null;
+  return {
+    pageId: row.page_id,
+    pageName: row.page_name,
+    pageToken: decryptSecret(row.page_token_ciphertext),
+    instagramId: row.instagram_id,
+    instagramUsername: row.instagram_username,
+    appSecret: decryptSecret(app.app_secret_ciphertext),
+    canReadMessages: canReadMetaMessages(list(row.granted_permissions)),
+    needsReconnect: row.needs_reconnect,
+  };
 }
 
 // Choosing what to load (META2) ----------------------------------------------------------------

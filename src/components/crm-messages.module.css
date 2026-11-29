@@ -1,0 +1,197 @@
+/* CRM › Messages: the list beside the open conversation (stacked on a phone). */
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+
+@media (min-width: 900px) {
+  .layout {
+    grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
+  }
+}
+
+.list,
+.detail {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.row > input {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+
+.conversations,
+.choices,
+.files,
+.thread {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.conversations {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.conversation,
+.choice {
+  display: grid;
+  gap: var(--space-1);
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  padding: var(--space-2) var(--space-3);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.conversation:hover,
+.choice:hover {
+  background: var(--surface-hover);
+}
+
+.open {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.top {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.top strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.top span {
+  flex: none;
+  font-size: var(--text-xs);
+}
+
+.preview {
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.linked {
+  color: var(--accent);
+  font-size: var(--text-xs);
+}
+
+.linkBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  margin-bottom: var(--space-3);
+}
+
+.picker {
+  display: grid;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.choices {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.thread {
+  display: grid;
+  gap: var(--space-3);
+  margin: var(--space-3) 0;
+}
+
+.theirs,
+.mine {
+  display: grid;
+  gap: 2px;
+  max-width: min(85%, 560px);
+}
+
+.mine {
+  justify-self: end;
+  justify-items: end;
+}
+
+.bubble {
+  border-radius: var(--radius-lg);
+  background: var(--surface-sunken);
+  padding: var(--space-2) var(--space-3);
+  overflow-wrap: anywhere;
+}
+
+.bubble p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.mine .bubble {
+  background: var(--accent-soft);
+}
+
+.time {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+
+.files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+  font-size: var(--text-sm);
+}
+
+.steps {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-3);
+  padding-left: var(--space-5);
+}
+
+.copy {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-1) var(--space-3);
+  margin: var(--space-2) 0 0;
+}
+
+.copy dt {
+  color: var(--text-muted);
+}
+
+.copy dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.setup summary {
+  margin-bottom: var(--space-3);
+  color: var(--text-muted);
+  cursor: pointer;
+}

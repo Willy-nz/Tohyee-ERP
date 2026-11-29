@@ -1447,6 +1447,17 @@ that something happened.
   every 15 minutes or with Run now, and the page lists what each run did.
   Each event makes its task once, even if a check runs twice. Reminders stay
   in Tohyee; nothing is emailed.
+- **CRM: Instagram and Facebook messages** (SM1-SM12, tenant migration 0321, following common practice, not yet reviewed): CRM ›
+  More › Instagram and Facebook messages lists the Page's and its
+  Instagram account's conversations, read only, through the Meta
+  connection (connected with **Also bring in messages** ticked). Meta sends
+  each new message to the organisation's webhook address (checked against
+  the Meta app's secret) and Tohyee reads changed conversations every five
+  minutes, keeping each message once; unsent messages lose their words.
+  Who sees them is a setting (owners and admins, or everyone in the CRM).
+  A conversation links to a person or lead, or starts a lead (source
+  Instagram or Facebook). The AI can list and read them, marked as outside
+  text. Tested with a fake Meta only, not yet with a real account.
 - **CRM sales emails**: each person can allow
   sending from their own connected Gmail or Microsoft 365 mailbox (a second
   sign-in that adds sending), then use **Send email** on a lead, a person or

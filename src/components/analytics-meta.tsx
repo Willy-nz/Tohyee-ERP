@@ -46,6 +46,7 @@ export function MetaCard({
   const [message, setMessage] = useState<{ tone: "success" | "error"; text: string } | null>(null);
   const [choosing, setChoosing] = useState(false);
   const [withAds, setWithAds] = useState(false);
+  const [withMessages, setWithMessages] = useState(false);
   const confirm = useConfirm();
 
   if (status.error) return onlyIfConnected ? null : <Notice tone="error">{status.error}</Notice>;
@@ -54,11 +55,11 @@ export function MetaCard({
   const connection = data.connection;
   if (onlyIfConnected && !connection) return null;
 
-  async function signIn(ads: boolean) {
+  async function signIn(ads: boolean, messages: boolean) {
     setBusy("connect");
     setMessage(null);
     try {
-      const { url } = await api<{ url: string }>("/api/analytics/meta", { method: "POST", body: { organisationId, withAds: ads } });
+      const { url } = await api<{ url: string }>("/api/analytics/meta", { method: "POST", body: { organisationId, withAds: ads, withMessages: messages } });
       window.location.assign(url);
     } catch (caught) {
       setMessage({ tone: "error", text: errorMessage(caught) });
@@ -108,6 +109,12 @@ export function MetaCard({
       <input type="checkbox" checked={withAds} onChange={(event) => setWithAds(event.target.checked)} /> Also load ads (asks to read your ad accounts&apos; results)
     </label>
   );
+  const messagesBox = (
+    <label className={ui.checkbox}>
+      <input type="checkbox" checked={withMessages} onChange={(event) => setWithMessages(event.target.checked)} /> Also bring in messages (Instagram and Page messages, read only, for
+      CRM › Messages)
+    </label>
+  );
   return (
     <Card
       title="Meta (Facebook and Instagram)"
@@ -147,8 +154,9 @@ export function MetaCard({
             {canManage ? (
               <>
                 {adsBox}
+                {messagesBox}
                 <div style={buttonRow}>
-                  <Button onClick={() => void signIn(withAds)} disabled={busy !== null}>
+                  <Button onClick={() => void signIn(withAds, withMessages)} disabled={busy !== null}>
                     {busy === "connect" ? "Opening Facebook…" : "Connect Meta"}
                   </Button>
                   <Link className={`${ui.button} ${ui.secondary}`} href={META_SETUP_PATH}>
@@ -248,15 +256,16 @@ export function MetaCard({
           {canManage ? (
             <>
               {!connection.canReadAds ? adsBox : null}
+              {!connection.canReadMessages ? messagesBox : null}
               <div style={buttonRow}>
                 {connection.needsReconnect || connection.signInEndsSoon ? (
-                  <Button onClick={() => void signIn(withAds || connection.canReadAds)} disabled={busy !== null}>
+                  <Button onClick={() => void signIn(withAds || connection.canReadAds, withMessages || connection.canReadMessages)} disabled={busy !== null}>
                     {busy === "connect" ? "Opening Facebook…" : "Connect again"}
                   </Button>
                 ) : null}
-                {!connection.needsReconnect && !connection.signInEndsSoon && !connection.canReadAds && withAds ? (
-                  <Button onClick={() => void signIn(true)} disabled={busy !== null}>
-                    {busy === "connect" ? "Opening Facebook…" : "Connect again with ads"}
+                {!connection.needsReconnect && !connection.signInEndsSoon && ((!connection.canReadAds && withAds) || (!connection.canReadMessages && withMessages)) ? (
+                  <Button onClick={() => void signIn(withAds || connection.canReadAds, withMessages || connection.canReadMessages)} disabled={busy !== null}>
+                    {busy === "connect" ? "Opening Facebook…" : "Connect again with what's ticked"}
                   </Button>
                 ) : null}
                 {connection.pageId && !choosing && !connection.needsReconnect ? (

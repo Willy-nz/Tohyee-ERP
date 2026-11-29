@@ -30,9 +30,11 @@ export type ToolModules = {
   analytics: boolean;
   /** Chat (TCH1): the team chat, its own module. Left out means off. */
   chat?: boolean;
+  /** The CRM: its own module. Left out means off. */
+  crm?: boolean;
 };
 
-export type ToolGroupKey = "accounting" | "farming" | "livestock" | "tracking" | "analytics" | "chat";
+export type ToolGroupKey = "accounting" | "farming" | "livestock" | "tracking" | "analytics" | "chat" | "crm";
 
 type ToolGroup = {
   key: ToolGroupKey;
@@ -284,6 +286,12 @@ const GROUPS: readonly ToolGroup[] = [
     tools: ["read_team_chat", "post_team_chat_message", "list_chats", "read_chat", "post_chat_message"],
     hiddenBecause: (modules) => (modules.chat ? null : "Chat is turned off for this organisation (Settings › Modules)."),
   },
+  {
+    key: "crm",
+    label: "CRM (Instagram and Facebook messages)",
+    tools: ["list_social_conversations", "read_social_conversation"],
+    hiddenBecause: (modules) => (modules.crm ? null : "The CRM is turned off for this organisation (Settings › Modules)."),
+  },
 ];
 
 const ACCOUNTING_GROUP: ToolGroup = {
@@ -325,6 +333,7 @@ type ModuleRow = {
   not_for_profit_enabled: boolean;
   analytics_enabled: boolean;
   chat_enabled?: boolean;
+  crm_enabled?: boolean;
 };
 
 /** The switches from organisation_settings, as useModules (the menus) reads them: Farming and Livestock need Accounting. */
@@ -338,12 +347,13 @@ export function toolModulesFrom(row: ModuleRow): ToolModules {
     notForProfit: row.not_for_profit_enabled === true,
     analytics: row.analytics_enabled === true,
     chat: row.chat_enabled === true,
+    crm: row.crm_enabled === true,
   };
 }
 
 export async function loadToolModules(tx: OrgTx): Promise<ToolModules> {
   const result = await tx.query<ModuleRow>(
-    `select accounting_enabled, advanced_features, not_for_profit_enabled, analytics_enabled,
+    `select accounting_enabled, advanced_features, not_for_profit_enabled, analytics_enabled, crm_enabled,
             coalesce((select enabled from livestock_settings where id = true), false) as livestock_enabled,
             coalesce((select enabled from farming_settings where id = true), false) as farming_enabled,
             coalesce((select enabled from team_chat_settings where id = true), false) as chat_enabled

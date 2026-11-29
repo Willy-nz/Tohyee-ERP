@@ -12,11 +12,11 @@ export const GET = route(async (request) => {
   return json(status);
 });
 
-/** POST: starts signing in with Facebook. Body: { organisationId, withAds? }. Admins and owners. Returns Meta's sign-in address. */
+/** POST: starts signing in with Facebook. Body: { organisationId, withAds?, withMessages? }. Admins and owners. Returns Meta's sign-in address. */
 export const POST = route(async (request) => {
   const body = await readJson(request);
   const origin = await requestOrigin(request);
-  return json(await withOrganisation(request, body.organisationId, "admin", (tx) => startMetaConnect(tx, origin, { withAds: body.withAds })));
+  return json(await withOrganisation(request, body.organisationId, "admin", (tx) => startMetaConnect(tx, origin, { withAds: body.withAds, withMessages: body.withMessages })));
 });
 
 /**
