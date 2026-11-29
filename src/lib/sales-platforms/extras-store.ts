@@ -79,6 +79,28 @@ export async function saveExtras(tx: OrgTx, connectionId: string, extras: Extras
       "on conflict do nothing",
     );
   }
+  if (extras.abandonedCheckouts) {
+    // Added to and updated: one that's since been finished gets its completed time; older ones stay as history.
+    await insertRows(
+      tx,
+      "sales_platform_abandoned_checkouts",
+      ["connection_id", "external_id", "name", "created_on_platform_at", "updated_on_platform_at", "completed_at", "customer_external_id", "total", "currency", "item_count", "discount_codes", "items"],
+      extras.abandonedCheckouts.map((c) => [connectionId, c.externalId, c.name, c.createdAt, c.updatedAt, c.completedAt, c.customerExternalId, c.total, c.currency, c.itemCount, c.discountCodes, JSON.stringify(c.items)]),
+      `on conflict (connection_id, external_id) do update set
+         name = excluded.name, updated_on_platform_at = excluded.updated_on_platform_at, completed_at = excluded.completed_at,
+         customer_external_id = excluded.customer_external_id, total = excluded.total, currency = excluded.currency, item_count = excluded.item_count,
+         discount_codes = excluded.discount_codes, items = excluded.items, synced_at = now()`,
+    );
+  }
+  if (extras.customerMarketing) {
+    await tx.query("delete from sales_platform_customer_marketing where connection_id = $1", [connectionId]);
+    await insertRows(
+      tx,
+      "sales_platform_customer_marketing",
+      ["connection_id", "customer_external_id", "email_state", "email_state_changed_at", "orders_count", "amount_spent", "currency", "created_on_platform_at"],
+      extras.customerMarketing.map((m) => [connectionId, m.customerExternalId, m.emailState, m.emailStateChangedAt, m.ordersCount, m.amountSpent, m.currency, m.createdAt]),
+    );
+  }
 }
 
 /** The order's extras, replacing what was saved for it before. Nothing is posted. */

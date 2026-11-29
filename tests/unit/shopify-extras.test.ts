@@ -25,6 +25,8 @@ import {
   shopifyLocationFromGraphql,
   shopifyOrderExtrasFromGraphql,
   shopifyqlRows,
+  shopifyAbandonedCheckoutFromGraphql,
+  shopifyCustomerMarketingFromGraphql,
   shopifyStockFromGraphql,
   statsQueries,
 } from "@/lib/sales-platforms/shopify-data";
@@ -42,7 +44,9 @@ describe("Shopify parts and scopes", () => {
 
   it("says which parts are on from the scopes the store gave, each with and without its scopes", () => {
     const none = shopifyPartStates(["read_customers", "read_products"]);
-    expect(none.filter((p) => p.on).map((p) => p.key)).toEqual(["records"]);
+    // Email sign-ups come with read_customers, and abandoned checkouts with read_orders: no scope of their own.
+    expect(none.filter((p) => p.on).map((p) => p.key)).toEqual(["records", "customerMarketing"]);
+    expect(shopifyPartStates(["read_orders"]).filter((p) => p.on).map((p) => p.key)).toEqual(["orders", "fulfilments", "abandonedCheckouts"]);
     const all = shopifyPartStates([...SHOPIFY_ALL_SCOPES]);
     expect(all.every((p) => p.on && p.missing.length === 0 && p.optionalMissing.length === 0)).toBe(true);
     for (const part of SHOPIFY_PARTS) {
@@ -223,6 +227,51 @@ describe("SPD9: shipments and shipping charged", () => {
       { externalId: "9801", status: "SUCCESS", createdAt: "2026-10-03T20:00:00.000Z", deliveredAt: null, carrier: "NZ Post", trackingNumber: "NZ123" },
       { externalId: "9802", status: "CANCELLED", createdAt: "2026-10-03T21:00:00.000Z", deliveredAt: null, carrier: null, trackingNumber: null },
     ]);
+  });
+});
+
+describe("SPD12-SPD15: abandoned checkouts and email sign-ups", () => {
+  it("reads a checkout: when, what, the total and codes, and the customer by id only", () => {
+    const checkout = shopifyAbandonedCheckoutFromGraphql({
+      id: "gid://shopify/AbandonedCheckout/7001",
+      name: "#C7001",
+      createdAt: "2026-10-02T03:00:00Z",
+      updatedAt: "2026-10-02T03:05:00Z",
+      completedAt: null,
+      discountCodes: ["WELCOME10"],
+      totalPriceSet: { shopMoney: { amount: "89.0", currencyCode: "NZD" } },
+      customer: { id: "gid://shopify/Customer/3301", displayName: "Kiri Walker" },
+      lineItems: { nodes: [{ title: "Paw print pendant", quantity: 1 }, { title: "Impression kit", quantity: 2 }] },
+    });
+    expect(checkout).toEqual({
+      externalId: "7001",
+      name: "#C7001",
+      createdAt: "2026-10-02T03:00:00.000Z",
+      updatedAt: "2026-10-02T03:05:00.000Z",
+      completedAt: null,
+      customerExternalId: "3301",
+      total: "89",
+      currency: "NZD",
+      itemCount: 3,
+      discountCodes: ["WELCOME10"],
+      items: [{ title: "Paw print pendant", quantity: 1 }, { title: "Impression kit", quantity: 2 }],
+    });
+    expect(JSON.stringify(checkout)).not.toContain("Kiri");
+    expect(shopifyAbandonedCheckoutFromGraphql({ id: "gid://shopify/AbandonedCheckout/1" })).toBeNull();
+  });
+
+  it("reads a customer's email sign-up and lifetime orders", () => {
+    expect(
+      shopifyCustomerMarketingFromGraphql({
+        id: "gid://shopify/Customer/3301",
+        createdAt: "2026-09-20T00:00:00Z",
+        numberOfOrders: "0",
+        amountSpent: { amount: "0.0", currencyCode: "NZD" },
+        defaultEmailAddress: { marketingState: "SUBSCRIBED", marketingUpdatedAt: "2026-09-20T00:00:00Z" },
+      }),
+    ).toEqual({ customerExternalId: "3301", emailState: "subscribed", emailStateChangedAt: "2026-09-20T00:00:00.000Z", ordersCount: 0, amountSpent: "0", currency: "NZD", createdAt: "2026-09-20T00:00:00.000Z" });
+    // No email on file: no state, still a customer.
+    expect(shopifyCustomerMarketingFromGraphql({ id: "gid://shopify/Customer/9", numberOfOrders: "2", defaultEmailAddress: null })).toMatchObject({ emailState: null, ordersCount: 2 });
   });
 });
 

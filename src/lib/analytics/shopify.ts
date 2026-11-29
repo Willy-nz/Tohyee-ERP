@@ -250,6 +250,38 @@ export async function readShopifyTables(tx: OrgTx): Promise<TableCopy[]> {
     columns: [v("store"), v("transaction_id"), v("gift_card_id"), v("ends_with"), v("kind"), v("amount", MONEY), v("processed_at", "TIMESTAMP")],
     rows: cardTransactions.map((r) => [r.store, r.external_id, r.gift_card_external_id, r.last_characters, r.kind, r.amount, r.processed_at]),
   });
+
+  // SPD12-SPD15: the customer is by contact ID (and Shopify's customer ID), as everywhere here.
+  const contactOf = (alias: string, column: string) =>
+    `(select m.contact_id::text from sales_platform_mappings m where m.connection_id = ${alias}.connection_id and m.record_kind = 'customer' and m.external_id = ${alias}.${column}) as contact_id`;
+  const checkouts = await read(
+    `select ${storeOf("a")}, a.external_id, a.name, a.created_on_platform_at::text, a.updated_on_platform_at::text, a.completed_at::text,
+            (a.completed_at is not null)::text as recovered, a.customer_external_id, ${contactOf("a", "customer_external_id")},
+            a.total::text, a.currency, a.item_count::text, array_to_string(a.discount_codes, ', ') as discount_codes,
+            (select string_agg((line->>'quantity') || ' x ' || (line->>'title'), '; ') from jsonb_array_elements(a.items) line) as products
+       from sales_platform_abandoned_checkouts a order by 1, a.created_on_platform_at, a.external_id`,
+  );
+  tables.push({
+    name: "shopify_abandoned_checkouts",
+    columns: [v("store"), v("checkout_id"), v("checkout_name"), v("created_at", "TIMESTAMP"), v("updated_at", "TIMESTAMP"), v("completed_at", "TIMESTAMP"),
+      v("recovered", "BOOLEAN"), v("customer_id"), v("contact_id", "BIGINT"), v("total", MONEY), v("currency"), v("items", "INTEGER"), v("discount_codes"),
+      v("products")],
+    rows: checkouts.map((r) => [r.store, r.external_id, r.name, r.created_on_platform_at, r.updated_on_platform_at, r.completed_at, r.recovered,
+      r.customer_external_id, r.contact_id, r.total, r.currency, r.item_count, r.discount_codes, r.products]),
+  });
+  const marketing = await read(
+    `select ${storeOf("cm")}, cm.customer_external_id, ${contactOf("cm", "customer_external_id")}, cm.email_state,
+            (cm.email_state = 'subscribed')::text as subscribed, cm.email_state_changed_at::text, cm.orders_count::text, cm.amount_spent::text, cm.currency,
+            cm.created_on_platform_at::text
+       from sales_platform_customer_marketing cm order by 1, cm.created_on_platform_at, cm.customer_external_id`,
+  );
+  tables.push({
+    name: "shopify_customers",
+    columns: [v("store"), v("customer_id"), v("contact_id", "BIGINT"), v("marketing_state"), v("subscribed", "BOOLEAN"), v("marketing_changed_at", "TIMESTAMP"),
+      v("orders", "INTEGER"), v("amount_spent", MONEY), v("currency"), v("created_at", "TIMESTAMP")],
+    rows: marketing.map((r) => [r.store, r.customer_external_id, r.contact_id, r.email_state, r.subscribed, r.email_state_changed_at, r.orders_count,
+      r.amount_spent, r.currency, r.created_on_platform_at]),
+  });
   return tables;
 }
 
