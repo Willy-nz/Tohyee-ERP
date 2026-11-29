@@ -7470,12 +7470,35 @@ Otago Farmers Market**. Items GIFTBOX (a stock item, SPC17) and CANDLE-L
   the log says so, are posted as usual with their
   shipments and shipping charged.
 - **SPD11** Analytics › Shopify: Refresh now copies Tohyee's own data
-  (no call to Shopify) into 14 `shopify_*` tables. `shopify_orders` shows
+  (no call to Shopify) into 16 `shopify_*` tables. `shopify_orders` shows
    as **INV-0001, total 28.90, discounts 5.00, shipping 6.90,
   FULFILLED**, with the customer as a contact ID only;
   `shopify_gift_cards` shows ends_with 7XQ2 and K9MD; `shopify_stock` puts
   Tohyee's on hand on one row per variant, so a sum doesn't double it.
   With no store ever connected, Refresh now says so.
+- **SPD12 Abandoned checkouts** (built by Claude 30 Nov 2026, following
+  common practice, not yet reviewed). The owner wants to see carts people
+  left. With `read_orders` (already given for orders), each sync reads the
+  checkouts started in the last 90 days and not finished: #C7001 on 2 Oct,
+  1 x Paw print pendant and 2 x Impression kit, total 89.00, code
+  WELCOME10 typed in, customer 3301. Read once an hour at most, like stock.
+  Nothing is posted.
+- **SPD13** A checkout finished later (#C7002) keeps its row with its
+  completed time, and shows `recovered` true. Older checkouts stay as
+  history after they pass 90 days. The customer is by Shopify's id and the
+  contact ID only: Tohyee doesn't ask for the name, email, address or the
+  recovery link.
+- **SPD14 Email sign-ups.** With `read_customers` (already given for
+  customers), each sync reads every customer's email marketing state
+  (subscribed, not_subscribed, unsubscribed, pending) and when it changed,
+  with their lifetime orders and amount spent as Shopify counts them.
+  Never the email address itself: that's on the contact.
+- **SPD15 Signed up and never ordered.** In Analytics,
+  `shopify_customers where subscribed and orders = 0` is customer 3301:
+  the people who took the sign-up offer and haven't bought. A shared
+  sign-up code can't say who was given it; who signed up is the nearest
+  Shopify knows. `shopify_abandoned_checkouts` and `shopify_customers` join
+  to contacts by `contact_id`, so the AI can add them to the CRM (CAI3).
 
 ## Custom fields on CRM records (examples not yet approved by the owner)
 

@@ -31,6 +31,8 @@ export const SHOPIFY_TABLES: ShopifyTable[] = [
   { table: "shopify_fulfilments", label: "Shopify fulfilments", noun: "fulfilments", description: "Shipments on orders brought in: status, dates, carrier and tracking number." },
   { table: "shopify_gift_cards", label: "Shopify gift cards", noun: "gift cards", description: "Gift cards by their last 4 characters (never the full code): value, balance and expiry." },
   { table: "shopify_gift_card_transactions", label: "Shopify gift card transactions", noun: "gift card transactions", description: "Money put on (positive) and taken off (negative) each gift card." },
+  { table: "shopify_abandoned_checkouts", label: "Shopify abandoned checkouts", noun: "abandoned checkouts", description: "Checkouts started and not finished in the last 90 days: when, the products and total, any discount code typed in, and whether it was finished after all (recovered). The customer is by contact ID." },
+  { table: "shopify_customers", label: "Shopify customers", noun: "customers", description: "Each Shopify customer by contact ID: whether they've signed up for emails (subscribed) and when, how many orders they've made and what they've spent. Signed up with no orders: subscribed and orders = 0." },
 ];
 
 export const isShopifyTable = (table: string) => table.startsWith(SHOPIFY_TABLE_PREFIX);

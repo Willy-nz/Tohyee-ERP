@@ -1851,6 +1851,12 @@ that something happened.
   (`shopify_*` tables) copied from Tohyee's own data, never from Shopify.
   Not tried against a real store; `read_shipping` isn't asked for (only
   carrier services need it).
+- **Shopify abandoned checkouts and email sign-ups** (SPD12-SPD15, tenant migration 0323, following common practice, not yet reviewed):
+  checkouts started and not finished in the last 90 days (products, total,
+  discount code, whether finished later) and each customer's email
+  sign-up state with lifetime orders, read with the scopes already given
+  for orders and customers. In Analytics as `shopify_abandoned_checkouts`
+  and `shopify_customers`, by contact ID only. Made-up data only so far.
 - **Guided shop setup** (SPC32-SPC34; the defaults are "following common practice, not yet reviewed"): Settings › Sales
   platforms walks through connecting a shop one step at a time: "Which
   shop do you use?" (Shopify or WooCommerce, as big tiles), the store's

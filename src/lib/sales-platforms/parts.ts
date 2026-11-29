@@ -7,7 +7,7 @@
  * Browser-safe (the settings page lists them).
  */
 
-export type ShopifyPartKey = "records" | "orders" | "payouts" | "stock" | "stats" | "discounts" | "giftCards" | "fulfilments";
+export type ShopifyPartKey = "records" | "orders" | "payouts" | "stock" | "stats" | "discounts" | "giftCards" | "fulfilments" | "abandonedCheckouts" | "customerMarketing";
 
 export type ShopifyPart = {
   key: ShopifyPartKey;
@@ -61,6 +61,18 @@ export const SHOPIFY_PARTS: readonly ShopifyPart[] = [
     optionalScopes: ["read_merchant_managed_fulfillment_orders"],
     brings: "Shipments (carrier, tracking number) and shipping charged, on orders brought in.",
     needsApproval: "Fulfilment order status needs read_merchant_managed_fulfillment_orders, which Shopify may need to approve. Without it shipments still come in.",
+  },
+  {
+    key: "abandonedCheckouts",
+    label: "Abandoned checkouts",
+    scopes: ["read_orders"],
+    brings: "Checkouts started and not finished in the last 90 days: when, what was in them, the total and any discount code, for Analytics and the CRM.",
+  },
+  {
+    key: "customerMarketing",
+    label: "Email sign-ups",
+    scopes: ["read_customers"],
+    brings: "Whether each customer has signed up for emails and when, with how many orders they've made, for Analytics and the CRM.",
   },
 ];
 

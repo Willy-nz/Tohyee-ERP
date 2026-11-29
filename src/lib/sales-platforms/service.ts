@@ -1833,7 +1833,7 @@ const EXTRAS_EVERY_MS = 60 * 60 * 1000;
 const STATS_EVERY_MS = 6 * 60 * 60 * 1000;
 export const STATS_FIRST_DAYS = 90;
 export const STATS_DAYS = 30;
-const EXTRA_PARTS: ShopifyPartKey[] = ["stock", "stats", "discounts", "giftCards"];
+const EXTRA_PARTS: ShopifyPartKey[] = ["stock", "stats", "discounts", "giftCards", "abandonedCheckouts", "customerMarketing"];
 
 const due = (last: string | null, every: number, now: Date, force: boolean) => force || last === null || now.getTime() - Date.parse(last) >= every;
 
@@ -1876,6 +1876,8 @@ async function fetchExtras(
   if (statsDue) asks.push(["shop stats", { ...none, statsDays: hasStats ? STATS_DAYS : STATS_FIRST_DAYS }]);
   if (extrasDue && partOn(scopes, "discounts")) asks.push(["discounts", { ...none, discounts: true }]);
   if (extrasDue && partOn(scopes, "giftCards")) asks.push(["gift cards", { ...none, giftCards: true }]);
+  if (extrasDue && partOn(scopes, "abandonedCheckouts")) asks.push(["abandoned checkouts", { ...none, abandonedCheckouts: true }]);
+  if (extrasDue && partOn(scopes, "customerMarketing")) asks.push(["email sign-ups", { ...none, customerMarketing: true }]);
   for (const [what, request] of asks) {
     try {
       const part = await connector.fetchExtras(context, token, request);
@@ -1884,6 +1886,8 @@ async function fetchExtras(
       if (request.statsDays !== null) result.stats = part.stats;
       if (request.discounts) result.discounts = part.discounts;
       if (request.giftCards) result.giftCards = part.giftCards;
+      if (request.abandonedCheckouts) result.abandonedCheckouts = part.abandonedCheckouts ?? null;
+      if (request.customerMarketing) result.customerMarketing = part.customerMarketing ?? null;
     } catch (error) {
       // A store that refuses the credentials fails the whole sync, as before.
       if (error instanceof PlatformError && error.refused && !(error as { accessDenied?: boolean }).accessDenied) throw error;
