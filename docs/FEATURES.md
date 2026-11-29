@@ -1458,6 +1458,12 @@ that something happened.
   A conversation links to a person or lead, or starts a lead (source
   Instagram or Facebook). The AI can list and read them, marked as outside
   text. Tested with a fake Meta only, not yet with a real account.
+- **The CRM for a connected AI** (CAI1-CAI8, tenant migration 0322, following common practice, not yet reviewed): list and
+  read people and leads; add and change leads (or mark them unqualified),
+  add and change people (a Shopify customer by their contact, never twice
+  by email), note calls, meetings and notes, link conversations or start
+  leads from them, at "Make drafts"; archive a person at "Full access"
+  after showing who. The person's own CRM role and lead scope apply.
 - **CRM sales emails**: each person can allow
   sending from their own connected Gmail or Microsoft 365 mailbox (a second
   sign-in that adds sending), then use **Send email** on a lead, a person or
