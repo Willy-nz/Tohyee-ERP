@@ -171,10 +171,13 @@ function RecordHeader({
       </div>
       <Card
         title={name}
+        // CH9: with only the one record type, there's nothing to tell.
         description={
-          <>
-            <Badge tone="blue">{recordType.name}</Badge> <span className={ui.muted}>{LAYOUT_RECORD_NAMES[record].one} record type</span>
-          </>
+          choices.length > 1 ? (
+            <>
+              <Badge tone="blue">{recordType.name}</Badge> <span className={ui.muted}>{LAYOUT_RECORD_NAMES[record].one} record type</span>
+            </>
+          ) : undefined
         }
         actions={
           <span className={ui.actions}>
@@ -408,8 +411,7 @@ function DetailsTab({
   return (
     <Card
       title="Details"
-      description={`Laid out by the ${recordType.name} record type.`}
-      actions={can("admin") ? <Link href="/crm/record-types">Set up record types</Link> : null}
+      actions={can("admin") ? <Link href="/crm/record-types">Change this layout</Link> : null}
     >
       {sections.length === 0 ? <Empty>No fields on this layout.</Empty> : null}
       <RecordDetails

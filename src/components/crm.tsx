@@ -231,7 +231,12 @@ export function CompaniesPage({ organisationId }: { organisationId: string }) {
   const router = useRouter();
   const [search, setSearch] = useState("");
   const [adding, setAdding] = useState(false);
+  // CH8: suppliers you only buy from (the power company, the bank) stay out of the way unless asked for.
+  const [everyone, setEveryone] = useState(false);
   const companies = useApiData<{ companies: CompanySummary[] }>("/api/crm/companies", { organisationId, search: search || null });
+  const all = companies.data?.companies ?? [];
+  const selling = all.filter((company) => company.isCustomer || company.isProspect || company.people > 0 || company.openTasks > 0 || company.openPipeline !== "0.00");
+  const shown = everyone || search ? all : selling;
   const customSetup = useCustomFields(organisationId);
   // Contact fields marked "show in lists", for whichever roles are switched on (CRMF7).
   const columns = listColumns(customSetup.data, "contact", ["customer", "supplier", "prospect"]);
@@ -256,12 +261,25 @@ export function CompaniesPage({ organisationId }: { organisationId: string }) {
           <Field label="Search">
             <input type="search" value={search} maxLength={100} onChange={(event) => setSearch(event.target.value)} />
           </Field>
+          <Field label="Show">
+            <select value={everyone ? "all" : "selling"} onChange={(event) => setEveryone(event.target.value === "all")}>
+              <option value="selling">Customers and prospects</option>
+              <option value="all">Everyone, suppliers too</option>
+            </select>
+          </Field>
         </div>
         {companies.error ? <Notice tone="error">{companies.error}</Notice> : null}
-        {companies.data && companies.data.companies.length === 0 ? <Empty picture="crm">No companies yet.</Empty> : null}
-        {companies.data && companies.data.companies.length > 0 ? (
+        {companies.data && shown.length === 0 ? (
+          <Empty picture="crm">
+            <span>
+              {all.length === 0 ? "No companies yet." : "No customers or prospects yet."}
+              {all.length > shown.length ? ` ${all.length - shown.length} ${all.length - shown.length === 1 ? "supplier is" : "suppliers are"} under Show › Everyone.` : ""}
+            </span>
+          </Empty>
+        ) : null}
+        {companies.data && shown.length > 0 ? (
           <div className={ui.tableWrap}>
-            <table className={ui.table}>
+            <table className={`${ui.table} ${ui.stackOnPhone}`}>
               <thead>
                 <tr>
                   <th>Company</th>
@@ -276,22 +294,25 @@ export function CompaniesPage({ organisationId }: { organisationId: string }) {
                 </tr>
               </thead>
               <tbody>
-                {companies.data.companies.map((company) => (
+                {shown.map((company) => (
                   <tr key={company.contactId}>
                     <td>
                       <Link href={`/crm/companies/${company.contactId}`}>{company.name}</Link>
                     </td>
                     <td>{kindBadges(company)}</td>
-                    <td className={ui.num}>{company.people}</td>
-                    <td className={ui.num}>{company.openTasks}</td>
-                    <td className={ui.num}>
-                      {company.currencyCode !== baseCurrency && company.openPipeline !== "0.00" ? (
+                    {/* Nothing rather than 0: an empty cell drops out of the phone's stacked rows. */}
+                    <td className={ui.num} data-label="People">{company.people || ""}</td>
+                    <td className={ui.num} data-label="Open tasks">{company.openTasks || ""}</td>
+                    <td className={ui.num} data-label="Open pipeline">
+                      {company.openPipeline === "0.00" ? (
+                        ""
+                      ) : company.currencyCode !== baseCurrency ? (
                         <span className={ui.num}>{amountIn(company.openPipeline, company.currencyCode, baseCurrency)}</span>
                       ) : (
                         <Money value={company.openPipeline} blankZero />
                       )}
                     </td>
-                    <td>{company.lastActivityAt ? formatDateTime(company.lastActivityAt) : ""}</td>
+                    <td data-label="Last activity">{company.lastActivityAt ? formatDateTime(company.lastActivityAt) : ""}</td>
                     {columns.map((field) => (
                       <CustomValueCell key={field.id} field={field} values={company.customFields} />
                     ))}
@@ -434,7 +455,7 @@ export function PeopleTable({
   return (
     <div className={ui.tableWrap}>
       {error ? <Notice tone="error">{error}</Notice> : null}
-      <table className={ui.table}>
+      <table className={`${ui.table} ${ui.stackOnPhone}`}>
         <thead>
           <tr>
             <th>Name</th>
@@ -470,12 +491,12 @@ export function PeopleTable({
                 <td>
                   <Link href={`/crm/people/${person.id}`}>{person.fullName}</Link> {person.isArchived ? <Badge>Archived</Badge> : null}
                 </td>
-                <td>{person.jobTitle ?? ""}</td>
+                <td data-label="Job title">{person.jobTitle ?? ""}</td>
                 {showCompany ? (
-                  <td>{person.contactId ? <Link href={`/crm/companies/${person.contactId}`}>{person.contactName}</Link> : ""}</td>
+                  <td data-label="Company">{person.contactId ? <Link href={`/crm/companies/${person.contactId}`}>{person.contactName}</Link> : ""}</td>
                 ) : null}
-                <td>{person.email ? <a href={`mailto:${person.email}`}>{person.email}</a> : ""}</td>
-                <td>{person.phone ? <a href={`tel:${person.phone}`}>{person.phone}</a> : ""}</td>
+                <td data-label="Email">{person.email ? <a href={`mailto:${person.email}`}>{person.email}</a> : ""}</td>
+                <td data-label="Phone">{person.phone ? <a href={`tel:${person.phone}`}>{person.phone}</a> : ""}</td>
                 {columns.map((field) => (
                   <CustomValueCell key={field.id} field={field} values={person.customFields} />
                 ))}
@@ -872,8 +893,8 @@ export function OpportunityCard({
         {opportunity.ownerUserId ? ` · ${memberName(team, opportunity.ownerUserId)}` : ""}
       </div>
       <div className={ui.muted}>
-        {opportunity.probability}% · {FORECAST_CATEGORY_LABELS[opportunity.forecastCategory]} · weighted{" "}
-        {amountIn(opportunity.weightedAmount, opportunity.currencyCode, baseCurrency)}
+        {opportunity.probability}% likely
+        {opportunity.forecastCategory === "pipeline" ? "" : ` · ${FORECAST_CATEGORY_LABELS[opportunity.forecastCategory]}`}
       </div>
       <CardValues setup={customSetup} values={opportunity.customFields} />
       {error ? <Notice tone="error">{error}</Notice> : null}
@@ -1193,7 +1214,8 @@ export function TaskList({ organisationId, tasks, onChanged, showAbout }: { orga
 export function TasksPage({ organisationId }: { organisationId: string }) {
   const { user, canCrm } = useWorkspace();
   const [filter, setFilter] = useState<"mine" | "open" | "all">("mine");
-  const [adding, setAdding] = useState(false);
+  // Home's "+ Task" opens the form (?new=1).
+  const [adding, setAdding] = useState(useSearchParams().get("new") === "1");
   const tasks = useApiData<{ tasks: Task[] }>("/api/crm/tasks", {
     organisationId,
     open: filter === "all" ? null : "true",

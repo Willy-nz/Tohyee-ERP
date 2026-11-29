@@ -239,7 +239,7 @@ function Glance({ data, canWrite }: { data: SalesHome; canWrite: boolean }) {
           <Link className={styles.quickLink} href="/crm/leads?new=1">+ Lead</Link>
           <Link className={styles.quickLink} href="/crm/people?new=1">+ Person</Link>
           <Link className={styles.quickLink} href="/crm/pipeline?new=1">+ Opportunity</Link>
-          <Link className={styles.quickLink} href="/crm/tasks">+ Task</Link>
+          <Link className={styles.quickLink} href="/crm/tasks?new=1">+ Task</Link>
         </div>
       ) : null}
     </section>

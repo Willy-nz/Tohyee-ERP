@@ -262,7 +262,7 @@ export function LeadsPage({ organisationId }: { organisationId: string }) {
           <>
           <ColumnChooser columns={LEAD_COLUMNS} shows={columns.shows} toggle={columns.toggle} />
           <div className={ui.tableWrap}>
-            <table className={ui.table}>
+            <table className={`${ui.table} ${ui.stackOnPhone}`}>
               <thead>
                 <tr>
                   {canCrm("write") ? (
@@ -300,12 +300,12 @@ export function LeadsPage({ organisationId }: { organisationId: string }) {
                     <td>
                       <Link href={`/crm/leads/${lead.id}`}>{lead.name}</Link> {lead.needsReview ? <Badge>To review</Badge> : null}
                     </td>
-                    <td>{lead.companyName ?? ""}</td>
-                    {columns.shows("email") ? <td>{lead.email ?? ""}</td> : null}
-                    <td>{LEAD_STATUS_LABELS[lead.status]}</td>
-                    {columns.shows("source") ? <td>{LEAD_SOURCE_LABELS[lead.source]}</td> : null}
-                    <td>{lead.ownerUserId ? memberName(team, lead.ownerUserId) : "Unassigned"}</td>
-                    {columns.shows("added") ? <td>{formatDateTime(lead.createdAt)}</td> : null}
+                    <td data-label="Company">{lead.companyName ?? ""}</td>
+                    {columns.shows("email") ? <td data-label="Email">{lead.email ?? ""}</td> : null}
+                    <td data-label="Status">{LEAD_STATUS_LABELS[lead.status]}</td>
+                    {columns.shows("source") ? <td data-label="Came from">{LEAD_SOURCE_LABELS[lead.source]}</td> : null}
+                    <td data-label="Owner">{lead.ownerUserId ? memberName(team, lead.ownerUserId) : "Unassigned"}</td>
+                    {columns.shows("added") ? <td data-label="Added">{formatDateTime(lead.createdAt)}</td> : null}
                   </tr>
                 ))}
               </tbody>
