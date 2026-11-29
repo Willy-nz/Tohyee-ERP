@@ -1447,12 +1447,14 @@ that something happened.
   every 15 minutes or with Run now, and the page lists what each run did.
   Each event makes its task once, even if a check runs twice. Reminders stay
   in Tohyee; nothing is emailed.
-- **A friendlier CRM Home and lead page** (CH1-CH7, following common practice, not yet reviewed): Home opens with tiles for open
+- **A friendlier CRM Home and lead page** (CH1-CH10, following common practice, not yet reviewed): Home opens with tiles for open
   leads, chats to link, open opportunities and tasks due, with + Lead,
   + Person, + Opportunity and + Task; empty cards don't show, and an empty
   CRM shows where to start. The leads list shows email and source, with
   its setup folded away. A lead's page has Make a customer, Not a fit,
   tappable contact details and a notes box that logs calls and meetings.
+  Companies opens on customers and prospects (suppliers a choice away);
+  Companies, People and Leads stack into blocks on a phone (CH8-CH10).
 - **CRM: Instagram and Facebook messages** (SM1-SM12, tenant migration 0321, following common practice, not yet reviewed): CRM ›
   More › Instagram and Facebook messages lists the Page's and its
   Instagram account's conversations, read only, through the Meta

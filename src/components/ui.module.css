@@ -795,6 +795,11 @@
     display: none;
   }
 
+  /* A stacked number reads down the left with the rest. */
+  .stackOnPhone td.num {
+    text-align: left !important;
+  }
+
   .stackOnPhone td[data-label]:not([data-label=""])::before {
     content: attr(data-label);
     display: block;

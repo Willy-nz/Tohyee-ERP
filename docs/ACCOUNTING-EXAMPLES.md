@@ -5123,7 +5123,7 @@ Tests: `tests/integration/home-defaults.test.ts` (SD1, SD3, SD4) and
 `tests/unit/dashboard-defaults.test.ts` (SD6 Jobs).
 
 
-### A friendlier CRM: Home's tiles and the lead page (CH1-CH7; built by Claude 30 Nov 2026, following common practice, not yet reviewed)
+### A friendlier CRM: Home's tiles and the lead page (CH1-CH10; built by Claude 30 Nov 2026, following common practice, not yet reviewed)
 
 The owner asked for the CRM to be more user friendly (30 Nov 2026), after
 asking for more pictures and less "wall of information" everywhere.
@@ -5159,8 +5159,21 @@ asking for more pictures and less "wall of information" everywhere.
   **Log a meeting**, and the tasks, notes and emails listed with their
   kind.
 
+- **CH8 Companies are who you sell to.** The list opens on customers and
+  prospects, plus any company with people, open tasks or open pipeline on
+  it; the power company and the bank are under Show › Everyone, suppliers
+  too (and a search looks through everyone). Counts of nothing are left
+  blank.
+- **CH9 Less to read.** A record page says which record type it is only
+  when the organisation has more than one. A pipeline card says "10%
+  likely" and names its forecast category only when it isn't the usual
+  one. + Task on Home opens the New task form.
+- **CH10 Lists on a phone.** Companies, People and Leads show each row as
+  a small block with its details underneath, instead of a table cut off
+  at the side.
+
 Tests: `tests/integration/home-defaults.test.ts` (CH1, CH2). The screens
-were looked at on desktop and phone sizes; CH3-CH7 have no automated test.
+were looked at on desktop and phone sizes; CH3-CH10 have no automated test.
 
 ## GST return
 
