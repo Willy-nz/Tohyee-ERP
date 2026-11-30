@@ -49,8 +49,8 @@ before connecting an assistant.
 > organisation and review accounting outputs. Tohyee is provided as is, without
 > warranty; see the [licence](LICENSE).
 
-Latest release: [v0.49.0](https://github.com/Willy-nz/Tohyee-ERP/releases/tag/v0.49.0)
-([notes](docs/releases/0.49.0.md)). Get the installer and what each download
+Latest release: [v0.50.0](https://github.com/Willy-nz/Tohyee-ERP/releases/tag/v0.50.0)
+([notes](docs/releases/0.50.0.md)). Get the installer and what each download
 includes from the [latest release](https://github.com/Willy-nz/Tohyee-ERP/releases/latest).
 The [feature register](docs/FEATURES.md) records implemented features and limits;
 [release notes](docs/releases) describe packaged versions.
@@ -130,7 +130,8 @@ real phone or in a paddock yet.
 
 | Release | What's new |
 | --- | --- |
-| [**0.49.0**](docs/releases/0.49.0.md) | New illustrated pictures on every menu, Farm › More as a grid of apps, and ten farm pages that open with a panel of figures and tiles. |
+| [**0.50.0**](docs/releases/0.50.0.md) | Virtual fencing with openpasture and OpenCollar, Instagram and Facebook messages in the CRM, the AI working the CRM, more from Shopify, and a phone app that updates itself. |
+| [0.49.0](docs/releases/0.49.0.md) | New illustrated pictures on every menu, Farm › More as a grid of apps, and ten farm pages that open with a panel of figures and tiles. |
 | [0.48.1](docs/releases/0.48.1.md) | Android app: Open Tohyee on the first screen no longer closes the app. |
 | [0.48.0](docs/releases/0.48.0.md) | A backup server at a second place: a second Tohyee keeps a copy from hourly backups, a person can switch over to it if the main is lost, and a switch-over can be practised first. |
 | [0.47.0](docs/releases/0.47.0.md) | Chat: direct messages, spaces anyone can make, mentions, and a place for owners and admins to review chats, with every look recorded. |
