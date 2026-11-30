@@ -580,8 +580,9 @@ the `Origin` and `Sec-Fetch-Site` headers).
 
 ## Contributing
 
-Issues and pull requests are welcome. Please read
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and
+Issues and pull requests are welcome: [CONTRIBUTING.md](CONTRIBUTING.md) says
+how to help, including checking worked examples if you're an accountant.
+Please read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and
 [docs/STYLE-GUIDE.md](docs/STYLE-GUIDE.md) first. Accounting behaviour needs a
 worked example with numbers in
 [docs/ACCOUNTING-EXAMPLES.md](docs/ACCOUNTING-EXAMPLES.md) and a test, and all
