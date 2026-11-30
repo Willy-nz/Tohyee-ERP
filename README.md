@@ -19,6 +19,7 @@
 
 <p align="center">
   <a href="https://willy-nz.github.io/Tohyee-ERP/"><strong>Website</strong></a> ·
+  <a href="https://willy-nz.github.io/Tohyee-ERP/demo.html"><strong>Interactive demo</strong></a> ·
   <a href="https://github.com/Willy-nz/Tohyee-ERP/releases/latest"><strong>Download</strong></a> ·
   <a href="docs/FEATURES.md">Features</a> ·
   <a href="docs/SERVER-BUYING-GUIDE.md">Choose and set up a server</a> ·
