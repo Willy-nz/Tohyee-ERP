@@ -46,6 +46,7 @@ export const FARM_READ_COVERAGE: Record<string, ScreenCoverage> = {
   "GET /api/farming/farms/[farmId]/plans": {"tool": "list_fertiliser_plans"},
   "GET /api/farming/farms/[farmId]/rain-gauges": {"tool": "list_rain_gauges"},
   "GET /api/farming/farms/[farmId]/rainfall": {"tool": "rainfall"},
+  "GET /api/farming/farms/[farmId]/virtual-fencing": {"tool": "get_virtual_fencing"},
   "GET /api/farming/farms/[farmId]/rotation": {"tool": "farm_rotation_plan"},
   "GET /api/farming/farms/[farmId]/soil-samples": {"tool": "list_soil_samples"},
   "GET /api/farming/farms/[farmId]/soil-summary": {"tool": "list_soil_tests"},

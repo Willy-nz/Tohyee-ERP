@@ -3323,6 +3323,20 @@ that something happened.
   a read-only `rainfall` tool. No outside weather data is mixed in (the
   MetService forecast below is kept apart).
 
+- **Virtual fencing with openpasture and OpenCollar** (VF1-VF8, tenant
+  migration 0324): Farm › More › **Virtual fencing**. An admin connects a
+  farm to its own openpasture server (address and app token, checked before
+  saving; the token kept encrypted). The page reads openpasture's herds,
+  collars (outside, near the edge, quiet, low battery) and open alerts each
+  time it opens, keeping none of it, and bookkeepers send paddock names and
+  outlines to openpasture on a button press. Tohyee never starts a move,
+  sets a fence, cues a collar or suggests where stock should go: that's done
+  by a person in openpasture. The page says when openpasture is newer than
+  the version Tohyee was checked with, and a weekly workflow runs a
+  contract test against openpasture's newest release and reads OpenCollar's
+  protocol changelog, opening an issue when either moves on. The AI has a
+  read-only `get_virtual_fencing` tool.
+
 - **MetService weather forecast** (WX1-WX13, tenant migrations 0257, 0260, 0261 and 0307): each organisation uses its own MetService key.
   Settings › Farm › **Weather (MetService)** (admins) walks through what it
   costs (MetService's API units, paid to MetService), getting a key, pasting

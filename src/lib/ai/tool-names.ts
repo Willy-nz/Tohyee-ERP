@@ -175,6 +175,7 @@ export const AI_TOOL_PLAIN_WORDS: readonly { name: string; level: AiAccessLevel;
   { name: "list_supplements_fed", level: "read", words: "Supplements fed out" },
   { name: "rainfall", level: "read", words: "Rainfall from the farm's rain gauges, by month and season, with last year's" },
   { name: "weather_forecast_records", level: "read", words: "Kept MetService forecast records, only when an admin has said your MetService permission covers keeping and combining them" },
+  { name: "get_virtual_fencing", level: "read", words: "Virtual fencing: openpasture's herds, collars and open alerts for a farm, read only" },
   { name: "paddock_greenness", level: "read", words: "Satellite greenness (NDVI) by paddock and date, with how much was clear (not feed, never kg DM/ha)" },
   { name: "list_pasture_photos_awaiting_estimate", level: "read", words: "Paddock photos with no cover estimate yet, on the farms you can see" },
   { name: "get_pasture_photo", level: "read", words: "Look at one paddock photo (the picture itself)" },
