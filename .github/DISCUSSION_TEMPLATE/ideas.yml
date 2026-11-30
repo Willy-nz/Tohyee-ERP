@@ -1,0 +1,21 @@
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Ideas start here so others can add to them. Once it's clear what's wanted, it becomes an issue to build.
+  - type: textarea
+    id: job
+    attributes:
+      label: What are you trying to get done?
+      description: The job, not the button. For example "send each grazier one invoice a month for all their stock".
+    validations:
+      required: true
+  - type: textarea
+    id: now
+    attributes:
+      label: How do you do it now?
+  - type: textarea
+    id: example
+    attributes:
+      label: An example with numbers
+      description: For anything to do with money, a small example with made-up figures, and how an accountant in New Zealand would expect it to come out.

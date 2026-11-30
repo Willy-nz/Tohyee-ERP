@@ -1,0 +1,11 @@
+body:
+  - type: markdown
+    attributes:
+      value: |
+        How you use Tohyee: your farm, shop, club or practice, a report you built, how you set it up. Screenshots welcome, with real figures hidden.
+  - type: textarea
+    id: story
+    attributes:
+      label: What you've done
+    validations:
+      required: true
