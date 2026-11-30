@@ -25346,3 +25346,71 @@ Tests: `tests/integration/ai-crm-tools.test.ts` (CAI1-CAI8).
 
 Not built: Shopify abandoned checkouts (not brought in yet), opportunities,
 tasks and companies for the AI.
+
+## Virtual fencing with openpasture and OpenCollar (VF1-VF8; built by Claude 30 Nov 2026, following common practice, not yet reviewed)
+
+A dairy farm in South Otago runs a herd of 120 milkers on OpenCollar
+collars, with openpasture on a computer in the farm office at
+`http://192.168.1.20:7878`. The owner wants Tohyee to work with
+openpasture and OpenCollar for virtual fencing. Tohyee is the record book
+beside openpasture: it reads what openpasture knows and sends it paddock
+shapes when a person presses a button. It never starts a move, sets or
+changes a fence, cues a collar, or suggests where or when stock should go;
+those are done by a person in openpasture. NZ animal welfare and radio
+rules for the collars are the farmer's and the collar's, not Tohyee's.
+
+- **VF1 Connecting.** An admin opens Farm › More › Virtual fencing, types
+  openpasture's address and its app token (`openpasture token` prints it)
+  and presses **Check and save**. Tohyee asks openpasture for its version
+  and its farm with that token; only when both answer is anything saved.
+  The token is kept encrypted, so the server needs its secret key. The
+  address is http or https with a host and port only; local addresses are
+  fine (openpasture usually runs on the farm's own network), link-local
+  ones (169.254.x.x) aren't. A wrong token: "Not saved. openpasture didn't
+  accept the token…". Changing the address later forgets what was sent to
+  the old one (VF4); leaving the token empty keeps the saved token.
+- **VF2 Reading.** Each time the page opens, or **Read again** is pressed,
+  Tohyee reads openpasture's herds, collars and open alerts. Nothing of it
+  is kept in Tohyee. If openpasture can't be reached, the page says why and
+  still shows the paddocks.
+- **VF3 Herds and collars.** Each herd shows its collars and how many are
+  outside the fence, near the edge, quiet (not heard from for 30 minutes)
+  and low on battery (under 20%). Collars put away in openpasture (charging,
+  on the shelf, in for repair) aren't counted. With 6 collars in Milkers, 1
+  outside and 1 at 15% battery: Collars 6, Outside 1, Low battery 1.
+  Collars from openpasture's collar simulator say "pretend".
+- **VF4 Sending paddock shapes.** Each current paddock shows whether
+  openpasture has it: Not sent, Up to date, Changed since sent (its shape
+  or name changed in Tohyee after it went), Gone from openpasture, No shape
+  yet, or In more than one piece. A bookkeeper or above presses **Send all
+  not up to date**, or ticks some and sends those. Paddock 7 not sent →
+  added in openpasture with its name and outline, then Up to date. Only the
+  name and outline go.
+- **VF5 What isn't sent.** A paddock with no shape is skipped ("It has no
+  shape on the map yet."). A paddock in two pieces is skipped:
+  openpasture takes one outline a paddock, so it's split in Tohyee first.
+- **VF6 Changed and gone.** Paddock 7's boundary redrawn in Tohyee → Changed
+  since sent; sending updates the same paddock in openpasture. Paddock 7
+  deleted in openpasture → Gone from openpasture; sending adds it again.
+  When openpasture can't be reached, or won't take the token, the first
+  paddock says why and the rest aren't tried; nothing is marked as sent
+  that didn't go.
+- **VF7 Disconnecting.** An admin presses **Disconnect**: Tohyee forgets the
+  address, the token and what was sent. openpasture and its paddocks are
+  left as they are.
+- **VF8 Keeping up with openpasture and OpenCollar.** Tohyee records the
+  openpasture release and the OpenCollar protocol changelog entry it was
+  last checked with (openpasture 0.2.2; protocol 2026-11-03). The page says
+  when the connected openpasture is newer or older than that. Each week a
+  GitHub workflow runs Tohyee's contract test against the newest openpasture
+  release with its collar simulator, and reads OpenCollar's newest protocol
+  changelog entry; when either has moved on, or the test fails, it opens an
+  issue so Tohyee is checked and updated for it.
+
+Tests: `tests/unit/virtual-fencing.test.ts` (VF1, VF3, VF5, VF8),
+`tests/integration/virtual-fencing.test.ts` (VF1-VF7, against a fake
+openpasture), `tests/contract/openpasture.test.ts` (against a real
+openpasture; runs only in the weekly workflow).
+
+Not built yet: linking Tohyee mobs and animals to openpasture's herds and
+collars, and keeping moves as farm records.

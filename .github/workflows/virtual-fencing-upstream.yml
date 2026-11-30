@@ -1,0 +1,123 @@
+name: "Virtual fencing: keep up"
+
+# Each week, checks Tohyee's virtual fencing against the newest openpasture
+# release (run with its collar simulator) and OpenCollar's protocol
+# changelog, and opens an issue when either has moved on or the contract
+# test fails (example VF8 in docs/ACCOUNTING-EXAMPLES.md).
+#
+# openpasture's server is downloaded from its own releases and run in the
+# first job, which has no write access and no secrets. The second job only
+# reads that job's answers and writes the issue.
+
+on:
+  schedule:
+    - cron: "17 19 * * 0" # Monday 7:17 or 8:17 am in New Zealand
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: virtual-fencing-upstream
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Check against openpasture
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+      contract: ${{ steps.contract.outcome }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install
+        run: npm ci
+      - name: Find openpasture's newest release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(gh api repos/open-pasture/openpasture/releases --jq '[.[] | select(.draft == false and .prerelease == false and (.tag_name | test("^v[0-9]+\\.[0-9]+\\.[0-9]+$")))][0].tag_name // ""')
+          echo "Newest openpasture release: ${tag:-none found}"
+          echo "version=${tag}" >> "$GITHUB_OUTPUT"
+      - name: Download and start openpasture with pretend collars
+        id: start
+        if: steps.release.outputs.version != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.release.outputs.version }}
+        run: |
+          dir="$RUNNER_TEMP/openpasture"
+          mkdir -p "$dir" "$RUNNER_TEMP/opdata"
+          gh release download "$TAG" --repo open-pasture/openpasture --pattern 'openpasture-server-linux-x64.tar.gz' --dir "$dir"
+          tar -xzf "$dir/openpasture-server-linux-x64.tar.gz" -C "$dir"
+          export OPENPASTURE_DATA_DIR="$RUNNER_TEMP/opdata"
+          "$dir/openpasture" serve --bind 127.0.0.1 --port 7878 > "$RUNNER_TEMP/openpasture.log" 2>&1 &
+          for _ in $(seq 1 60); do curl -sf http://127.0.0.1:7878/api/server > /dev/null && break; sleep 1; done
+          token=$("$dir/openpasture" token | tail -1)
+          echo "::add-mask::$token"
+          echo "OPENPASTURE_TOKEN=$token" >> "$GITHUB_ENV"
+          auth=(-H "Authorization: Bearer $token" -H "content-type: application/json")
+          curl -sf "${auth[@]}" -X POST http://127.0.0.1:7878/api/farm -d '{"name":"Tohyee check farm","center":[169.9,-46.2],"timezone":"Pacific/Auckland"}' > /dev/null
+          curl -sf "${auth[@]}" -X POST http://127.0.0.1:7878/api/herds -d '{"name":"Check herd","species":"cattle","count":4}' > /dev/null
+          "$dir/collar-sim" --server http://127.0.0.1:7878 --token "$token" --count 4 --state "$RUNNER_TEMP/collar-sim.json" > "$RUNNER_TEMP/collar-sim.log" 2>&1 &
+          sleep 30
+      - name: Contract test
+        id: contract
+        if: steps.start.outcome == 'success'
+        continue-on-error: true
+        env:
+          OPENPASTURE_URL: http://127.0.0.1:7878
+        run: npx vitest run tests/contract/openpasture.test.ts
+      - name: openpasture's log
+        if: always()
+        run: tail -n 60 "$RUNNER_TEMP/openpasture.log" "$RUNNER_TEMP/collar-sim.log" 2>/dev/null || true
+
+  report:
+    name: Report
+    needs: check
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Read OpenCollar's protocol changelog
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/open-pasture/opencollar/contents/protocol/CHANGELOG.md -H "Accept: application/vnd.github.raw" > "$RUNNER_TEMP/protocol-changelog.md" || true
+      - name: Compare
+        id: compare
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+          CONTRACT: ${{ needs.check.outputs.contract || 'not run' }}
+        run: node scripts/virtual-fencing-upstream.mjs "$VERSION" "$RUNNER_TEMP/protocol-changelog.md" "$CONTRACT"
+      - name: Open or update the issue
+        if: steps.compare.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="Virtual fencing: check Tohyee against openpasture and OpenCollar"
+          printf '\n\nWorkflow run: %s\n' "$RUN_URL" >> report.md
+          existing=$(gh issue list --state open --search "\"$title\" in:title" --json number,title --jq ".[] | select(.title == \"$title\") | .number" | head -1)
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body-file report.md
+          else
+            gh issue create --title "$title" --body-file report.md
+          fi

@@ -85,6 +85,7 @@ export const FARMING_TOOLS: readonly string[] = [
   "list_supplements_fed",
   "rainfall",
   "weather_forecast_records",
+  "get_virtual_fencing",
   "paddock_greenness",
   "list_pasture_photos_awaiting_estimate",
   "get_pasture_photo",

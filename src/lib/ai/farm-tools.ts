@@ -23,6 +23,7 @@ import { listForecastRecords } from "@/lib/weather/service";
 import { getFarmVegetation, getPaddockTrend, type PaddockObservation } from "@/lib/farming/vegetation/service";
 import { FLAG_WORDS, QUALITY_WORDS } from "@/lib/farming/vegetation/rules";
 import { ValidationError } from "@/lib/errors";
+import { getVirtualFencing } from "@/lib/virtual-fencing/service";
 import { getPaddock, listFarms, listPaddocks } from "@/lib/farming/paddocks";
 import { financialYearEnd } from "@/lib/financial-year";
 import { headCount, listMovements, MOVEMENT_TYPES, requireLivestock } from "@/lib/livestock/movements";
@@ -513,6 +514,15 @@ export const FARM_READ_TOOLS: AiTool[] = [
       attribution: "This data was provided by MetService Limited.",
       records: await listForecastRecords(tx, { farmId: await farmFor(tx, args.farmId), from: args.from, to: args.to, limit: boundedLimit(args.limit, 20, 200) }),
     }),
+  },
+  {
+    name: "get_virtual_fencing",
+    title: "Virtual fencing: openpasture's herds, collars and alerts",
+    description:
+      "For one farm connected to its openpasture server (virtual fencing with OpenCollar collars), read just now: openpasture's version against the one Tohyee was checked with, each herd with its collar counts (outside the fence, near the edge, quiet for 30 minutes, battery under 20%), each collar, and the open alerts; and the farm's paddocks with whether their shapes in openpasture are up to date. Read only: moves and fences are set by a person in openpasture, and you can't change them or suggest them.",
+    level: "read",
+    inputSchema: schema({ farmId: FARM_ID }),
+    run: async (tx, args) => getVirtualFencing(tx, await farmFor(tx, args.farmId)),
   },
   {
     name: "paddock_greenness",
