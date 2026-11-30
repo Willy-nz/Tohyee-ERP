@@ -22,6 +22,7 @@
   <a href="https://github.com/Willy-nz/Tohyee-ERP/releases/latest"><strong>Download</strong></a> ·
   <a href="docs/FEATURES.md">Features</a> ·
   <a href="docs/SERVER-BUYING-GUIDE.md">Choose and set up a server</a> ·
+  <a href="https://github.com/Willy-nz/Tohyee-ERP/discussions">Ask a question</a> ·
   <a href="https://github.com/Willy-nz/Tohyee-ERP/issues">Report a problem</a>
 </p>
 

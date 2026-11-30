@@ -3,16 +3,19 @@
 Thanks for wanting to help. Tohyee is free, self-hosted accounting from New
 Zealand, with farm records, a CRM and analytics. Any of these helps:
 
+- **Ask or answer a question** in [Discussions](https://github.com/Willy-nz/Tohyee-ERP/discussions).
+
 - **Tell us something's wrong.** Open a [bug report](https://github.com/Willy-nz/Tohyee-ERP/issues/new?template=bug.yml).
   If it could expose data or let someone past a permission, don't post it:
   follow [SECURITY.md](SECURITY.md) instead.
-- **Ask for something.** Open an [idea](https://github.com/Willy-nz/Tohyee-ERP/issues/new?template=idea.yml).
+- **Ask for something.** Talk it over in [Ideas](https://github.com/Willy-nz/Tohyee-ERP/discussions/categories/ideas), or open an [idea](https://github.com/Willy-nz/Tohyee-ERP/issues/new?template=idea.yml) when it's clear.
   Say what you're trying to get done, not only the button you want.
 - **Check a worked example.** Every accounting rule is written out with
   numbers in [docs/ACCOUNTING-EXAMPLES.md](docs/ACCOUNTING-EXAMPLES.md).
   Ones marked "following common practice, not yet reviewed" haven't been
-  checked by an accountant yet. If you're one, a comment on whether an
-  example matches New Zealand law and practice is very welcome.
+  checked by an accountant yet. If you're one, say whether an example
+  matches New Zealand law and practice in
+  [Checking the worked examples](https://github.com/Willy-nz/Tohyee-ERP/discussions/categories/checking-the-worked-examples).
 - **Try it on a real farm, shop or club** and say what didn't fit.
 - **Send a change** as a pull request.
 

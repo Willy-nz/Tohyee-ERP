@@ -1,0 +1,33 @@
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Every accounting rule in Tohyee is written out with numbers in [docs/ACCOUNTING-EXAMPLES.md](https://github.com/Willy-nz/Tohyee-ERP/blob/main/docs/ACCOUNTING-EXAMPLES.md). Ones marked "following common practice, not yet reviewed" haven't been checked by an accountant yet. Thanks for checking.
+  - type: input
+    id: examples
+    attributes:
+      label: Which examples?
+      placeholder: "VF1-VF8, or GST12"
+    validations:
+      required: true
+  - type: dropdown
+    id: verdict
+    attributes:
+      label: Do they match New Zealand law and practice?
+      options:
+        - "Yes, as written"
+        - "Mostly, with changes below"
+        - "No, see below"
+        - "Not sure, a question below"
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: What should change, and why
+      description: The law, IRD guidance or standard it rests on helps most.
+  - type: input
+    id: who
+    attributes:
+      label: Your background (optional)
+      placeholder: "Chartered accountant, rural practice"

@@ -1,5 +1,11 @@
 blank_issues_enabled: true
 contact_links:
+  - name: A question
+    url: https://github.com/Willy-nz/Tohyee-ERP/discussions/categories/q-a
+    about: Ask in Discussions, where someone may have had the same question.
+  - name: An idea to talk over first
+    url: https://github.com/Willy-nz/Tohyee-ERP/discussions/categories/ideas
+    about: Ideas start in Discussions so others can add to them.
   - name: A security problem
     url: https://github.com/Willy-nz/Tohyee-ERP/security/advisories/new
     about: Report it privately here, not in a public issue.
