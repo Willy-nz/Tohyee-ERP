@@ -1,0 +1,53 @@
+name: Something's wrong
+description: Tohyee did something it shouldn't, or didn't do something it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. If this could expose data, let someone past a permission, or change financial records it shouldn't, **don't post it here**: use the [private report form](https://github.com/Willy-nz/Tohyee-ERP/security/advisories/new) instead.
+
+        Please use made-up names and figures, never real customers, staff or bank details.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead. Screenshots help.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to make it happen again
+      placeholder: |
+        1. Open Sales › Invoices
+        2. …
+  - type: input
+    id: version
+    attributes:
+      label: Tohyee version
+      description: The server app shows it, or look at the release you installed.
+      placeholder: "0.50.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How is Tohyee installed?
+      options:
+        - Windows installer
+        - Docker
+        - Linux download
+        - From the source code
+        - Not sure
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where did you see it?
+      multiple: true
+      options:
+        - In a web browser on a computer
+        - In a web browser on a phone
+        - In the Android app
+        - In the server app (Windows)
+        - Through an AI connection

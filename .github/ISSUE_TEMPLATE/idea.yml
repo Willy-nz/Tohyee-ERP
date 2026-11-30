@@ -1,0 +1,36 @@
+name: An idea
+description: Something Tohyee could do, or do better.
+labels: [idea]
+body:
+  - type: textarea
+    id: job
+    attributes:
+      label: What are you trying to get done?
+      description: The job, not the button. For example "send each grazier one invoice a month for all their stock" rather than "add a monthly button".
+    validations:
+      required: true
+  - type: textarea
+    id: now
+    attributes:
+      label: How do you do it now?
+  - type: textarea
+    id: example
+    attributes:
+      label: An example with numbers
+      description: For anything to do with money, a small worked example (made-up figures) helps most. How would an accountant in New Zealand expect it to come out?
+  - type: dropdown
+    id: area
+    attributes:
+      label: Which part of Tohyee?
+      options:
+        - Books and tax
+        - Payroll
+        - Sales, purchases and stock
+        - Bank
+        - CRM
+        - Analytics
+        - Farm
+        - Phone app
+        - Installing and updating
+        - AI connection
+        - Something else
