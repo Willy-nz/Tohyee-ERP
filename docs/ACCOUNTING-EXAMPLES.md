@@ -25430,3 +25430,45 @@ openpasture; runs only in the weekly workflow).
 
 Not built yet: linking Tohyee mobs and animals to openpasture's herds and
 collars, and keeping moves as farm records.
+
+## Herd tests (HT1-HT8; built by Claude 1 Dec 2026, following common practice, not yet reviewed)
+
+A dairy farm's herd tests, kept as the herd testing company reports them,
+so an AI can add them from the herd test emails and the farm can see each
+cow's figures. Nothing is worked out from other figures: litres, fat and
+protein (percent and kg) and SCC (thousands of cells per mL) are what the
+report says. Milk solids is fat kg plus protein kg, shown only when both
+were reported.
+
+- **HT1 Saving a test.** On 14 Oct 2026 LIC tests the Milkers. Cow 101:
+  22.4 L, fat 4.85% (1.12 kg), protein 3.92% (0.90 kg), SCC 85. Cow 102:
+  18.0 L, 5.10% (0.94 kg), 4.01% (0.74 kg), SCC 412. Cow 300, found by its
+  EID 982 000123456789: 25.0 L, SCC 60. The test shows 3 cows and averages
+  of 21.8 L, fat 4.98%, protein 3.97%, milk solids 1.85 kg (cows 101 and
+  102 only) and SCC 186. Cow 101's milk solids are 2.02 kg.
+- **HT2 What isn't saved.** Tag 999 matches no dairy cow on the farm; 101
+  given a second time; 214 with no figures: each comes back with the row
+  and the reason, and isn't saved. A test where no row matches saves
+  nothing. A fat % of 4.123 is refused (at most 2 decimal places).
+- **HT3 Seeing them.** Farm › More › Herd tests lists each test (date,
+  tester, cows, averages), newest first, and opens to each cow's figures.
+  Farm staff and viewers can see them; saving and removing are for
+  bookkeepers and up.
+- **HT4 One cow over time.** Cow 101's results, newest first, from every
+  test that isn't removed.
+- **HT5 From an email by the AI.** The AI reads "Herd test results" in My
+  mail and calls record_herd_test with the date, LIC, a note saying which
+  email, and cow 214's 19.5 L and SCC 120. The test shows "Added by AI".
+  Sending the same idempotencyKey again saves nothing new.
+- **HT6 Removing one saved wrongly.** Remove, with a reason ("Wrong farm"):
+  the test and its cows' results are kept, marked removed with the reason,
+  and no longer counted in lists or a cow's history. Show removed lists it
+  again. Removing it twice is refused.
+- **HT7 The AI removing one.** remove_herd_test is at Full access: its
+  first call shows the test (date, status, cows and tester) and changes
+  nothing; the second, with the confirmHash, removes it.
+- **HT8 Kept.** A herd test or result can't be deleted from the database.
+
+Tests: `tests/integration/herd-tests.test.ts`. Not built yet: importing
+the testing company's file on a screen, and herd tests on the animal's own
+page.

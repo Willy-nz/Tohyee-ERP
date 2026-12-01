@@ -81,6 +81,9 @@ export const FARMING_TOOLS: readonly string[] = [
   "farm_timeline",
   "list_animals",
   "get_animal",
+  "list_herd_tests",
+  "get_herd_test",
+  "animal_herd_tests",
   "mob_bcs",
   "list_supplements_fed",
   "rainfall",
@@ -197,6 +200,8 @@ export const FARMING_TOOLS: readonly string[] = [
   "record_animal_treatment",
   "record_bcs",
   "record_animal_weight",
+  "record_herd_test",
+  "remove_herd_test",
   "record_soil_sample",
 ];
 

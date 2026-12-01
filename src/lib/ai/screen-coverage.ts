@@ -456,6 +456,8 @@ export const SCREEN_COVERAGE: Record<string, ScreenCoverage> = {
   "POST /api/farming/farms/[farmId]/plans": {"next": "farm"},
   "POST /api/farming/farms/[farmId]/rain-gauges": {"next": "farm"},
   "POST /api/farming/farms/[farmId]/rainfall": {"tool": "record_rainfall"},
+  "POST /api/farming/farms/[farmId]/herd-tests": {"tool": "record_herd_test"},
+  "POST /api/farming/herd-tests/[herdTestId]/remove": {"tool": "remove_herd_test"},
   "PUT /api/farming/farms/[farmId]/virtual-fencing": {"person": "Connecting a farm to openpasture with its token is an admin's choice (VF1)."},
   "DELETE /api/farming/farms/[farmId]/virtual-fencing": {"person": "Disconnecting a farm from openpasture is an admin's choice (VF7)."},
   "POST /api/farming/farms/[farmId]/virtual-fencing/send-paddocks": {"next": "farm"},
