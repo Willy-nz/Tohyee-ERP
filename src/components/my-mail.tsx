@@ -82,6 +82,19 @@ function ProgressLine({ copy }: { copy: CopyState }) {
   );
 }
 
+/** How far back a new copy reads (PM30). 36,500 days is "Everything". */
+const READ_BACK = [
+  { days: 90, label: "The last 3 months" },
+  { days: 365, label: "The last year" },
+  { days: 730, label: "The last 2 years" },
+  { days: 1826, label: "The last 5 years" },
+  { days: 3652, label: "The last 10 years" },
+  { days: 36_500, label: "Everything" },
+];
+
+/** A read-back date 50 or more years ago is "Everything". */
+const readsEverything = (from: string) => new Date(from).getUTCFullYear() < new Date().getUTCFullYear() - 50;
+
 function CopyFacts({ copy, historyFrom }: { copy: CopyState; historyFrom: string | null }) {
   return (
     <dl className={styles.facts}>
@@ -92,7 +105,7 @@ function CopyFacts({ copy, historyFrom }: { copy: CopyState; historyFrom: string
       {historyFrom ? (
         <div>
           <dt>Reads back to</dt>
-          <dd>{nzDate(historyFrom)}</dd>
+          <dd>{readsEverything(historyFrom) ? "Everything" : nzDate(historyFrom)}</dd>
         </div>
       ) : null}
       <div>
@@ -304,8 +317,14 @@ function Mailboxes({
             <option value="microsoft">Microsoft 365 or Outlook</option>
           </select>
         </Field>
-        <Field label="Read back (days)" hint="30 to 365">
-          <input inputMode="numeric" value={historyDays} onChange={(event) => setHistoryDays(event.target.value)} />
+        <Field label="Copy emails from" hint="Older mail takes longer to copy and uses more space on the server.">
+          <select value={historyDays} onChange={(event) => setHistoryDays(event.target.value)}>
+            {READ_BACK.map((choice) => (
+              <option key={choice.days} value={String(choice.days)}>
+                {choice.label}
+              </option>
+            ))}
+          </select>
         </Field>
         <Button type="submit" disabled={busy}>
           Connect
@@ -378,7 +397,7 @@ function FolderPicker({ organisationId, mailbox, onClose, onSaved }: { organisat
       <h4 id={`pick-${mailbox.id}`} className={styles.folderHeading}>Which {kind} to read in {mailbox.email}</h4>
       <p className={ui.muted}>
         Tohyee reads only the {kind} you tick{mailbox.farmCalendar ? ", for your copy and your farm calendar alike" : ""}. Only you see these names.{" "}
-        <InfoTip label="Moving emails">Moving an email out of them takes it out of your copy at the next sync; moving one in copies it, if it&apos;s no older than {nzDate(mailbox.historyFrom)}.</InfoTip>
+        <InfoTip label="Moving emails">Moving an email out of them takes it out of your copy at the next sync; moving one in copies it{readsEverything(mailbox.historyFrom) ? "" : `, if it's no older than ${nzDate(mailbox.historyFrom)}`}.</InfoTip>
       </p>
       {error ? <Notice tone="error">{error}</Notice> : null}
       {list.error ? (

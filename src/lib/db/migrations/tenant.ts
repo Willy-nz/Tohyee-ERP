@@ -294,6 +294,7 @@ import { migration as m0321 } from "@/lib/db/migrations/tenant/0321-social-messa
 import { migration as m0322 } from "@/lib/db/migrations/tenant/0322-ai-crm-activity-keys";
 import { migration as m0323 } from "@/lib/db/migrations/tenant/0323-sales-platform-carts-marketing";
 import { migration as m0324 } from "@/lib/db/migrations/tenant/0324-virtual-fencing";
+import { migration as m0325 } from "@/lib/db/migrations/tenant/0325-mail-history-years";
 import { migration as m0315 } from "@/lib/db/migrations/tenant/0315-tax-decisions";
 import { migration as m0314 } from "@/lib/db/migrations/tenant/0314-sales-platform-cancelled-fulfilments";
 import { migration as m0310 } from "@/lib/db/migrations/tenant/0310-sales-platform-fixes";
@@ -661,4 +662,5 @@ export const tenantMigrations: readonly Migration[] = [
   m0322,
   m0323,
   m0324,
+  m0325,
 ];

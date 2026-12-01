@@ -79,10 +79,17 @@ async function appFor(tx: OrgTx, provider: MailProvider): Promise<ProviderApp> {
   return provider === "google" ? googleApp(tx) : microsoftApp(tx);
 }
 
-function historyDays(input: unknown): number {
+/** My mail's "Everything": 100 years back (PM30). */
+export const EVERYTHING_DAYS = 36_500;
+
+/** How far back to read: the farm calendar 30 days to a year; My mail 30 days to everything (PM30). */
+function historyDays(input: unknown, purpose: MailboxPurpose): number {
   if (input === undefined || input === null || input === "") return 90;
   const value = typeof input === "number" ? input : Number(input);
-  if (!Number.isInteger(value) || value < 30 || value > 365) throw new ValidationError("Read back between 30 and 365 days.");
+  const most = purpose === "private" ? EVERYTHING_DAYS : 365;
+  if (!Number.isInteger(value) || value < 30 || value > most) {
+    throw new ValidationError(purpose === "private" ? "Read back at least 30 days, up to everything." : "Read back between 30 and 365 days.");
+  }
   return value;
 }
 
@@ -111,7 +118,7 @@ export async function startFarmMailConnect(
   const provider = requireOneOf(input.provider, "provider", MAIL_PROVIDERS);
   if (!secretsAvailable()) throw new UnavailableError("The server has no TOHYEE_SECRET_KEY, so it can't store mailbox tokens.");
   const app = await appFor(tx, provider);
-  const days = historyDays(input.historyDays);
+  const days = historyDays(input.historyDays, purpose);
   const farmId = purpose === "calendar" ? await farmIdOrNull(tx, input.defaultFarmId) : null;
   const state = `${tx.organisationId}.${randomBytes(24).toString("base64url")}`;
   await tx.query("delete from farm_mail_states where created_at < now() - interval '1 day'");

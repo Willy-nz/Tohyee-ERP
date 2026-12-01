@@ -21717,7 +21717,7 @@ Tests: `tests/integration/analytics-meta.test.ts` (META1-META10) and
 paging, figures, errors, the freshness line and the Social media
 template).
 
-## My mail: an Owner's private copy of their own mail (PM1-PM29; built by Claude 20 Oct 2026 from, Claude's rules, not yet reviewed)
+## My mail: an Owner's private copy of their own mail (PM1-PM30; built by Claude 20 Oct 2026 from, Claude's rules, not yet reviewed)
 
 Not accounting: a private store of an Owner's own email, for them and
 their own AI. other accounting and ERP software keep nothing like it, so the rules are
@@ -21925,6 +21925,22 @@ choices); notes with imports; rules that file without asking; attachment files t
 `tests/unit/private-mail.test.ts` (PM3, PM4, PM9, encryption, and that
 nothing else names the private tables) and
 `tests/unit/private-mail-filing.test.ts` (PM21, PM22, PM26).
+
+### How far back My mail reads (PM30; built by Claude 1 Dec 2026, following common practice, not yet reviewed)
+
+- **PM30 Years, or everything.** When connecting a mailbox on My mail, the
+  Owner chooses how far back to copy: the last 3 months, the last year, 2,
+  5 or 10 years, or Everything (100 years back). Connected on 19 Oct 2026
+  with "The last 10 years", an email from March 2018 in a ticked folder is
+  copied, and one from 2015 isn't. With Everything, an email from 2009 is
+  copied and the page says it reads back to "Everything". Each ticked
+  folder is still copied up to its newest 10,000 emails. The choice is
+  made when the mailbox is first connected; connecting it again keeps the
+  first choice. The farm calendar still reads back at most 365 days: 400
+  is refused there ("Read back between 30 and 365 days.") while My mail
+  takes up to 36,500 and refuses 36,501. Test:
+  `tests/integration/private-mail.test.ts` (PM30).
+
 ## Farming: the co-op share register (CSR1-CSR10; Codex, delegated by owner, 20 October 2026, not yet reviewed)
 
 From the answer to item 15 in: a factual register and
