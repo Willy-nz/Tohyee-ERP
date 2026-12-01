@@ -2,6 +2,12 @@
   "about": "Announcements shown on the Home page of the Tohyee server app (Windows), next to the GitHub releases. Edit this file on main and GitHub Pages publishes it to https://willy-nz.github.io/Tohyee-ERP/news.json. Each item: date (YYYY-MM-DD), title, body, and optionally link (https) and kind (\"conference\" shows it in the conference card).",
   "items": [
     {
+      "date": "2026-12-02",
+      "title": "Tohyee 0.51.0: herd tests from your email",
+      "body": "Herd tests keep every cow's litres, fat, protein and SCC as reported, and your AI can add them from the testing company's emails. My mail can copy years of mail, or everything, and any of your own AI keys can read it.",
+      "link": "https://github.com/Willy-nz/Tohyee-ERP/releases/tag/v0.51.0"
+    },
+    {
       "date": "2026-11-30",
       "title": "Tohyee 0.50.0: virtual fencing and a busier CRM",
       "body": "Connect a farm to its openpasture server to see OpenCollar collars and send paddock shapes; Tohyee keeps the records and never moves stock. Instagram and Facebook Page messages come into the CRM, the AI can keep CRM records up to date, Shopify brings in abandoned checkouts and email sign-ups, and the phone app can update itself.",
