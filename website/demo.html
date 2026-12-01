@@ -55,9 +55,9 @@
     <div class="demo-player">
       <div class="demo-player-header">
         <div><p class="demo-step-kicker" id="demo-count">Step 1 of 4</p><h2 id="demo-title">Bank reconciliation</h2></div>
-        <button class="demo-reset" type="button" id="demo-reset">↺ Restart</button>
+        <div class="demo-header-actions"><button class="demo-reset" type="button" id="demo-reset">↺ Restart</button><button class="demo-reset" type="button" id="demo-share">Share this step ↗</button></div>
       </div>
-      <div class="demo-progress" aria-label="Walkthrough progress"><span id="demo-progress-bar"></span></div>
+      <div class="demo-progress" role="progressbar" aria-label="Walkthrough progress" aria-valuemin="0" aria-valuemax="4" aria-valuenow="1"><span id="demo-progress-bar"></span></div>
       <p id="demo-description" class="demo-description" aria-live="polite"></p>
       <div class="demo-stage" id="demo-stage">
         <div class="demo-stage-screen">
@@ -68,14 +68,15 @@
           </button>
         </div>
       </div>
-      <p class="demo-hint" id="demo-hotspot-help">Click the highlighted action on the screen, or use Next below.</p>
+      <p class="demo-hint" id="demo-hotspot-help">The highlighted circle shows a real control or figure in the screenshot. Clicking it simulates the next step; it does not perform a live action.</p>
+      <nav id="demo-steps" class="demo-steps" aria-label="Jump to a walkthrough step"></nav>
       <div class="demo-controls">
         <button class="demo-back" id="demo-back" type="button" disabled>← Back</button>
         <span id="demo-status" aria-live="polite">1 / 4</span>
         <button class="button" id="demo-next" type="button">Next step →</button>
       </div>
     </div>
-    <p class="demo-note">Your clicks only move between captured screens. No transactions are changed, and no information is collected by this tour.</p>
+    <p class="demo-note">Your clicks move between captured screens only. No accounts are accessed, no transactions are changed, and the tour does not send usage analytics.</p>
   </section>
   <section class="section alt">
     <div class="wrap demo-outro">
