@@ -23,8 +23,8 @@ folders, switching, syncing, deleting):
 - server admins (they see an organisation's data only as a member, and as
   a member they're refused like anyone else);
 - anyone given the organisation later: a new Owner, a handover, a restored copy whose owner is someone else;
-- custom apps (farm app keys) and AI keys, except a Look only AI key its
-  own Owner gave the private-mail scope on My mail;
+- custom apps (farm app keys) and AI keys, except an AI key its own Owner
+  gave the private-mail scope on My mail;
 - the copy's own owner once they stop being an Owner, leave the
   organisation or their login is turned off. Their copy is then left
   alone: not readable and not synced. It isn't given to anyone. If they
@@ -45,11 +45,17 @@ the private tables.
 
 ## The Owner's AI
 
-On My mail, the Owner can tick which of their own Look only AI keys may
-search and read the copy over MCP (`search_my_mail`, `read_my_mail`).
-Only their own keys, only Look only (so nothing read can be written into
-Tohyee), and the scope is checked again on every call by the same access
+On My mail, the Owner can tick which of their own AI keys may search and
+read the copy over MCP (`search_my_mail`, `read_my_mail`). Only their own
+keys, and the scope is checked again on every call by the same access
 layer. Other keys aren't offered the tools. Answers cite each email.
+
+Until 1 Dec 2026 only Look only keys could have it. The owner decided then
+that any level of key can, so an AI can read the farm's emails (herd
+tests, vet visits) and record what's in them. The cost: anyone can email
+the Owner, and text in an email could try to steer a key that can make
+changes. The page says so beside each such key. No AI key can change a
+contact's bank details, send money or send email, whatever it reads.
 Tohyee can't control what an AI service outside it keeps of what it was
 told: that's between the Owner and their AI provider.
 

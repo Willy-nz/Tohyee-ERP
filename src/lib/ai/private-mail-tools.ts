@@ -5,7 +5,7 @@ import { readMyThread, searchMyMail } from "@/lib/private-mail/store";
 import type { MailPerson } from "@/lib/private-mail/types";
 
 /*
- * The AI's tools for its Owner's private mail (PM17, PM18). Offered only to a Look only key its Owner gave the
+ * The AI's tools for its Owner's private mail (PM17, PM18). Offered only to a key its Owner gave the
  * private-mail scope (src/lib/private-mail/ai.ts); each call goes through
  * the same owner-only access layer as My mail. Each answer says which
  * email it came from, so the AI can cite it.

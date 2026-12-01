@@ -68,7 +68,7 @@ export function mcpServerFor(
   const organisation = identity.membership.organisation;
   const level = identity.effectiveLevel;
   const roleAllows = (tool: { minRole?: Role }) => !tool.minRole || roleAtLeast(identity.membership.role, tool.minRole);
-  // The Owner's own mail, only for a Look only key they gave the private-mail scope; checked again on each call.
+  // The Owner's own mail, only for a key they gave the private-mail scope; checked again on each call.
   const mailTools = options.privateMail ? privateMailTools(identity) : [];
   const findTool = (name: unknown) => findAiTool(name) ?? mailTools.find((tool) => tool.name === name) ?? null;
   // Only the tools for modules the organisation has on; null (not known) hides nothing.
