@@ -3323,6 +3323,15 @@ that something happened.
   a read-only `rainfall` tool. No outside weather data is mixed in (the
   MetService forecast below is kept apart).
 
+- **Herd tests** (HT1-HT8, tenant migration 0326): Farm › More › **Herd
+  tests** keeps each test day and every cow's litres, fat and protein
+  (percent and kg) and SCC as the testing company reported them, with
+  averages and milk solids. The AI adds them from herd test emails
+  (`record_herd_test`, matching cows by tag or EID and listing rows it
+  couldn't match), reads them (`list_herd_tests`, `get_herd_test`,
+  `animal_herd_tests`), and removes one saved wrongly after a preview
+  (`remove_herd_test`). Removed tests are kept, marked with the reason.
+
 - **Virtual fencing with openpasture and OpenCollar** (VF1-VF8, tenant
   migration 0324): Farm › More › **Virtual fencing**. An admin connects a
   farm to its own openpasture server (address and app token, checked before
