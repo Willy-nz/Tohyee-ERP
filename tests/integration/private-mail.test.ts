@@ -14,6 +14,7 @@ import {
   saveFarmMailbox,
   startFarmMailConnect,
   farmCalendar,
+  EVERYTHING_DAYS,
 } from "@/lib/farming/calendar";
 import { setFarmingEnabled } from "@/lib/farming/paddocks";
 import { getOrganisation } from "@/lib/organisations/registry";
@@ -489,6 +490,30 @@ describeWithDatabase("private mail copy", () => {
     // "Sync now" through the route answers how many were copied.
     const response = await syncRoute.POST(apiRequest(`/api/my-mail/copies/${done.id}/sync`, { method: "POST", cookie: await sessionCookieFor(jade), body: { organisationId: w.org } }), params({ copyId: done.id }));
     expect(await response.json()).toEqual({ copied: 0, removed: 0, deletedInMailbox: 0 });
+  }, 120_000);
+
+  it("PM30 reads back years, or everything; the farm calendar still reads back at most a year", async () => {
+    const w = await setup({ farming: true });
+    const mail = (id: string, at: string) => gmail.push({ id, threadId: id, at, from: lab, subject: id, text: id, labels: ["Label_1"] });
+    mail("y2018", "2018-03-14T03:00:00Z");
+    mail("y2015", "2015-06-01T03:00:00Z");
+    const tenYears = await connect(w, "2026-10-19T09:00:00Z", { historyDays: 3652 });
+    await syncPrivateCopy(w.organisation, tenYears.copy!.id, new Date("2026-10-19T09:15:00Z"));
+    expect(fetched.sort()).toEqual(["y2018"]);
+
+    const v = await setup({ farming: true });
+    mail("y2009", "2009-02-02T03:00:00Z");
+    const everything = await connect(v, "2026-10-19T09:00:00Z", { historyDays: EVERYTHING_DAYS });
+    expect(new Date(everything.historyFrom).getUTCFullYear()).toBeLessThan(1950);
+    await syncPrivateCopy(v.organisation, everything.copy!.id, new Date("2026-10-19T09:15:00Z"));
+    expect(fetched).toEqual(["y2009"]);
+
+    await expect(v.as(jade, async (tx) => startMyMailConnect(tx, await owner(tx), { provider: "google", historyDays: EVERYTHING_DAYS + 1 }, "https://tohyee.test"))).rejects.toThrow(
+      "Read back at least 30 days, up to everything.",
+    );
+    await expect(v.as(jade, (tx) => startFarmMailConnect(tx, { provider: "google", historyDays: 400 }, "https://tohyee.test"))).rejects.toThrow(
+      "Read back between 30 and 365 days.",
+    );
   }, 120_000);
 
   it("PM5 attachments: kept files download; big ones and linked Outlook items keep only their name and size", async () => {
