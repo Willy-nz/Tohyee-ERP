@@ -121,7 +121,7 @@ describeWithDatabase("the AI's private-mail scope", () => {
     else process.env.TOHYEE_SECRET_KEY = previousSecret;
   });
 
-  it("PM15, PM16 only the Owner gives the scope, only to their own Look only keys", async () => {
+  it("PM15, PM16 only the Owner gives the scope, only to their own keys", async () => {
     // No key reads mail until Jade says so.
     expect(await toolNames(tokens.look)).not.toContain("search_my_mail");
     const listed = await keysRoute(jade, "GET");
@@ -129,8 +129,9 @@ describeWithDatabase("the AI's private-mail scope", () => {
       { id: ids["Claude for the books"], name: "Claude for the books", startsWith: expect.any(String), lookOnly: false, canReadMail: false },
       { id: ids["Claude for my mail"], name: "Claude for my mail", startsWith: expect.any(String), lookOnly: true, canReadMail: false },
     ]);
-    // Not a key that can write, not someone else's key.
-    expect((await keysRoute(jade, "PUT", { tokenId: ids["Claude for the books"], canReadMail: true })).status).toBe(400);
+    // Not someone else's key. A key that can write can have it (the owner's decision, 1 Dec 2026).
+    expect((await keysRoute(jade, "PUT", { tokenId: ids["Claude for the books"], canReadMail: true })).status).toBe(200);
+    expect((await keysRoute(jade, "PUT", { tokenId: ids["Claude for the books"], canReadMail: false })).status).toBe(200);
     expect((await keysRoute(jade, "PUT", { tokenId: ids["Ana's Claude"], canReadMail: true })).status).toBe(404);
     // Mere (an admin) can't give hers, or list anyone's.
     expect((await keysRoute(mere, "PUT", { tokenId: ids["Mere's Claude"], canReadMail: true })).status).toBe(404);
@@ -142,7 +143,8 @@ describeWithDatabase("the AI's private-mail scope", () => {
     expect((given.body.keys as Json[]).find((key) => key.id === ids["Claude for my mail"])).toMatchObject({ canReadMail: true });
     // Audited with no details.
     const audit = await inOrganisation(ORG, { userId: jade.id, email: jade.email }, (tx) => tx.query<{ details: unknown }>("select details from audit_events where event_type = 'private_mail.ai_key_allowed'"));
-    expect(audit.rows).toEqual([{ details: {} }]);
+    // The books key was allowed and stopped above, then the mail key allowed.
+    expect(audit.rows).toEqual([{ details: {} }, { details: {} }]);
   });
 
   it("PM17 the Owner's key searches and reads her mail, citing it; no other key can", async () => {
@@ -178,11 +180,17 @@ describeWithDatabase("the AI's private-mail scope", () => {
     expect((await call(tokens.look, "read_my_mail", { messageId: "1" })).isError).toBe(true);
   });
 
-  it("PM19 a key with the scope only looks: its mail tools run read-only and it has no write tools", async () => {
+  it("PM19 a Look only key with the scope only looks; a key that can make changes keeps its tools", async () => {
     await keysRoute(jade, "PUT", { tokenId: ids["Claude for my mail"], canReadMail: true });
     const names = await toolNames(tokens.look);
     expect(names).toContain("search_my_mail");
     expect(names).not.toContain("create_contact");
     expect((await call(tokens.look, "create_contact", { name: "Soil Lab" })).isError).toBe(true);
+    // A key that can make changes, given the scope, reads the mail and keeps its own tools.
+    await keysRoute(jade, "PUT", { tokenId: ids["Claude for the books"], canReadMail: true });
+    const both = await toolNames(tokens.post);
+    expect(both).toEqual(expect.arrayContaining(["search_my_mail", "read_my_mail", "create_contact"]));
+    const found = JSON.parse((await call(tokens.post, "search_my_mail", { query: "olsen paddock" })).text) as { emails: unknown[] };
+    expect(found.emails).toHaveLength(1);
   });
 });

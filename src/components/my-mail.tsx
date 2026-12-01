@@ -679,13 +679,13 @@ function AiKeys({ organisationId }: { organisationId: string }) {
   return (
     <Card
       title="Your AI"
-      description="Let one of your own AI keys or connected AI apps search and read this mail for you, citing the email it used. Only Look only keys can, so the AI can't copy anything from your mail into Tohyee. Nobody else's key can ever be given it."
+      description="Let one of your own AI keys or connected AI apps search and read this mail for you, citing the email it used, so it can record what's in it (a herd test, a vet visit). Nobody else's key can ever be given it."
     >
       {error ? <Notice tone="error">{error}</Notice> : null}
       {keys.error ? <Notice tone="error">{keys.error}</Notice> : null}
       {keys.data && !keys.data.keys.length ? (
         <p className={ui.muted}>
-          You have no AI keys or connected AI apps here. Connect one at Look only, or make a Look only key, on the <Link href="/operations/ai">AI page</Link>.
+          You have no AI keys or connected AI apps here. Connect one, or make a key, on the <Link href="/operations/ai">AI page</Link>.
         </p>
       ) : null}
       {keys.data?.keys.length ? (
@@ -693,12 +693,17 @@ function AiKeys({ organisationId }: { organisationId: string }) {
           {keys.data.keys.map((key) => (
             <li key={key.id}>
               <label className={ui.checkbox}>
-                <input type="checkbox" checked={key.canReadMail} disabled={busy || !key.lookOnly} onChange={(event) => void change(key, event.target.checked)} />
+                <input type="checkbox" checked={key.canReadMail} disabled={busy} onChange={(event) => void change(key, event.target.checked)} />
                 <span>
                   {key.name} <small className={styles.meta}>{key.startsWith ? `(${key.startsWith}…)` : "(connected AI app)"}</small>
                 </span>
               </label>
-              {!key.lookOnly ? <small className={styles.meta}> Not Look only, so it can&apos;t read your mail.</small> : null}
+              {!key.lookOnly ? (
+                <small className={styles.meta}>
+                  {" "}
+                  This key can make changes in Tohyee. Anyone can email you, and text in an email could try to steer it; it can&apos;t change bank details or send money.
+                </small>
+              ) : null}
             </li>
           ))}
         </ul>

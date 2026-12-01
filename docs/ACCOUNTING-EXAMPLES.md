@@ -21819,10 +21819,12 @@ Drafts, Spam and Trash. Nothing here has been tried with a real mailbox.
 
 - **PM15 Giving her AI the scope.** the owner has two AI keys here: "Claude for
   my mail" (Look only) and "Claude for the books" (Make and post). On My
-  mail, Your AI, she ticks "Claude for my mail". "Claude for the books"
-  can't be ticked: only Look only keys can, so nothing from her mail can be
-  written into Tohyee. The audit trail notes the key was allowed, with no
-  details.
+  mail, Your AI, she ticks "Claude for my mail". The audit trail notes the
+  key was allowed, with no details. "Claude for the books" can be ticked
+  too (the owner's decision, 1 Dec 2026: an AI reads the farm's emails and
+  records what's in them), with a warning beside it that text in an email
+  could try to steer a key that can make changes; such a key can't change
+  bank details or send money. Until 1 Dec 2026 only Look only keys could.
 - **PM16 Nobody else's key.** the owner can't tick Ana's key, Ana (an Owner)
   can't tick the owner's, and Mere (an admin) gets "not found" for the list.
 - **PM17 Asking her AI.** the owner's AI calls search_my_mail with "olsen
@@ -21837,8 +21839,10 @@ Drafts, Spam and Trash. Nothing here has been tried with a real mailbox.
 - **PM18 Stopping.** When the owner is made an admin, her key loses the mail
   tools at once; made an Owner again, it has them again. Taking the tick
   off stops them for good.
-- **PM19 It only looks.** The key with the scope has no write tools, and
-  its mail tools run read-only.
+- **PM19 What it can do.** A Look only key with the scope has no write
+  tools, and its mail tools run read-only. "Claude for the books" with the
+  scope finds the soil test email and still has its own tools, such as
+  create_contact.
 
 ### Filing an attachment into shared data (PM20-PM29; built by Claude 21 Oct 2026, Claude's rules, not yet reviewed)
 
