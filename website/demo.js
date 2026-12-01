@@ -1,85 +1,116 @@
-/* Guided screenshots of a fictional demo business. No API calls, credentials or live actions. */
+/* Screen-accurate fixed-click product tour. Captured, fictional screenshots; no ERP access. */
 (() => {
   "use strict";
+  // Coordinates are percentage positions measured against the actual marketing screenshots.
+  // Every hotspot highlights a visible control or datum; clicking simulates the next tour step.
   const tours = {
     accounting: [
-      { title:"Start with the bank", description:"Tohyee brings bank statement lines and suggested matches together. This example uses fictional transactions.", image:"desk-reconcile.webp", alt:"Bank reconciliation showing fictional payments", action:"Review bank lines" },
-      { title:"Match and reconcile", description:"Open a bank line to inspect a suggested match, or create the transaction. The real application keeps people in control of posting.", image:"desk-reconcile.webp", alt:"Reconciliation list and matching workflow", action:"Inspect a match" },
-      { title:"See where the money went", description:"Move from day-to-day coding to a profit and loss report. The report's figures can be opened for further detail.", image:"desk-report.webp", alt:"Profit and loss statement for Kōwhai Dairies", action:"View the report" },
-      { title:"Prepare your GST return", description:"See a GST return assembled from the fictional organisation's transactions. Review the underlying figures before filing.", image:"desk-gst.webp", alt:"New Zealand GST return in Tohyee", action:"Finish accounting tour" }
+      {title:"Review a bank transaction",description:"These are nine unmatched lines in the fictional business account. Select Review on a transaction to inspect how it might be coded or matched.",image:"desk-reconcile.webp",alt:"Business bank reconciliation with nine fictional unmatched lines and Review actions",action:"Review this payment",x:91.5,y:78.5},
+      {title:"Check the suggested match",description:"Tohyee proposes a supplier-payment match. The OK action is visible on the transaction; the real app would require a person to approve it.",image:"desk-reconcile.webp",alt:"Suggested supplier payment match and its OK action",action:"Inspect suggested match",x:55.5,y:81.5},
+      {title:"Understand your profit",description:"The profit and loss report shows where the business earned and spent its money. Explore the trading-income figure.",image:"desk-report.webp",alt:"Profit and loss statement showing a total trading-income row",action:"Explore trading income",x:73.5,y:70.7},
+      {title:"Review GST box by box",description:"The GST return sets out the figures and supporting transactions. This example is already filed; it is a preview, not a filing action.",image:"desk-gst.webp",alt:"GST return with fictional box 5, box 6 and box 7 figures",action:"Review box 5",x:7,y:66.8}
     ],
     analytics: [
-      { title:"See the bigger picture", description:"Bring accounting and operational data into a visual reporting page.", image:"desk-analytics.webp", alt:"Tohyee analytics dashboard with charts", action:"Explore the dashboard" },
-      { title:"Find the source", description:"Numbers and charts are there to investigate, not just admire. Open the underlying report to review its figures.", image:"desk-report.webp", alt:"Profit and loss report for a fictional business", action:"Open source report" },
-      { title:"Keep your books connected", description:"See how reconciled financial transactions contribute to the information you report.", image:"desk-reconcile.webp", alt:"Reconciled bank transactions", action:"Check the data" },
-      { title:"From transactions to insights", description:"Return to the dashboard, where your team can see the bigger picture and identify trends.", image:"desk-analytics.webp", alt:"Analytics dashboard from fictional business data", action:"Finish analytics tour" }
+      {title:"Look at farm performance",description:"The dashboard combines fictional milk solids, milk price and operating costs. Start with the milk solids total.",image:"desk-analytics.webp",alt:"Farm performance dashboard with milk solids KPI",action:"Explore milk solids",x:18.5,y:25.4},
+      {title:"Review the source report",description:"For financial reporting, Tohyee also provides a profit and loss view with detailed figures.",image:"desk-report.webp",alt:"Profit and loss report with milk-income row",action:"Examine milk income",x:15,y:62.5},
+      {title:"Trace figures to transactions",description:"Transactions can be reviewed in the banking module, so dashboard figures are not just disconnected numbers.",image:"desk-reconcile.webp",alt:"Bank reconciliation with Review button on a transaction",action:"Review supporting line",x:91.5,y:78.5},
+      {title:"Return to the dashboard",description:"Here you can compare milk solids by month and spot trends. Choose a visible bar to finish this walkthrough.",image:"desk-analytics.webp",alt:"Monthly milk-solids bar chart",action:"Explore monthly trend",x:60,y:78}
     ],
     farming: [
-      { title:"Start with today's jobs", description:"A mobile-friendly overview keeps farm jobs and information close at hand.", image:"phone-today.webp", alt:"Tohyee Farm Today mobile screen", action:"Look at today's jobs", phone:true },
-      { title:"Explore paddocks on a map", description:"See paddocks and farm information in context using a mapped view.", image:"phone-map.webp", alt:"Map of fictional farm paddocks", action:"Open paddock map", phone:true },
-      { title:"Record a job in the field", description:"Tractor mode gives you larger controls while working around the farm.", image:"phone-tractor.webp", alt:"Tohyee tractor mode mobile screen", action:"Explore tractor mode", phone:true },
-      { title:"Keep a field record", description:"Record farm activities such as effluent work, and keep an auditable history.", image:"phone-effluent.webp", alt:"Tohyee effluent log mobile screen", action:"Finish farm tour", phone:true }
+      {title:"Start with today's farm jobs",description:"On the phone, the Today page shows upcoming jobs for the fictional home farm. Open a job entry.",image:"phone-today.webp",alt:"Farm Today page with farm jobs listed",action:"Explore a job",x:53,y:48,phone:true},
+      {title:"Check paddocks on a map",description:"Paddocks are coloured by days since grazing. Choose a paddock to look more closely.",image:"phone-map.webp",alt:"Paddock map coloured by days since grazing",action:"Explore paddock 8",x:30,y:45,phone:true},
+      {title:"See recorded field coverage",description:"The tractor view displays estimated coverage and overlap. Inspect the recorded path on the map.",image:"phone-tractor.webp",alt:"Tractor mode view of tracks and overlap",action:"Explore covered area",x:48,y:31,phone:true},
+      {title:"Keep effluent records together",description:"Irrigation, incidents and pond levels can be recorded from the Effluent page. This tour never changes real farm records.",image:"phone-effluent.webp",alt:"Effluent page with irrigation, incident and pond-level actions",action:"Explore irrigation",x:51,y:31,phone:true}
     ]
   };
-  const choices = [...document.querySelectorAll(".demo-choice")];
-  const elements = {
-    title:document.getElementById("demo-title"), count:document.getElementById("demo-count"),
+  const choices=[...document.querySelectorAll(".demo-choice")];
+  const el={
+    title:document.getElementById("demo-title"),
+    count:document.getElementById("demo-count"),
     description:document.getElementById("demo-description"),
-    image:document.getElementById("demo-image"), hotspot:document.getElementById("demo-hotspot"),
+    image:document.getElementById("demo-image"),
+    hotspot:document.getElementById("demo-hotspot"),
     hotspotLabel:document.getElementById("demo-hotspot-label"),
     progress:document.getElementById("demo-progress-bar"),
-    stage:document.getElementById("demo-stage"), next:document.getElementById("demo-next"),
-    back:document.getElementById("demo-back"), reset:document.getElementById("demo-reset"),
-    status:document.getElementById("demo-status")
+    stage:document.getElementById("demo-stage"),
+    next:document.getElementById("demo-next"),
+    back:document.getElementById("demo-back"),
+    reset:document.getElementById("demo-reset"),
+    status:document.getElementById("demo-status"),
+    stepLinks:document.getElementById("demo-steps"),
+    share:document.getElementById("demo-share")
   };
-  if (!elements.stage || !choices.length) return;
-  let tour="accounting", step=0;
-  const tourFromUrl = new URLSearchParams(location.search).get("tour");
-  if (Object.hasOwn(tours,tourFromUrl)) tour=tourFromUrl;
-  function render() {
-    const steps=tours[tour], current=steps[step], finished=step===steps.length-1;
-    choices.forEach((choice) => {
+  if(!el.stage||!el.image||!choices.length)return;
+  const params=new URLSearchParams(location.search);
+  let tour=Object.hasOwn(tours,params.get("tour"))?params.get("tour"):"accounting";
+  const requestedStep=Number(params.get("step"));
+  let step=Number.isInteger(requestedStep)&&requestedStep>=1&&requestedStep<=tours[tour].length?requestedStep-1:0;
+
+  function shareUrl(){
+    const url=new URL(location.href);
+    url.searchParams.set("tour",tour);
+    url.searchParams.set("step",String(step+1));
+    return url.href;
+  }
+  function render(){
+    const steps=tours[tour],current=steps[step],finished=step===steps.length-1;
+    choices.forEach((choice)=>{
       const active=choice.dataset.tour===tour;
       choice.classList.toggle("is-active",active);
       choice.setAttribute("aria-pressed",String(active));
     });
-    elements.title.textContent=current.title;
-    elements.count.textContent=`Step ${step+1} of ${steps.length}`;
-    elements.description.textContent=current.description;
-    elements.image.src="img/"+current.image;
-    elements.image.alt=current.alt;
-    elements.hotspotLabel.textContent=current.action;
-    elements.hotspot.disabled=false;
-    elements.stage.classList.toggle("is-phone",Boolean(current.phone));
-    elements.progress.style.width=`${100*(step+1)/steps.length}%`;
-    elements.back.disabled=step===0;
-    elements.status.textContent=`${step+1} / ${steps.length}`;
-    elements.next.textContent=finished?"Start again ↺":"Next step →";
-    elements.hotspot.title=current.action;
-    if (history.replaceState) {
-      const url=new URL(location.href);
-      url.searchParams.set("tour",tour);
-      history.replaceState(null,"",url);
-    }
+    el.title.textContent=current.title;
+    el.count.textContent=`Step ${step+1} of ${steps.length}`;
+    el.description.textContent=current.description;
+    el.image.src="img/"+current.image;
+    el.image.alt=current.alt;
+    el.hotspotLabel.textContent=current.action;
+    el.hotspot.style.left=current.x+"%";
+    el.hotspot.style.top=current.y+"%";
+    el.hotspot.classList.toggle("is-right",current.x>65);
+    el.hotspot.classList.toggle("is-low",current.y>65);
+    el.hotspot.setAttribute("aria-label",`Explore ${current.action.toLowerCase()} (simulated demo step)`);
+    el.stage.classList.toggle("is-phone",Boolean(current.phone));
+    el.progress.style.width=`${100*(step+1)/steps.length}%`;
+    el.progress.parentElement.setAttribute("aria-valuenow",String(step+1));
+    el.progress.parentElement.setAttribute("aria-valuemax",String(steps.length));
+    el.back.disabled=step===0;
+    el.status.textContent=`${step+1} / ${steps.length}`;
+    el.next.textContent=finished?"Restart this tour ↺":"Next step →";
+    el.stepLinks.replaceChildren(...steps.map((item,index)=>{
+      const button=document.createElement("button");
+      button.type="button";
+      button.className="demo-step-link";
+      button.textContent=`${index+1}. ${item.title}`;
+      if(index===step){
+        button.classList.add("is-current");
+        button.setAttribute("aria-current","step");
+      }
+      button.addEventListener("click",()=>{step=index;render();});
+      return button;
+    }));
+    if(history.replaceState)history.replaceState(null,"",shareUrl());
   }
-  function advance(){
-    if(step===tours[tour].length-1) step=0;
-    else step++;
-    render();
-  }
-  choices.forEach((choice)=>choice.addEventListener("click",()=>{
-    if (!Object.hasOwn(tours,choice.dataset.tour)) return;
+  function advance(){step=(step+1)%tours[tour].length;render();}
+  choices.forEach(choice=>choice.addEventListener("click",()=>{
+    if(!Object.hasOwn(tours,choice.dataset.tour))return;
     tour=choice.dataset.tour;step=0;render();
   }));
-  elements.hotspot.addEventListener("click",advance);
-  elements.next.addEventListener("click",advance);
-  elements.back.addEventListener("click",()=>{if(step>0){step--;render();}});
-  elements.reset.addEventListener("click",()=>{step=0;render();});
-  // Keep keyboard actions predictable, without hijacking navigation or editable fields.
-  document.addEventListener("keydown",(event)=>{
-    if(event.altKey||event.ctrlKey||event.metaKey||["INPUT","TEXTAREA","SELECT"].includes(event.target?.tagName))return;
-    if(event.key==="ArrowRight" && document.activeElement===elements.hotspot){event.preventDefault();advance();}
-    if(event.key==="ArrowLeft" && document.activeElement===elements.hotspot && step>0){event.preventDefault();step--;render();}
+  el.hotspot.addEventListener("click",advance);
+  el.next.addEventListener("click",advance);
+  el.back.addEventListener("click",()=>{if(step>0){step--;render();}});
+  el.reset.addEventListener("click",()=>{step=0;render();});
+  el.share.addEventListener("click",async()=>{
+    const url=shareUrl();
+    try{
+      if(!navigator.clipboard?.writeText)throw Error("Clipboard unavailable");
+      await navigator.clipboard.writeText(url);
+      el.share.textContent="Link copied ✓";
+    }catch{
+      // Always provide a usable fallback without relying on clipboard permission.
+      window.prompt("Copy this demo link:",url);
+    }
   });
+  // User controls navigation; screen images are never interpreted as live software.
   render();
 })();
