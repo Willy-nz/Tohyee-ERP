@@ -161,18 +161,25 @@ export async function listFarms(tx: OrgTx): Promise<Farm[]> {
   }));
 }
 
-/** Adds a farm, or changes one (`id`). */
+/** Adds a farm, or changes one (`id`): a changed farm keeps the notes and in-use state that aren't given (FRN1). */
 export async function saveFarm(tx: OrgTx, input: { id?: unknown; name: unknown; notes?: unknown; isActive?: unknown }): Promise<Farm[]> {
   await requireFarming(tx);
   const name = requireString(input.name, "Farm name", { maxLength: 100 });
-  const notes = optionalString(input.notes, "Notes", { maxLength: 1000 });
   const id = input.id ? requireId(input.id, "farmId") : null;
   if (id) await requireFarmAccess(tx, id);
   else await requireAllFarms(tx, "Adding a farm");
   const clash = await tx.query("select 1 from farms where lower(name) = lower($1) and ($2::bigint is null or id <> $2)", [name, id]);
   if (clash.rowCount) throw new ValidationError(`There's already a farm called ${name}.`);
+  const notes = optionalString(input.notes, "Notes", { maxLength: 1000 });
   if (id) {
-    const updated = await tx.query("update farms set name = $2, notes = $3, is_active = $4 where id = $1", [id, name, notes, input.isActive === undefined ? true : input.isActive === true]);
+    const was = await tx.query<{ notes: string | null; is_active: boolean }>("select notes, is_active from farms where id = $1 for update", [id]);
+    if (!was.rows[0]) throw new NotFoundError("Farm not found.");
+    const updated = await tx.query("update farms set name = $2, notes = $3, is_active = $4 where id = $1", [
+      id,
+      name,
+      input.notes === undefined ? was.rows[0].notes : notes,
+      input.isActive === undefined ? was.rows[0].is_active : input.isActive === true,
+    ]);
     if (!updated.rowCount) throw new NotFoundError("Farm not found.");
     await writeAuditEvent(tx, { eventType: "farming.farm_changed", entityType: "farm", entityId: id, details: { name } });
   } else {
@@ -308,14 +315,14 @@ function optionalGeometry(input: unknown): PaddockGeometry | null {
 }
 
 /** Adds a paddock to a farm, with its effective area and, optionally, its boundary. */
-export async function addPaddock(tx: OrgTx, input: { farmId: unknown; name: unknown; effectiveHa?: unknown; geometry?: unknown; onDate?: unknown }): Promise<Paddock> {
+export async function addPaddock(tx: OrgTx, input: { farmId: unknown; name: unknown; effectiveHa?: unknown; geometry?: unknown; onDate?: unknown; source?: unknown }): Promise<Paddock & { boundaries: BoundaryVersion[] }> {
   const farm = await requireFarm(tx, input.farmId);
   const id = await insertPaddock(tx, farm.id, {
     name: parseName(input.name),
     effectiveHa: parseHectares(input.effectiveHa, "Effective area (ha)"),
     onDate: input.onDate ? parseIsoDate(input.onDate, "From") : todayIsoDate(),
     geometry: optionalGeometry(input.geometry),
-    source: "Drawn or entered in Tohyee",
+    source: optionalString(input.source, "Source", { maxLength: 200 }) ?? "Drawn or entered in Tohyee",
   });
   await writeAuditEvent(tx, { eventType: "farming.paddock_added", entityType: "paddock", entityId: id, details: { farmId: farm.id } });
   return getPaddock(tx, id);
@@ -332,7 +339,7 @@ async function requireActivePaddock(tx: OrgTx, idInput: unknown): Promise<Paddoc
 }
 
 /** Renames a paddock or changes its effective area. Its history keeps its identity. */
-export async function updatePaddock(tx: OrgTx, idInput: unknown, input: { name?: unknown; effectiveHa?: unknown }): Promise<Paddock> {
+export async function updatePaddock(tx: OrgTx, idInput: unknown, input: { name?: unknown; effectiveHa?: unknown }): Promise<Paddock & { boundaries: BoundaryVersion[] }> {
   const paddock = await requireActivePaddock(tx, idInput);
   const name = input.name === undefined ? paddock.name : parseName(input.name);
   if (name.toLowerCase() !== paddock.name.toLowerCase()) await assertNameFree(tx, paddock.farm_id, name, paddock.id);
@@ -343,7 +350,7 @@ export async function updatePaddock(tx: OrgTx, idInput: unknown, input: { name?:
 }
 
 /** A new boundary version; earlier ones are kept. */
-export async function setBoundary(tx: OrgTx, idInput: unknown, input: { geometry: unknown; source?: unknown }): Promise<Paddock> {
+export async function setBoundary(tx: OrgTx, idInput: unknown, input: { geometry: unknown; source?: unknown }): Promise<Paddock & { boundaries: BoundaryVersion[] }> {
   const paddock = await requireActivePaddock(tx, idInput);
   let geometry: PaddockGeometry;
   try {

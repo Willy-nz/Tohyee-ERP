@@ -5,6 +5,7 @@ import { DateInput } from "@/components/date-input";
 import Link from "next/link";
 import { FarmSelector, useSelectedFarm } from "@/components/farm-selector";
 import { AddAerialPhotos, AerialPhotosCard, AerialPhotosFailed } from "@/components/farm-imagery";
+import { RenameFarm } from "@/components/farm-rename";
 import { FarmRowList, farmRowStyles } from "@/components/farm-rows";
 import { useEffect, useId, useRef, useState } from "react";
 import { GpsButton, GpsStatus, useGps } from "@/components/gps-control";
@@ -602,6 +603,7 @@ function FarmView({ organisationId, farm, imageryKey, onChanged }: { organisatio
   const paddocks = useApiData<{ paddocks: Paddock[] }>(`/api/farming/farms/${farm.id}/paddocks`, { organisationId, includeRetired: showRetired ? "true" : null });
   const [selected, setSelected] = useState<string | null>(null);
   const [drawing, setDrawing] = useState<{ paddock: Paddock | null; points: Position[] } | null>(null);
+  const [renaming, setRenaming] = useState(false);
   const list = paddocks.data?.paddocks ?? [];
   const active = list.filter((paddock) => paddock.status === "active");
   const reload = () => {
@@ -630,9 +632,15 @@ function FarmView({ organisationId, farm, imageryKey, onChanged }: { organisatio
                 Import paddock shapes
               </Link>
             ) : null}
+            {can("bookkeeper") && !renaming ? (
+              <Button variant="secondary" onClick={() => setRenaming(true)}>
+                Rename
+              </Button>
+            ) : null}
           </>
         }
       >
+        {renaming ? <RenameFarm organisationId={organisationId} farm={farm} onCancel={() => setRenaming(false)} onSaved={() => (setRenaming(false), onChanged())} /> : null}
         {paddocks.error ? <Notice tone="error">{paddocks.error}</Notice> : null}
         <PaddockMap
           paddocks={active}

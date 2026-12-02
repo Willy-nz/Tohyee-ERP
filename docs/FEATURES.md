@@ -3350,6 +3350,17 @@ that something happened.
   `animal_herd_tests`), and removes one saved wrongly after a preview
   (`remove_herd_test`). Removed tests are kept, marked with the reason.
 
+- **Renaming a farm** (FRN1): **Rename** on the farm's card in Farming, for
+  bookkeepers and up. The farm keeps its notes, paddocks and history.
+
+- **The AI setting up a farm's map** (AIM1-AIM7): a person's own AI can
+  rename a farm (`update_farm`), add paddocks with their areas and boundaries (`add_paddocks`, several at
+  once, all or none), rename one or change its area (`update_paddock`),
+  give one a new boundary (`set_paddock_boundary`, earlier versions kept)
+  and add troughs, gates, fences and the like (`add_farm_map_asset`). It
+  only saves shapes it's given: it has no aerial picture to trace.
+  Splitting, merging and retiring paddocks stay with a person.
+
 - **Virtual fencing with openpasture and OpenCollar** (VF1-VF8, tenant
   migration 0324): Farm › More › **Virtual fencing**. An admin connects a
   farm to its own openpasture server (address and app token, checked before

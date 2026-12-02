@@ -22953,6 +22953,44 @@ and `tests/integration/map-assets.test.ts`.
 - **MA6 Layers.** Assets, rain gauges and tasks are told apart by their map
   ids, effluent by its blue, and everything else is a hazard.
 
+## Farming: the AI setting up a farm's map (AIM1-AIM7 and FRN1; built by Claude 3 Dec 2026 when the owner asked for an AI tool to add paddocks and maps; following common practice, not yet reviewed)
+
+Records only. A person's own AI can add paddocks, change one, give one its
+boundary and add map assets, through the same services the screens use.
+Tested in `tests/integration/ai-farm-map-tools.test.ts`.
+
+- **AIM1 Adding paddocks.** On Home farm the AI adds three paddocks from a
+  soil report in one go (`add_paddocks`): "8" with 6.20 ha, "13" with 7.85
+  ha and "19" with no area yet. The farm then shows 3 paddocks and **14.05**
+  effective ha. It's a "Make and post" tool, for bookkeepers and up, as the
+  Paddocks screen is.
+- **AIM2 All or none.** Adding "20" and "13" again is refused because the
+  farm already has a 13, and 20 isn't added either: still 3 paddocks.
+- **AIM3 A paddock with its shape.** "Lee" is added with corners 0.001°
+  apart at 169.8, -46.18 (about 77 m × 111 m): its mapped area is **0.86
+  ha**, and the boundary's source reads "From the farm map file". With no
+  source given it reads "Given by the AI". A shape that isn't closed is
+  refused.
+- **AIM4 Changing one.** `update_paddock` renames "19" to "19 Top" and sets
+  5.40 ha: the farm's effective area becomes **19.45** ha. Giving neither a
+  name nor an area is refused.
+- **AIM5 A boundary later.** `set_paddock_boundary` gives "8" the same
+  0.86 ha shape: it has 1 boundary version, and a second call makes 2 (the
+  first is kept). Its effective area stays 6.20 ha.
+- **AIM6 Map assets.** `add_farm_map_asset` (a "Make drafts" tool, as farm
+  staff can on the map) adds a trough "Trough in 8" at 169.8005, -46.1805.
+  A trough with no place is refused.
+- **AIM7 Renaming the farm.** `update_farm` renames "Home farm" to "Home
+  block": its 5 paddocks and its notes ("Milking platform") stay. Renaming
+  it to "Runoff", which another farm is called, is refused, and so is
+  giving neither a name nor notes.
+- **FRN1 Renaming on the screen.** Rename on the farm's card saves the new
+  name. A change that doesn't give the notes, or whether the farm is in
+  use, keeps them as they were: an archived farm renamed stays archived.
+- **What isn't done.** Splitting, merging and retiring paddocks, changing
+  or removing map assets, and adding or archiving farms stay with a person.
+  The AI has no aerial picture to trace: it only saves shapes it's given.
+
 ## Farming: water pipes (FW1-FW6; built by Claude 26 Nov 2026 when the owner asked for a pipe sizer in farming, following common engineering practice, not yet reviewed)
 
 No accounting: estimates only, nothing posted. Farm › Water sizes a pipe

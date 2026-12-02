@@ -8,6 +8,7 @@ import { BANK_READ_TOOLS, BANK_WRITE_TOOLS } from "@/lib/ai/bank-tools";
 import { TEAM_CHAT_READ_TOOLS, TEAM_CHAT_WRITE_TOOLS } from "@/lib/ai/team-chat-tools";
 import { FARM_DETAIL_READ_TOOLS, FARM_MORE_READ_TOOLS, FARM_OVERVIEW_TOOLS, FARM_RECORD_READ_TOOLS, FARM_RECORD_WRITE_TOOLS } from "@/lib/ai/farm-record-tools";
 import { FARM_POST_TOOLS } from "@/lib/ai/farm-post-tools";
+import { FARM_MAP_TOOLS } from "@/lib/ai/farm-map-tools";
 import { FARM_REPORTING_READ_TOOLS, FARM_SETUP_READ_TOOLS } from "@/lib/ai/farm-setup-read-tools";
 import { FARM_READ_TOOLS, FARM_WRITE_TOOLS } from "@/lib/ai/farm-tools";
 import { HERD_TEST_READ_TOOLS, HERD_TEST_WRITE_TOOLS } from "@/lib/ai/herd-test-tools";
@@ -63,6 +64,7 @@ export const AI_TOOLS: readonly AiTool[] = [
   ...FARM_WRITE_TOOLS,
   ...FARM_RECORD_WRITE_TOOLS,
   ...FARM_POST_TOOLS,
+  ...FARM_MAP_TOOLS,
   ...HERD_TEST_WRITE_TOOLS,
   ...PHOTO_WRITE_TOOLS,
   ...FULL_WRITE_TOOLS,
