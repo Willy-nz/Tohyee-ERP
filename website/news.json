@@ -3,6 +3,12 @@
   "items": [
     {
       "date": "2026-12-02",
+      "title": "Tohyee 0.52.0: one AI app for all your organisations",
+      "body": "Connect your AI app once and tick the organisations it may use, each at its own level. In each chat it picks which books to work in, and says which. Add more organisations later from the AI page without reconnecting.",
+      "link": "https://github.com/Willy-nz/Tohyee-ERP/releases/tag/v0.52.0"
+    },
+    {
+      "date": "2026-12-02",
       "title": "Tohyee 0.51.0: herd tests from your email",
       "body": "Herd tests keep every cow's litres, fat, protein and SCC as reported, and your AI can add them from the testing company's emails. My mail can copy years of mail, or everything, and any of your own AI keys can read it.",
       "link": "https://github.com/Willy-nz/Tohyee-ERP/releases/tag/v0.51.0"
