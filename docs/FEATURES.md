@@ -3350,6 +3350,14 @@ that something happened.
   `animal_herd_tests`), and removes one saved wrongly after a preview
   (`remove_herd_test`). Removed tests are kept, marked with the reason.
 
+- **The AI setting up a farm's map** (AIM1-AIM6): a person's own AI can
+  add paddocks with their areas and boundaries (`add_paddocks`, several at
+  once, all or none), rename one or change its area (`update_paddock`),
+  give one a new boundary (`set_paddock_boundary`, earlier versions kept)
+  and add troughs, gates, fences and the like (`add_farm_map_asset`). It
+  only saves shapes it's given: it has no aerial picture to trace.
+  Splitting, merging and retiring paddocks stay with a person.
+
 - **Virtual fencing with openpasture and OpenCollar** (VF1-VF8, tenant
   migration 0324): Farm › More › **Virtual fencing**. An admin connects a
   farm to its own openpasture server (address and app token, checked before

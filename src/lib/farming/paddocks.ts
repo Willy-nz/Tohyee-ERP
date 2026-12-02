@@ -308,14 +308,14 @@ function optionalGeometry(input: unknown): PaddockGeometry | null {
 }
 
 /** Adds a paddock to a farm, with its effective area and, optionally, its boundary. */
-export async function addPaddock(tx: OrgTx, input: { farmId: unknown; name: unknown; effectiveHa?: unknown; geometry?: unknown; onDate?: unknown }): Promise<Paddock> {
+export async function addPaddock(tx: OrgTx, input: { farmId: unknown; name: unknown; effectiveHa?: unknown; geometry?: unknown; onDate?: unknown; source?: unknown }): Promise<Paddock & { boundaries: BoundaryVersion[] }> {
   const farm = await requireFarm(tx, input.farmId);
   const id = await insertPaddock(tx, farm.id, {
     name: parseName(input.name),
     effectiveHa: parseHectares(input.effectiveHa, "Effective area (ha)"),
     onDate: input.onDate ? parseIsoDate(input.onDate, "From") : todayIsoDate(),
     geometry: optionalGeometry(input.geometry),
-    source: "Drawn or entered in Tohyee",
+    source: optionalString(input.source, "Source", { maxLength: 200 }) ?? "Drawn or entered in Tohyee",
   });
   await writeAuditEvent(tx, { eventType: "farming.paddock_added", entityType: "paddock", entityId: id, details: { farmId: farm.id } });
   return getPaddock(tx, id);
@@ -332,7 +332,7 @@ async function requireActivePaddock(tx: OrgTx, idInput: unknown): Promise<Paddoc
 }
 
 /** Renames a paddock or changes its effective area. Its history keeps its identity. */
-export async function updatePaddock(tx: OrgTx, idInput: unknown, input: { name?: unknown; effectiveHa?: unknown }): Promise<Paddock> {
+export async function updatePaddock(tx: OrgTx, idInput: unknown, input: { name?: unknown; effectiveHa?: unknown }): Promise<Paddock & { boundaries: BoundaryVersion[] }> {
   const paddock = await requireActivePaddock(tx, idInput);
   const name = input.name === undefined ? paddock.name : parseName(input.name);
   if (name.toLowerCase() !== paddock.name.toLowerCase()) await assertNameFree(tx, paddock.farm_id, name, paddock.id);
@@ -343,7 +343,7 @@ export async function updatePaddock(tx: OrgTx, idInput: unknown, input: { name?:
 }
 
 /** A new boundary version; earlier ones are kept. */
-export async function setBoundary(tx: OrgTx, idInput: unknown, input: { geometry: unknown; source?: unknown }): Promise<Paddock> {
+export async function setBoundary(tx: OrgTx, idInput: unknown, input: { geometry: unknown; source?: unknown }): Promise<Paddock & { boundaries: BoundaryVersion[] }> {
   const paddock = await requireActivePaddock(tx, idInput);
   let geometry: PaddockGeometry;
   try {
