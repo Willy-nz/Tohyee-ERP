@@ -3350,8 +3350,11 @@ that something happened.
   `animal_herd_tests`), and removes one saved wrongly after a preview
   (`remove_herd_test`). Removed tests are kept, marked with the reason.
 
-- **The AI setting up a farm's map** (AIM1-AIM6): a person's own AI can
-  add paddocks with their areas and boundaries (`add_paddocks`, several at
+- **Renaming a farm** (FRN1): **Rename** on the farm's card in Farming, for
+  bookkeepers and up. The farm keeps its notes, paddocks and history.
+
+- **The AI setting up a farm's map** (AIM1-AIM7): a person's own AI can
+  rename a farm (`update_farm`), add paddocks with their areas and boundaries (`add_paddocks`, several at
   once, all or none), rename one or change its area (`update_paddock`),
   give one a new boundary (`set_paddock_boundary`, earlier versions kept)
   and add troughs, gates, fences and the like (`add_farm_map_asset`). It

@@ -1,15 +1,15 @@
 import { type AiTool, DATE, type JsonSchema, schema } from "@/lib/ai/tools";
 import type { OrgTx } from "@/lib/db/org-transaction";
-import { ValidationError } from "@/lib/errors";
+import { NotFoundError, ValidationError } from "@/lib/errors";
 import { requireBooks } from "@/lib/farming/animals";
 import { addMapAsset } from "@/lib/farming/map-assets";
 import { ASSET_KINDS } from "@/lib/farming/map-assets-rules";
-import { addPaddock, listFarms, type Paddock, setBoundary, updatePaddock } from "@/lib/farming/paddocks";
+import { addPaddock, listFarms, type Paddock, saveFarm, setBoundary, updatePaddock } from "@/lib/farming/paddocks";
 
 /*
- * AI tools that set up a farm's map (AIM1-AIM6): adding paddocks, renaming
- * one or changing its effective area, giving it a boundary, and adding map
- * assets (troughs, gates, fences and the like). Each calls the service its
+ * AI tools that set up a farm's map (AIM1-AIM7): renaming a farm, adding
+ * paddocks, renaming one or changing its effective area, giving it a
+ * boundary, and adding map assets (troughs, gates, fences and the like). Each calls the service its
  * screen calls, so the same rules, farm access and history apply.
  *
  * Paddocks are at "Make and post": plans, stocking and costs per hectare
@@ -57,6 +57,21 @@ function brief(paddock: Paddock) {
 }
 
 export const FARM_MAP_TOOLS: AiTool[] = [
+  {
+    name: "update_farm",
+    title: "Rename a farm or change its notes",
+    description: "Renames a farm or changes its notes, as Rename does on the farm. Its paddocks, stock and history stay with it. Only what you give changes. Adding and archiving farms stay with a person. Bookkeepers and up.",
+    level: "post",
+    inputSchema: schema({ farmId: { type: "string", description: "The farm, from list_farms_and_paddocks." }, name: { type: "string", maxLength: 100 }, notes: { type: ["string", "null"], maxLength: 1000, description: "null clears them." } }, ["farmId"]),
+    run: async (tx, args) => {
+      requireBooks(tx, "Changing a farm");
+      if (args.name === undefined && args.notes === undefined) throw new ValidationError("Give a name or notes to change.");
+      const farm = (await listFarms(tx)).find((row) => row.id === String(args.farmId));
+      if (!farm) throw new NotFoundError("Farm not found.");
+      const farms = await saveFarm(tx, { id: farm.id, name: args.name ?? farm.name, ...(args.notes !== undefined ? { notes: args.notes } : {}) });
+      return { farm: farms.find((row) => row.id === farm.id) };
+    },
+  },
   {
     name: "add_paddocks",
     title: "Add paddocks to a farm",

@@ -9,7 +9,7 @@ import { createTestOrganisation, createTestUser, describeWithDatabase, inOrganis
 const ORG = "ai-farm-map";
 const SHAPE = { type: "Polygon", coordinates: [[[169.8, -46.18], [169.801, -46.18], [169.801, -46.181], [169.8, -46.181], [169.8, -46.18]]] };
 
-/** The AI setting up a farm's map (AIM1-AIM6 in docs/ACCOUNTING-EXAMPLES.md, following common practice, not yet reviewed). */
+/** The AI setting up a farm's map (AIM1-AIM7 and FRN1 in docs/ACCOUNTING-EXAMPLES.md, following common practice, not yet reviewed). */
 describeWithDatabase("AI farm map tools", () => {
   let server: TestServer;
   let owner: SessionUser;
@@ -69,6 +69,19 @@ describeWithDatabase("AI farm map tools", () => {
     const second = await call<{ boundaryVersions: number }>("set_paddock_boundary", { paddockId: w["8"], geometry: SHAPE, source: "Walked with GPS" });
     expect(second.boundaryVersions).toBe(2);
     expect((await run((tx) => getPaddock(tx, w["8"]))).boundaries.map((version) => version.source)).toEqual(["Walked with GPS", "Given by the AI"]);
+  });
+
+  it("AIM7, FRN1 renames the farm, keeping its notes, paddocks and whether it's in use", async () => {
+    await run((tx) => saveFarm(tx, { id: w.farm, name: "Home farm", notes: "Milking platform" }));
+    const other = (await run((tx) => saveFarm(tx, { name: "Runoff" }))).find((row) => row.name === "Runoff")!.id;
+    const renamed = await call<{ farm: { name: string; notes: string; activePaddocks: number } }>("update_farm", { farmId: w.farm, name: "Home block" });
+    expect(renamed.farm).toMatchObject({ name: "Home block", notes: "Milking platform", activePaddocks: 5 });
+    await expect(call("update_farm", { farmId: w.farm, name: "runoff" })).rejects.toThrow("already a farm called runoff");
+    await expect(call("update_farm", { farmId: w.farm })).rejects.toThrow("Give a name or notes");
+    // FRN1: an archived farm renamed stays archived.
+    await run((tx) => saveFarm(tx, { id: other, name: "Runoff", isActive: false }));
+    const farms = await run((tx) => saveFarm(tx, { id: other, name: "Runoff block" }));
+    expect(farms.find((row) => row.id === other)).toMatchObject({ name: "Runoff block", isActive: false });
   });
 
   it("AIM6 adds a trough to the map, at Make drafts", async () => {

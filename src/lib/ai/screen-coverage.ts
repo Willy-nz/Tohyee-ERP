@@ -472,7 +472,7 @@ export const SCREEN_COVERAGE: Record<string, ScreenCoverage> = {
   "POST /api/farming/farms/[farmId]/treatments": {"tool": "record_animal_treatment"},
   "POST /api/farming/farms/[farmId]/vegetation/cover": {"next": "farm"},
   "POST /api/farming/farms/[farmId]/vegetation": {"next": "farm"},
-  "POST /api/farming/farms": {"next": "farm"},
+  "POST /api/farming/farms": {"tool": "update_farm"},
   "PATCH /api/farming/grazings/[grazingId]": {"next": "farm"},
   "DELETE /api/farming/grazings/[grazingId]": {"next": "farm"},
   "PUT /api/farming/last-farm": {"next": "farm"},

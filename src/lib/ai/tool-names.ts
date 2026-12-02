@@ -257,6 +257,7 @@ export const AI_TOOL_PLAIN_WORDS: readonly { name: string; level: AiAccessLevel;
   { name: "void_livestock_movement", level: "full", words: "Void a movement in the books' livestock head count" },
   { name: "remove_herd_test", level: "full", words: "Remove a herd test saved wrongly, after confirming" },
   { name: "record_livestock_movement", level: "post", words: "Record a movement in the books' livestock head count" },
+  { name: "update_farm", level: "post", words: "Rename a farm or change its notes" },
   { name: "add_paddocks", level: "post", words: "Add paddocks to a farm, with their areas and boundaries" },
   { name: "update_paddock", level: "post", words: "Rename a paddock or change its effective area" },
   { name: "set_paddock_boundary", level: "post", words: "Give a paddock a new boundary (earlier ones are kept)" },

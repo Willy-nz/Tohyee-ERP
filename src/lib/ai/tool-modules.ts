@@ -203,7 +203,8 @@ export const FARMING_TOOLS: readonly string[] = [
   "record_herd_test",
   "remove_herd_test",
   "record_soil_sample",
-  // Setting up the farm's map (AIM1-AIM6).
+  // Setting up the farm's map (AIM1-AIM7).
+  "update_farm",
   "add_paddocks",
   "update_paddock",
   "set_paddock_boundary",

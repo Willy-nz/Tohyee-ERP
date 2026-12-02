@@ -22953,7 +22953,7 @@ and `tests/integration/map-assets.test.ts`.
 - **MA6 Layers.** Assets, rain gauges and tasks are told apart by their map
   ids, effluent by its blue, and everything else is a hazard.
 
-## Farming: the AI setting up a farm's map (AIM1-AIM6; built by Claude 3 Dec 2026 when the owner asked for an AI tool to add paddocks and maps; following common practice, not yet reviewed)
+## Farming: the AI setting up a farm's map (AIM1-AIM7 and FRN1; built by Claude 3 Dec 2026 when the owner asked for an AI tool to add paddocks and maps; following common practice, not yet reviewed)
 
 Records only. A person's own AI can add paddocks, change one, give one its
 boundary and add map assets, through the same services the screens use.
@@ -22980,8 +22980,15 @@ Tested in `tests/integration/ai-farm-map-tools.test.ts`.
 - **AIM6 Map assets.** `add_farm_map_asset` (a "Make drafts" tool, as farm
   staff can on the map) adds a trough "Trough in 8" at 169.8005, -46.1805.
   A trough with no place is refused.
+- **AIM7 Renaming the farm.** `update_farm` renames "Home farm" to "Home
+  block": its 5 paddocks and its notes ("Milking platform") stay. Renaming
+  it to "Runoff", which another farm is called, is refused, and so is
+  giving neither a name nor notes.
+- **FRN1 Renaming on the screen.** Rename on the farm's card saves the new
+  name. A change that doesn't give the notes, or whether the farm is in
+  use, keeps them as they were: an archived farm renamed stays archived.
 - **What isn't done.** Splitting, merging and retiring paddocks, changing
-  or removing map assets, and adding or renaming farms stay with a person.
+  or removing map assets, and adding or archiving farms stay with a person.
   The AI has no aerial picture to trace: it only saves shapes it's given.
 
 ## Farming: water pipes (FW1-FW6; built by Claude 26 Nov 2026 when the owner asked for a pipe sizer in farming, following common engineering practice, not yet reviewed)
