@@ -2,7 +2,8 @@
  * Aerial photos in the browser: checking a LINZ
  * key by loading one photo, and keeping the farm's area on a phone for use
  * without a signal. Photos come straight from LINZ to the device; Tohyee's
- * server never fetches or stores them.
+ * server never stores them, and fetches one only when a person's own AI
+ * asks to look at a place (src/lib/farming/aerial-photo.ts).
  *
  * The photos are kept in Cache Storage, one cache per server, account and
  * organisation ("tohyee-tiles-…"), keyed by the photo's address without

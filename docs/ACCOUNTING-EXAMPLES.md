@@ -22991,6 +22991,60 @@ Tested in `tests/integration/ai-farm-map-tools.test.ts`.
   or removing map assets, and adding or archiving farms stay with a person.
   The AI has no aerial picture to trace: it only saves shapes it's given.
 
+## Farming: LINZ addresses, parcels and aerial photos for the AI (LZ1-LZ9; built by Claude 3 Dec 2026 when the owner asked for the AI to look at LINZ data and make a farm map from the aerial photos; not yet reviewed)
+
+No money. The owner chose on 3 Dec 2026 that each organisation brings a
+second free LINZ key, for the LINZ Data Service, and that Tohyee's server
+may fetch aerial photos with the organisation's aerial photo key when a
+person's own AI asks to look at a place. The maps people see still load
+their photos straight from LINZ in the browser. LINZ is a pretend one in
+the tests, with made-up keys and land: `tests/unit/linz-data.test.ts`,
+`tests/unit/aerial-photo.test.ts` and
+`tests/integration/ai-linz-tools.test.ts`.
+
+- **LZ1 The key.** Aroha (owner) pastes the organisation's LINZ Data
+  Service key ending "cdef" on the Farming screen. A bookkeeper can't save
+  one, and "not a key!" is refused. Afterwards every screen is told only
+  that a key is saved, when, and its last four characters: the key itself
+  never leaves the server. Removing it stops the lookups ("There's no LINZ
+  Data Service key saved").
+- **LZ2 An address.** The AI asks for "405 Example Burn Road" and gets
+  "405 Example Burn Road, Sampleton" at 169.8005, -46.1805, up to 20
+  matches. Only letters, numbers, spaces and , . ' / - go into the
+  question to LINZ: "x%' OR 1=1 --" is refused.
+- **LZ3 Parcels.** At a place, within up to 3,000 m of it, or on a title
+  number ("OT19C/115"), up to 60 parcels.
+- **LZ4 What comes back.** "Lot 2 DP 12345", Fee Simple Title, Otago,
+  title OT19C/115, **0.86 ha** measured from its shape (corners 0.001°
+  apart), with the shape in longitude and latitude whichever way round
+  LINZ sent the pairs. A parcel whose shape isn't closed comes back with
+  its description and the problem, and no shape. LINZ doesn't say who
+  owns a parcel: the AI is told to check with the person which are
+  theirs.
+- **LZ5 When LINZ won't answer.** A refused key, too many requests, an
+  answer that isn't a list, and no connection are each said in a plain
+  sentence that never repeats the key.
+- **LZ6 A photo.** With the aerial photo key saved, the AI asks for a
+  photo around a place at zoom 16, 3 tiles across: 768 × 768 pixels, about
+  **1.66 m** a pixel at 46° south (about 1.27 km across), with the
+  longitude and latitude of its edges and corners so a pixel can be turned
+  into a place. Zoom is 10 to 20; 2 tiles across gives 512 pixels. With
+  no aerial photo key: "Aerial photos aren't set up".
+- **LZ7 What's drawn.** The farm's mapped paddocks are drawn in yellow,
+  and a shape the AI gives is drawn in red, so it can check a boundary it
+  traced before saving it. Where LINZ has no photo the tile is grey, and
+  the answer says how many.
+- **LZ8 A key that's run out.** LINZ's "invalid key" answer becomes "LINZ
+  refused the aerial photo key: it has probably run out".
+- **LZ9 Saving.** The AI saves "Lot 2" with the parcel's shape and source
+  "LINZ parcel Lot 2 DP 12345": 0.86 ha mapped. A boundary it traced from
+  a photo is saved with source "Traced by the AI from the aerial photo:
+  check it", and it tells the person to check it on the map.
+- **What isn't done.** Nothing from LINZ is kept. Tohyee doesn't work out
+  which parcels make up a farm, or trace paddocks itself: the person's AI
+  does, and a person checks. LINZ's parcels aren't for defining legal
+  boundaries, and every answer says so.
+
 ## Farming: water pipes (FW1-FW6; built by Claude 26 Nov 2026 when the owner asked for a pipe sizer in farming, following common engineering practice, not yet reviewed)
 
 No accounting: estimates only, nothing posted. Farm › Water sizes a pipe

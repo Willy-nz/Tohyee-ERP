@@ -27,9 +27,9 @@ const HECTARES: JsonSchema = { type: "string", description: "Effective (grazed) 
 const GEOMETRY: JsonSchema = {
   type: "object",
   description:
-    "The boundary as a GeoJSON Polygon or MultiPolygon: coordinates are [longitude, latitude] in WGS84 (not NZTM), and each ring's last point repeats its first. Only give a shape that came from a real source (a survey, a mapping file, coordinates the person gave): never guess or sketch one.",
+    "The boundary as a GeoJSON Polygon or MultiPolygon: coordinates are [longitude, latitude] in WGS84 (not NZTM), and each ring's last point repeats its first. Give a shape that came from somewhere: a mapping file, coordinates the person gave, a LINZ parcel (linz_find_parcels), or one you traced on an aerial photo (get_aerial_photo, checked by drawing it back as its outline). Say which in source. Never make one up.",
 };
-const SOURCE: JsonSchema = { type: "string", maxLength: 200, description: "Where the shape came from, e.g. \"From the farm map file emailed 3 Dec 2026\"." };
+const SOURCE: JsonSchema = { type: "string", maxLength: 200, description: "Where the shape came from, e.g. \"From the farm map file emailed 3 Dec 2026\", \"LINZ parcel Lot 2 DP 12345\" or \"Traced by the AI from the aerial photo: check it\"." };
 const POSITION: JsonSchema = { type: "array", items: { type: "number" }, minItems: 2, maxItems: 2, description: "[longitude, latitude] in WGS84." };
 
 async function farmFor(tx: OrgTx, farmId: unknown): Promise<string> {
@@ -76,7 +76,7 @@ export const FARM_MAP_TOOLS: AiTool[] = [
     name: "add_paddocks",
     title: "Add paddocks to a farm",
     description:
-      `Adds one or more paddocks to a farm, as Paddocks › Add does: each with its name, and optionally its effective hectares and its boundary. All of them are added, or none: a name the farm already has, or a shape that isn't valid, refuses the lot and says which. Use the names and areas the person or their papers give (a soil report, a farm map); leave out an area or a shape you don't have rather than guessing. At most ${MAX_PADDOCKS} at a time. Bookkeepers and up.`,
+      `Adds one or more paddocks to a farm, as Paddocks › Add does: each with its name, and optionally its effective hectares and its boundary. All of them are added, or none: a name the farm already has, or a shape that isn't valid, refuses the lot and says which. Use the names and areas the person or their papers give (a soil report, a farm map); leave out an area you don't have rather than guessing. At most ${MAX_PADDOCKS} at a time. Bookkeepers and up.`,
     level: "post",
     inputSchema: schema(
       {

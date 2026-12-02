@@ -25,6 +25,8 @@ export type FarmingSettings = {
   imageryKey: string | null;
   /** The day (YYYY-MM-DD, the business's time zone) the key was saved, for the 80-day reminder; null with no key. */
   imageryKeySavedOn: string | null;
+  /** Whether a LINZ Data Service key is saved, when and its last four characters: the settings screen's answer carries it (LZ1). Never the key. */
+  linzDataKey?: { saved: boolean; savedOn: string | null; endsWith: string | null };
 };
 
 export type Farm = { id: string; name: string; notes: string | null; isActive: boolean; activePaddocks: number; effectiveHa: string; mappedHa: string };

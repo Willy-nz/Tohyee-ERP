@@ -204,6 +204,10 @@ export const FARMING_TOOLS: readonly string[] = [
   "remove_herd_test",
   "record_soil_sample",
   // Setting up the farm's map (AIM1-AIM7).
+  // LINZ addresses, parcels and aerial photos (LZ2-LZ8).
+  "linz_find_address",
+  "linz_find_parcels",
+  "get_aerial_photo",
   "update_farm",
   "add_paddocks",
   "update_paddock",

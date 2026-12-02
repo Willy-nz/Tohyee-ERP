@@ -5,6 +5,7 @@ import { DateInput } from "@/components/date-input";
 import Link from "next/link";
 import { FarmSelector, useSelectedFarm } from "@/components/farm-selector";
 import { AddAerialPhotos, AerialPhotosCard, AerialPhotosFailed } from "@/components/farm-imagery";
+import { LinzDataKeyCard } from "@/components/farm-linz-data";
 import { RenameFarm } from "@/components/farm-rename";
 import { FarmRowList, farmRowStyles } from "@/components/farm-rows";
 import { useEffect, useId, useRef, useState } from "react";
@@ -472,6 +473,7 @@ export function FarmingHome({ organisationId, farmId = null }: { organisationId:
       {farm ? <FarmView key={farm.id} organisationId={organisationId} farm={farm} imageryKey={settings.data?.settings.imageryKey ?? null} onChanged={() => farms.reload()} /> : null}
       {can("bookkeeper") ? <AddFarm organisationId={organisationId} first={active.length === 0} knownIds={farms.data.farms.map((entry) => entry.id)} onSaved={(added) => { if (added) selectFarm(added); farms.reload(); }} /> : null}
       {can("admin") && settings.data ? <AerialPhotosCard organisationId={organisationId} settings={settings.data.settings} onSaved={() => settings.reload()} /> : null}
+      {can("admin") && settings.data ? <LinzDataKeyCard organisationId={organisationId} settings={settings.data.settings} onSaved={() => settings.reload()} /> : null}
     </>
   );
 }
