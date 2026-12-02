@@ -14,6 +14,7 @@ import { type FarmReadiness, ORGANISATION_KEY, packsVersion, readiness, removePa
 import { tellServiceWorker } from "@/lib/offline/device";
 import { heldForOtherAccounts, openQueue } from "@/lib/offline/queue";
 import { type OfflineScreen, screensMissing } from "@/lib/offline/screens";
+import { keepsFarmsHere, onComputer, setComputerChoice, subscribeComputerChoice } from "@/lib/offline/this-device";
 import styles from "./farm-offline.module.css";
 
 /*
@@ -61,6 +62,15 @@ function useReadiness(organisationId: string) {
   return rows;
 }
 
+/** Whether this device keeps farms now: phones and tablets always, a computer when it's been turned on there (OFC1-OFC3). */
+export function useKeepsFarmsHere(): boolean {
+  return useSyncExternalStore(subscribeComputerChoice, keepsFarmsHere, () => true);
+}
+
+function useOnComputer(): boolean {
+  return useSyncExternalStore(subscribeComputerChoice, onComputer, () => false);
+}
+
 /**
  * The screens not yet saved on this device for use offline (decision
  * 1056), from the service worker. Null while it's asked, or when there's no
@@ -103,6 +113,7 @@ export function FarmOfflineStatus({ organisationId, farmId, part = "all" }: { or
   const rows = useReadiness(organisationId);
   const running = usePackProgress();
   const missing = useMissingScreens();
+  const keepsHere = useKeepsFarmsHere();
   const farm = rows?.find((row) => row.farmId === farmId) ?? null;
   const times = [...served.values()].sort();
   if (times.length) {
@@ -114,6 +125,8 @@ export function FarmOfflineStatus({ organisationId, farmId, part = "all" }: { or
     );
   }
   if (part === "notice") return null;
+  // A computer that isn't keeping farms says nothing about offline use.
+  if (!keepsHere) return null;
   if (running?.running && running.total) {
     return (
       <p className={`${styles.status} ${part === "inline" ? styles.inline : ""}`} role="status">
@@ -146,6 +159,8 @@ export function FarmOfflinePage({ organisationId }: { organisationId: string }) 
   const [message, setMessage] = useState<string | null>(null);
   const [heldOthers, setHeldOthers] = useState(0);
   const missing = useMissingScreens();
+  const keepsHere = useKeepsFarmsHere();
+  const computer = useOnComputer();
   const scope = { server: typeof window === "undefined" ? "" : window.location.origin, userId: user.id, organisationId };
   const version = useSyncExternalStore(subscribePacks, packsVersion, () => 0);
 
@@ -202,8 +217,48 @@ export function FarmOfflinePage({ organisationId }: { organisationId: string }) 
     }
   }
 
+  async function keepOnThisComputer(on: boolean) {
+    setMessage(null);
+    if (on) {
+      setComputerChoice(true);
+      if (online) await refresh();
+      return;
+    }
+    const ok = await confirm("Stop keeping farms on this computer? What's kept here is removed. Work waiting to be sent stays until it's sent.", { title: "Stop keeping farms here", confirmLabel: "Stop and remove", danger: true });
+    if (!ok) return;
+    setComputerChoice(false);
+    await removePacks(scope, null);
+    setMessage(`Farms are no longer kept on this computer${unsent ? `. ${unsent} record${unsent === 1 ? " is" : "s are"} still waiting to be sent` : ""}.`);
+  }
+
   const farms = (rows ?? []).filter((row) => row.farmId !== ORGANISATION_KEY);
   const organisation = (rows ?? []).find((row) => row.farmId === ORGANISATION_KEY);
+  if (!keepsHere) {
+    return (
+      <div className={styles.page}>
+        {message ? <Notice>{message}</Notice> : null}
+        <Card title="This computer" description="Farms aren't kept on this computer, so the farm pages need a connection here. Phones and tablets keep them by themselves.">
+          <ul className={styles.facts}>
+            <li>
+              Waiting to be sent: <strong>{unsent ?? "…"}</strong>.
+            </li>
+            {rows?.length ? <li>Farm information kept here earlier is still on this computer.</li> : null}
+          </ul>
+          <div className={styles.actions}>
+            <Button type="button" onClick={() => void keepOnThisComputer(true)}>
+              Keep farms on this computer
+            </Button>
+            {rows?.length ? (
+              <Button type="button" variant="secondary" onClick={() => void remove(null, "")}>
+                Remove everything kept
+              </Button>
+            ) : null}
+          </div>
+          <p className={ui.muted}>Turn it on for a laptop that goes where there&apos;s no signal. It only changes this computer.</p>
+        </Card>
+      </div>
+    );
+  }
   return (
     <div className={styles.page}>
       <p className={ui.muted}>
@@ -267,6 +322,11 @@ export function FarmOfflinePage({ organisationId }: { organisationId: string }) 
           <Button type="button" variant="secondary" onClick={() => void remove(null, "")} disabled={!rows?.length}>
             Remove everything kept
           </Button>
+          {computer ? (
+            <Button type="button" variant="secondary" onClick={() => void keepOnThisComputer(false)}>
+              Stop keeping farms on this computer
+            </Button>
+          ) : null}
         </div>
         {!online ? <p className={ui.muted}>No connection: updating waits until there is one.</p> : null}
       </Card>
