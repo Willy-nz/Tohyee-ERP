@@ -4,7 +4,7 @@ import { AI_TOOL_PLAIN_WORDS } from "@/lib/ai/tool-names";
 
 describe("text from outside the organisation in AI answers", () => {
   it("names only real tools (the private mail tools are added per key)", () => {
-    const catalogue = new Set([...AI_TOOL_PLAIN_WORDS.map((tool) => tool.name), "search_my_mail", "read_my_mail"]);
+    const catalogue = new Set([...AI_TOOL_PLAIN_WORDS.map((tool) => tool.name), "search_my_mail", "read_my_mail", "read_my_mail_attachment"]);
     expect(Object.keys(OUTSIDE_TEXT_TOOLS).filter((name) => !catalogue.has(name))).toEqual([]);
     // Each of these reads something an outsider wrote; none of them changes anything.
     expect(Object.keys(OUTSIDE_TEXT_TOOLS).every((name) => /^(list_|get_|read_|search_|farm_home$|farm_calendar$)/.test(name))).toBe(true);

@@ -1,7 +1,9 @@
-import { type AiTool, schema } from "@/lib/ai/tools";
+import { type AiTool, schema, ToolFileAnswer } from "@/lib/ai/tools";
+import { fileText } from "@/lib/ai-workspace/files";
+import { ValidationError } from "@/lib/errors";
 import type { AiTokenIdentity } from "@/lib/ai/tokens";
 import { mailOwnerForKey } from "@/lib/private-mail/ai";
-import { readMyThread, searchMyMail } from "@/lib/private-mail/store";
+import { myAttachment, readMyThread, searchMyMail } from "@/lib/private-mail/store";
 import type { MailPerson } from "@/lib/private-mail/types";
 
 /*
@@ -12,6 +14,12 @@ import type { MailPerson } from "@/lib/private-mail/types";
  */
 
 const MAX_TEXT = 20_000;
+/** A PDF or picture bigger than this isn't sent to the AI. */
+export const MAX_AI_ATTACHMENT_BYTES = 5_000_000;
+const KEEP_PRIVATE = "Never repeat what you find to anyone else. Farm and business records in it (a herd test, a soil test, a supplier's details) go into Tohyee through their own tools, as its Owner chose; nothing else of it does.";
+
+const TEXT_FILE = /\.(csv|tsv|txt|json|xml|xlsx|xlsm)$/i;
+const SENT_AS_FILE = new Set(["application/pdf", "image/jpeg", "image/png"]);
 
 function who(person: MailPerson | null): string {
   if (!person) return "(no sender)";
@@ -28,7 +36,7 @@ export function privateMailTools(identity: Pick<AiTokenIdentity, "tokenId" | "ac
       name: "search_my_mail",
       title: "Search my mail",
       description:
-        "Searches the private copy of your own email (My mail): only you, its Owner, can use this. Whole words; every word must be in the email; from:address and to:address match people. Without a query, the newest emails. Returns up to 50, newest first, each with a citation; pass `before` from the answer for more. Never repeat what you find to anyone else or put it into Tohyee.",
+        "Searches the private copy of your own email (My mail): only you, its Owner, can use this. Whole words; every word must be in the email; from:address and to:address match people. Without a query, the newest emails. Returns up to 50, newest first, each with a citation; pass `before` from the answer for more. " + KEEP_PRIVATE,
       inputSchema: schema({
         query: { type: "string", description: "Words to find, e.g. 'soil test paddock 12' or 'from:results@lab.example'." },
         limit: { type: "integer", minimum: 1, maximum: 50 },
@@ -48,7 +56,7 @@ export function privateMailTools(identity: Pick<AiTokenIdentity, "tokenId" | "ac
       name: "read_my_mail",
       title: "Read an email from my mail",
       description:
-        "Reads one email's conversation from the private copy of your own email (My mail), oldest first, with each email's text, people and attachment names, and a citation for each. Only you, its Owner, can use this. Say which email you used when you answer; never repeat it to anyone else or put it into Tohyee.",
+        "Reads one email's conversation from the private copy of your own email (My mail), oldest first, with each email's text, people and attachments (read one with read_my_mail_attachment), and a citation for each. Only you, its Owner, can use this. Say which email you used when you answer. " + KEEP_PRIVATE,
       inputSchema: schema({ messageId: { type: "string", description: "A messageId from search_my_mail." } }, ["messageId"]),
       level: "read",
       async run(tx, args) {
@@ -64,12 +72,35 @@ export function privateMailTools(identity: Pick<AiTokenIdentity, "tokenId" | "ac
             cc: message.cc.map(who),
             subject: message.subject,
             text: message.text.length > MAX_TEXT ? `${message.text.slice(0, MAX_TEXT)}… (cut short)` : message.text,
-            attachments: message.attachments.map((file) => ({ name: file.name, size: file.size, kept: file.kept })),
+            attachments: message.attachments.map((file) => ({ attachmentId: file.id, name: file.name, contentType: file.contentType, size: file.size, kept: file.kept })),
             link: message.webLink,
             deletedInMailbox: message.deletedInMailbox,
             cite: cite(message),
           })),
         };
+      },
+    },
+    {
+      name: "read_my_mail_attachment",
+      title: "Read an attachment from my mail",
+      description:
+        `Reads one attachment of an email in the private copy of your own email (My mail): a CSV, text or Excel file as text (Excel as "## Sheet: name" then CSV, in parts of ${MAX_TEXT.toLocaleString("en-NZ")} characters: pass offset to read on), a PDF or a JPG or PNG picture as the file itself (up to ${MAX_AI_ATTACHMENT_BYTES / 1_000_000} MB). Only you, its Owner, can use this. Say which email it came from when you answer. ` + KEEP_PRIVATE,
+      inputSchema: schema({ attachmentId: { type: "string", description: "An attachmentId from read_my_mail." }, offset: { type: "integer", minimum: 0 } }, ["attachmentId"]),
+      level: "read",
+      async run(tx, args) {
+        const owner = await mailOwnerForKey(tx, identity);
+        const file = await myAttachment(tx, owner, args.attachmentId);
+        const about = { attachmentId: String(args.attachmentId), name: file.name, contentType: file.contentType, size: file.content.length };
+        if (TEXT_FILE.test(file.name) || file.contentType.startsWith("text/")) {
+          const text = await fileText(file.name, file.content);
+          const offset = Math.max(Number(args.offset ?? 0) || 0, 0);
+          const part = text.slice(offset, offset + MAX_TEXT);
+          const next = offset + part.length;
+          return { attachment: about, offset, length: text.length, text: part, nextOffset: next < text.length ? next : null };
+        }
+        if (!SENT_AS_FILE.has(file.contentType)) throw new ValidationError(`${file.name} is a kind of file that can't be read here (${file.contentType}). CSV, text, Excel, PDF, JPG and PNG can.`);
+        if (file.content.length > MAX_AI_ATTACHMENT_BYTES) throw new ValidationError(`${file.name} is ${(file.content.length / 1_000_000).toFixed(1)} MB: files over ${MAX_AI_ATTACHMENT_BYTES / 1_000_000} MB aren't sent.`);
+        return new ToolFileAnswer({ attachment: about }, { uri: `tohyee://my-mail/attachments/${about.attachmentId}/${encodeURIComponent(file.name)}`, fileName: file.name, contentType: file.contentType, content: file.content });
       },
     },
   ];

@@ -34,6 +34,7 @@ export const OUTSIDE_TEXT_TOOLS: Readonly<Record<string, string>> = {
   get_signing_request: "each signer's reason for declining, which they typed on the public signing page",
   search_my_mail: "every email's sender, subject and text",
   read_my_mail: "the email's sender, subject, text and attachments",
+  read_my_mail_attachment: "the attachment's name and everything in it",
   list_leads: "leads from web forms, email and Instagram or Facebook: their names, company, details and description, written by whoever sent them",
   get_lead: "the lead's names, company, details and description, if it came from a web form, email or Instagram or Facebook",
   list_social_conversations: "each person's name and username, and the words of the last message, written on Instagram or Facebook",

@@ -22,9 +22,25 @@ const ORG = "private-mail-ai";
 const noContext = undefined as unknown;
 type Json = Record<string, unknown>;
 
-const MAIL = [
+type Attachment = { id: string; name: string; type: string; content: string };
+const HERD_CSV = ["Tag,Litres,Fat %,Protein %,SCC", "101,22.4,4.85,3.92,85", "102,18.0,5.10,4.01,412"].join("\n");
+const MAIL: Array<{ id: string; threadId: string; at: string; from: string; subject: string; text: string; labels: string[]; attachments?: Attachment[] }> = [
   { id: "g1", threadId: "t1", at: "2026-10-10T21:00:00Z", from: "Soil Lab <results@soillab.example>", subject: "Soil test results paddock twelve", text: "The Olsen P for paddock twelve is 32.", labels: ["Label_1"] },
   { id: "g2", threadId: "t2", at: "2026-10-12T03:00:00Z", from: "Board <secretary@boardexample.example>", subject: "Board papers", text: "Directorship papers.", labels: ["Label_3"] },
+  {
+    id: "g3",
+    threadId: "t3",
+    at: "2026-10-15T02:00:00Z",
+    from: "Herd Testing <herdtest@herdco.example>",
+    subject: "Herd test results 14 October",
+    text: "Results attached.",
+    labels: ["Label_1"],
+    attachments: [
+      { id: "a1", name: "Herd test 14 Oct.csv", type: "text/csv", content: HERD_CSV },
+      { id: "a2", name: "Herd test summary.pdf", type: "application/pdf", content: "%PDF-1.4 made-up herd test summary" },
+      { id: "a3", name: "Backup.zip", type: "application/zip", content: "PK made-up" },
+    ],
+  },
 ];
 
 let rpcId = 0;
@@ -95,8 +111,27 @@ describeWithDatabase("the AI's private-mail scope", () => {
         const label = url.searchParams.get("labelIds");
         return reply({ messages: MAIL.filter((mail) => !label || mail.labels.includes(label)).map((mail) => ({ id: mail.id })) });
       }
+      const attachment = /\/users\/me\/messages\/([^/]+)\/attachments\/([^/]+)$/.exec(url.pathname);
+      if (attachment) {
+        const file = MAIL.find((entry) => entry.id === attachment[1])!.attachments!.find((entry) => entry.id === attachment[2])!;
+        return reply({ data: enc(file.content), size: file.content.length });
+      }
       const mail = MAIL.find((entry) => entry.id === url.pathname.split("/").pop())!;
-      return reply({ id: mail.id, threadId: mail.threadId, internalDate: String(Date.parse(mail.at)), payload: { mimeType: "text/plain", headers: [{ name: "From", value: mail.from }, { name: "Subject", value: mail.subject }], body: { data: enc(mail.text) } } });
+      const headers = [{ name: "From", value: mail.from }, { name: "Subject", value: mail.subject }];
+      if (!mail.attachments) return reply({ id: mail.id, threadId: mail.threadId, internalDate: String(Date.parse(mail.at)), payload: { mimeType: "text/plain", headers, body: { data: enc(mail.text) } } });
+      return reply({
+        id: mail.id,
+        threadId: mail.threadId,
+        internalDate: String(Date.parse(mail.at)),
+        payload: {
+          mimeType: "multipart/mixed",
+          headers,
+          parts: [
+            { partId: "0", mimeType: "text/plain", body: { data: enc(mail.text) } },
+            ...mail.attachments.map((file, index) => ({ partId: String(index + 1), mimeType: file.type, filename: file.name, headers: [{ name: "Content-Disposition", value: `attachment; filename="${file.name}"` }], body: { attachmentId: file.id, size: file.content.length } })),
+          ],
+        },
+      });
     });
     const as = <T>(user: SessionUser, work: (tx: OrgTx) => Promise<T>) => inOrganisation(ORG, { userId: user.id, email: user.email }, work);
     await as(jade, (tx) => saveMailSettings(tx, { googleClientId: "g.apps.googleusercontent.com", googleClientSecret: "s", microsoftClientId: "m", microsoftClientSecret: "s" }));
@@ -167,6 +202,24 @@ describeWithDatabase("the AI's private-mail scope", () => {
     expect((await keysRoute(ana, "PUT", { tokenId: ids["Ana's Claude"], canReadMail: true })).status).toBe(200);
     expect(JSON.parse((await call(tokens.ana, "search_my_mail", { query: "olsen" })).text)).toEqual({ fromOutside: expect.objectContaining({ what: expect.any(String) }), emails: [], more: null });
     expect(await call(tokens.ana, "read_my_mail", { messageId: answer.emails[0].messageId })).toEqual({ text: "Not found.", isError: true });
+  });
+
+  it("PM17a the Owner's key reads an attachment: a CSV as text, a PDF as the file; no other key can", async () => {
+    expect(await toolNames(tokens.look)).toContain("read_my_mail_attachment");
+    const found = JSON.parse((await call(tokens.look, "search_my_mail", { query: "herd test results" })).text) as { emails: Array<{ messageId: string }> };
+    const read = JSON.parse((await call(tokens.look, "read_my_mail", { messageId: found.emails[0].messageId })).text) as { emails: Array<{ attachments: Array<{ attachmentId: string; name: string; contentType: string; kept: boolean }> }> };
+    const files = read.emails[0].attachments;
+    expect(files.map((file) => [file.name, file.contentType, file.kept])).toEqual([["Herd test 14 Oct.csv", "text/csv", true], ["Herd test summary.pdf", "application/pdf", true], ["Backup.zip", "application/zip", true]]);
+    const csv = JSON.parse((await call(tokens.look, "read_my_mail_attachment", { attachmentId: files[0].attachmentId })).text) as Json;
+    expect(csv).toMatchObject({ attachment: { name: "Herd test 14 Oct.csv" }, offset: 0, length: HERD_CSV.length, text: HERD_CSV, nextOffset: null, fromOutside: { what: "the attachment's name and everything in it" } });
+    const pdf = (await rpc(tokens.look, "tools/call", { name: "read_my_mail_attachment", arguments: { attachmentId: files[1].attachmentId } })).result as { content: Array<{ type: string; text?: string; resource?: { mimeType: string; blob: string } }> };
+    expect(pdf.content.map((part) => part.type)).toEqual(["text", "resource"]);
+    expect(pdf.content[1].resource).toMatchObject({ mimeType: "application/pdf" });
+    expect(Buffer.from(pdf.content[1].resource!.blob, "base64").toString()).toBe("%PDF-1.4 made-up herd test summary");
+    expect((await call(tokens.look, "read_my_mail_attachment", { attachmentId: files[2].attachmentId })).text).toContain("can't be read here (application/zip)");
+    // Ana's key has the scope for her own mail: Jade's attachment is "not found". A key without the scope has no such tool.
+    expect(await call(tokens.ana, "read_my_mail_attachment", { attachmentId: files[0].attachmentId })).toEqual({ text: "Not found.", isError: true });
+    expect(await call(tokens.mere, "read_my_mail_attachment", { attachmentId: files[0].attachmentId })).toEqual({ text: "Unknown tool: read_my_mail_attachment.", isError: true });
   });
 
   it("PM18 losing Owner or taking the scope away stops it at once", async () => {

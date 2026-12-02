@@ -21836,6 +21836,17 @@ Drafts, Spam and Trash. Nothing here has been tried with a real mailbox.
   Mere's key aren't offered the tools ("Unknown tool"). When Ana gives her
   own key the scope, it finds only Ana's own mail (none), and the owner's email
   is "not found".
+- **PM17a Reading an attachment** (built by Claude 3 Dec 2026 when the
+  owner asked for herd test files to be read from email; not yet
+  reviewed). The herd test email has three attachments. read_my_mail lists
+  each with an attachmentId, and read_my_mail_attachment gives "Herd test
+  14 Oct.csv" as its text (two cows: 101 with 22.4 L and 102 with 18.0 L),
+  the PDF summary as the file itself, and refuses the .zip ("can't be read
+  here"). Excel workbooks come as text, sheet by sheet; PDFs and pictures
+  over 5 MB aren't sent. Ana's key gets "not found" for it, and a key
+  without the scope has no such tool. The AI is told that farm and
+  business records in the mail go into Tohyee through their own tools, as
+  the owner chose on 1 Dec 2026, and nothing else of it does.
 - **PM18 Stopping.** When the owner is made an admin, her key loses the mail
   tools at once; made an Owner again, it has them again. Taking the tick
   off stops them for good.
@@ -21924,7 +21935,7 @@ does it); choosing the soil or pasture import's columns from My mail (the
 import's guess is used; the import page is there for a file that needs
 choices); notes with imports; rules that file without asking; attachment files through the AI. Tests:
 `tests/integration/private-mail.test.ts` (PM1-PM3, PM5-PM14),
-`tests/integration/private-mail-ai.test.ts` (PM15-PM19),
+`tests/integration/private-mail-ai.test.ts` (PM15-PM19, PM17a),
 `tests/integration/private-mail-filing.test.ts` (PM20-PM29),
 `tests/unit/private-mail.test.ts` (PM3, PM4, PM9, encryption, and that
 nothing else names the private tables) and

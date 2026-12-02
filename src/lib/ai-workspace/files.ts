@@ -107,11 +107,16 @@ export async function aiFileText(tx: OrgTx, idInput: unknown): Promise<{ file: A
   if (!row) throw new NotFoundError("File not found.");
   const file = toFile(row);
   if (IMAGE_CONTENT_TYPES.has(file.contentType)) throw new ValidationError(`${file.fileName} is a picture, not words: put it on an Analytics report with add_analytics_image (uploadId ${file.id}).`);
-  if (!/\.(xlsx|xlsm)$/i.test(file.fileName)) return { file, text: row.content.toString("utf8") };
+  return { file, text: await fileText(file.fileName, row.content) };
+}
+
+/** A file's words: an Excel workbook (.xlsx, .xlsm) as "## Sheet: name" then CSV, anything else as the text it is. */
+export async function fileText(fileName: string, content: Buffer): Promise<string> {
+  if (!/\.(xlsx|xlsm)$/i.test(fileName)) return content.toString("utf8");
   // Checked again on reading: files added before the check (and any .xlsm) are refused here if unsafe.
-  await checkXlsxArchive(row.content, AI_XLSX_LIMITS);
+  await checkXlsxArchive(content, AI_XLSX_LIMITS);
   const workbook = new ExcelJS.Workbook();
-  await workbook.xlsx.load(row.content as unknown as ArrayBuffer);
+  await workbook.xlsx.load(content as unknown as ArrayBuffer);
   const parts: string[] = [];
   workbook.eachSheet((sheet) => {
     parts.push(`## Sheet: ${sheet.name}`);
@@ -120,7 +125,7 @@ export async function aiFileText(tx: OrgTx, idInput: unknown): Promise<{ file: A
       parts.push(values.map((value) => csvCell(cellText(value as ExcelJS.CellValue))).join(","));
     });
   });
-  return { file, text: parts.join("\n") };
+  return parts.join("\n");
 }
 
 /** A JPG or PNG left for the AI, to put on an Analytics report (PIC5). */
