@@ -75,12 +75,23 @@ type TokenRow = {
   revoked_at: string | null;
 };
 
+/**
+ * SQL (on the row `alias`) that's true while a connection's app still holds
+ * a token that works: an access token, or an unused refresh token that
+ * hasn't run out. The tokens belong to the first row of the connection's
+ * group, so they count for every organisation in it.
+ */
+export function connectionGroupLive(alias: string): string {
+  return `exists (
+     select 1 from ai_access_tokens lead join oauth_tokens o on o.connection_id = lead.id
+      where lead.connection_group = ${alias}.connection_group and o.expires_at > now() and (o.kind = 'access' or o.used_at is null))`;
+}
+export const CONNECTION_GROUP_LIVE = connectionGroupLive("t");
+
 /** A connection has expired when it has no access token left and no unused refresh token that hasn't run out. */
 const TOKEN_COLUMNS = `ai_access_tokens.id::text, kind, name, token_prefix, redirect_uri, access_level, tool_scope, created_at, last_used_at, last_used_from, revoked_at, expires_at,
   case when kind = 'key' then coalesce(last_used_at, created_at) + interval '${AI_KEY_UNUSED_DAYS} days' end as unused_at,
-  ((kind = 'connection' and not exists (
-     select 1 from oauth_tokens o where o.connection_id = ai_access_tokens.id and o.expires_at > now() and (o.kind = 'access' or o.used_at is null)
-   )) or (kind = 'key' and (coalesce(expires_at <= now(), false) or coalesce(last_used_at, created_at) <= now() - interval '${AI_KEY_UNUSED_DAYS} days'))) as expired`;
+  ((kind = 'connection' and not ${connectionGroupLive("ai_access_tokens")}) or (kind = 'key' and (coalesce(expires_at <= now(), false) or coalesce(last_used_at, created_at) <= now() - interval '${AI_KEY_UNUSED_DAYS} days'))) as expired`;
 
 const iso = (value: string | Date | null): string | null => (value === null ? null : new Date(value).toISOString());
 
@@ -228,6 +239,8 @@ export type AiTokenIdentity = {
   effectiveLevel: AiAccessLevel;
   /** Which tools it's for; null is everything its level allows. */
   toolScope: AiToolScope | null;
+  /** For an app that signed in: the sign-in's group of organisations (one row each). Null for a key. */
+  connectionGroup?: string | null;
   user: { id: string; email: string; displayName: string };
   membership: Membership;
 };
@@ -266,6 +279,7 @@ export type GrantRow = {
   access_level: AiAccessLevel;
   tool_scope: AiToolScope | null;
   resource: string | null;
+  connection_group: string | null;
 };
 
 /**
@@ -277,7 +291,7 @@ export type GrantRow = {
  */
 export async function grantIdentity(where: string, values: unknown[], extra: (row: GrantRow) => boolean = () => true): Promise<AiTokenIdentity | null> {
   const found = await coreQuery<GrantRow>(
-    `select t.id::text, t.kind, t.name, t.organisation_id, t.user_id, u.email, u.display_name, t.last_used_at, t.access_level, t.tool_scope, t.resource
+    `select t.id::text, t.kind, t.name, t.organisation_id, t.user_id, u.email, u.display_name, t.last_used_at, t.access_level, t.tool_scope, t.resource, t.connection_group::text
        from ai_access_tokens t
        join users u on u.id = t.user_id
       where ${where} and t.revoked_at is null and u.is_active`,
@@ -285,6 +299,35 @@ export async function grantIdentity(where: string, values: unknown[], extra: (ro
   );
   const row = found.rows[0];
   if (!row || !extra(row)) return null;
+  return identityFromRow(row);
+}
+
+/**
+ * Every working organisation in the connection group `where` finds a row of
+ * (on `ai_access_tokens t`, revoked or not: the group's tokens stay on the
+ * row the sign-in made first even after that organisation is taken out of
+ * it), each with every check a key has. Ordered by when each joined.
+ */
+export async function groupIdentities(where: string, values: unknown[], extra: (row: GrantRow) => boolean = () => true): Promise<AiTokenIdentity[]> {
+  const found = await coreQuery<GrantRow>(
+    `select m.id::text, m.kind, m.name, m.organisation_id, m.user_id, u.email, u.display_name, m.last_used_at, m.access_level, m.tool_scope, m.resource, m.connection_group::text
+       from ai_access_tokens m
+       join users u on u.id = m.user_id
+      where m.kind = 'connection' and m.revoked_at is null and u.is_active
+        and m.connection_group = (select t.connection_group from ai_access_tokens t where ${where} and t.kind = 'connection')
+      order by m.id`,
+    values,
+  );
+  const identities: AiTokenIdentity[] = [];
+  for (const row of found.rows) {
+    if (!extra(row)) continue;
+    const identity = await identityFromRow(row);
+    if (identity) identities.push(identity);
+  }
+  return identities;
+}
+
+async function identityFromRow(row: GrantRow): Promise<AiTokenIdentity | null> {
   const membership = await getMembership(row.organisation_id, row.user_id);
   if (!membership || !membership.organisation.isActive || !roleMayUseAi(membership.role as Role)) return null;
   if (!row.last_used_at || Date.now() - new Date(row.last_used_at).getTime() > LAST_USED_EVERY_MS) {
@@ -297,6 +340,7 @@ export async function grantIdentity(where: string, values: unknown[], extra: (ro
     accessLevel: row.access_level,
     effectiveLevel: effectiveAccessLevel(row.access_level, membership.role),
     toolScope: row.tool_scope,
+    connectionGroup: row.connection_group,
     user: { id: row.user_id, email: row.email, displayName: row.display_name },
     membership,
   };

@@ -2642,6 +2642,24 @@ that something happened.
   setup, headers and protocol, and the "what it can do" list fold away.
   Built from the specification and the AI services' published docs; **not
   yet tried with real Claude.ai or ChatGPT**.
+- **One AI app sign-in for several organisations** (core migration 0032).
+  People set an AI app up once: Claude.ai won't add the same address twice,
+  so a second organisation couldn't be connected before. The consent screen
+  now ticks the organisations the app may use, each at its own level (the
+  same checks as before for each). In each chat the app chooses one with
+  `use_organisation` (`list_organisations` lists them); every other tool
+  works on that organisation's books at its level until it switches, and
+  each answer ends with which organisation it was for. Until it has chosen,
+  nothing else works, so a new chat or a server restart never carries on in
+  the wrong books (the owner's choices, 2 Dec 2026: switch per chat, tick at
+  sign-in and add later, must pick first). An organisation's AI page offers
+  "Add these books to an app you've connected" for the person's other
+  sign-ins, at a level they choose, without reconnecting; Disconnect there
+  takes just that organisation out. A sign-in with one organisation works
+  exactly as before (no switching tools). Signing the app out, or a reused
+  refresh token, ends it in every organisation. **Not yet tried with real
+  Claude.ai**: it needs the app to send its MCP session id back, as the
+  specification says it must.
 - **PowerPoint add-in for Analytics** (core migration 0019; docs/POWERPOINT-ADDIN.md). A content add-in, like Power
   BI's: a live, interactive Analytics report page (or one tile) on a slide,
   with its dates and slicers, click-to-filter, drill-down, tooltips and page

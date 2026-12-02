@@ -74,6 +74,7 @@ export const SCREEN_COVERAGE: Record<string, ScreenCoverage> = {
   "PUT /api/ai/journal-void-settings": {"person": "AI keys and AI settings are set by a person, never by an AI."},
   "POST /api/ai/tokens/[tokenId]/revoke": {"person": "AI keys and AI settings are set by a person, never by an AI."},
   "POST /api/ai/tokens": {"person": "AI keys and AI settings are set by a person, never by an AI."},
+  "POST /api/ai/connections": {"person": "AI keys and AI settings are set by a person, never by an AI."},
   "POST /api/analytics/books": {"next": "analytics"},
   "POST /api/analytics/connections/[connectionId]/preview": {"next": "analytics"},
   "PATCH /api/analytics/connections/[connectionId]": {"next": "analytics"},

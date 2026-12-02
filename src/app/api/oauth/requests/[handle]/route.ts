@@ -4,7 +4,8 @@ import { json, readJson, requireAuth, route } from "@/lib/api/http";
 type Context = { params: Promise<{ handle: string }> };
 
 /**
- * POST { decision: "allow" | "deny", organisationId, accessLevel, confirmFullAccess? }:
+ * POST { decision: "allow" | "deny", organisations: [{ organisationId, accessLevel, confirmFullAccess? }], toolScope? }
+ * (or the older single { organisationId, accessLevel, confirmFullAccess? }):
  * the consent screen's answer. Signed in, same origin,
  * and from the browser that started the request (its cookie). Answers
  * { redirectTo }: back to the app with a code, or with access_denied.

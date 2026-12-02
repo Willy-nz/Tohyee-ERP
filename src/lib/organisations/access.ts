@@ -194,7 +194,7 @@ export async function accessRefusalForAiToken(token: string): Promise<HttpError 
        from ai_access_tokens t join users u on u.id = t.user_id
       where t.revoked_at is null and u.is_active and t.organisation_id is not null
         and ((t.kind = 'key' and t.token_hash = $1)
-             or (t.kind = 'connection' and t.id = (select connection_id from oauth_tokens where token_hash = $1 and kind = 'access' and expires_at > now())))
+             or (t.kind = 'connection' and t.connection_group = (select l.connection_group from ai_access_tokens l where l.id = (select connection_id from oauth_tokens where token_hash = $1 and kind = 'access' and expires_at > now()))))
       limit 1`,
     [hash],
   );

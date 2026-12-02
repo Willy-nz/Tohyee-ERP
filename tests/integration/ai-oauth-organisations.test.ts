@@ -1,0 +1,273 @@
+import { createHash, randomBytes } from "node:crypto";
+import { afterAll, beforeAll, expect, it } from "vitest";
+import * as connectionsRoute from "@/app/api/ai/connections/route";
+import * as revokeKeyRoute from "@/app/api/ai/tokens/[tokenId]/revoke/route";
+import * as tokensRoute from "@/app/api/ai/tokens/route";
+import * as mcpRoute from "@/app/api/mcp/route";
+import * as registerRoute from "@/app/api/oauth/register/route";
+import * as consentRoute from "@/app/api/oauth/requests/[handle]/route";
+import * as revokeRoute from "@/app/api/oauth/revoke/route";
+import * as tokenRoute from "@/app/api/oauth/token/route";
+import * as authorizeRoute from "@/app/oauth/authorize/route";
+import { OAUTH_BROWSER_COOKIE } from "@/lib/ai/oauth/authorize";
+import type { SessionUser } from "@/lib/auth/sessions";
+import { coreQuery, withCoreTransaction } from "@/lib/db/transactions";
+import { writeServerValue } from "@/lib/server-settings";
+import {
+  apiRequest,
+  createTestOrganisation,
+  createTestUser,
+  describeWithDatabase,
+  params,
+  sessionCookieFor,
+  startTestServer,
+  type TestServer,
+} from "../helpers/test-server";
+
+/*
+ * One AI app sign-in for several organisations: ticked at sign-in, each at
+ * its own level; the app picks one per chat (MCP session) and nothing works
+ * until it has; organisations can be added from the AI page and taken out
+ * with Disconnect without reconnecting. Made-up apps only.
+ */
+
+const FARM = "multi-farm";
+const SHOP = "multi-shop";
+const CLUB = "multi-club";
+const PUBLIC = "https://books.example.nz";
+const RESOURCE = `${PUBLIC}/api/mcp`;
+const CALLBACK = "https://claude.ai/api/mcp/auth_callback";
+const noContext = undefined as unknown;
+
+type Json = Record<string, unknown>;
+
+function pkce() {
+  const verifier = randomBytes(32).toString("base64url");
+  return { verifier, challenge: createHash("sha256").update(verifier).digest("base64url") };
+}
+
+async function oauthForm(route: typeof tokenRoute | typeof revokeRoute, values: Record<string, string>) {
+  const response = await route.POST(
+    new Request("http://tohyee.test/api/oauth/x", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(values).toString() }),
+    noContext,
+  );
+  return { status: response.status, body: response.status === 200 && route === tokenRoute ? ((await response.json()) as Json) : null };
+}
+
+/** An MCP request; `session` is sent as Mcp-Session-Id. */
+async function mcp(access: string, method: string, options: { session?: string | null; params?: Json } = {}) {
+  const headers: Record<string, string> = { "content-type": "application/json", authorization: `Bearer ${access}`, accept: "application/json" };
+  if (options.session) headers["mcp-session-id"] = options.session;
+  const response = await mcpRoute.POST(
+    new Request(RESOURCE, { method: "POST", headers, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, ...(options.params ? { params: options.params } : {}) }) }),
+    noContext,
+  );
+  return { status: response.status, body: (await response.json()) as Json, session: response.headers.get("mcp-session-id") };
+}
+
+async function call(access: string, session: string | null, name: string, args: Json = {}) {
+  const answer = await mcp(access, "tools/call", { session, params: { name, arguments: args } });
+  const result = answer.body.result as { content: Array<{ type: string; text: string }>; isError?: boolean } | undefined;
+  return { result, error: answer.body.error as { message: string } | undefined, texts: result?.content.map((part) => part.text) ?? [] };
+}
+
+async function toolNames(access: string, session: string | null): Promise<string[]> {
+  const listed = await mcp(access, "tools/list", { session });
+  return ((listed.body.result as { tools: Array<{ name: string }> }).tools ?? []).map((tool) => tool.name);
+}
+
+describeWithDatabase("one AI app sign-in for several organisations", () => {
+  let server: TestServer;
+  let owner: SessionUser;
+  let ownerCookie: string;
+  let clientId: string;
+
+  async function connect(organisations: Json[] | null, extra: Json = {}) {
+    const { verifier, challenge } = pkce();
+    const url = new URL("http://tohyee.test/oauth/authorize");
+    for (const [name, value] of Object.entries({ response_type: "code", client_id: clientId, redirect_uri: CALLBACK, code_challenge: challenge, code_challenge_method: "S256", state: "s", resource: RESOURCE })) {
+      url.searchParams.set(name, value);
+    }
+    const started = await authorizeRoute.GET(new Request(url.toString()), noContext);
+    const handle = /\/connect\/([A-Za-z0-9_-]{43})$/.exec(started.headers.get("location") ?? "")![1];
+    const browser = /tohyee_oauth_browser=([^;]+)/.exec(started.headers.get("set-cookie") ?? "")![1];
+    const decided = await consentRoute.POST(
+      apiRequest(`/api/oauth/requests/${handle}`, {
+        method: "POST",
+        cookie: `${ownerCookie}; ${OAUTH_BROWSER_COOKIE}=${browser}`,
+        body: { decision: "allow", ...(organisations ? { organisations } : {}), ...extra },
+      }),
+      params({ handle }),
+    );
+    const decidedBody = (await decided.json()) as Json;
+    if (decided.status !== 200) return { status: decided.status, message: decidedBody.error as string | undefined, access: "", refresh: "" };
+    const code = new URL(decidedBody.redirectTo as string).searchParams.get("code")!;
+    const exchanged = await oauthForm(tokenRoute, { grant_type: "authorization_code", code, client_id: clientId, redirect_uri: CALLBACK, code_verifier: verifier, resource: RESOURCE });
+    expect(exchanged.status).toBe(200);
+    return { status: 200, message: undefined, access: exchanged.body!.access_token as string, refresh: exchanged.body!.refresh_token as string };
+  }
+
+  async function connectionIn(organisationId: string): Promise<Json[]> {
+    const page = (await (await tokensRoute.GET(apiRequest(`/api/ai/tokens?organisationId=${organisationId}`, { cookie: ownerCookie }), noContext)).json()) as Json;
+    return (page.keys as Json[]).filter((key) => key.kind === "connection" && !key.revokedAt);
+  }
+
+  beforeAll(async () => {
+    server = await startTestServer();
+    owner = await createTestUser("multi-owner@example.com", { serverAdmin: true });
+    for (const id of [FARM, SHOP, CLUB]) await createTestOrganisation(owner, id);
+    ownerCookie = await sessionCookieFor(owner);
+    await withCoreTransaction((client) => writeServerValue(client, "remote_access", { enabled: true, publicUrl: PUBLIC }, "test"));
+    const registered = await registerRoute.POST(
+      new Request("http://tohyee.test/api/oauth/register", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ client_name: "Claude", redirect_uris: [CALLBACK], token_endpoint_auth_method: "none", grant_types: ["authorization_code", "refresh_token"] }),
+      }),
+      noContext,
+    );
+    clientId = ((await registered.json()) as Json).client_id as string;
+  });
+
+  afterAll(async () => {
+    await server?.teardown();
+  });
+
+  it("checks every organisation ticked at sign-in", async () => {
+    expect((await connect([])).status).toBe(400);
+    const twice = await connect([{ organisationId: FARM, accessLevel: "read" }, { organisationId: FARM, accessLevel: "draft" }]);
+    expect(twice.status).toBe(400);
+    expect(twice.message).toContain("once");
+    const fullUnconfirmed = await connect([{ organisationId: FARM, accessLevel: "read" }, { organisationId: SHOP, accessLevel: "full" }]);
+    expect(fullUnconfirmed.status).toBe(400);
+    expect((await connect([{ organisationId: "not-mine", accessLevel: "read" }])).status).toBe(404);
+  });
+
+  it("makes the app pick an organisation in each chat before anything else works", async () => {
+    const app = await connect([
+      { organisationId: FARM, accessLevel: "read" },
+      { organisationId: SHOP, accessLevel: "draft" },
+    ]);
+    expect(app.status).toBe(200);
+    // One row per organisation, each at its own level, both shown as working.
+    expect((await connectionIn(FARM)).map((key) => key.accessLevel)).toEqual(["read"]);
+    expect((await connectionIn(SHOP)).map((key) => key.accessLevel)).toEqual(["draft"]);
+    expect((await connectionIn(SHOP))[0].expired).toBe(false);
+
+    const started = await mcp(app.access, "initialize", { params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "1" } } });
+    const session = started.session!;
+    expect(session).toBeTruthy();
+    expect((started.body.result as { instructions: string }).instructions).toContain("Test multi-farm");
+    const names = await toolNames(app.access, session);
+    expect(names).toEqual(expect.arrayContaining(["list_organisations", "use_organisation", "get_organisation"]));
+
+    // Nothing touches the books until it has chosen.
+    const early = await call(app.access, session, "get_organisation");
+    expect(early.result?.isError).toBe(true);
+    expect(early.texts.join(" ")).toContain("use_organisation");
+
+    const listed = JSON.parse((await call(app.access, session, "list_organisations")).texts[0]) as Json;
+    expect((listed.organisations as Json[]).map((entry) => entry.organisationId)).toEqual([FARM, SHOP]);
+    expect(listed.using).toBeNull();
+
+    // By name, ignoring case.
+    const chosen = await call(app.access, session, "use_organisation", { organisation: "test MULTI-shop" });
+    expect(chosen.result?.isError).toBeUndefined();
+    const shop = await call(app.access, session, "get_organisation");
+    expect(JSON.parse(shop.texts[0])).toMatchObject({ organisationId: SHOP, access: "draft" });
+    expect(shop.texts.at(-1)).toBe(`Organisation: Test ${SHOP} (${SHOP}).`);
+
+    // Switching by id.
+    await call(app.access, session, "use_organisation", { organisation: FARM });
+    expect(JSON.parse((await call(app.access, session, "get_organisation")).texts[0])).toMatchObject({ organisationId: FARM, access: "read" });
+
+    // A different chat starts with nothing chosen.
+    const other = (await mcp(app.access, "initialize", { params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "1" } } })).session!;
+    expect((await call(app.access, other, "get_organisation")).result?.isError).toBe(true);
+    // No session id: a choice can't be kept, and it says so.
+    const noSession = await call(app.access, null, "use_organisation", { organisation: FARM });
+    expect(noSession.result?.isError).toBe(true);
+    expect(noSession.texts[0]).toContain("session id");
+    // An organisation not in this connection.
+    const notHere = await call(app.access, session, "use_organisation", { organisation: CLUB });
+    expect(notHere.result?.isError).toBe(true);
+  });
+
+  it("adds an organisation from its AI page and takes one out with Disconnect, without reconnecting", async () => {
+    const app = await connect([
+      { organisationId: FARM, accessLevel: "read" },
+      { organisationId: SHOP, accessLevel: "read" },
+    ]);
+    const session = (await mcp(app.access, "initialize", { params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "1" } } })).session!;
+
+    // CLUB's AI page offers the sign-ins that don't reach it yet.
+    const joinable = (await (await connectionsRoute.GET(apiRequest(`/api/ai/connections?organisationId=${CLUB}`, { cookie: ownerCookie }), noContext)).json()) as Json;
+    // Newest first: the sign-in just made.
+    const mine = (joinable.connections as Json[])[0];
+    expect(mine.organisations).toEqual([`Test ${FARM}`, `Test ${SHOP}`]);
+    const added = await connectionsRoute.POST(
+      apiRequest("/api/ai/connections", { method: "POST", cookie: ownerCookie, body: { organisationId: CLUB, connectionGroup: mine!.connectionGroup, accessLevel: "draft" } }),
+      noContext,
+    );
+    expect(added.status).toBe(201);
+    const again = await connectionsRoute.POST(
+      apiRequest("/api/ai/connections", { method: "POST", cookie: ownerCookie, body: { organisationId: CLUB, connectionGroup: mine!.connectionGroup, accessLevel: "read" } }),
+      noContext,
+    );
+    expect(again.status).toBe(409);
+    await call(app.access, session, "use_organisation", { organisation: CLUB });
+    expect(JSON.parse((await call(app.access, session, "get_organisation")).texts[0])).toMatchObject({ organisationId: CLUB, access: "draft" });
+
+    // Take FARM (the first, which holds the app's tokens) out: the others keep working, the refresh token too.
+    const group = await coreQuery<{ id: string; organisation_id: string }>(
+      "select id::text, organisation_id from ai_access_tokens where connection_group = $1 order by id",
+      [mine!.connectionGroup],
+    );
+    const farmRow = group.rows.find((row) => row.organisation_id === FARM)!;
+    const revoked = await revokeKeyRoute.POST(
+      apiRequest(`/api/ai/tokens/${farmRow.id}/revoke`, { method: "POST", cookie: ownerCookie, body: { organisationId: FARM } }),
+      params({ tokenId: farmRow.id }),
+    );
+    expect(revoked.status).toBe(200);
+    const listed = JSON.parse((await call(app.access, session, "list_organisations")).texts[0]) as Json;
+    expect((listed.organisations as Json[]).map((entry) => entry.organisationId)).toEqual([SHOP, CLUB]);
+    expect((await call(app.access, session, "use_organisation", { organisation: FARM })).result?.isError).toBe(true);
+    const refreshed = await oauthForm(tokenRoute, { grant_type: "refresh_token", refresh_token: app.refresh, client_id: clientId, resource: RESOURCE });
+    expect(refreshed.status).toBe(200);
+    const access = refreshed.body!.access_token as string;
+    expect((await connectionIn(SHOP))[0].expired).toBe(false);
+
+    // Down to one organisation: it works there directly, as a one-organisation sign-in always has.
+    const shopRow = group.rows.find((row) => row.organisation_id === SHOP)!;
+    await revokeKeyRoute.POST(apiRequest(`/api/ai/tokens/${shopRow.id}/revoke`, { method: "POST", cookie: ownerCookie, body: { organisationId: SHOP } }), params({ tokenId: shopRow.id }));
+    expect(await toolNames(access, null)).not.toContain("use_organisation");
+    expect(JSON.parse((await call(access, null, "get_organisation")).texts[0])).toMatchObject({ organisationId: CLUB });
+
+    // The app signing out ends it everywhere.
+    await oauthForm(revokeRoute, { token: refreshed.body!.refresh_token as string, client_id: clientId });
+    const left = await coreQuery("select 1 from ai_access_tokens where connection_group = $1 and revoked_at is null", [mine!.connectionGroup]);
+    expect(left.rowCount).toBe(0);
+  });
+
+  it("ends every organisation in the sign-in when a refresh token is used twice", async () => {
+    const app = await connect([
+      { organisationId: FARM, accessLevel: "read" },
+      { organisationId: SHOP, accessLevel: "read" },
+    ]);
+    expect((await oauthForm(tokenRoute, { grant_type: "refresh_token", refresh_token: app.refresh, client_id: clientId, resource: RESOURCE })).status).toBe(200);
+    expect((await oauthForm(tokenRoute, { grant_type: "refresh_token", refresh_token: app.refresh, client_id: clientId, resource: RESOURCE })).status).toBe(400);
+    const group = await coreQuery<{ revoked: boolean }>(
+      `select revoked_at is not null as revoked from ai_access_tokens
+        where connection_group = (select connection_group from ai_access_tokens where id = (select connection_id from oauth_tokens where token_hash = $1))`,
+      [createHash("sha256").update(app.refresh).digest("hex")],
+    );
+    expect(group.rows.map((row) => row.revoked)).toEqual([true, true]);
+  });
+
+  it("still takes the one-organisation answer from older sign-in screens", async () => {
+    const app = await connect(null, { organisationId: FARM, accessLevel: "read" });
+    expect(app.status).toBe(200);
+    expect(await toolNames(app.access, null)).not.toContain("use_organisation");
+    expect(JSON.parse((await call(app.access, null, "get_organisation")).texts[0])).toMatchObject({ organisationId: FARM });
+  });
+});

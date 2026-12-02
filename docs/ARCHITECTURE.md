@@ -369,6 +369,16 @@ re-runs the whole sequence.
   two-step reset) work as for keys; access tokens (1 hour) and rotated
   refresh tokens (60 days; a reused one ends the connection) are in
   `oauth_tokens`, hashed.
+- One sign-in can reach several organisations (core migration 0032): one
+  `ai_access_tokens` row per organisation, sharing a `connection_group`, so
+  each keeps its own level, role ceiling and endings. The app's tokens stay
+  on the row the sign-in made first (even after that organisation is taken
+  out) and reach every working row in the group. `/api/mcp` builds one
+  server per organisation and serves them through
+  `src/lib/ai/mcp-organisations.ts`: the tool list is every tool any of them
+  offers plus `list_organisations` and `use_organisation`, and the
+  organisation each MCP session chose is kept in memory (a restart means
+  choosing again).
 - First-time setup creates the first server admin and needs `SETUP_TOKEN`
   from the server's environment. It only works while there are no users.
 - Command-line tool (`scripts/admin.ts`; `npm run admin`, or
