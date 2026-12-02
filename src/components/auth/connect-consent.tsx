@@ -91,24 +91,37 @@ function OfficeConsent({ handle, details }: { handle: string; details: ConsentDe
   );
 }
 
+/** How a level reads for someone in that role: farm staff see their field-work words. */
+function levelLabel(level: AiAccessLevel, farmStaff: boolean): string {
+  return farmStaff && (level === "read" || level === "draft") ? FARM_STAFF_LEVEL_LABELS[level] : AI_ACCESS_LEVEL_LABELS[level];
+}
+
 function AiAppConsent({ handle, details }: { handle: string; details: ConsentDetails }) {
-  const [organisationId, setOrganisationId] = useState(details.organisations[0]?.id ?? "");
-  const [accessLevel, setAccessLevel] = useState<AiAccessLevel>("read");
+  // Tick the organisations the app may use, each at its own level. One organisation: ticked already.
+  const [ticked, setTicked] = useState<Record<string, boolean>>(() => (details.organisations.length === 1 ? { [details.organisations[0].id]: true } : {}));
+  const [levelsChosen, setLevelsChosen] = useState<Record<string, AiAccessLevel>>({});
   const [toolScope, setToolScope] = useState<AiToolScope | "all">("all");
   const [fullConfirmed, setFullConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const organisation = details.organisations.find((entry) => entry.id === organisationId) ?? null;
-  const levels = organisation ? consentLevels(organisation.ceiling) : (["read"] as AiAccessLevel[]);
-  const farmStaff = organisation?.role === "farm_worker";
+  const chosen = details.organisations.filter((entry) => ticked[entry.id]);
+  const levelOf = (id: string): AiAccessLevel => levelsChosen[id] ?? "read";
+  const anyFull = chosen.some((entry) => levelOf(entry.id) === "full");
+  const onlyFarmStaff = chosen.length > 0 && chosen.every((entry) => entry.role === "farm_worker");
+  const anyOwner = chosen.some((entry) => entry.role === "owner");
 
   async function decide(decision: "allow" | "deny") {
     setBusy(true);
     setError(null);
     try {
+      const organisations = chosen.map((entry) => ({
+        organisationId: entry.id,
+        accessLevel: levelOf(entry.id),
+        ...(levelOf(entry.id) === "full" ? { confirmFullAccess: fullConfirmed } : {}),
+      }));
       const result = await api<{ redirectTo: string }>(`/api/oauth/requests/${handle}`, {
         method: "POST",
-        body: { decision, organisationId, accessLevel, toolScope, ...(accessLevel === "full" ? { confirmFullAccess: fullConfirmed } : {}) },
+        body: decision === "deny" ? { decision } : { decision, organisations, toolScope },
       });
       window.location.assign(result.redirectTo);
     } catch (caught) {
@@ -158,39 +171,48 @@ function AiAppConsent({ handle, details }: { handle: string; details: ConsentDet
               void decide("allow");
             }}
           >
-            <Field label="Organisation">
-              <select
-                value={organisationId}
-                onChange={(event) => {
-                  setOrganisationId(event.target.value);
-                  setAccessLevel("read");
-                  setFullConfirmed(false);
-                }}
-              >
-                {details.organisations.map((entry) => (
-                  <option key={entry.id} value={entry.id}>
-                    {entry.displayName} ({ROLE_LABELS[entry.role]})
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field label="What it may do" hint={farmStaff && (accessLevel === "read" || accessLevel === "draft") ? FARM_STAFF_LEVEL_HELP[accessLevel] : AI_ACCESS_LEVEL_HELP[accessLevel]}>
-              <select
-                value={accessLevel}
-                onChange={(event) => {
-                  setAccessLevel(event.target.value as AiAccessLevel);
-                  setFullConfirmed(false);
-                }}
-              >
-                {levels.map((level) => (
-                  <option key={level} value={level}>
-                    {farmStaff && (level === "read" || level === "draft") ? FARM_STAFF_LEVEL_LABELS[level] : AI_ACCESS_LEVEL_LABELS[level]}
-                  </option>
-                ))}
-              </select>
-            </Field>
+            <fieldset className={styles.form}>
+              <legend className={styles.text}>Organisations it may use</legend>
+              {details.organisations.map((entry) => {
+                const farmStaff = entry.role === "farm_worker";
+                const level = levelOf(entry.id);
+                return (
+                  <div key={entry.id} className={styles.row}>
+                    <label className={styles.check}>
+                      <input
+                        type="checkbox"
+                        checked={Boolean(ticked[entry.id])}
+                        onChange={(event) => {
+                          setTicked((now) => ({ ...now, [entry.id]: event.target.checked }));
+                          setFullConfirmed(false);
+                        }}
+                      />{" "}
+                      {entry.displayName} ({ROLE_LABELS[entry.role]})
+                    </label>
+                    {ticked[entry.id] ? (
+                      <select
+                        aria-label={`What it may do in ${entry.displayName}`}
+                        title={farmStaff && (level === "read" || level === "draft") ? FARM_STAFF_LEVEL_HELP[level] : AI_ACCESS_LEVEL_HELP[level]}
+                        value={level}
+                        onChange={(event) => {
+                          setLevelsChosen((now) => ({ ...now, [entry.id]: event.target.value as AiAccessLevel }));
+                          setFullConfirmed(false);
+                        }}
+                      >
+                        {consentLevels(entry.ceiling).map((choice) => (
+                          <option key={choice} value={choice}>
+                            {levelLabel(choice, farmStaff)}
+                          </option>
+                        ))}
+                      </select>
+                    ) : null}
+                  </div>
+                );
+              })}
+              {chosen.length > 1 ? <p className={styles.text}>In each chat the app picks one of these to work in, and says which.</p> : null}
+            </fieldset>
             {/* Farm staff get the field-work tools and nothing else, so there's nothing to choose. */}
-            {farmStaff ? null : (
+            {onlyFarmStaff ? null : (
               <Field label="Which tools" hint={AI_TOOL_SCOPE_HELP[toolScope]}>
                 <select value={toolScope} onChange={(event) => setToolScope(event.target.value as AiToolScope | "all")}>
                   {(["all", ...AI_TOOL_SCOPES] as const).map((choice) => (
@@ -201,7 +223,7 @@ function AiAppConsent({ handle, details }: { handle: string; details: ConsentDet
                 </select>
               </Field>
             )}
-            {accessLevel === "full" ? (
+            {anyFull ? (
               <Notice tone="warning">
                 <p>
                   <strong>Full access posts into your books.</strong> {FULL_ACCESS_CONNECTION_WARNING}
@@ -213,11 +235,11 @@ function AiAppConsent({ handle, details }: { handle: string; details: ConsentDet
             ) : null}
             <p className={styles.text}>
               It never deletes anything, and it can&apos;t reach payroll, users, roles, keys, lock dates or server settings.
-              {organisation?.role === "owner" ? " It can't read your own mail unless you turn that on for it in My mail." : ""} You can disconnect it at any time
-              on the AI page.
+              {anyOwner ? " It can't read your own mail unless you turn that on for it in My mail." : ""} You can take an organisation out, or add one, at any time
+              on that organisation&apos;s AI page.
             </p>
             <div className={styles.row}>
-              <Button type="submit" disabled={busy || !organisation || (accessLevel === "full" && !fullConfirmed)}>
+              <Button type="submit" disabled={busy || chosen.length === 0 || (anyFull && !fullConfirmed)}>
                 Allow
               </Button>
               <Button type="button" variant="secondary" disabled={busy} onClick={() => void decide("deny")}>

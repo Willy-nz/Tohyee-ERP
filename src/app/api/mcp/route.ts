@@ -2,8 +2,9 @@ import { NextResponse } from "next/server";
 import { MAX_JSON_BYTES, readLimitedBytes, route } from "@/lib/api/http";
 import { MCP_FAILED_KEYS_PER_MINUTE, MCP_REQUESTS_PER_MINUTE, RequestLimiter } from "@/lib/ai/limits";
 import { handleMcpMessage, JSON_RPC, type JsonRpcResponse, protocolHeaderAccepted, rpcError } from "@/lib/ai/mcp-protocol";
+import { ActiveOrganisations, multiOrganisationServer } from "@/lib/ai/mcp-organisations";
 import { mcpServerFor } from "@/lib/ai/mcp-server";
-import { acceptsEventStream, eventStreamBody, TOOLS_LIST_CHANGED, ToolListSessions } from "@/lib/ai/mcp-tool-list";
+import { acceptsEventStream, eventStreamBody, TOOLS_LIST_CHANGED, type ToolListSeen, ToolListSessions } from "@/lib/ai/mcp-tool-list";
 import { oauthAddresses } from "@/lib/ai/oauth/config";
 import { bearerToken, wwwAuthenticate } from "@/lib/ai/oauth/format";
 import { authenticateAccessToken } from "@/lib/ai/oauth/tokens";
@@ -46,6 +47,8 @@ const limiter = new RequestLimiter(MCP_REQUESTS_PER_MINUTE);
 const failedKeys = new RequestLimiter(MCP_FAILED_KEYS_PER_MINUTE);
 /** Which tool list each session's client fetched (in memory; a session id also carries its version at initialize). */
 const sessions = new ToolListSessions();
+/** Which organisation each session of a sign-in for several organisations is using. */
+const activeOrganisations = new ActiveOrganisations();
 
 function methodOf(message: unknown): string | null {
   return message && typeof message === "object" && !Array.isArray(message) && typeof (message as { method?: unknown }).method === "string"
@@ -76,9 +79,13 @@ async function unauthorized(tokenSent: boolean): Promise<Response> {
   );
 }
 
-async function identify(token: string | null): Promise<AiTokenIdentity | null> {
-  if (!token) return null;
-  if (looksLikeAiToken(token)) return authenticateAiToken(token);
+/** Who the token acts as: one organisation for a key, every organisation its sign-in reaches for an app. */
+async function identify(token: string | null): Promise<AiTokenIdentity[]> {
+  if (!token) return [];
+  if (looksLikeAiToken(token)) {
+    const identity = await authenticateAiToken(token);
+    return identity ? [identity] : [];
+  }
   return authenticateAccessToken(token);
 }
 
@@ -105,7 +112,8 @@ export const POST = route(async (request) => {
   const address = sessionMetaFrom(request).ipAddress;
   if (address && failedKeys.spent(address)) return tooManyFailures();
   const token = bearerToken(request.headers.get("authorization"));
-  const identity = await identify(token);
+  const identities = await identify(token);
+  const identity = identities[0];
   if (!identity) {
     // A real key whose person's access dates have passed: say so, plainly.
     const ended = token ? await accessRefusalForAiToken(token) : null;
@@ -114,16 +122,18 @@ export const POST = route(async (request) => {
     return unauthorized(token !== null);
   }
 
-  if (!limiter.take(identity.tokenId)) {
+  // One sign-in is one app, whichever organisation it's working in.
+  const limitKey = identity.connectionGroup ?? identity.tokenId;
+  if (!limiter.take(limitKey)) {
     // A batch the AI was working through keeps its progress: resume it after this long.
-    const wait = limiter.retryAfterSeconds(identity.tokenId);
+    const wait = limiter.retryAfterSeconds(limitKey);
     return reply(
       rpcError(null, JSON_RPC.INTERNAL_ERROR, `Too many requests with this key. Wait ${wait} second${wait === 1 ? "" : "s"} and try again; a batch keeps its progress.`),
       429,
       { "retry-after": String(wait) },
     );
   }
-  await noteAiUseFrom(identity, address);
+  for (const each of identities) await noteAiUseFrom(each, address);
   if (!protocolHeaderAccepted(request.headers.get("mcp-protocol-version"))) {
     return reply(rpcError(null, JSON_RPC.INVALID_REQUEST, "Unsupported MCP-Protocol-Version."), 400);
   }
@@ -137,16 +147,28 @@ export const POST = route(async (request) => {
   }
 
   // A session belongs to one person in one organisation; another key of theirs (a new sign-in) keeps it.
-  const owner = `${identity.user.id}:${identity.membership.organisation.id}`;
+  // A sign-in for several organisations: to the person and that sign-in.
+  const several = identities.length > 1;
+  const owner = several ? `${identity.user.id}:connection:${identity.connectionGroup}` : `${identity.user.id}:${identity.membership.organisation.id}`;
   const sessionId = request.headers.get("mcp-session-id");
   const messages = Array.isArray(message) ? message : [message];
   const methods = messages.map(methodOf);
+  const toolListSeen = methods.includes("initialize") ? null : sessions.seen(owner, sessionId);
   // The mail tools only for a Look only key its Owner gave the private-mail scope.
-  const server = mcpServerFor(identity, {
-    privateMail: await keyCanReadMail(identity),
-    modules: await modulesFor(identity),
-    toolListSeen: methods.includes("initialize") ? null : sessions.seen(owner, sessionId),
-  });
+  const serverFor = async (each: AiTokenIdentity, seen?: ToolListSeen) =>
+    mcpServerFor(each, { privateMail: await keyCanReadMail(each), modules: await modulesFor(each), toolListSeen: seen });
+  const server = several
+    ? multiOrganisationServer(
+        await Promise.all(identities.map(async (each) => ({ identity: each, server: await serverFor(each) }))),
+        methods.includes("initialize") ? null : activeOrganisations.get(owner, sessionId),
+        (organisationId) => {
+          if (!sessionId) return false;
+          activeOrganisations.set(owner, sessionId, organisationId);
+          return true;
+        },
+        toolListSeen,
+      )
+    : await serverFor(identity, toolListSeen);
   const toolList = server.toolList!;
   const headers: Record<string, string> = {};
   if (methods.includes("initialize")) headers["mcp-session-id"] = sessions.start(owner, toolList.version);

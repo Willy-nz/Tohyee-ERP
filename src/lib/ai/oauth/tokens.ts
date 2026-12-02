@@ -17,7 +17,7 @@ import {
   resourceIsOurs,
   sha256Hex,
 } from "@/lib/ai/oauth/format";
-import { type AiTokenIdentity, grantIdentity } from "@/lib/ai/tokens";
+import { type AiTokenIdentity, groupIdentities } from "@/lib/ai/tokens";
 import type { Role } from "@/lib/auth/roles";
 import { coreQuery, type DbClient, withCoreTransaction } from "@/lib/db/transactions";
 import { sendSecurityAlert } from "@/lib/email/mailer";
@@ -92,23 +92,30 @@ async function issueTokens(client: DbClient, connectionId: string): Promise<Toke
   return { access_token: access, token_type: "Bearer", expires_in: ACCESS_TOKEN_SECONDS, refresh_token: refresh };
 }
 
+/**
+ * SQL (on `ai_access_tokens t`, $1 the row the tokens belong to): that row,
+ * and every organisation the same sign-in reaches.
+ */
+const SAME_CONNECTION = `(t.id = $1 or (t.connection_group is not null and t.connection_group = (select g.connection_group from ai_access_tokens g where g.id = $1)))`;
+
 /** Ends a connection because a code or refresh token was used twice. */
 async function endForReuse(connectionId: string, what: "code" | "refresh_token"): Promise<void> {
   await withCoreTransaction(async (client) => {
+    // Every organisation the sign-in reaches: the copy works for all of them.
     const ended = await client.query<{ user_id: string; email: string; organisation_id: string | null; name: string; kind: string }>(
       `update ai_access_tokens t set revoked_at = now() from users u
-        where t.id = $1 and t.revoked_at is null and u.id = t.user_id
+        where ${SAME_CONNECTION} and t.revoked_at is null and u.id = t.user_id
         returning t.user_id, u.email, t.organisation_id, t.name, t.kind`,
       [connectionId],
     );
-    const row = ended.rows[0];
-    if (!row) return;
-    await writeAdminAuditEvent(client, { userId: row.user_id, email: row.email }, {
-      eventType: row.kind === "office" ? "office_connection.ended_reused" : "ai_connection.ended_reused",
-      entityType: row.organisation_id ? "organisation" : "user",
-      entityId: row.organisation_id ?? row.user_id,
-      details: { connectionId, app: row.name, reused: what },
-    });
+    for (const row of ended.rows) {
+      await writeAdminAuditEvent(client, { userId: row.user_id, email: row.email }, {
+        eventType: row.kind === "office" ? "office_connection.ended_reused" : "ai_connection.ended_reused",
+        entityType: row.organisation_id ? "organisation" : "user",
+        entityId: row.organisation_id ?? row.user_id,
+        details: { connectionId, app: row.name, reused: what },
+      });
+    }
   });
 }
 
@@ -123,8 +130,15 @@ type CodeRow = {
   resource: string;
   access_level: AiAccessLevel;
   tool_scope: string | null;
+  choices: Array<{ organisationId: string; accessLevel: AiAccessLevel }> | null;
   fresh: boolean;
 };
+
+/** The organisations a code is for: every one chosen, or the one an older code has. */
+function organisationsChosen(found: { organisation_id: string | null; choices: CodeRow["choices"] }): string[] {
+  if (Array.isArray(found.choices)) return found.choices.map((choice) => choice.organisationId).filter((id): id is string => typeof id === "string");
+  return found.organisation_id ? [found.organisation_id] : [];
+}
 
 let exchangePauseForTests: (() => Promise<void>) | null = null;
 /** Lets a test hold a code exchange part-way through its transaction, to check what happens beside it. */
@@ -134,7 +148,7 @@ export function setCodeExchangePauseForTests(pause: (() => Promise<void>) | null
 
 type Exchanged =
   | { kind: "refused"; error: OAuthError; reusedConnectionId?: string | null }
-  | { kind: "connection"; answer: TokenAnswer; row: CodeRow; email: string; organisationName: string }
+  | { kind: "connection"; answer: TokenAnswer; row: CodeRow; email: string; connected: Array<{ name: string; accessLevel: AiAccessLevel }> }
   | { kind: "office"; answer: TokenAnswer; row: CodeRow; email: string };
 
 /**
@@ -158,18 +172,24 @@ export async function exchangeCode(form: Form): Promise<TokenAnswer> {
   const codeHash = sha256Hex(code);
   const outcome = await withCoreTransaction<Exchanged>(async (client) => {
     // Locks in this order, before the code: the person, then their membership (an AI app's code), then the code.
-    const owner = await client.query<{ user_id: string; organisation_id: string | null }>("select user_id::text, organisation_id from oauth_authorization_codes where code_hash = $1", [codeHash]);
+    const owner = await client.query<{ user_id: string; organisation_id: string | null; choices: CodeRow["choices"] }>(
+      "select user_id::text, organisation_id, choices from oauth_authorization_codes where code_hash = $1",
+      [codeHash],
+    );
     const found = owner.rows[0];
     const person = found
       ? (await client.query<{ email: string; is_active: boolean }>("select email, is_active from users where id = $1 for share", [found.user_id])).rows[0]
       : undefined;
-    // The membership is held until this commits, so removing them waits and then ends the connection.
-    const member = found?.organisation_id
-      ? Boolean((await client.query("select 1 from organisation_members where organisation_id = $1 and user_id = $2 for share", [found.organisation_id, found.user_id])).rowCount)
-      : false;
+    // The memberships are held until this commits, so removing them waits and then ends the connection there.
+    const chosenOrganisations = found ? organisationsChosen(found) : [];
+    const memberOf = new Set<string>();
+    for (const organisationId of [...chosenOrganisations].sort()) {
+      const held = await client.query("select 1 from organisation_members where organisation_id = $1 and user_id = $2 for share", [organisationId, found!.user_id]);
+      if (held.rowCount) memberOf.add(organisationId);
+    }
     const claimed = await client.query<CodeRow>(
       `update oauth_authorization_codes set used_at = now() where code_hash = $1 and used_at is null
-       returning user_id::text, organisation_id, kind, client_id, client_name, redirect_uri, code_challenge, resource, access_level, tool_scope, expires_at > now() as fresh`,
+       returning user_id::text, organisation_id, kind, client_id, client_name, redirect_uri, code_challenge, resource, access_level, tool_scope, choices, expires_at > now() as fresh`,
       [codeHash],
     );
     const row = claimed.rows[0];
@@ -187,26 +207,34 @@ export async function exchangeCode(form: Form): Promise<TokenAnswer> {
       checkResource(form, row.resource, addresses, row.kind);
       if (!person?.is_active) throw new OAuthError("invalid_grant", "That code isn't valid. Start connecting again.");
       if (row.kind === "office") return { kind: "office", answer: await connectOffice(client, row, person.email, codeHash), row, email: person.email };
-      // The person must still be able to use the organisation, as for a key.
-      const membership = member && row.organisation_id ? await getMembership(row.organisation_id, row.user_id) : null;
-      if (!membership || !membership.organisation.isActive || !roleMayUseAi(membership.role as Role)) {
-        throw new OAuthError("invalid_grant", "That code isn't valid. Start connecting again.");
+      // The person must still be able to use every organisation chosen, as for a key.
+      const choices = row.choices ?? (row.organisation_id ? [{ organisationId: row.organisation_id, accessLevel: row.access_level }] : []);
+      const connected: Array<{ name: string; accessLevel: AiAccessLevel }> = [];
+      const group = (await client.query<{ id: string }>("select gen_random_uuid()::text as id")).rows[0].id;
+      let connectionId: string | null = null;
+      for (const choice of choices) {
+        const membership = memberOf.has(choice.organisationId) ? await getMembership(choice.organisationId, row.user_id) : null;
+        if (!membership || !membership.organisation.isActive || !roleMayUseAi(membership.role as Role)) {
+          throw new OAuthError("invalid_grant", "That code isn't valid. Start connecting again.");
+        }
+        const inserted = await client.query<{ id: string }>(
+          `insert into ai_access_tokens (user_id, organisation_id, name, created_by_email, access_level, kind, oauth_client_id, redirect_uri, resource, tool_scope, connection_group)
+           values ($1, $2, $3, $4, $5, 'connection', $6, $7, $8, $9, $10) returning id::text`,
+          [row.user_id, choice.organisationId, row.client_name, person.email, choice.accessLevel, row.client_id, row.redirect_uri, row.resource, row.tool_scope, group],
+        );
+        connectionId ??= inserted.rows[0].id;
+        connected.push({ name: membership.organisation.displayName, accessLevel: choice.accessLevel });
+        await writeAdminAuditEvent(client, { userId: row.user_id, email: person.email }, {
+          eventType: "ai_connection.connected",
+          entityType: "organisation",
+          entityId: choice.organisationId,
+          details: { connectionId: inserted.rows[0].id, app: row.client_name, redirectHost: redirectHost(row.redirect_uri), accessLevel: choice.accessLevel },
+        });
       }
-      const organisationId = membership.organisation.id;
-      const inserted = await client.query<{ id: string }>(
-        `insert into ai_access_tokens (user_id, organisation_id, name, created_by_email, access_level, kind, oauth_client_id, redirect_uri, resource, tool_scope)
-         values ($1, $2, $3, $4, $5, 'connection', $6, $7, $8, $9) returning id::text`,
-        [row.user_id, row.organisation_id, row.client_name, person.email, row.access_level, row.client_id, row.redirect_uri, row.resource, row.tool_scope],
-      );
-      const connectionId = inserted.rows[0].id;
+      if (!connectionId) throw new OAuthError("invalid_grant", "That code isn't valid. Start connecting again.");
+      // The app's tokens belong to the first organisation's row; they reach the whole group.
       await client.query("update oauth_authorization_codes set connection_id = $1 where code_hash = $2", [connectionId, codeHash]);
-      await writeAdminAuditEvent(client, { userId: row.user_id, email: person.email }, {
-        eventType: "ai_connection.connected",
-        entityType: "organisation",
-        entityId: organisationId,
-        details: { connectionId, app: row.client_name, redirectHost: redirectHost(row.redirect_uri), accessLevel: row.access_level },
-      });
-      return { kind: "connection", answer: await issueTokens(client, connectionId), row, email: person.email, organisationName: membership.organisation.displayName };
+      return { kind: "connection", answer: await issueTokens(client, connectionId), row, email: person.email, connected };
     } catch (caught) {
       // Refused, but the code stays used: the claim above commits.
       if (caught instanceof OAuthError) return { kind: "refused", error: caught };
@@ -226,8 +254,11 @@ export async function exchangeCode(form: Form): Promise<TokenAnswer> {
     return outcome.answer;
   }
   await markClientUsed(row.client_id);
+  const reaches = outcome.connected.map((entry) => `${entry.name} ("${AI_ACCESS_LEVEL_LABELS[entry.accessLevel]}")`).join(", ");
   await sendSecurityAlert(email, "an AI app was connected", [
-    `"${row.client_name}" (sending you back to ${redirectHost(row.redirect_uri)}) was connected to ${outcome.organisationName} in Tohyee, as you, at the level "${AI_ACCESS_LEVEL_LABELS[row.access_level]}".`,
+    outcome.connected.length === 1
+      ? `"${row.client_name}" (sending you back to ${redirectHost(row.redirect_uri)}) was connected to ${outcome.connected[0].name} in Tohyee, as you, at the level "${AI_ACCESS_LEVEL_LABELS[outcome.connected[0].accessLevel]}".`
+      : `"${row.client_name}" (sending you back to ${redirectHost(row.redirect_uri)}) was connected in Tohyee, as you, to ${reaches}.`,
     "You can see and disconnect it on the AI page in Tohyee.",
   ]);
   return outcome.answer;
@@ -278,8 +309,8 @@ export async function refreshTokens(form: Form): Promise<TokenAnswer> {
   }
   const kind = connection.rows[0].kind === "office" ? "office" : "connection";
   checkResource(form, connection.rows[0].resource, addresses, kind);
-  const identity = kind === "office" ? await officeGrant("t.id = $1", [connectionId]) : await grantIdentity("t.id = $1 and t.kind = 'connection'", [connectionId]);
-  if (!identity) throw new OAuthError("invalid_grant", "This connection has ended. Connect the app again.");
+  const working = kind === "office" ? (await officeGrant("t.id = $1", [connectionId])) !== null : (await groupIdentities("t.id = $1", [connectionId])).length > 0;
+  if (!working) throw new OAuthError("invalid_grant", "This connection has ended. Connect the app again.");
   return withCoreTransaction((client) => issueTokens(client, connectionId));
 }
 
@@ -301,11 +332,10 @@ export async function revokeToken(form: Form): Promise<void> {
   }
   await withCoreTransaction(async (client) => {
     const ended = await client.query<{ user_id: string; email: string; organisation_id: string | null; name: string }>(
-      `update ai_access_tokens t set revoked_at = now() from users u where t.id = $1 and t.revoked_at is null and u.id = t.user_id returning t.user_id, u.email, t.organisation_id, t.name`,
+      `update ai_access_tokens t set revoked_at = now() from users u where ${SAME_CONNECTION} and t.revoked_at is null and u.id = t.user_id returning t.user_id, u.email, t.organisation_id, t.name`,
       [row.connection_id],
     );
-    const done = ended.rows[0];
-    if (done) {
+    for (const done of ended.rows) {
       await writeAdminAuditEvent(client, { userId: done.user_id, email: done.email }, {
         eventType: row.connection_kind === "office" ? "office_connection.disconnected" : "ai_connection.disconnected",
         entityType: done.organisation_id ? "organisation" : "user",
@@ -317,21 +347,23 @@ export async function revokeToken(form: Form): Promise<void> {
 }
 
 /**
- * Who an access token acts as, or null: it must be unexpired, its
+ * Who an access token acts as, in each organisation its sign-in reaches
+ * (none when it doesn't work): it must be unexpired, each organisation's
  * connection working (the same checks as a key), and issued
  * for Tohyee's MCP address as it is now (RFC 8707 audience). With remote
  * access off no access token works. A PowerPoint add-in token (kind 'office') is never one of these.
  */
-export async function authenticateAccessToken(token: string): Promise<AiTokenIdentity | null> {
-  if (!looksLikeAccessToken(token)) return null;
+export async function authenticateAccessToken(token: string): Promise<AiTokenIdentity[]> {
+  if (!looksLikeAccessToken(token)) return [];
   const addresses = await oauthAddresses();
-  if (!addresses) return null;
-  return grantIdentity(
-    "t.kind = 'connection' and t.id = (select connection_id from oauth_tokens where token_hash = $1 and kind = 'access' and expires_at > now())",
+  if (!addresses) return [];
+  return groupIdentities(
+    "t.id = (select connection_id from oauth_tokens where token_hash = $1 and kind = 'access' and expires_at > now())",
     [sha256Hex(token)],
     (row) => row.resource === addresses.resource,
   );
 }
+
 
 /** Who a PowerPoint add-in connection acts as: the person, while their login is on. Organisations are checked per request. */
 export type OfficeIdentity = {

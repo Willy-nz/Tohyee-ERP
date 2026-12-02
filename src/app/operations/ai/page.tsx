@@ -8,6 +8,7 @@ import { useConfirm } from "@/components/confirm-dialog";
 import { useApiData } from "@/components/hooks";
 import { Badge, Button, Card, Empty, Field, Notice, Page, PageHeader, ui } from "@/components/ui";
 import { useWorkspace } from "@/components/workspace";
+import { AddToConnectedApp } from "./add-to-app";
 import { AiApprovals } from "./approvals";
 import {
   AI_ACCESS_LEVEL_HELP,
@@ -285,7 +286,7 @@ function AiConnect({ organisationId }: { organisationId: string }) {
   async function revoke(item: AiAccessToken) {
     const question =
       item.kind === "connection"
-        ? `Disconnect “${item.name}”? It stops working straight away; to use it again, connect it again from the app.`
+        ? `Disconnect “${item.name}” from these books? It stops using them straight away. Any other organisations it's connected to stay connected.`
         : `Revoke “${item.name}”? Any AI using it stops working straight away.`;
     if (!(await confirm(question))) return;
     try {
@@ -321,6 +322,7 @@ function AiConnect({ organisationId }: { organisationId: string }) {
 
       <Card title="Connected apps" description="AI apps you've signed in to these books. Each acts as you, at the level you chose.">
         <AccessList items={connections} role={role} empty="No AI apps connected yet." endedLabel="Ended connections" onRevoke={(item) => void revoke(item)} />
+        <AddToConnectedApp organisationId={organisationId} ceiling={ceiling} onAdded={() => keys.reload()} />
       </Card>
 
       <Card title="Keys">

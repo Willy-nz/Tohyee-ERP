@@ -1,5 +1,5 @@
 import { isFarmStaff, roleMayUseAi } from "@/lib/ai/farm-staff";
-import { parseToolScope } from "@/lib/ai/tokens";
+import { CONNECTION_GROUP_LIVE, parseToolScope } from "@/lib/ai/tokens";
 import { writeAdminAuditEvent } from "@/lib/audit";
 import { type AiAccessLevel, isAiAccessLevel, roleCeiling } from "@/lib/ai/access-levels";
 import { ClientProblem, type OAuthClient, resolveClient } from "@/lib/ai/oauth/clients";
@@ -199,7 +199,7 @@ export async function activeConnectionCount(client: DbClient | null, organisatio
   const sql = `
 select count(*)::text as count from ai_access_tokens t
       where t.organisation_id = $1 and t.user_id = $2 and t.kind = 'connection' and t.revoked_at is null
-        and exists (select 1 from oauth_tokens o where o.connection_id = t.id and o.expires_at > now() and (o.kind = 'access' or o.used_at is null))`;
+        and ${CONNECTION_GROUP_LIVE}`;
   const result = client ? await client.query<{ count: string }>(sql, [organisationId, userId]) : await coreQuery<{ count: string }>(sql, [organisationId, userId]);
   return Number(result.rows[0].count);
 }
@@ -212,7 +212,7 @@ export async function decideConsent(
   auth: AuthContext,
   request: Request,
   handle: string,
-  body: { decision?: unknown; organisationId?: unknown; accessLevel?: unknown; confirmFullAccess?: unknown; toolScope?: unknown },
+  body: ConsentBody,
 ): Promise<{ redirectTo: string }> {
   const addresses = await oauthAddresses();
   const browserCookie = readCookie(request, OAUTH_BROWSER_COOKIE);
@@ -228,23 +228,26 @@ export async function decideConsent(
 
   // The PowerPoint add-in: nothing to choose; read-only Analytics as the person.
   const office = row.resource === addresses.officeResource;
-  const level = office ? await checkOfficeChoice(auth) : await checkChoice(auth, body);
+  const choices: Array<{ organisationId: string | null; accessLevel: AiAccessLevel }> = office ? [await checkOfficeChoice(auth)] : await checkChoices(auth, body);
+  const first = choices[0];
   // Which tools the app is for: chosen here, kept on the connection. The add-in has its own fixed reach.
   const toolScope = office ? null : parseToolScope(body.toolScope);
   if (!(await claimRequest(handle))) throw new NotFoundError("This connection request was already used.");
   const code = randomToken(CODE_PREFIX);
   await withCoreTransaction(async (client) => {
     await client.query(
-      `insert into oauth_authorization_codes (code_hash, user_id, organisation_id, client_id, client_name, redirect_uri, code_challenge, resource, access_level, expires_at, kind, tool_scope)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, now() + make_interval(secs => $10), $11, $12)`,
-      [sha256Hex(code), auth.user.id, level.organisationId, row.client_id, row.client_name, row.redirect_uri, row.code_challenge, row.resource, level.accessLevel, AUTHORIZATION_CODE_SECONDS, office ? "office" : "connection", toolScope],
+      `insert into oauth_authorization_codes (code_hash, user_id, organisation_id, client_id, client_name, redirect_uri, code_challenge, resource, access_level, expires_at, kind, tool_scope, choices)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, now() + make_interval(secs => $10), $11, $12, $13)`,
+      [sha256Hex(code), auth.user.id, first.organisationId, row.client_id, row.client_name, row.redirect_uri, row.code_challenge, row.resource, first.accessLevel, AUTHORIZATION_CODE_SECONDS, office ? "office" : "connection", toolScope, office ? null : JSON.stringify(choices)],
     );
-    await writeAdminAuditEvent(client, { userId: auth.user.id, email: auth.user.email }, {
-      eventType: office ? "office_connection.allowed" : "ai_connection.allowed",
-      entityType: office ? "user" : "organisation",
-      entityId: level.organisationId ?? auth.user.id,
-      details: { app: row.client_name, redirectHost: redirectHost(row.redirect_uri), accessLevel: level.accessLevel },
-    });
+    for (const choice of choices) {
+      await writeAdminAuditEvent(client, { userId: auth.user.id, email: auth.user.email }, {
+        eventType: office ? "office_connection.allowed" : "ai_connection.allowed",
+        entityType: office ? "user" : "organisation",
+        entityId: choice.organisationId ?? auth.user.id,
+        details: { app: row.client_name, redirectHost: redirectHost(row.redirect_uri), accessLevel: choice.accessLevel },
+      });
+    }
   });
   return { redirectTo: backWith({ code }) };
 }
@@ -273,8 +276,39 @@ async function claimRequest(handle: string): Promise<boolean> {
   return claimed.rowCount === 1;
 }
 
-/** The organisation and level chosen, checked as making a key is. */
-async function checkChoice(
+/** What the consent screen sends: one organisation (the older shape), or several, each with its own level. */
+export type ConsentBody = {
+  decision?: unknown;
+  organisationId?: unknown;
+  accessLevel?: unknown;
+  confirmFullAccess?: unknown;
+  toolScope?: unknown;
+  organisations?: unknown;
+};
+
+/** At most this many organisations in one AI app sign-in. */
+export const MAX_ORGANISATIONS_PER_CONNECTION = 50;
+
+/**
+ * The organisations and levels chosen, each checked as making a key is.
+ * Each organisation once; at least one.
+ */
+async function checkChoices(auth: AuthContext, body: ConsentBody): Promise<Array<{ organisationId: string; accessLevel: AiAccessLevel }>> {
+  if (body.organisations === undefined) return [await checkChoice(auth, body)];
+  if (!Array.isArray(body.organisations) || body.organisations.length === 0) throw new ValidationError("Tick at least one organisation.");
+  if (body.organisations.length > MAX_ORGANISATIONS_PER_CONNECTION) throw new ValidationError(`Tick at most ${MAX_ORGANISATIONS_PER_CONNECTION} organisations.`);
+  const chosen: Array<{ organisationId: string; accessLevel: AiAccessLevel }> = [];
+  for (const entry of body.organisations) {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) throw new ValidationError("Choose an organisation and what the app may do there.");
+    const choice = await checkChoice(auth, entry as ConsentBody);
+    if (chosen.some((earlier) => earlier.organisationId === choice.organisationId)) throw new ValidationError("Each organisation can only be ticked once.");
+    chosen.push(choice);
+  }
+  return chosen;
+}
+
+/** One organisation and level chosen, checked as making a key is. */
+export async function checkChoice(
   auth: AuthContext,
   body: { organisationId?: unknown; accessLevel?: unknown; confirmFullAccess?: unknown },
 ): Promise<{ organisationId: string; accessLevel: AiAccessLevel }> {
