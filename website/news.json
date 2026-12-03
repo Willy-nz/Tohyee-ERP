@@ -2,6 +2,12 @@
   "about": "Announcements shown on the Home page of the Tohyee server app (Windows), next to the GitHub releases. Edit this file on main and GitHub Pages publishes it to https://willy-nz.github.io/Tohyee-ERP/news.json. Each item: date (YYYY-MM-DD), title, body, and optionally link (https) and kind (\"conference\" shows it in the conference card).",
   "items": [
     {
+      "date": "2026-12-03",
+      "title": "Tohyee 0.53.0: an AI that maps your farm",
+      "body": "Your AI can add paddocks and map assets, look up addresses, land parcels and aerial photos with your own LINZ keys, and read attachments in your farm mail. Computers now keep farms for offline use only when you turn it on.",
+      "link": "https://github.com/Willy-nz/Tohyee-ERP/releases/tag/v0.53.0"
+    },
+    {
       "date": "2026-12-02",
       "title": "Tohyee 0.52.0: one AI app for all your organisations",
       "body": "Connect your AI app once and tick the organisations it may use, each at its own level. In each chat it picks which books to work in, and says which. Add more organisations later from the AI page without reconnecting.",
