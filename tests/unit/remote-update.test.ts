@@ -24,10 +24,12 @@ vi.mock("@/lib/updates/updates", () => ({
     lastStart,
   }),
 }));
+const checkForUpdatesNow = vi.fn(async () => ({}));
+vi.mock("@/lib/updates/update-checker", () => ({ checkForUpdatesNow: () => checkForUpdatesNow() }));
 vi.mock("@/lib/audit", () => ({ writeAdminAuditEvent: (...args: unknown[]) => writeAdminAuditEvent(...args) }));
 vi.mock("@/lib/db/transactions", () => ({ coreQuery: vi.fn() }));
 
-const { parseUpdaterStatus, remoteUpdateState, requestRemoteUpdate, REQUEST_STUCK_AFTER_MS } = await import("@/lib/updates/remote-update");
+const { checkRemoteUpdate, parseUpdaterStatus, remoteUpdateState, requestRemoteUpdate, REQUEST_STUCK_AFTER_MS } = await import("@/lib/updates/remote-update");
 const { updaterBusy } = await import("@/lib/updates/updater-status");
 
 function auth(isServerAdmin = true): AuthContext {
@@ -68,6 +70,15 @@ describe("Update now in Tohyee (UPD1-UPD6)", () => {
     const state = await remoteUpdateState(auth());
     expect(state.canUpdateHere).toBe(true);
     expect(state.pending).toBeNull();
+  });
+
+  it("Check now asks GitHub from any device, for server admins only", async () => {
+    checkForUpdatesNow.mockClear();
+    await expect(checkRemoteUpdate(auth(false))).rejects.toThrow("Only a server admin");
+    expect(checkForUpdatesNow).not.toHaveBeenCalled();
+    const state = await checkRemoteUpdate(auth());
+    expect(checkForUpdatesNow).toHaveBeenCalledTimes(1);
+    expect(state).toMatchObject({ latestVersion: "99.0.0", updateAvailable: true });
   });
 
   it("UPD2: backs up first (prepareUpdate), then leaves only a version for the updater, and records who asked", async () => {

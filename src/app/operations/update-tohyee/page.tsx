@@ -21,6 +21,7 @@ export default function UpdateTohyeePage() {
   const confirm = useConfirm();
   const { data, error, reload } = useApiData<RemoteUpdateState>(user.isServerAdmin ? "/api/server-update" : null);
   const [busy, setBusy] = useState(false);
+  const [checking, setChecking] = useState(false);
   const [message, setMessage] = useState<{ tone: "success" | "error"; text: string } | null>(null);
 
   const working = busy || (data?.pending != null && !data.pending.stuck) || updaterBusy(data?.updater ?? null);
@@ -39,6 +40,19 @@ export default function UpdateTohyeePage() {
         <Notice>Only a server admin can update Tohyee.</Notice>
       </Page>
     );
+  }
+
+  async function checkNow() {
+    setChecking(true);
+    setMessage(null);
+    try {
+      await api("/api/server-update", { method: "PUT", body: {} });
+    } catch (caught) {
+      setMessage({ tone: "error", text: errorMessage(caught) });
+    } finally {
+      setChecking(false);
+      reload();
+    }
   }
 
   async function updateNow(version: string) {
@@ -62,7 +76,14 @@ export default function UpdateTohyeePage() {
       {message ? <Notice tone={message.tone}>{message.text}</Notice> : null}
       {error ? <Notice tone="error">{error}</Notice> : null}
       {data ? (
-        <Card title={`This server runs v${data.currentVersion}`}>
+        <Card
+          title={`This server runs v${data.currentVersion}`}
+          actions={
+            <Button variant="secondary" onClick={() => void checkNow()} disabled={checking || working}>
+              {checking ? "Checking…" : "Check now"}
+            </Button>
+          }
+        >
           <div style={{ display: "grid", gap: 12 }}>
             {data.updateAvailable && data.latestVersion ? (
               <p>

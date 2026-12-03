@@ -5,6 +5,7 @@ import { writeAdminAuditEvent } from "@/lib/audit";
 import type { AuthContext } from "@/lib/auth/guard";
 import { coreQuery } from "@/lib/db/transactions";
 import { ConflictError, ForbiddenError, UnavailableError } from "@/lib/errors";
+import { checkForUpdatesNow } from "@/lib/updates/update-checker";
 import { prepareUpdate, updateSummary, type UpdateSummary } from "@/lib/updates/updates";
 import { parseUpdaterStatus as parseStatus, updaterBusy, type UpdaterStatus } from "@/lib/updates/updater-status";
 
@@ -122,6 +123,13 @@ export async function remoteUpdateState(auth: AuthContext, now: Date = new Date(
     // A download or install from before this server last started didn't finish (UPD8).
     updater: await readStatus(statusDir(), now, summary.lastStart?.startedAt ?? serverProcessStartedAt(now)),
   };
+}
+
+/** Check now on Update Tohyee: asks GitHub for the latest release instead of waiting for the daily check, from any device. Server admins only. */
+export async function checkRemoteUpdate(auth: AuthContext, now: Date = new Date()): Promise<RemoteUpdateState> {
+  requireServerAdminAnywhere(auth);
+  await checkForUpdatesNow();
+  return remoteUpdateState(auth, now);
 }
 
 /**
