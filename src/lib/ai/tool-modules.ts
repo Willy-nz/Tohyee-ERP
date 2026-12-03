@@ -203,6 +203,9 @@ export const FARMING_TOOLS: readonly string[] = [
   "record_herd_test",
   "remove_herd_test",
   "record_soil_sample",
+  "record_soil_test",
+  "add_mob",
+  "add_animals",
   // Setting up the farm's map (AIM1-AIM7).
   // LINZ addresses, parcels and aerial photos (LZ2-LZ8).
   "linz_find_address",
@@ -234,6 +237,7 @@ export const LIVESTOCK_TOOLS: readonly string[] = [
   "list_livestock_suggestions",
   "suggest_livestock_movements",
   "record_livestock_movement",
+  "set_livestock_openings",
   "livestock_rations_year",
   "void_livestock_movement",
 ];

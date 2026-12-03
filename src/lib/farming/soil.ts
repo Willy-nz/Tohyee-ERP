@@ -496,6 +496,8 @@ export async function addSoilTest(
     labReference?: unknown;
     depth?: unknown;
     results: unknown;
+    /** Where it came from, when not typed in on the screen. */
+    source?: string;
   },
 ): Promise<SoilTest> {
   await requireFarming(tx);
@@ -546,7 +548,7 @@ export async function addSoilTest(
       maxLength: 100,
     }),
     depth: optionalString(input.depth, "Depth", { maxLength: 40 }),
-    source: "Entered in Tohyee",
+    source: input.source ?? "Entered in Tohyee",
     results,
   });
   await writeAuditEvent(tx, {

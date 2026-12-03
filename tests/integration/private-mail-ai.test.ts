@@ -1,3 +1,4 @@
+import { PDFDocument, StandardFonts } from "pdf-lib";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import * as tokensRoute from "@/app/api/ai/tokens/route";
 import * as mcpRoute from "@/app/api/mcp/route";
@@ -22,7 +23,7 @@ const ORG = "private-mail-ai";
 const noContext = undefined as unknown;
 type Json = Record<string, unknown>;
 
-type Attachment = { id: string; name: string; type: string; content: string };
+type Attachment = { id: string; name: string; type: string; content: string | Buffer };
 const HERD_CSV = ["Tag,Litres,Fat %,Protein %,SCC", "101,22.4,4.85,3.92,85", "102,18.0,5.10,4.01,412"].join("\n");
 const MAIL: Array<{ id: string; threadId: string; at: string; from: string; subject: string; text: string; labels: string[]; attachments?: Attachment[] }> = [
   { id: "g1", threadId: "t1", at: "2026-10-10T21:00:00Z", from: "Soil Lab <results@soillab.example>", subject: "Soil test results paddock twelve", text: "The Olsen P for paddock twelve is 32.", labels: ["Label_1"] },
@@ -73,7 +74,7 @@ describeWithDatabase("the AI's private-mail scope", () => {
   const tokens: Record<string, string> = {};
   const ids: Record<string, string> = {};
   const previousSecret = process.env.TOHYEE_SECRET_KEY;
-  const enc = (text: string) => Buffer.from(text).toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  const enc = (text: string | Buffer) => Buffer.from(text).toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   const reply = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
 
   async function makeKey(user: SessionUser, name: string, accessLevel = "read") {
@@ -96,6 +97,11 @@ describeWithDatabase("the AI's private-mail scope", () => {
 
   beforeAll(async () => {
     process.env.TOHYEE_SECRET_KEY = "private-mail-ai-test-secret-key-0123456789abcdef";
+    // A real three-page PDF, made up here, for reading as words and by its pages.
+    const soilPdf = await PDFDocument.create();
+    const font = await soilPdf.embedFont(StandardFonts.Helvetica);
+    for (const words of ["Paddock twelve Olsen P 32", "Paddock nine pH 5.8", "Signed by the lab"]) soilPdf.addPage([400, 300]).drawText(words, { x: 30, y: 200, size: 14, font });
+    MAIL[2].attachments!.push({ id: "a4", name: "Soil report.pdf", type: "application/pdf", content: Buffer.from(await soilPdf.save()) });
     server = await startTestServer();
     jade = await createTestUser("pma-jade@example.com", { displayName: "Jade" });
     ana = await createTestUser("pma-ana@example.com", { displayName: "Ana" });
@@ -209,7 +215,7 @@ describeWithDatabase("the AI's private-mail scope", () => {
     const found = JSON.parse((await call(tokens.look, "search_my_mail", { query: "herd test results" })).text) as { emails: Array<{ messageId: string }> };
     const read = JSON.parse((await call(tokens.look, "read_my_mail", { messageId: found.emails[0].messageId })).text) as { emails: Array<{ attachments: Array<{ attachmentId: string; name: string; contentType: string; kept: boolean }> }> };
     const files = read.emails[0].attachments;
-    expect(files.map((file) => [file.name, file.contentType, file.kept])).toEqual([["Herd test 14 Oct.csv", "text/csv", true], ["Herd test summary.pdf", "application/pdf", true], ["Backup.zip", "application/zip", true]]);
+    expect(files.map((file) => [file.name, file.contentType, file.kept])).toEqual([["Herd test 14 Oct.csv", "text/csv", true], ["Herd test summary.pdf", "application/pdf", true], ["Backup.zip", "application/zip", true], ["Soil report.pdf", "application/pdf", true]]);
     const csv = JSON.parse((await call(tokens.look, "read_my_mail_attachment", { attachmentId: files[0].attachmentId })).text) as Json;
     expect(csv).toMatchObject({ attachment: { name: "Herd test 14 Oct.csv" }, offset: 0, length: HERD_CSV.length, text: HERD_CSV, nextOffset: null, fromOutside: { what: "the attachment's name and everything in it" } });
     const pdf = (await rpc(tokens.look, "tools/call", { name: "read_my_mail_attachment", arguments: { attachmentId: files[1].attachmentId } })).result as { content: Array<{ type: string; text?: string; resource?: { mimeType: string; blob: string } }> };
@@ -220,6 +226,29 @@ describeWithDatabase("the AI's private-mail scope", () => {
     // Ana's key has the scope for her own mail: Jade's attachment is "not found". A key without the scope has no such tool.
     expect(await call(tokens.ana, "read_my_mail_attachment", { attachmentId: files[0].attachmentId })).toEqual({ text: "Not found.", isError: true });
     expect(await call(tokens.mere, "read_my_mail_attachment", { attachmentId: files[0].attachmentId })).toEqual({ text: "Unknown tool: read_my_mail_attachment.", isError: true });
+  });
+
+  it("PM17b a PDF is also read as its words in parts, or a few pages at a time", async () => {
+    const found = JSON.parse((await call(tokens.look, "search_my_mail", { query: "herd test results" })).text) as { emails: Array<{ messageId: string }> };
+    const read = JSON.parse((await call(tokens.look, "read_my_mail", { messageId: found.emails[0].messageId })).text) as { emails: Array<{ attachments: Array<{ attachmentId: string; name: string }> }> };
+    const files = read.emails[0].attachments;
+    const soil = files.find((file) => file.name === "Soil report.pdf")!.attachmentId;
+    const words = JSON.parse((await call(tokens.look, "read_my_mail_attachment", { attachmentId: soil, as: "text" })).text) as Json;
+    expect(words).toMatchObject({ attachment: { name: "Soil report.pdf" }, pages: 3, offset: 0, text: "## Page 1\nPaddock twelve Olsen P 32\n\n## Page 2\nPaddock nine pH 5.8\n\n## Page 3\nSigned by the lab", nextOffset: null, fromOutside: { what: "the attachment's name and everything in it" } });
+    const later = JSON.parse((await call(tokens.look, "read_my_mail_attachment", { attachmentId: soil, as: "text", offset: 37 })).text) as Json;
+    expect(later).toMatchObject({ offset: 37, text: "## Page 2\nPaddock nine pH 5.8\n\n## Page 3\nSigned by the lab" });
+    const cut = (await rpc(tokens.look, "tools/call", { name: "read_my_mail_attachment", arguments: { attachmentId: soil, pages: "2-3" } })).result as { content: Array<{ type: string; text?: string; resource?: { mimeType: string; blob: string } }> };
+    expect(cut.content.map((part) => part.type)).toEqual(["text", "resource"]);
+    expect(JSON.parse(cut.content[0].text!)).toMatchObject({ pages: 3, firstPage: 2, lastPage: 3 });
+    expect((await PDFDocument.load(Buffer.from(cut.content[1].resource!.blob, "base64"))).getPageCount()).toBe(2);
+    expect((await call(tokens.look, "read_my_mail_attachment", { attachmentId: soil, pages: "7" })).text).toContain("That PDF has 3 pages.");
+    expect((await call(tokens.look, "read_my_mail_attachment", { attachmentId: soil, as: "text", pages: "1" })).text).toContain('Give as: "text" or pages, not both.');
+    // A PDF that can't be opened says so; the whole file still comes when it's small.
+    const broken = files.find((file) => file.name === "Herd test summary.pdf")!.attachmentId;
+    expect((await call(tokens.look, "read_my_mail_attachment", { attachmentId: broken, as: "text" })).text).toContain("couldn't be read");
+    // Text and pages are for PDFs: a CSV is already text.
+    const csv = JSON.parse((await call(tokens.look, "read_my_mail_attachment", { attachmentId: files[0].attachmentId, as: "text" })).text) as Json;
+    expect(csv).toMatchObject({ text: HERD_CSV });
   });
 
   it("PM18 losing Owner or taking the scope away stops it at once", async () => {

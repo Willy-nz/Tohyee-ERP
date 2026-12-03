@@ -12,6 +12,7 @@ import { FARM_MAP_TOOLS } from "@/lib/ai/farm-map-tools";
 import { LINZ_TOOLS } from "@/lib/ai/linz-tools";
 import { FARM_REPORTING_READ_TOOLS, FARM_SETUP_READ_TOOLS } from "@/lib/ai/farm-setup-read-tools";
 import { FARM_READ_TOOLS, FARM_WRITE_TOOLS } from "@/lib/ai/farm-tools";
+import { FARM_SETUP_WRITE_TOOLS } from "@/lib/ai/farm-setup-write-tools";
 import { HERD_TEST_READ_TOOLS, HERD_TEST_WRITE_TOOLS } from "@/lib/ai/herd-test-tools";
 import { LIVESTOCK_READ_TOOLS } from "@/lib/ai/livestock-read-tools";
 import { CAMERA_READ_TOOLS, SAFETY_READ_TOOLS } from "@/lib/ai/safety-camera-tools";
@@ -68,6 +69,7 @@ export const AI_TOOLS: readonly AiTool[] = [
   ...FARM_POST_TOOLS,
   ...FARM_MAP_TOOLS,
   ...HERD_TEST_WRITE_TOOLS,
+  ...FARM_SETUP_WRITE_TOOLS,
   ...PHOTO_WRITE_TOOLS,
   ...FULL_WRITE_TOOLS,
   ...TAX_WRITE_TOOLS,
