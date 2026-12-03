@@ -3356,6 +3356,21 @@ that something happened.
   `animal_herd_tests`), and removes one saved wrongly after a preview
   (`remove_herd_test`). Removed tests are kept, marked with the reason.
 
+- **The AI fills a farm in from its papers**: a lab's soil test results
+  (`record_soil_test`, as reported, one call a sample, refused when that
+  paddock, day and lab reference is already saved), mobs already on the
+  farm (`add_mob`, which changes nothing in the books' livestock count),
+  animals by tag (`add_animals`, all or none, so herd tests can match
+  them), and, for owners and admins after a preview, the first year's
+  opening livestock (`set_livestock_openings`). Each calls the service
+  its screen calls.
+
+- **Big PDFs in My mail, a part at a time**: `read_my_mail_attachment`
+  reads a PDF of any size as its words (`as: "text"`, page by page, in
+  parts) or a few pages at a time as a smaller PDF (`pages: "2-5"`). A
+  whole file is now sent only up to 2 MB, because an AI app's connection
+  stalled on files of about 4 MB.
+
 - **LINZ for the AI: addresses, land parcels and aerial photos**
   (LZ1-LZ9, tenant migration 0327): with the organisation's own free LINZ
   Data Service key (Farming, **Property boundaries for your AI**; kept on

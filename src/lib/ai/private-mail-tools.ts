@@ -1,5 +1,6 @@
 import { type AiTool, schema, ToolFileAnswer } from "@/lib/ai/tools";
 import { fileText } from "@/lib/ai-workspace/files";
+import { pageRange, pdfPages, pdfText } from "@/lib/ai/pdf-parts";
 import { ValidationError } from "@/lib/errors";
 import type { AiTokenIdentity } from "@/lib/ai/tokens";
 import { mailOwnerForKey } from "@/lib/private-mail/ai";
@@ -14,8 +15,11 @@ import type { MailPerson } from "@/lib/private-mail/types";
  */
 
 const MAX_TEXT = 20_000;
-/** A PDF or picture bigger than this isn't sent to the AI. */
-export const MAX_AI_ATTACHMENT_BYTES = 5_000_000;
+/**
+ * A PDF or picture bigger than this isn't sent to the AI as the file: an AI app's connection can stall on a large answer
+ * (files of 4 MB did), and a bigger PDF is read as its words or a few pages at a time instead.
+ */
+export const MAX_AI_ATTACHMENT_BYTES = 2_000_000;
 const KEEP_PRIVATE = "Never repeat what you find to anyone else. Farm and business records in it (a herd test, a soil test, a supplier's details) go into Tohyee through their own tools, as its Owner chose; nothing else of it does.";
 
 const TEXT_FILE = /\.(csv|tsv|txt|json|xml|xlsx|xlsm)$/i;
@@ -84,8 +88,16 @@ export function privateMailTools(identity: Pick<AiTokenIdentity, "tokenId" | "ac
       name: "read_my_mail_attachment",
       title: "Read an attachment from my mail",
       description:
-        `Reads one attachment of an email in the private copy of your own email (My mail): a CSV, text or Excel file as text (Excel as "## Sheet: name" then CSV, in parts of ${MAX_TEXT.toLocaleString("en-NZ")} characters: pass offset to read on), a PDF or a JPG or PNG picture as the file itself (up to ${MAX_AI_ATTACHMENT_BYTES / 1_000_000} MB). Only you, its Owner, can use this. Say which email it came from when you answer. ` + KEEP_PRIVATE,
-      inputSchema: schema({ attachmentId: { type: "string", description: "An attachmentId from read_my_mail." }, offset: { type: "integer", minimum: 0 } }, ["attachmentId"]),
+        `Reads one attachment of an email in the private copy of your own email (My mail): a CSV, text or Excel file as text (Excel as "## Sheet: name" then CSV, in parts of ${MAX_TEXT.toLocaleString("en-NZ")} characters: pass offset to read on), a PDF or a JPG or PNG picture as the file itself (up to ${MAX_AI_ATTACHMENT_BYTES / 1_000_000} MB). A PDF of any size can also be read as its words (as: "text", each page under "## Page n", in the same parts with offset), or a few pages at a time as a smaller PDF (pages: "3" or "2-5") for a map, a table or a scan. Only you, its Owner, can use this. Say which email it came from when you answer. ` + KEEP_PRIVATE,
+      inputSchema: schema(
+        {
+          attachmentId: { type: "string", description: "An attachmentId from read_my_mail." },
+          offset: { type: "integer", minimum: 0 },
+          as: { type: "string", enum: ["file", "text"], description: 'For a PDF: "text" for its words in parts, "file" (the default) for the PDF itself.' },
+          pages: { type: "string", description: 'For a PDF: only these pages, as a smaller PDF, e.g. "3" or "2-5" (at most 10 at a time).' },
+        },
+        ["attachmentId"],
+      ),
       level: "read",
       async run(tx, args) {
         const owner = await mailOwnerForKey(tx, identity);
@@ -99,7 +111,30 @@ export function privateMailTools(identity: Pick<AiTokenIdentity, "tokenId" | "ac
           return { attachment: about, offset, length: text.length, text: part, nextOffset: next < text.length ? next : null };
         }
         if (!SENT_AS_FILE.has(file.contentType)) throw new ValidationError(`${file.name} is a kind of file that can't be read here (${file.contentType}). CSV, text, Excel, PDF, JPG and PNG can.`);
-        if (file.content.length > MAX_AI_ATTACHMENT_BYTES) throw new ValidationError(`${file.name} is ${(file.content.length / 1_000_000).toFixed(1)} MB: files over ${MAX_AI_ATTACHMENT_BYTES / 1_000_000} MB aren't sent.`);
+        const isPdf = file.contentType === "application/pdf";
+        const mb = (bytes: number) => (bytes / 1_000_000).toFixed(1);
+        const wantsPages = args.pages !== undefined && args.pages !== null && args.pages !== "";
+        if (!isPdf && (args.as === "text" || wantsPages)) throw new ValidationError(`${file.name} is a picture: only a PDF can be read as text or by its pages.`);
+        if (isPdf && args.as === "text") {
+          if (wantsPages) throw new ValidationError('Give as: "text" or pages, not both.');
+          const read = await pdfText(file.content);
+          const offset = Math.max(Number(args.offset ?? 0) || 0, 0);
+          const part = read.text.slice(offset, offset + MAX_TEXT);
+          const next = offset + part.length;
+          const noWords = read.text.replace(/## Page \d+/g, "").trim() === "";
+          return { attachment: about, pages: read.pages, offset, length: read.text.length, text: part, nextOffset: next < read.text.length ? next : null, ...(noWords ? { note: "No words were found: it may be a scan. Read its pages instead (pages)." } : {}) };
+        }
+        if (isPdf && wantsPages) {
+          const range = pageRange(args.pages);
+          const cut = await pdfPages(file.content, range);
+          const last = Math.min(range.last, cut.pages);
+          if (cut.content.length > MAX_AI_ATTACHMENT_BYTES) throw new ValidationError(`Pages ${range.first}-${last} of ${file.name} come to ${mb(cut.content.length)} MB: files over ${MAX_AI_ATTACHMENT_BYTES / 1_000_000} MB aren't sent. Ask for fewer pages, or read its words (as: "text").`);
+          const name = `${file.name.replace(/\.pdf$/i, "")} pages ${range.first}-${last}.pdf`;
+          return new ToolFileAnswer({ attachment: about, pages: cut.pages, firstPage: range.first, lastPage: last }, { uri: `tohyee://my-mail/attachments/${about.attachmentId}/${encodeURIComponent(name)}`, fileName: name, contentType: file.contentType, content: cut.content });
+        }
+        if (file.content.length > MAX_AI_ATTACHMENT_BYTES) {
+          throw new ValidationError(`${file.name} is ${mb(file.content.length)} MB: files over ${MAX_AI_ATTACHMENT_BYTES / 1_000_000} MB aren't sent.${isPdf ? ' Read its words (as: "text") or a few pages at a time (pages: "1-3").' : ""}`);
+        }
         return new ToolFileAnswer({ attachment: about }, { uri: `tohyee://my-mail/attachments/${about.attachmentId}/${encodeURIComponent(file.name)}`, fileName: file.name, contentType: file.contentType, content: file.content });
       },
     },
