@@ -1989,6 +1989,8 @@ that something happened.
   in to the server computer. Tohyee backs everything up, then the Tohyee
   updater (a scheduled task run as SYSTEM) installs GitHub's latest release
   after checking its SHA-256. Not yet tried on a real Windows computer.
+  Check now on that page asks GitHub for the latest release straight away,
+  in place of waiting for the daily check.
   **Updates that fail** (UPD7-UPD13): setup stops both services for real
   first (with Windows' restart-on-failure off) and keeps the old program in
   a "previous" folder instead of deleting it. If it can't stop them, nothing

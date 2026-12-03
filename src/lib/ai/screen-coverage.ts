@@ -16,6 +16,7 @@ export const SCREEN_COVERAGE: Record<string, ScreenCoverage> = {
   "POST /api/late-fees/exclusions": {"person": "Who is never charged late fees is an admin's choice (LATE11)."},
   "PUT /api/late-fees/settings": {"person": "Turning late fees on and setting them is an admin's choice, after checking the terms of trade (LATE1)."},
   "POST /api/server-update": {"person": "Updating the server is for a server admin to choose (UPD1)."},
+  "PUT /api/server-update": {"person": "Checking for a new version is part of a server admin updating the server (UPD1)."},
   "POST /api/admin/backups/check": {"person": "Server settings are for server admins on the server computer."},
   "POST /api/admin/backups/recovery-kit/check": {"person": "Server settings are for server admins on the server computer."},
   "POST /api/admin/backups/recovery-kit/rotate": {"person": "Server settings are for server admins on the server computer."},
