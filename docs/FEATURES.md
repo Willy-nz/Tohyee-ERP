@@ -2170,7 +2170,8 @@ that something happened.
   loading, the map says so and shows the same three steps. Without a key,
   maps show the outlines on a plain background with "Add aerial photos
   (free, 1 minute)". The browser loads photos straight from LINZ, with
-  LINZ's attribution; Tohyee's server never fetches or keeps them. Phones
+  LINZ's attribution; Tohyee's server never keeps them, and fetches one
+  only when a person's own AI asks to look at a place (LZ6). Phones
   keep each farm's area (zoom 14-18, capped) for use without a signal (see
   docs/MOBILE-APP.md). Photos can be switched off on the map. In **Analytics**, while Farming is on, the books copy
   also carries these tables, row for row as recorded:
@@ -3354,6 +3355,18 @@ that something happened.
   couldn't match), reads them (`list_herd_tests`, `get_herd_test`,
   `animal_herd_tests`), and removes one saved wrongly after a preview
   (`remove_herd_test`). Removed tests are kept, marked with the reason.
+
+- **LINZ for the AI: addresses, land parcels and aerial photos**
+  (LZ1-LZ9, tenant migration 0327): with the organisation's own free LINZ
+  Data Service key (Farming, **Property boundaries for your AI**; kept on
+  the server and never shown again), a person's own AI can look up a
+  street address (`linz_find_address`) and the land parcels at a place,
+  near it or on a title (`linz_find_parcels`), and save a parcel's shape
+  as a paddock. With the aerial photo key it can look at a photo of a
+  place with the farm's paddocks drawn on it (`get_aerial_photo`), trace
+  a paddock and draw the trace back to check it. Traced boundaries are
+  first drafts for a person to check on the map. Nothing from LINZ is
+  kept, and LINZ's attribution goes with every answer.
 
 - **Renaming a farm** (FRN1): **Rename** on the farm's card in Farming, for
   bookkeepers and up. The farm keeps its notes, paddocks and history.

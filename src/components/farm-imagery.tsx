@@ -1,5 +1,6 @@
 "use client";
 
+import { LinzDataKeyCard } from "@/components/farm-linz-data";
 import { InfoTip } from "@/components/info-tip";
 import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
@@ -186,7 +187,7 @@ export function AerialPhotosCard({ organisationId, settings, onSaved }: { organi
         ) : null}
         <p className={ui.muted}>
           Photos load in each person&apos;s browser straight from LINZ, so anyone who can see the map can see the key.{" "}
-          <InfoTip label="Aerial photos">Tohyee&apos;s server doesn&apos;t fetch or keep them. Phones keep the farm&apos;s area for use without a signal.</InfoTip> LINZ&apos;s{" "}
+          <InfoTip label="Aerial photos">Tohyee&apos;s server doesn&apos;t keep them. It fetches one only when your own AI asks to look at a place. Phones keep the farm&apos;s area for use without a signal.</InfoTip> LINZ&apos;s{" "}
           <a href="https://www.linz.govt.nz/guidance/data-service/linz-basemaps-guide/linz-basemaps-terms-use" target="_blank" rel="noreferrer">
             terms of use
           </a>{" "}
@@ -212,7 +213,12 @@ export function AerialPhotosSettings({ organisationId, open = false }: { organis
     if (ready) document.getElementById("aerial-photos")?.scrollIntoView({ block: "start" });
   }, [ready]);
   if (!admin || !settings.data?.settings.enabled) return null;
-  return <AerialPhotosCard organisationId={organisationId} settings={settings.data.settings} onSaved={() => settings.reload()} />;
+  return (
+    <>
+      <AerialPhotosCard organisationId={organisationId} settings={settings.data.settings} onSaved={() => settings.reload()} />
+      <LinzDataKeyCard organisationId={organisationId} settings={settings.data.settings} onSaved={() => settings.reload()} />
+    </>
+  );
 }
 
 /** On Farm Home, for owners and admins, from day 80 of a key's 90. */

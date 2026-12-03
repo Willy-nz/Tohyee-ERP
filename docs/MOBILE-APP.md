@@ -153,7 +153,8 @@ on this device** on the Offline page.
   dairy farm is a few hundred photos, about 5-10 MB.
 - **How:** straight from LINZ to the phone, one photo every 125 ms (well
   under LINZ's limit for standard keys), only what isn't kept already, at
-  most every 12 hours. Tohyee's server never fetches or keeps photos.
+  most every 12 hours. Tohyee's server never keeps photos, and fetches one only when a
+  person's own AI asks to look at a place (LZ6).
 - **Offline:** the map asks LINZ first and uses the kept copy when LINZ
   can't be reached (or the key has run out). Closer than zoom 18, or
   outside the farm's area, there's no photo offline; paddock outlines
