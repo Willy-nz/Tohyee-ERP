@@ -22990,6 +22990,24 @@ Tested in `tests/integration/ai-farm-map-tools.test.ts`.
 - **What isn't done.** Splitting, merging and retiring paddocks, changing
   or removing map assets, and adding or archiving farms stay with a person.
   The AI has no aerial picture to trace: it only saves shapes it's given.
+## Farming: which devices keep farms for offline use (OFC1-OFC4; built by Claude 3 Dec 2026 when the owner said a desktop doesn't need offline and a laptop should be able to choose; not yet reviewed)
+
+No money. Tested in `tests/unit/offline-this-device.test.ts`.
+
+- **OFC1 Phones and tablets.** Mere's iPhone, an Android phone and an iPad
+  keep the farms she can see by themselves, as before, and say "Ready
+  offline" on the farm bar.
+- **OFC2 Computers.** The office desktop (Windows, no touch), a Windows
+  laptop with a touch screen and a Mac keep no farms and say nothing about
+  offline use on the farm bar. Their farm pages need a connection.
+- **OFC3 Turning it on for one computer.** On her laptop Mere opens the
+  Offline page and chooses **Keep farms on this computer**: it then keeps
+  them like a phone does. The choice stays with that browser on that
+  computer: the office desktop is unchanged. **Stop keeping farms on this
+  computer** turns it off and removes what was kept.
+- **OFC4 Work waiting to be sent.** A record made on a computer while the
+  connection dropped still waits and is sent when it's back, whether or
+  not the computer keeps farms. Stopping never removes it.
 
 ## Farming: water pipes (FW1-FW6; built by Claude 26 Nov 2026 when the owner asked for a pipe sizer in farming, following common engineering practice, not yet reviewed)
 

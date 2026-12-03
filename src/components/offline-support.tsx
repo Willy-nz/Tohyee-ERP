@@ -6,6 +6,7 @@ import { setOfflineReader } from "@/lib/client/api";
 import { forgetAccount, isInstalled, recordOnlineSignIn, registerServiceWorker, tellServiceWorker } from "@/lib/offline/device";
 import { answerOffline, refreshPacks, type RefreshProgress } from "@/lib/offline/packs";
 import { clearFarmTiles, keepFarmTiles, keepsPhotosByItself } from "@/lib/farming/imagery-device";
+import { keepsFarmsHere } from "@/lib/offline/this-device";
 import { useModules } from "@/components/modules";
 import { importOldSafetyDrafts } from "@/components/offline-queue";
 import { PACK_REFRESH_MINUTES } from "@/lib/offline/pack-inventory";
@@ -128,7 +129,7 @@ export function usePackProgress() {
 
 const NOT_FARMING_KEY = "tohyee.offline.notFarming";
 
-/** Keeps the person's farms on the device. Runs at most one at a time; sections kept in the last 15 minutes are skipped. */
+/** Keeps the person's farms on the device (a computer only when turned on there). Runs at most one at a time; sections kept in the last 15 minutes are skipped. */
 export async function refreshFarmPacks(userId: string, organisationId: string, options: { force?: boolean; farmId?: string } = {}) {
   try {
     if (window.sessionStorage.getItem(`${NOT_FARMING_KEY}.${organisationId}`) && !options.force) return null;
@@ -136,6 +137,8 @@ export async function refreshFarmPacks(userId: string, organisationId: string, o
     // fine
   }
   if (!navigator.onLine || accountChanged) return null;
+  // A computer keeps farms only when that's been turned on there (OFC2).
+  if (!keepsFarmsHere()) return null;
   setProgress({ done: 0, total: 0, farmName: null, section: null, running: true });
   try {
     const result = await refreshPacks({ server: window.location.origin, userId, organisationId }, { ...options, shouldStop: () => accountChanged, onProgress: (next) => setProgress({ ...next, running: true }) });

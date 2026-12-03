@@ -3341,6 +3341,11 @@ that something happened.
   a read-only `rainfall` tool. No outside weather data is mixed in (the
   MetService forecast below is kept apart).
 
+- **Offline use is for phones and tablets** (OFC1-OFC4): a computer no
+  longer keeps farms for offline use by itself. A laptop that leaves the
+  office can turn it on from Farm › More › Offline (**Keep farms on this
+  computer**), for that computer only.
+
 - **Herd tests** (HT1-HT8, tenant migration 0326): Farm › More › **Herd
   tests** keeps each test day and every cow's litres, fat and protein
   (percent and kg) and SCC as the testing company reported them, with
