@@ -38,6 +38,7 @@ const RECORD_TABLES: Record<RecordType, { table: string; label: string }> = {
   project_visit: { table: "project_visits", label: "Visit" },
   soil_test: { table: "soil_tests", label: "Soil test" },
   coop_shareholding: { table: "coop_shareholdings", label: "Co-op shareholding" },
+  dairy_assessment: { table: "dairy_assessments", label: "Dairy assessment" },
 };
 
 /**
@@ -66,6 +67,7 @@ const RELATED_EVENTS: Record<RecordType, { entityTypes: string[]; detailKeys: st
   project_visit: null,
   soil_test: null,
   coop_shareholding: null,
+  dairy_assessment: null,
 };
 
 /** The record type named in a URL (e.g. "invoice"), and the record's id, which must exist (NF14). */
@@ -76,7 +78,7 @@ export async function resolveRecord(
 ): Promise<{ recordType: RecordType; recordId: string }> {
   const recordType = typeof slugInput === "string" ? recordTypeFromSlug(slugInput) : null;
   if (!recordType) {
-    throw new ValidationError("Notes and files can only be added to journals, invoices, bills, credit notes, supplier credit notes, contacts, expense claims, fixed assets, livestock elections, visits, soil tests and co-op shareholdings.");
+    throw new ValidationError("Notes and files can only be added to journals, invoices, bills, credit notes, supplier credit notes, contacts, expense claims, fixed assets, livestock elections, visits, soil tests, co-op shareholdings and dairy assessments.");
   }
   const recordId = requireId(recordIdInput, "recordId");
   const { table, label } = RECORD_TABLES[recordType];
@@ -86,6 +88,8 @@ export async function resolveRecord(
   }
   // A soil test's notes and lab reports go with its farm.
   if (recordType === "soil_test") await requireRecordAccess(tx, "soil_tests", recordId, `${label} not found.`);
+  // So do a dairy assessment's report and notes.
+  if (recordType === "dairy_assessment") await requireRecordAccess(tx, "dairy_assessments", recordId, `${label} not found.`);
   return { recordType, recordId };
 }
 

@@ -67,7 +67,7 @@ export async function requirePaddockAccess(tx: OrgTx, paddockId: string): Promis
   if (!row.rows[0] || !(await canSeeFarm(tx, row.rows[0].farm_id))) throw new NotFoundError("Paddock not found.");
 }
 
-const FARM_TABLES = ["pasture_readings", "grazings", "supplements_fed", "soil_tests", "soil_samples", "fertiliser_plans"] as const;
+const FARM_TABLES = ["pasture_readings", "grazings", "supplements_fed", "soil_tests", "soil_samples", "fertiliser_plans", "dairy_assessments"] as const;
 
 /** A record on a farm-scoped table (by id) must be on a farm the person can see; otherwise it's "not found". */
 export async function requireRecordAccess(tx: OrgTx, table: (typeof FARM_TABLES)[number], id: string, notFound: string): Promise<void> {

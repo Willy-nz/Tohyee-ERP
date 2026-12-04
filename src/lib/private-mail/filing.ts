@@ -187,6 +187,13 @@ const RECORD_SEARCH: Record<FilingRecordType, RecordSearch> = {
     order: "lower(r.coop_name), r.id",
     where: "r.status = 'active'",
   },
+  dairy_assessment: {
+    from: "dairy_assessments r join farms f on f.id = r.farm_id",
+    label: "'Dairy assessment · ' || to_char(r.assessed_on, 'DD Mon YYYY') || coalesce(' · supply number ' || r.supply_number, '') || ' · ' || f.name",
+    text: "coalesce(r.supply_number, '') || ' ' || f.name || ' ' || to_char(r.assessed_on, 'YYYY-MM-DD')",
+    order: "r.assessed_on desc, r.id desc",
+    where: "r.status = 'active'",
+  },
 };
 
 const RECORD_LINKS: Partial<Record<FilingRecordType, (id: string) => string>> = {
@@ -204,7 +211,7 @@ export async function searchFilingRecords(tx: OrgTx, owner: MailOwner, input: { 
   const type = String(input.type ?? "") as FilingRecordType;
   const search = RECORD_SEARCH[type];
   if (!search) throw new ValidationError("Choose the kind of record.");
-  if ((type === "soil_test" || type === "coop_shareholding") && !(await getFarmingSettings(tx)).enabled) return [];
+  if ((type === "soil_test" || type === "coop_shareholding" || type === "dairy_assessment") && !(await getFarmingSettings(tx)).enabled) return [];
   const query = typeof input.query === "string" ? input.query.trim().slice(0, 100) : "";
   const where = [search.where ?? "true"];
   const params: unknown[] = [];

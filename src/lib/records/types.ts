@@ -15,6 +15,7 @@ export const RECORD_TYPES = [
   "project_visit",
   "soil_test",
   "coop_shareholding",
+  "dairy_assessment",
 ] as const;
 export type RecordType = (typeof RECORD_TYPES)[number];
 
@@ -31,6 +32,7 @@ export const RECORD_TYPE_SLUGS: Readonly<Record<RecordType, string>> = {
   project_visit: "visit",
   soil_test: "soil-test",
   coop_shareholding: "coop-shareholding",
+  dairy_assessment: "dairy-assessment",
 };
 
 export function recordTypeFromSlug(slug: string): RecordType | null {

@@ -1,3 +1,5 @@
+import { openDairyFindings } from "@/lib/farming/dairy-assessments";
+import { dairyVisitsDue } from "@/lib/farming/dairy-visits";
 import { boundedLimit, CURSOR, limitInput, pageByPosition } from "@/lib/ai/limits";
 import { type AiTool, DATE, type JsonSchema, schema } from "@/lib/ai/tools";
 import { parseIsoDate, todayIsoDate } from "@/lib/dates";
@@ -59,7 +61,7 @@ export const FARM_SETUP_READ_TOOLS: AiTool[] = [
     name: "farm_whats_due",
     title: "What needs doing on a farm",
     description:
-      "One answer to \"what's due on the farm?\": farm tasks due (overdue ones too), effluent dates (servicing, WoF, consent), health and safety items due, the mobs still within a meat or milk withholding period, and the paddocks not yet safe to graze after spraying. from defaults to today and to to seven days on. Each part comes from its own screen's service; the single tools (farm_tasks_due, effluent_due, safety_due, list_mobs, paddock_statuses) give more.",
+      "One answer to \"what's due on the farm?\": farm tasks due (overdue ones too), effluent dates (servicing, WoF, consent), health and safety items due, open findings from farm dairy assessments that are overdue or due in the range, booked farm dairy visits (and their dates to send records in by) in the range, the mobs still within a meat or milk withholding period, and the paddocks not yet safe to graze after spraying. from defaults to today and to to seven days on. Each part comes from its own screen's service; the single tools (farm_tasks_due, effluent_due, safety_due, list_mobs, paddock_statuses) give more.",
     level: "read",
     inputSchema: schema({ farmId: FARM_ID, from: DATE, to: DATE }),
     run: async (tx, args) => {
@@ -80,6 +82,8 @@ export const FARM_SETUP_READ_TOOLS: AiTool[] = [
         tasks: await tasksDue(tx, range),
         effluent: await effluentDue(tx, range),
         safety: await safetyDue(tx, range),
+        dairyVisits: await dairyVisitsDue(tx, { farmId, from, to, today }),
+        dairyAssessmentFindings: (await openDairyFindings(tx, { farmId, dueBy: to, today })).map((finding) => ({ findingId: finding.id, assessmentId: finding.assessmentId, item: finding.item, rating: finding.rating, dueOn: finding.dueOn, overdue: finding.overdue })),
         mobsWithheld: mobs.map((mob) => ({ mobId: mob.id, name: mob.name, head: mob.head, meatSafeOn: mob.withholding?.meatSafeOn ?? null, milkSafeFrom: mob.withholding?.milkSafeFrom ?? null })),
         paddocksNotSafeToGraze: paddocks.map((paddock) => ({ paddockId: paddock.paddockId, name: paddock.name, until: paddock.notSafeUntil!.until, product: paddock.notSafeUntil!.product })),
       };
