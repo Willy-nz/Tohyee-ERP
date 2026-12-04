@@ -417,6 +417,7 @@ describe("farm staff", () => {
       "/operations/farm/animals",
       "/operations/farm/medicines",
       "/operations/farming/herd-tests",
+      "/operations/farming/dairy-assessments",
       "/operations/farming/virtual-fencing",
       "/operations/farming/rainfall",
       "/operations/farm/weather",
@@ -441,6 +442,7 @@ describe("farm staff", () => {
     expect(farmWorkAllowsPath("/operations/farming/rainfall")).toBe(true);
     expect(farmWorkAllowsPath("/operations/farming/virtual-fencing")).toBe(true);
     expect(farmWorkAllowsPath("/operations/farming/herd-tests")).toBe(true);
+    expect(farmWorkAllowsPath("/operations/farming/dairy-assessments")).toBe(true);
     expect(farmWorkAllowsPath("/operations/profile")).toBe(true);
     expect(farmWorkAllowsPath("/operations/farm/map")).toBe(true);
     for (const path of ["/operations", "/operations/invoices", "/operations/farming/benchmarks", "/operations/farming/fertiliser", "/operations/farming/notebook", "/operations/livestock"]) expect(farmWorkAllowsPath(path)).toBe(false);

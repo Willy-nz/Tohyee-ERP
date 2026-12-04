@@ -1,6 +1,7 @@
 import { type AiTool, schema, ToolFileAnswer } from "@/lib/ai/tools";
 import { fileText } from "@/lib/ai-workspace/files";
 import { pageRange, pdfPages, pdfText } from "@/lib/ai/pdf-parts";
+import { isZip, typeByName, zipFile, zipFiles } from "@/lib/ai/zip-parts";
 import { ValidationError } from "@/lib/errors";
 import type { AiTokenIdentity } from "@/lib/ai/tokens";
 import { mailOwnerForKey } from "@/lib/private-mail/ai";
@@ -88,21 +89,30 @@ export function privateMailTools(identity: Pick<AiTokenIdentity, "tokenId" | "ac
       name: "read_my_mail_attachment",
       title: "Read an attachment from my mail",
       description:
-        `Reads one attachment of an email in the private copy of your own email (My mail): a CSV, text or Excel file as text (Excel as "## Sheet: name" then CSV, in parts of ${MAX_TEXT.toLocaleString("en-NZ")} characters: pass offset to read on), a PDF or a JPG or PNG picture as the file itself (up to ${MAX_AI_ATTACHMENT_BYTES / 1_000_000} MB). A PDF of any size can also be read as its words (as: "text", each page under "## Page n", in the same parts with offset), or a few pages at a time as a smaller PDF (pages: "3" or "2-5") for a map, a table or a scan. Only you, its Owner, can use this. Say which email it came from when you answer. ` + KEEP_PRIVATE,
+        `Reads one attachment of an email in the private copy of your own email (My mail): a CSV, text or Excel file as text (Excel as "## Sheet: name" then CSV, in parts of ${MAX_TEXT.toLocaleString("en-NZ")} characters: pass offset to read on), a PDF or a JPG or PNG picture as the file itself (up to ${MAX_AI_ATTACHMENT_BYTES / 1_000_000} MB). A PDF of any size can also be read as its words (as: "text", each page under "## Page n", in the same parts with offset), or a few pages at a time as a smaller PDF (pages: "3" or "2-5") for a map, a table or a scan. A zip answers with the names of the files in it: read one by giving its name as \`file\`, with as, pages and offset working on it as on any attachment. Only you, its Owner, can use this. Say which email it came from when you answer. ` + KEEP_PRIVATE,
       inputSchema: schema(
         {
           attachmentId: { type: "string", description: "An attachmentId from read_my_mail." },
           offset: { type: "integer", minimum: 0 },
           as: { type: "string", enum: ["file", "text"], description: 'For a PDF: "text" for its words in parts, "file" (the default) for the PDF itself.' },
           pages: { type: "string", description: 'For a PDF: only these pages, as a smaller PDF, e.g. "3" or "2-5" (at most 10 at a time).' },
+          file: { type: "string", description: "For a zip: the name of one file inside it to read, as the zip's list gives it. Left out, the answer lists what's in the zip." },
         },
         ["attachmentId"],
       ),
       level: "read",
       async run(tx, args) {
         const owner = await mailOwnerForKey(tx, identity);
-        const file = await myAttachment(tx, owner, args.attachmentId);
-        const about = { attachmentId: String(args.attachmentId), name: file.name, contentType: file.contentType, size: file.content.length };
+        const attached = await myAttachment(tx, owner, args.attachmentId);
+        const inZip = isZip(attached.name, attached.contentType);
+        const wantsFile = args.file !== undefined && args.file !== null && args.file !== "";
+        if (!inZip && wantsFile) throw new ValidationError(`${attached.name} isn't a zip: leave \`file\` out.`);
+        if (inZip && !wantsFile) {
+          return { attachment: { attachmentId: String(args.attachmentId), name: attached.name, contentType: attached.contentType, size: attached.content.length }, files: await zipFiles(attached.content), note: "A zip: read one of its files by giving its name as `file`." };
+        }
+        // A file inside a zip is read just as an attachment is, by its own name and kind.
+        const file = inZip ? { name: String(args.file), contentType: typeByName(String(args.file)), content: await zipFile(attached.content, args.file) } : attached;
+        const about = { attachmentId: String(args.attachmentId), name: file.name, contentType: file.contentType, size: file.content.length, ...(inZip ? { insideZip: attached.name } : {}) };
         if (TEXT_FILE.test(file.name) || file.contentType.startsWith("text/")) {
           const text = await fileText(file.name, file.content);
           const offset = Math.max(Number(args.offset ?? 0) || 0, 0);
@@ -110,7 +120,7 @@ export function privateMailTools(identity: Pick<AiTokenIdentity, "tokenId" | "ac
           const next = offset + part.length;
           return { attachment: about, offset, length: text.length, text: part, nextOffset: next < text.length ? next : null };
         }
-        if (!SENT_AS_FILE.has(file.contentType)) throw new ValidationError(`${file.name} is a kind of file that can't be read here (${file.contentType}). CSV, text, Excel, PDF, JPG and PNG can.`);
+        if (!SENT_AS_FILE.has(file.contentType)) throw new ValidationError(`${file.name} is a kind of file that can't be read here (${file.contentType}). CSV, text, Excel, PDF, JPG and PNG can, and a zip of them.`);
         const isPdf = file.contentType === "application/pdf";
         const mb = (bytes: number) => (bytes / 1_000_000).toFixed(1);
         const wantsPages = args.pages !== undefined && args.pages !== null && args.pages !== "";

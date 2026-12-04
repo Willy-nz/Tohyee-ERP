@@ -1,3 +1,4 @@
+import { crc32 } from "node:zlib";
 import { PDFDocument, StandardFonts } from "pdf-lib";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import * as tokensRoute from "@/app/api/ai/tokens/route";
@@ -24,6 +25,44 @@ const noContext = undefined as unknown;
 type Json = Record<string, unknown>;
 
 type Attachment = { id: string; name: string; type: string; content: string | Buffer };
+/** A zip with its files stored as they are (not squeezed), enough for a test. */
+function storedZip(files: Array<{ name: string; content: Buffer }>): Buffer {
+  const parts: Buffer[] = [];
+  const central: Buffer[] = [];
+  let offset = 0;
+  for (const file of files) {
+    const name = Buffer.from(file.name);
+    const crc = crc32(file.content);
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt32LE(crc, 14);
+    local.writeUInt32LE(file.content.length, 18);
+    local.writeUInt32LE(file.content.length, 22);
+    local.writeUInt16LE(name.length, 26);
+    const header = Buffer.alloc(46);
+    header.writeUInt32LE(0x02014b50, 0);
+    header.writeUInt16LE(20, 4);
+    header.writeUInt16LE(20, 6);
+    header.writeUInt32LE(crc, 16);
+    header.writeUInt32LE(file.content.length, 20);
+    header.writeUInt32LE(file.content.length, 24);
+    header.writeUInt16LE(name.length, 28);
+    header.writeUInt32LE(offset, 42);
+    parts.push(local, name, file.content);
+    central.push(header, name);
+    offset += 30 + name.length + file.content.length;
+  }
+  const directory = Buffer.concat(central);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(files.length, 8);
+  end.writeUInt16LE(files.length, 10);
+  end.writeUInt32LE(directory.length, 12);
+  end.writeUInt32LE(offset, 16);
+  return Buffer.concat([...parts, directory, end]);
+}
+
 const HERD_CSV = ["Tag,Litres,Fat %,Protein %,SCC", "101,22.4,4.85,3.92,85", "102,18.0,5.10,4.01,412"].join("\n");
 const MAIL: Array<{ id: string; threadId: string; at: string; from: string; subject: string; text: string; labels: string[]; attachments?: Attachment[] }> = [
   { id: "g1", threadId: "t1", at: "2026-10-10T21:00:00Z", from: "Soil Lab <results@soillab.example>", subject: "Soil test results paddock twelve", text: "The Olsen P for paddock twelve is 32.", labels: ["Label_1"] },
@@ -102,6 +141,10 @@ describeWithDatabase("the AI's private-mail scope", () => {
     const font = await soilPdf.embedFont(StandardFonts.Helvetica);
     for (const words of ["Paddock twelve Olsen P 32", "Paddock nine pH 5.8", "Signed by the lab"]) soilPdf.addPage([400, 300]).drawText(words, { x: 30, y: 200, size: 14, font });
     MAIL[2].attachments!.push({ id: "a4", name: "Soil report.pdf", type: "application/pdf", content: Buffer.from(await soilPdf.save()) });
+    // A real zip, made up here: a one-page PDF and a CSV in a folder.
+    const reportPdf = await PDFDocument.create();
+    reportPdf.addPage([400, 300]).drawText("Overall Satisfactory", { x: 30, y: 200, size: 14, font: await reportPdf.embedFont(StandardFonts.Helvetica) });
+    MAIL[2].attachments!.push({ id: "a5", name: "Assessment report.zip", type: "application/octet-stream", content: storedZip([{ name: "Report.pdf", content: Buffer.from(await reportPdf.save()) }, { name: "notes/", content: Buffer.alloc(0) }, { name: "notes/Findings.csv", content: Buffer.from("Item,Rating\nAir System,Minor") }]) });
     server = await startTestServer();
     jade = await createTestUser("pma-jade@example.com", { displayName: "Jade" });
     ana = await createTestUser("pma-ana@example.com", { displayName: "Ana" });
@@ -215,14 +258,14 @@ describeWithDatabase("the AI's private-mail scope", () => {
     const found = JSON.parse((await call(tokens.look, "search_my_mail", { query: "herd test results" })).text) as { emails: Array<{ messageId: string }> };
     const read = JSON.parse((await call(tokens.look, "read_my_mail", { messageId: found.emails[0].messageId })).text) as { emails: Array<{ attachments: Array<{ attachmentId: string; name: string; contentType: string; kept: boolean }> }> };
     const files = read.emails[0].attachments;
-    expect(files.map((file) => [file.name, file.contentType, file.kept])).toEqual([["Herd test 14 Oct.csv", "text/csv", true], ["Herd test summary.pdf", "application/pdf", true], ["Backup.zip", "application/zip", true], ["Soil report.pdf", "application/pdf", true]]);
+    expect(files.map((file) => [file.name, file.contentType, file.kept])).toEqual([["Herd test 14 Oct.csv", "text/csv", true], ["Herd test summary.pdf", "application/pdf", true], ["Backup.zip", "application/zip", true], ["Soil report.pdf", "application/pdf", true], ["Assessment report.zip", "application/octet-stream", true]]);
     const csv = JSON.parse((await call(tokens.look, "read_my_mail_attachment", { attachmentId: files[0].attachmentId })).text) as Json;
     expect(csv).toMatchObject({ attachment: { name: "Herd test 14 Oct.csv" }, offset: 0, length: HERD_CSV.length, text: HERD_CSV, nextOffset: null, fromOutside: { what: "the attachment's name and everything in it" } });
     const pdf = (await rpc(tokens.look, "tools/call", { name: "read_my_mail_attachment", arguments: { attachmentId: files[1].attachmentId } })).result as { content: Array<{ type: string; text?: string; resource?: { mimeType: string; blob: string } }> };
     expect(pdf.content.map((part) => part.type)).toEqual(["text", "resource"]);
     expect(pdf.content[1].resource).toMatchObject({ mimeType: "application/pdf" });
     expect(Buffer.from(pdf.content[1].resource!.blob, "base64").toString()).toBe("%PDF-1.4 made-up herd test summary");
-    expect((await call(tokens.look, "read_my_mail_attachment", { attachmentId: files[2].attachmentId })).text).toContain("can't be read here (application/zip)");
+    expect((await call(tokens.look, "read_my_mail_attachment", { attachmentId: files[2].attachmentId })).text).toContain("That zip file can't be opened.");
     // Ana's key has the scope for her own mail: Jade's attachment is "not found". A key without the scope has no such tool.
     expect(await call(tokens.ana, "read_my_mail_attachment", { attachmentId: files[0].attachmentId })).toEqual({ text: "Not found.", isError: true });
     expect(await call(tokens.mere, "read_my_mail_attachment", { attachmentId: files[0].attachmentId })).toEqual({ text: "Unknown tool: read_my_mail_attachment.", isError: true });
@@ -249,6 +292,24 @@ describeWithDatabase("the AI's private-mail scope", () => {
     // Text and pages are for PDFs: a CSV is already text.
     const csv = JSON.parse((await call(tokens.look, "read_my_mail_attachment", { attachmentId: files[0].attachmentId, as: "text" })).text) as Json;
     expect(csv).toMatchObject({ text: HERD_CSV });
+  });
+
+  it("PM17c a zip lists what's in it, and one file inside is read like any attachment", async () => {
+    const found = JSON.parse((await call(tokens.look, "search_my_mail", { query: "herd test results" })).text) as { emails: Array<{ messageId: string }> };
+    const read = JSON.parse((await call(tokens.look, "read_my_mail", { messageId: found.emails[0].messageId })).text) as { emails: Array<{ attachments: Array<{ attachmentId: string; name: string }> }> };
+    const zip = read.emails[0].attachments.find((file) => file.name === "Assessment report.zip")!.attachmentId;
+    const listed = JSON.parse((await call(tokens.look, "read_my_mail_attachment", { attachmentId: zip })).text) as Json;
+    expect(listed).toMatchObject({ attachment: { name: "Assessment report.zip" }, files: [{ name: "Report.pdf", size: expect.any(Number) }, { name: "notes/Findings.csv", size: 28 }], fromOutside: { what: "the attachment's name and everything in it" } });
+    const csv = JSON.parse((await call(tokens.look, "read_my_mail_attachment", { attachmentId: zip, file: "notes/Findings.csv" })).text) as Json;
+    expect(csv).toMatchObject({ attachment: { name: "notes/Findings.csv", contentType: "text/csv", insideZip: "Assessment report.zip" }, text: "Item,Rating\nAir System,Minor" });
+    const words = JSON.parse((await call(tokens.look, "read_my_mail_attachment", { attachmentId: zip, file: "Report.pdf", as: "text" })).text) as Json;
+    expect(words).toMatchObject({ pages: 1, text: "## Page 1\nOverall Satisfactory" });
+    const whole = (await rpc(tokens.look, "tools/call", { name: "read_my_mail_attachment", arguments: { attachmentId: zip, file: "Report.pdf" } })).result as { content: Array<{ type: string; resource?: { mimeType: string } }> };
+    expect(whole.content.map((part) => part.type)).toEqual(["text", "resource"]);
+    expect(whole.content[1].resource!.mimeType).toBe("application/pdf");
+    expect((await call(tokens.look, "read_my_mail_attachment", { attachmentId: zip, file: "Missing.pdf" })).text).toContain("There's no file called Missing.pdf in that zip.");
+    // `file` is for zips only.
+    expect((await call(tokens.look, "read_my_mail_attachment", { attachmentId: read.emails[0].attachments[0].attachmentId, file: "x.csv" })).text).toContain("isn't a zip");
   });
 
   it("PM18 losing Owner or taking the scope away stops it at once", async () => {

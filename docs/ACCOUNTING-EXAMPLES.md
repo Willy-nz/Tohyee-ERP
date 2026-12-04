@@ -21841,12 +21841,22 @@ Drafts, Spam and Trash. Nothing here has been tried with a real mailbox.
   reviewed). The herd test email has three attachments. read_my_mail lists
   each with an attachmentId, and read_my_mail_attachment gives "Herd test
   14 Oct.csv" as its text (two cows: 101 with 22.4 L and 102 with 18.0 L),
-  the PDF summary as the file itself, and refuses the .zip ("can't be read
-  here"). Excel workbooks come as text, sheet by sheet; PDFs and pictures
+  the PDF summary as the file itself, and says the made-up .zip can't be
+  opened. Excel workbooks come as text, sheet by sheet; PDFs and pictures
   over 5 MB aren't sent. Ana's key gets "not found" for it, and a key
   without the scope has no such tool. The AI is told that farm and
   business records in the mail go into Tohyee through their own tools, as
   the owner chose on 1 Dec 2026, and nothing else of it does.
+- **PM17c Opening a zip** (built by Claude 4 Dec 2026 when the owner
+  asked for zipped assessment reports to be read; not yet reviewed).
+  "Assessment report.zip" holds Report.pdf and notes/Findings.csv.
+  read_my_mail_attachment on the zip lists both files with their sizes;
+  with `file: "notes/Findings.csv"` it gives the CSV's text, and with
+  `file: "Report.pdf"` the PDF itself, or its words with `as: "text"`
+  ("Overall Satisfactory"). A name that isn't in the zip is refused, and
+  so is `file` on an attachment that isn't a zip. Nothing is unpacked to
+  disk; a zip of more than 200 files, or a file in it over 30 MB, is
+  refused.
 - **PM18 Stopping.** When the owner is made an admin, her key loses the mail
   tools at once; made an Owner again, it has them again. Taking the tick
   off stops them for good.
@@ -21935,7 +21945,7 @@ does it); choosing the soil or pasture import's columns from My mail (the
 import's guess is used; the import page is there for a file that needs
 choices); notes with imports; rules that file without asking; attachment files through the AI. Tests:
 `tests/integration/private-mail.test.ts` (PM1-PM3, PM5-PM14),
-`tests/integration/private-mail-ai.test.ts` (PM15-PM19, PM17a),
+`tests/integration/private-mail-ai.test.ts` (PM15-PM19, PM17a-PM17c),
 `tests/integration/private-mail-filing.test.ts` (PM20-PM29),
 `tests/unit/private-mail.test.ts` (PM3, PM4, PM9, encryption, and that
 nothing else names the private tables) and
@@ -25597,3 +25607,83 @@ were reported.
 Tests: `tests/integration/herd-tests.test.ts`. Not built yet: importing
 the testing company's file on a screen, and herd tests on the animal's own
 page.
+
+## Farm dairy assessments (DA1-DA10; built by Claude 4 Dec 2026, following common practice, not yet reviewed)
+
+Each year an assessor sent by the dairy company visits a farm dairy
+(cowshed) and reports what was found. Tohyee keeps the report as written
+and adds the follow-up: what's still to put right, and by when. At the
+same visit the co-op's own programme is verified and last season's farm
+records are checked; those are kept with the visit too. Nothing here
+touches the books.
+
+- **DA1 Saving a visit.** On 13 Feb 2025 Pat Assessor visits the farm
+  dairy with supply number 12345: a Modified Sanitation & Structures
+  Assessment, overall Satisfactory, Quality Management graded "B to A"
+  and Premise Hygiene "B". The co-op verification outcome is "Verified
+  Incomplete", to be re-verified by 30 Apr 2025. All of it is kept as the
+  report says.
+- **DA2 Findings.** Each rated item is a finding: its part of the visit,
+  section, item, rating, the assessor's comment and a date to act by if
+  the report gives one. The farm dairy assessment rates items critical,
+  major (revisit), major, minor, recommended, compliant or commendation;
+  the co-op verification rates each focus area verified complete,
+  verified incomplete or pending; the farm records check rates each
+  section comprehensive, some, none or not applicable. A rating from
+  another part is refused, as are a date to act by before the visit, a
+  date on a finding that needs no action, a visit in the future, and a
+  second assessment for the same supply number on the same day. One more
+  finding can be added later (say from a re-verification report).
+- **DA3 What needs doing, and by when.** Critical, major (revisit), major
+  and minor items, a focus area verified incomplete, and a records
+  section rated none are open until closed. The date is the report's own
+  where it gives one (Animal Health Records, major revisit, by 13 Mar
+  2025). Without one: a critical (Milk Room) is due the day after the
+  visit, 14 Feb 2025, since the report says within 24 hours; a focus area
+  verified incomplete (Winter Grazing Management) is due on the
+  re-verification date, 30 Apr 2025; a minor (Tanker Roadways) has no
+  date and reads "before the next visit". Of the eight findings, five are
+  open.
+- **DA4 Closing one.** Milk Room is closed as fixed on 14 Feb 2025
+  ("Cleaned and checked"), with who closed it. Winter Grazing Management
+  is closed as not being done, which needs a note saying why ("We chose
+  not to take part"). The date can't be before the visit or in the
+  future; a finding that needs no action, or one closed already, can't be
+  closed. A bookkeeper can open a closed one again.
+- **DA5 Seeing them.** Farm › More › Dairy assessments lists each visit
+  (date, supply number, type, assessor, result, co-op outcome, how many
+  findings are open), newest first, and opens to its findings. Farm staff
+  and viewers can see them.
+- **DA6 Still to put right.** The top of the page lists every open
+  finding from every visit, most pressing first (critical, major revisit,
+  major, verified incomplete, records none, minor), then the earliest
+  date, and marks one past its date Overdue. On 1 Mar 2025: Milk Room
+  (overdue), Animal Health Records, Winter Grazing Management, Crops,
+  Tanker Roadways. After the next visit on 10 Feb 2026 the earlier
+  visit's open findings are still listed, since the assessor asks about
+  them.
+- **DA7 Who can do what.** Saving, adding a finding, opening one again
+  and removing are for bookkeepers and up. Closing a finding is for
+  anyone who records farm work on that farm, since the person who fixes
+  it is often not in the office. Viewers only look.
+- **DA8 Removing one saved wrongly.** Remove, with a reason ("Wrong
+  farm"): the assessment and its findings are kept, marked removed, and
+  its findings leave the open list. Nothing more is added to or closed on
+  it, and the same visit can then be saved again.
+- **DA9 From an email by the AI.** The AI reads the report in My mail
+  (opening the zip it comes in, PM17c) and calls record_dairy_assessment
+  with the visit, a note saying which email, and "Farm Dairy Exterior,
+  minor: algae near the water tanks". The assessment shows "Added by AI".
+  Sending the same idempotencyKey again saves nothing new.
+  open_dairy_findings lists what's open; close_dairy_finding closes one
+  when the person says it's done; remove_dairy_assessment is at Full
+  access and shows the visit first. farm_whats_due lists open findings
+  that are overdue or due in its range.
+- **DA10 Kept.** An assessment or finding can't be deleted from the
+  database.
+
+Tests: `tests/integration/dairy-assessments.test.ts`. Not built yet: the
+booked date of the next visit and a list of records to have ready for it,
+keeping the report file with the assessment, turning a finding into a
+farm task, the customer incentive audit, and a supply number kept on the
+farm itself.
