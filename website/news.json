@@ -3,6 +3,12 @@
   "items": [
     {
       "date": "2026-12-04",
+      "title": "Tohyee 0.55.0: farm dairy assessments",
+      "body": "Keep each yearly farm dairy visit as its report gives it, see what's still to put right, and get ready for the next one with a list that carries over. Your AI can add them from the report emails, including zipped ones. Updates have a Check now button.",
+      "link": "https://github.com/Willy-nz/Tohyee-ERP/releases/tag/v0.55.0"
+    },
+    {
+      "date": "2026-12-04",
       "title": "Tohyee 0.54.0: an AI that fills your farm in from its papers",
       "body": "Your AI can record soil test results, add the mobs and animals already on the farm, set the opening livestock after a preview, and read big PDFs in your farm mail a part at a time.",
       "link": "https://github.com/Willy-nz/Tohyee-ERP/releases/tag/v0.54.0"
