@@ -374,6 +374,7 @@ namespace Tohyee.Tray
                 { "uptimeSeconds", 77 * 3600 },
                 { "computer", new Dictionary<string, object> { { "platform", "Windows_NT 10.0.26100" }, { "cpuModel", "Intel(R) Core(TM) i5-12400" }, { "cores", 12 }, { "memoryTotalBytes", 16e9 }, { "computerUptimeSeconds", 9 * 86400 } } },
                 { "nodeVersion", "v22.22.0" },
+                { "postQuantumTls", true },
                 { "postgresVersion", "17.6" },
                 { "sampleEverySeconds", 60 },
                 { "current", history[history.Count - 1] },

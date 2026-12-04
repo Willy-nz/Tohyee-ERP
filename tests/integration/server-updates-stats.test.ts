@@ -196,6 +196,7 @@ describeWithDatabase("server updates and stats", () => {
     expect(databases.list.every((d) => d.sizeBytes > 0)).toBe(true);
     expect((stats.disks as unknown[]).length).toBeGreaterThan(0);
     expect(typeof stats.postgresVersion).toBe("string");
+    expect(stats.postQuantumTls).toBe(true);
 
     const remote = await statsRoute.GET(apiRequest("/api/admin/stats", { cookie, local: false }), noContext);
     expect(remote.status).toBe(403);

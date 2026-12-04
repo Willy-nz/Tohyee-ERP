@@ -378,7 +378,7 @@ deliberately not built, and what's next.
 
 ## Run it locally
 
-You need Node.js 22 or 24 and Docker (for PostgreSQL).
+You need Node.js 22.20 or later (22 or 24) and Docker (for PostgreSQL).
 
 ```bash
 npm install

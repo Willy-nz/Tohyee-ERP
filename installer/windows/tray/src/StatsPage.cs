@@ -183,6 +183,7 @@ namespace Tohyee.Tray
                 J.Int(organisations, "ready") + " organisations" + (J.Int(organisations, "blocked") > 0 ? ", " + J.Int(organisations, "blocked") + " blocked (see Updates)" : ""),
                 "Computer: " + J.Str(computer, "platform") + ", " + (J.Str(computer, "cpuModel") ?? "CPU") + " (" + J.Int(computer, "cores") + " cores), " + Bytes(J.Num(computer, "memoryTotalBytes")) + " memory, on for " + Ui.Duration(TimeSpan.FromSeconds(J.Num(computer, "computerUptimeSeconds"))),
                 "Database: PostgreSQL " + (J.Str(s, "postgresVersion") ?? "(unknown)") + " · " + "Node.js " + J.Str(s, "nodeVersion"),
+                "Post-quantum encryption for Tohyee's own connections: " + (!s.ContainsKey("postQuantumTls") ? "(unknown)" : J.Bool(s, "postQuantumTls") ? "on" : "off (needs a newer Tohyee)"),
             };
             if (current != null && J.Str(current, "databaseConnections") != null) lines.Add("Database connections: " + J.Int(current, "databaseConnections"));
             _server.Text = string.Join("\n", lines);

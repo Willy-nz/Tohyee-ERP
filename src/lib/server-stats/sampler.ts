@@ -4,6 +4,7 @@ import path from "node:path";
 import packageJson from "../../../package.json";
 import { getBackupSettings } from "@/lib/backups/service";
 import { coreQuery } from "@/lib/db/transactions";
+import { postQuantumTlsAvailable } from "@/lib/security/post-quantum-tls";
 import { activeUsers, takeRequestCounts } from "@/lib/server-stats/counters";
 
 /**
@@ -223,6 +224,8 @@ export type ServerStats = {
   uptimeSeconds: number;
   computer: { platform: string; cpuModel: string | null; cores: number; memoryTotalBytes: number; computerUptimeSeconds: number };
   nodeVersion: string;
+  /** Whether the server's own outbound TLS can use post-quantum key exchange (OpenSSL 3.5 or later). */
+  postQuantumTls: boolean;
   postgresVersion: string | null;
   sampleEverySeconds: number;
   current: StatsSample | null;
@@ -268,6 +271,7 @@ export async function serverStats(now = Date.now()): Promise<ServerStats> {
       computerUptimeSeconds: Math.round(os.uptime()),
     },
     nodeVersion: process.version,
+    postQuantumTls: postQuantumTlsAvailable(),
     postgresVersion: await postgresVersion(),
     sampleEverySeconds: SAMPLE_EVERY_MS / 1000,
     current: state.samples[state.samples.length - 1] ?? null,
