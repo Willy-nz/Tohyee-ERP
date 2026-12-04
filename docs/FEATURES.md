@@ -2012,6 +2012,12 @@ that something happened.
   has the test build and its notes say so. Setting it up:
   `docs/OWNER-SETUP-SIGNING.md`. Checked on GitHub's Windows machines with
   throwaway keys, not yet with the real key or on a real server.
+- **Post-quantum connections**: Tohyee needs Node 22.20 or later, whose
+  bundled OpenSSL 3.5 agrees keys with the hybrid post-quantum key exchange
+  on the server's own outbound calls where the other side offers it. The
+  server app's Stats page says whether it's on. It says nothing about how
+  people reach the server: that's the remote access option's own encryption.
+
 - **Server stats** in the Windows server app: CPU, memory,
   requests, people using Tohyee, database connections, disk space and each
   organisation's database size, with graphs of the last 24 hours.
