@@ -7,6 +7,7 @@ import type { OrgTx } from "@/lib/db/org-transaction";
 import { coreQuery } from "@/lib/db/transactions";
 import { addDairyFinding, closeDairyFinding, getDairyAssessment, listDairyAssessments, openDairyFindings, recordDairyAssessment, reopenDairyFinding } from "@/lib/farming/dairy-assessments";
 import { saveFarm, setFarmingEnabled } from "@/lib/farming/paddocks";
+import { addAttachment, addNote, getRecordExtras } from "@/lib/records/extras";
 import { apiRequest, createTestOrganisation, createTestUser, describeWithDatabase, inOrganisation, params, sessionCookieFor, startTestServer, type TestServer } from "../helpers/test-server";
 
 const ORG = "dairy-assessment-farm";
@@ -160,9 +161,9 @@ describeWithDatabase("farm dairy assessments", () => {
   it("DA9 the AI saves one from a report, once; reads what's open; closes a finding", async () => {
     const record = findAiTool("record_dairy_assessment")!;
     expect(record.level).toBe("draft");
-    const args = { assessedOn: "2026-11-26", supplyNumber: "12345", visitType: "Modified Sanitation Assessment", overallResult: "Satisfactory", note: "From the report emailed 26 Nov 2026", findings: [{ item: "Farm Dairy Exterior", section: "Premise Hygiene", rating: "minor", comment: "Algae near the water tanks." }], idempotencyKey: "assessment-2026-11-26" };
+    const args = { assessedOn: "2026-11-26", supplyNumber: "12345", visitType: "Modified Sanitation Assessment", overallResult: "Satisfactory", auditOutcome: "Verified, awaiting the co-op's review", note: "From the report emailed 26 Nov 2026", findings: [{ item: "Farm Dairy Exterior", section: "Premise Hygiene", rating: "minor", comment: "Algae near the water tanks." }], idempotencyKey: "assessment-2026-11-26" };
     const first = (await as(owner)((tx) => record.run(tx, args, context))) as { created: boolean; assessment: { id: string; source: string; openFindings: number } };
-    expect(first).toMatchObject({ created: true, assessment: { source: "ai", openFindings: 1 } });
+    expect(first).toMatchObject({ created: true, assessment: { source: "ai", openFindings: 1, auditOutcome: "Verified, awaiting the co-op's review" } });
     const again = (await as(owner)((tx) => record.run(tx, args, context))) as { created: boolean; assessment: { id: string } };
     expect(again).toMatchObject({ created: false, assessment: { id: first.assessment.id } });
     w.ai = first.assessment.id;
@@ -191,6 +192,16 @@ describeWithDatabase("farm dairy assessments", () => {
     await expect(as(owner)((tx) => closeDairyFinding(tx, air, {}))).rejects.toThrow("is removed");
     await expect(as(owner)((tx) => addDairyFinding(tx, w.second, { item: "Utensils", rating: "minor" }))).rejects.toThrow("is removed");
     expect((await as(owner)((tx) => recordDairyAssessment(tx, { farmId: w.farm, supplyNumber: "12345", assessedOn: "2026-02-10", overallResult: "Satisfactory" }))).created).toBe(true);
+  });
+
+  it("DA11 the report file and notes are kept on the assessment, for people who can see its farm", async () => {
+    const pdf = new Uint8Array(Buffer.from("%PDF-1.4 a made-up report"));
+    const added = await as(owner)((tx) => addAttachment(tx, "owner", "dairy-assessment", w.assessment, { idempotencyKey: "report-file-1", fileName: "Assessment report.pdf", content: pdf }));
+    expect(added).toMatchObject({ created: true, attachment: { fileName: "Assessment report.pdf", contentType: "application/pdf" } });
+    await as(owner)((tx) => addNote(tx, "owner", "dairy-assessment", w.assessment, { idempotencyKey: "report-note-1", body: "Assessor happy with the milk room." }));
+    const extras = await as(viewer)((tx) => getRecordExtras(tx, "viewer", "dairy-assessment", w.assessment));
+    expect(extras).toMatchObject({ recordType: "dairy_assessment", attachments: [{ fileName: "Assessment report.pdf" }], notes: [{ body: "Assessor happy with the milk room." }], canAdd: false });
+    await expect(as(owner)((tx) => getRecordExtras(tx, "owner", "dairy-assessment", "999999"))).rejects.toThrow("Dairy assessment not found.");
   });
 
   it("DA10 an assessment or finding can't be deleted from the database", async () => {

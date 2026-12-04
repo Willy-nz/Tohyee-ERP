@@ -21860,6 +21860,14 @@ Drafts, Spam and Trash. Nothing here has been tried with a real mailbox.
 - **PM18 Stopping.** When the owner is made an admin, her key loses the mail
   tools at once; made an Owner again, it has them again. Taking the tick
   off stops them for good.
+- **PM19a Keeping a report with its record** (built by Claude 4 Dec 2026
+  when the owner asked for assessment reports to be kept; not yet
+  reviewed). "Claude for the books", a key that can make changes, calls
+  attach_dairy_assessment_report with the dairy assessment and
+  "Report.pdf" inside "Assessment report.zip": the PDF is attached to the
+  assessment, marked as filed from private mail. Only the file is copied.
+  The same idempotencyKey again adds nothing. A file from a folder in the
+  zip keeps only its own name. A Look only key doesn't have the tool.
 - **PM19 What it can do.** A Look only key with the scope has no write
   tools, and its mail tools run read-only. "Claude for the books" with the
   scope finds the soil test email and still has its own tools, such as
@@ -21945,7 +21953,7 @@ does it); choosing the soil or pasture import's columns from My mail (the
 import's guess is used; the import page is there for a file that needs
 choices); notes with imports; rules that file without asking; attachment files through the AI. Tests:
 `tests/integration/private-mail.test.ts` (PM1-PM3, PM5-PM14),
-`tests/integration/private-mail-ai.test.ts` (PM15-PM19, PM17a-PM17c),
+`tests/integration/private-mail-ai.test.ts` (PM15-PM19, PM17a-PM17c, PM19a),
 `tests/integration/private-mail-filing.test.ts` (PM20-PM29),
 `tests/unit/private-mail.test.ts` (PM3, PM4, PM9, encryption, and that
 nothing else names the private tables) and
@@ -25622,7 +25630,8 @@ touches the books.
   Assessment, overall Satisfactory, Quality Management graded "B to A"
   and Premise Hygiene "B". The co-op verification outcome is "Verified
   Incomplete", to be re-verified by 30 Apr 2025. All of it is kept as the
-  report says.
+  report says. Where a customer incentive audit was done at the same
+  visit, its outcome is kept in the report's own words too.
 - **DA2 Findings.** Each rated item is a finding: its part of the visit,
   section, item, rating, the assessor's comment and a date to act by if
   the report gives one. The farm dairy assessment rates items critical,
@@ -25681,9 +25690,60 @@ touches the books.
   that are overdue or due in its range.
 - **DA10 Kept.** An assessment or finding can't be deleted from the
   database.
+- **DA11 The report itself.** "Assessment report.pdf" is attached to the
+  assessment under **Report, files and notes**, with a note ("Assessor
+  happy with the milk room"). Anyone who can see the farm can open them;
+  adding is for bookkeepers and up. An Owner can file a report onto an
+  assessment from My mail, and their AI can do the same with
+  attach_dairy_assessment_report (PM19a).
 
-Tests: `tests/integration/dairy-assessments.test.ts`. Not built yet: the
-booked date of the next visit and a list of records to have ready for it,
-keeping the report file with the assessment, turning a finding into a
-farm task, the customer incentive audit, and a supply number kept on the
-farm itself.
+Tests: `tests/integration/dairy-assessments.test.ts`. Not built yet:
+turning a finding into a farm task, the customer incentive audit's own
+findings (only its outcome is kept until a report has been seen), and a
+supply number kept on the farm itself.
+
+## Booked farm dairy visits (DV1-DV8; built by Claude 4 Dec 2026, following common practice, not yet reviewed)
+
+The assessor's booking notice says when the next visit is. Tohyee keeps
+it with a list of things to have ready, so getting ready isn't worked out
+from scratch each year.
+
+- **DV1 Saving a booking.** Supply number 12345 is booked for 13 Feb 2025
+  at 12:30 pm with Pat Assessor, covering the farm dairy assessment;
+  records are to be sent in by 6 Feb, the same day rescheduling becomes a
+  late fee, and the note says the milking plant won't be inspected this
+  time. Its list starts with "Milking machine test report" and "Water
+  test result" (from the lab); the same thing given twice is kept once.
+- **DV2 What's refused.** A second booking for the same supply number on
+  the same day; a date to send records in by, or to reschedule by, after
+  the visit; a thing with no name.
+- **DV3 Rescheduling.** The visit moves to 14 Feb at 9:00 am: only the
+  day and time change, and the list stays. It can't move to before its
+  date to send records in by without that date changing too.
+- **DV4 The list.** "Animal health records" is added; "Water test result"
+  is on it already and is left alone. The test report is ticked ready on
+  10 Feb, with who ticked it; a tick can be taken off again. Taking a
+  thing off the list keeps it, marked removed. Anyone who records farm
+  work can tick; adding and taking off are for bookkeepers and up.
+- **DV5 Where a visit is at** is worked out, never typed: **coming** up
+  to and on its day, **awaiting its report** after it, and **report in**
+  once an assessment is saved for the same supply number on or after the
+  booked day (another farm dairy's report doesn't count).
+- **DV6 Next year.** The booking for 10 Feb 2026 starts with last year's
+  two things, nothing ticked, and adds "Evidence for last season's farm
+  records". Getting ready also lists what's still open from earlier
+  visits to that farm dairy (Tanker Roadways, minor, 14 Feb 2025).
+- **DV7 Removing.** A visit cancelled by the assessor is removed with a
+  reason and kept. Nothing more is added to it. A booking or a thing on
+  its list can't be deleted from the database.
+- **DV8 What's due, and the AI.** farm_whats_due lists a visit when its
+  day, or its date to send records in by, falls in the range, unless its
+  report is in. The AI saves a booking from the notice once
+  (book_dairy_visit, the same idempotencyKey saving nothing new), reads
+  what to have ready (get_dairy_visit), ticks a thing off on the person's
+  word (set_dairy_visit_item_ready), and removes a booking only after
+  showing it (remove_dairy_visit, Full access).
+
+Tests: `tests/integration/dairy-visits.test.ts`. Not built yet: a
+reminder sent before the visit, and a list of things to have ready that
+comes filled in (it's the farm's own list, built from the notice).

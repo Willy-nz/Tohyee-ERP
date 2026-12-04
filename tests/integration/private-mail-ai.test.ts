@@ -11,6 +11,9 @@ import { saveMailSettings } from "@/lib/crm/mail/service";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { coreQuery } from "@/lib/db/transactions";
 import { claimFarmMailState, fetchFarmMailConnection } from "@/lib/farming/calendar";
+import { recordDairyAssessment } from "@/lib/farming/dairy-assessments";
+import { saveFarm, setFarmingEnabled } from "@/lib/farming/paddocks";
+import { getRecordExtras } from "@/lib/records/extras";
 import { getOrganisation } from "@/lib/organisations/registry";
 import { MailOwner } from "@/lib/private-mail/access";
 import { chooseMyFolders, myFolderChoices, savePrivateMailbox, startMyMailConnect } from "@/lib/private-mail/store";
@@ -335,5 +338,31 @@ describeWithDatabase("the AI's private-mail scope", () => {
     expect(both).toEqual(expect.arrayContaining(["search_my_mail", "read_my_mail", "create_contact"]));
     const found = JSON.parse((await call(tokens.post, "search_my_mail", { query: "olsen paddock" })).text) as { emails: unknown[] };
     expect(found.emails).toHaveLength(1);
+  });
+
+  it("PM19a a key that can make drafts keeps an assessor's report from the mail with its dairy assessment; a Look only key can't", async () => {
+    expect(await toolNames(tokens.post)).toContain("attach_dairy_assessment_report");
+    expect(await toolNames(tokens.look)).not.toContain("attach_dairy_assessment_report");
+    const asJade = <T>(work: (tx: OrgTx) => Promise<T>) => inOrganisation(ORG, { userId: jade.id, email: jade.email }, work);
+    await asJade((tx) => setFarmingEnabled(tx, { enabled: true }));
+    const farmId = (await asJade((tx) => saveFarm(tx, { name: "River Flat" })))[0].id;
+    const assessment = (await asJade((tx) => recordDairyAssessment(tx, { farmId, assessedOn: "2026-11-26", overallResult: "Satisfactory" }))).assessment;
+    const found = JSON.parse((await call(tokens.post, "search_my_mail", { query: "herd test results" })).text) as { emails: Array<{ messageId: string }> };
+    const read = JSON.parse((await call(tokens.post, "read_my_mail", { messageId: found.emails[0].messageId })).text) as { emails: Array<{ attachments: Array<{ attachmentId: string; name: string }> }> };
+    const zip = read.emails[0].attachments.find((file) => file.name === "Assessment report.zip")!.attachmentId;
+    expect((await call(tokens.look, "attach_dairy_assessment_report", { assessmentId: assessment.id, attachmentId: zip, file: "Report.pdf" })).isError).toBe(true);
+    expect((await call(tokens.post, "attach_dairy_assessment_report", { assessmentId: assessment.id, attachmentId: zip })).text).toContain("is a zip: say which file inside it to keep");
+    const args = { assessmentId: assessment.id, attachmentId: zip, file: "Report.pdf", idempotencyKey: "report-2026-11-26" };
+    const kept = JSON.parse((await call(tokens.post, "attach_dairy_assessment_report", args)).text) as Json;
+    expect(kept).toMatchObject({ created: true, assessmentId: assessment.id, file: { fileName: "Report.pdf", contentType: "application/pdf" } });
+    expect(JSON.parse((await call(tokens.post, "attach_dairy_assessment_report", args)).text)).toMatchObject({ created: false });
+    // It's on the assessment, marked as filed from private mail; a CSV in a folder keeps only its own name.
+    const csv = JSON.parse((await call(tokens.post, "attach_dairy_assessment_report", { assessmentId: assessment.id, attachmentId: zip, file: "notes/Findings.csv", idempotencyKey: "findings-2026-11-26" })).text) as Json;
+    expect(csv).toMatchObject({ file: { fileName: "Findings.csv" } });
+    const extras = await asJade((tx) => getRecordExtras(tx, "owner", "dairy-assessment", assessment.id));
+    expect(extras.attachments.map((file) => [file.fileName, file.filedFromPrivateMail]).sort()).toEqual([["Findings.csv", true], ["Report.pdf", true]]);
+    // A file that isn't one of the kinds a record keeps is refused, as on the screen.
+    expect((await call(tokens.post, "attach_dairy_assessment_report", { assessmentId: assessment.id, attachmentId: read.emails[0].attachments.find((file) => file.name === "Backup.zip")!.attachmentId, file: "x.pdf" })).isError).toBe(true);
+    expect((await call(tokens.post, "attach_dairy_assessment_report", { assessmentId: "999999", attachmentId: zip, file: "Report.pdf" })).text).toContain("Dairy assessment not found.");
   });
 });

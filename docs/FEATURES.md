@@ -3384,9 +3384,25 @@ that something happened.
   (`record_dairy_assessment`, `add_dairy_finding`), reads them
   (`list_dairy_assessments`, `get_dairy_assessment`,
   `open_dairy_findings`), closes a finding on the person's word
-  (`close_dairy_finding`, `reopen_dairy_finding`) and removes one saved
-  wrongly after a preview (`remove_dairy_assessment`). `farm_whats_due`
-  includes findings overdue or due.
+  (`close_dairy_finding`), and after a preview opens one again
+  (`reopen_dairy_finding`) or removes an assessment saved wrongly
+  (`remove_dairy_assessment`). `farm_whats_due`
+  includes findings overdue or due. The report itself, other files and
+  notes are kept on the assessment (DA11); an Owner files one from My
+  mail, or their AI does (`attach_dairy_assessment_report`, PM19a). A
+  customer incentive audit's outcome is kept in the report's words.
+
+- **Booked farm dairy visits** (DV1-DV8, tenant migration 0328): on the
+  same page, **Booked visits** keeps the next visit from the assessor's
+  notice (day, time, what it covers, the dates to send records in and to
+  reschedule by) with a list of things to have ready that anyone on the
+  farm can tick off. The list carries over from the booking before, and
+  getting ready also shows what's still open from earlier visits. A visit
+  is coming, awaiting its report or has its report in, worked out from
+  the assessments saved. AI tools: `list_dairy_visits`,
+  `get_dairy_visit`, `book_dairy_visit`, `change_dairy_visit`,
+  `add_dairy_visit_ready_items`, `set_dairy_visit_item_ready`,
+  `remove_dairy_visit_ready_item` and `remove_dairy_visit` (both after a preview).
 
 - **Zips in My mail** (PM17c): `read_my_mail_attachment` lists the files
   in a zipped attachment and reads one of them (`file`), the same way as

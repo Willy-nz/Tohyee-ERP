@@ -2,11 +2,13 @@ import { type AiTool, schema, ToolFileAnswer } from "@/lib/ai/tools";
 import { fileText } from "@/lib/ai-workspace/files";
 import { pageRange, pdfPages, pdfText } from "@/lib/ai/pdf-parts";
 import { isZip, typeByName, zipFile, zipFiles } from "@/lib/ai/zip-parts";
+import { IDEMPOTENCY, idempotencyKey } from "@/lib/ai/write-tools";
 import { ValidationError } from "@/lib/errors";
 import type { AiTokenIdentity } from "@/lib/ai/tokens";
 import { mailOwnerForKey } from "@/lib/private-mail/ai";
 import { myAttachment, readMyThread, searchMyMail } from "@/lib/private-mail/store";
 import type { MailPerson } from "@/lib/private-mail/types";
+import { addAttachment } from "@/lib/records/extras";
 
 /*
  * The AI's tools for its Owner's private mail (PM17, PM18). Offered only to a key its Owner gave the
@@ -146,6 +148,34 @@ export function privateMailTools(identity: Pick<AiTokenIdentity, "tokenId" | "ac
           throw new ValidationError(`${file.name} is ${mb(file.content.length)} MB: files over ${MAX_AI_ATTACHMENT_BYTES / 1_000_000} MB aren't sent.${isPdf ? ' Read its words (as: "text") or a few pages at a time (pages: "1-3").' : ""}`);
         }
         return new ToolFileAnswer({ attachment: about }, { uri: `tohyee://my-mail/attachments/${about.attachmentId}/${encodeURIComponent(file.name)}`, fileName: file.name, contentType: file.contentType, content: file.content });
+      },
+    },
+    {
+      name: "attach_dairy_assessment_report",
+      title: "Keep a report from my mail with a dairy assessment",
+      description:
+        "Keeps a farm dairy assessment's report with the assessment in Tohyee: an attachment of an email in My mail (or one file inside a zipped attachment, by `file`), as a PDF, picture, Word, Excel or CSV file up to 10 MB. Only the file is copied; nothing else of the email is. For the assessor's own reports only, on the assessment they belong to (from list_dairy_assessments). Sending the same idempotencyKey again does nothing. Only you, its Owner, can use this.",
+      inputSchema: schema(
+        {
+          assessmentId: { type: "string", description: "The assessment, from list_dairy_assessments or record_dairy_assessment." },
+          attachmentId: { type: "string", description: "An attachmentId from read_my_mail." },
+          file: { type: "string", description: "For a zip: the name of the file inside it to keep." },
+          idempotencyKey: IDEMPOTENCY,
+        },
+        ["assessmentId", "attachmentId"],
+      ),
+      level: "draft",
+      async run(tx, args, context) {
+        const owner = await mailOwnerForKey(tx, identity);
+        const attached = await myAttachment(tx, owner, args.attachmentId);
+        const inZip = isZip(attached.name, attached.contentType);
+        const wantsFile = args.file !== undefined && args.file !== null && args.file !== "";
+        if (inZip && !wantsFile) throw new ValidationError(`${attached.name} is a zip: say which file inside it to keep (\`file\`). read_my_mail_attachment lists them.`);
+        if (!inZip && wantsFile) throw new ValidationError(`${attached.name} isn't a zip: leave \`file\` out.`);
+        const name = inZip ? String(args.file).split("/").pop()! : attached.name;
+        const content = inZip ? await zipFile(attached.content, args.file) : attached.content;
+        const saved = await addAttachment(tx, context.role, "dairy-assessment", args.assessmentId, { source: context.source, idempotencyKey: idempotencyKey(args.idempotencyKey), fileName: name, content: new Uint8Array(content), filedFromPrivateMail: true });
+        return { created: saved.created, assessmentId: String(args.assessmentId), file: { id: saved.attachment.id, fileName: saved.attachment.fileName, contentType: saved.attachment.contentType, byteSize: saved.attachment.byteSize } };
       },
     },
   ];

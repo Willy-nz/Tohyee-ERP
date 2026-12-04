@@ -23,6 +23,7 @@ export const FILING_RECORD_TYPES = [
   { type: "fixed_asset", label: "Fixed asset" },
   { type: "soil_test", label: "Soil test" },
   { type: "coop_shareholding", label: "Co-op shareholding" },
+  { type: "dairy_assessment", label: "Dairy assessment" },
 ] as const;
 export type FilingRecordType = (typeof FILING_RECORD_TYPES)[number]["type"];
 

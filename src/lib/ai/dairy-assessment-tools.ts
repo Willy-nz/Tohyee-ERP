@@ -5,7 +5,7 @@ import { IDEMPOTENCY, idempotencyKey } from "@/lib/ai/write-tools";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { ValidationError } from "@/lib/errors";
 import { FINDING_PARTS, RATINGS } from "@/lib/farming/dairy-assessment-rules";
-import { addDairyFinding, closeDairyFinding, getDairyAssessment, listDairyAssessments, openDairyFindings, recordDairyAssessment, removeDairyAssessment, reopenDairyFinding } from "@/lib/farming/dairy-assessments";
+import { addDairyFinding, closeDairyFinding, getDairyAssessment, getDairyFinding, listDairyAssessments, openDairyFindings, recordDairyAssessment, removeDairyAssessment, reopenDairyFinding } from "@/lib/farming/dairy-assessments";
 import { listFarms } from "@/lib/farming/paddocks";
 
 /*
@@ -13,7 +13,8 @@ import { listFarms } from "@/lib/farming/paddocks";
  * one from the assessor's report (an email or a file), closing a finding
  * once it's fixed, and removing one saved wrongly. Saving and closing are
  * at "Make drafts": they're farm records and change no figure in the
- * books. Removing is at "Full access" and shows what it acts on first.
+ * books. Removing one, or opening a closed finding again, is at "Full
+ * access" and shows what it acts on first.
  */
 
 const FARM_ID = { type: "string", description: "The farm, from list_farms_and_paddocks. Left out when there's only one." } as const;
@@ -42,7 +43,7 @@ export const DAIRY_ASSESSMENT_READ_TOOLS: AiTool[] = [
   {
     name: "list_dairy_assessments",
     title: "List farm dairy assessments",
-    description: "A farm's yearly farm dairy (cowshed) assessments, newest first: visit date, supply number, type of visit, assessor, overall result, section grades, the co-op verification outcome, and how many findings are still open. Removed ones only with includeRemoved.",
+    description: "A farm's yearly farm dairy (cowshed) assessments, newest first: visit date, supply number, type of visit, assessor, overall result, section grades, the co-op verification and customer audit outcomes, and how many findings are still open. Removed ones only with includeRemoved.",
     level: "read",
     inputSchema: schema({ farmId: FARM_ID, includeRemoved: { type: "boolean" }, limit: limitInput(50, 200), cursor: CURSOR }),
     run: async (tx, args) => {
@@ -86,6 +87,7 @@ export const DAIRY_ASSESSMENT_WRITE_TOOLS: AiTool[] = [
         sectionGrades: { type: "array", maxItems: 20, items: { type: "object", properties: { section: { type: "string", maxLength: 100 }, grade: { type: "string", maxLength: 30, description: "As the report gives it, e.g. A, B to A, Pass." } }, required: ["section", "grade"] } },
         verificationOutcome: { type: "string", maxLength: 200, description: "The co-op programme verification's outcome, e.g. Verified Incomplete." },
         reverifyBy: { ...DATE, description: "The date the report gives for re-verification, if any (YYYY-MM-DD)." },
+        auditOutcome: { type: "string", maxLength: 200, description: "The outcome of a customer incentive audit done at the same visit, in the report's own words." },
         note: { type: "string", maxLength: 500 },
         findings: { type: "array", maxItems: 300, items: { type: "object", properties: FINDING, required: ["item", "rating"] } },
         idempotencyKey: IDEMPOTENCY,
@@ -103,6 +105,7 @@ export const DAIRY_ASSESSMENT_WRITE_TOOLS: AiTool[] = [
         sectionGrades: args.sectionGrades,
         verificationOutcome: args.verificationOutcome,
         reverifyBy: args.reverifyBy,
+        auditOutcome: args.auditOutcome,
         note: args.note,
         findings: args.findings,
         source: "ai",
@@ -125,14 +128,19 @@ export const DAIRY_ASSESSMENT_WRITE_TOOLS: AiTool[] = [
     inputSchema: schema({ findingId: { type: "string", description: "From get_dairy_assessment or open_dairy_findings." }, how: { type: "string", enum: ["fixed", "not_doing"] }, on: DATE, note: { type: "string", maxLength: 500 } }, ["findingId"]),
     run: async (tx, args) => ({ finding: await closeDairyFinding(tx, args.findingId, { how: args.how, on: args.on, note: args.note }) }),
   },
-  {
+  tool({
     name: "reopen_dairy_finding",
     title: "Open a dairy assessment finding again",
-    description: "Opens again a finding closed by mistake. Bookkeepers and up.",
-    level: "draft",
-    inputSchema: schema({ findingId: { type: "string" } }, ["findingId"]),
-    run: async (tx, args) => ({ finding: await reopenDairyFinding(tx, args.findingId) }),
-  },
+    description: "Opens again a finding closed by mistake.",
+    level: "full",
+    input: { findingId: { type: "string", description: "From get_dairy_assessment." } },
+    required: ["findingId"],
+    shows: async (tx, args) => {
+      const finding = await getDairyFinding(tx, args.findingId);
+      return { id: finding.id, status: finding.closedOn ? `closed (${finding.closedHow === "fixed" ? "fixed" : "not doing"})` : "open", reference: finding.item, closedDate: finding.closedOn };
+    },
+    act: async (tx, args) => ({ finding: await reopenDairyFinding(tx, args.findingId) }),
+  }),
   tool({
     name: "remove_dairy_assessment",
     title: "Remove a farm dairy assessment",

@@ -1,8 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import { FarmDairyVisits } from "@/components/farm-dairy-visits";
 import type { FarmContext } from "@/components/farm-workspace";
 import { useApiData } from "@/components/hooks";
+import { RecordExtrasPanel } from "@/components/records/record-extras";
 import { Badge, Button, Card, Empty, Field, Notice, ui } from "@/components/ui";
 import { useWorkspace } from "@/components/workspace";
 import { api, errorMessage } from "@/lib/client/api";
@@ -57,6 +59,7 @@ export function FarmDairyAssessments({ organisationId, farm }: FarmContext) {
     <div className={ui.stack}>
       {assessments.error ? <Notice tone="error">{assessments.error}</Notice> : null}
       {todo.error ? <Notice tone="error">{todo.error}</Notice> : null}
+      <FarmDairyVisits organisationId={organisationId} farmId={farm.id} canEdit={can("bookkeeper")} onOpenAssessment={setOpen} />
       <Card title="Still to put right" description="Open findings from every visit, most pressing first. The assessor asks about these next time.">
         {todo.data && todo.data.findings.length === 0 ? <p className={ui.muted}>Nothing open.</p> : null}
         {todo.data?.findings.length ? <FindingRows organisationId={organisationId} findings={todo.data.findings} showVisit canReopen={false} onChanged={reload} /> : null}
@@ -248,7 +251,7 @@ function FindingRows({ organisationId, findings, showVisit, canReopen, onChanged
 }
 
 function AddAssessment({ organisationId, farmId, onDone }: { organisationId: string; farmId: string; onDone: (id: string | null) => void }) {
-  const [form, setForm] = useState({ assessedOn: "", supplyNumber: "", visitType: "", assessor: "", overallResult: "", verificationOutcome: "", reverifyBy: "", note: "" });
+  const [form, setForm] = useState({ assessedOn: "", supplyNumber: "", visitType: "", assessor: "", overallResult: "", verificationOutcome: "", reverifyBy: "", auditOutcome: "", note: "" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const set = (name: keyof typeof form) => (event: { target: { value: string } }) => setForm({ ...form, [name]: event.target.value });
@@ -288,12 +291,15 @@ function AddAssessment({ organisationId, farmId, onDone }: { organisationId: str
       <Field label="Re-verify by" hint="If the report gives a date.">
         <input type="date" value={form.reverifyBy} onChange={set("reverifyBy")} />
       </Field>
+      <Field label="Customer audit outcome" hint="If a customer incentive audit was done at the visit, in the report's words.">
+        <input value={form.auditOutcome} maxLength={200} onChange={set("auditOutcome")} />
+      </Field>
       <Field label="Note">
         <input value={form.note} maxLength={500} onChange={set("note")} />
       </Field>
       {error ? <Notice tone="error">{error}</Notice> : null}
       <div className={ui.actions}>
-        <Button disabled={busy || !form.assessedOn || (!form.overallResult.trim() && !form.verificationOutcome.trim())} onClick={() => void save()}>
+        <Button disabled={busy || !form.assessedOn || (!form.overallResult.trim() && !form.verificationOutcome.trim() && !form.auditOutcome.trim())} onClick={() => void save()}>
           {busy ? "Saving…" : "Save, then add findings"}
         </Button>
         <Button variant="secondary" disabled={busy} onClick={() => onDone(null)}>
@@ -357,6 +363,7 @@ function AssessmentDetail({ organisationId, id, canEdit, onChanged, onRemoved }:
             {data.reverifyBy ? ` (re-verify by ${formatDate(data.reverifyBy)})` : ""}
           </p>
         ) : null}
+        {data.auditOutcome ? <p>Customer audit: {data.auditOutcome}</p> : null}
         {data.note ? <p>{data.note}</p> : null}
         {data.status === "removed" ? <Notice tone="warning">Removed: {data.removedReason}</Notice> : null}
         {error ? <Notice tone="error">{error}</Notice> : null}
@@ -426,6 +433,7 @@ function AssessmentDetail({ organisationId, id, canEdit, onChanged, onRemoved }:
           </div>
         ) : null}
         {data.items.length ? <FindingRows organisationId={organisationId} findings={active ? data.items : data.items.map((item) => ({ ...item, open: false }))} showVisit={false} canReopen={canEdit && active} onChanged={changed} /> : <p className={ui.muted}>No findings saved for this visit.</p>}
+        <RecordExtrasPanel organisationId={organisationId} recordType="dairy_assessment" recordId={id} title="Report, files and notes" />
       </div>
     </Card>
   );

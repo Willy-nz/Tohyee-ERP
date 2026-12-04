@@ -155,7 +155,7 @@ function DestinationFields({
                 onChange(null);
               }}
             >
-              {FILING_RECORD_TYPES.filter((entry) => options.farming || (entry.type !== "soil_test" && entry.type !== "coop_shareholding")).map((entry) => (
+              {FILING_RECORD_TYPES.filter((entry) => options.farming || (entry.type !== "soil_test" && entry.type !== "coop_shareholding" && entry.type !== "dairy_assessment")).map((entry) => (
                 <option key={entry.type} value={entry.type}>
                   {entry.label}
                 </option>

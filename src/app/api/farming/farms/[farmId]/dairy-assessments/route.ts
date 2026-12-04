@@ -28,6 +28,7 @@ export const POST = route<Context>(async (request, context) => {
       sectionGrades: body.sectionGrades,
       verificationOutcome: body.verificationOutcome,
       reverifyBy: body.reverifyBy,
+      auditOutcome: body.auditOutcome,
       note: body.note,
       findings: body.findings,
       source: "typed",

@@ -61,6 +61,8 @@ export type DairyAssessmentSummary = {
   sectionGrades: SectionGrade[];
   verificationOutcome: string | null;
   reverifyBy: string | null;
+  /** The outcome of a customer incentive audit done at the same visit, as reported. */
+  auditOutcome: string | null;
   note: string | null;
   source: "typed" | "ai";
   status: "active" | "removed";
@@ -84,6 +86,7 @@ type AssessmentRow = {
   section_grades: SectionGrade[];
   verification_outcome: string | null;
   reverify_by: string | null;
+  audit_outcome: string | null;
   note: string | null;
   source: "typed" | "ai";
   status: "active" | "removed";
@@ -98,7 +101,7 @@ const NEEDS_ACTION_SQL = NEEDS_ACTION.map((rating) => `'${rating}'`).join(", ");
 
 const SUMMARY_SQL = `
   select a.id::text, a.farm_id::text, a.supply_number, a.assessed_on::text, a.visit_type, a.assessor, a.overall_result, a.section_grades,
-         a.verification_outcome, a.reverify_by::text, a.note, a.source, a.status, a.removed_reason, a.created_by_email, a.created_at::text,
+         a.verification_outcome, a.reverify_by::text, a.audit_outcome, a.note, a.source, a.status, a.removed_reason, a.created_by_email, a.created_at::text,
          count(f.id)::int as findings,
          count(f.id) filter (where f.closed_on is null and f.rating in (${NEEDS_ACTION_SQL}))::int as open_findings
     from dairy_assessments a left join dairy_assessment_findings f on f.assessment_id = a.id`;
@@ -115,6 +118,7 @@ function toSummary(row: AssessmentRow): DairyAssessmentSummary {
     sectionGrades: row.section_grades,
     verificationOutcome: row.verification_outcome,
     reverifyBy: row.reverify_by,
+    auditOutcome: row.audit_outcome,
     note: row.note,
     source: row.source,
     status: row.status,
@@ -269,6 +273,7 @@ export type DairyAssessmentInput = {
   sectionGrades?: unknown;
   verificationOutcome?: unknown;
   reverifyBy?: unknown;
+  auditOutcome?: unknown;
   note?: unknown;
   findings?: unknown;
   source?: unknown;
@@ -301,21 +306,22 @@ export async function recordDairyAssessment(tx: OrgTx, input: DairyAssessmentInp
   const verificationOutcome = optionalString(input.verificationOutcome, "Verification outcome", { maxLength: 200 });
   const reverifyBy = parseOptionalIsoDate(input.reverifyBy, "Re-verify by");
   if (reverifyBy && reverifyBy < assessedOn) throw new ValidationError("The re-verification date is before the visit.");
+  const auditOutcome = optionalString(input.auditOutcome, "Audit outcome", { maxLength: 200 });
   const note = optionalString(input.note, "Note", { maxLength: 500 });
   const list = input.findings === undefined || input.findings === null ? [] : input.findings;
   if (!Array.isArray(list)) throw new ValidationError("Findings are a list.");
   if (list.length > MAX_FINDINGS) throw new ValidationError(`An assessment can have at most ${MAX_FINDINGS} findings.`);
   const findings = list.map((raw, index) => findingValues(raw, `Finding ${index + 1}`, assessedOn));
-  if (!overallResult && !verificationOutcome && sectionGrades.length === 0 && findings.length === 0) throw new ValidationError("Give what the report says: an overall result, section grades, a verification outcome or at least one finding.");
+  if (!overallResult && !verificationOutcome && !auditOutcome && sectionGrades.length === 0 && findings.length === 0) throw new ValidationError("Give what the report says: an overall result, section grades, a verification or audit outcome, or at least one finding.");
 
   const same = await tx.query<{ id: string }>("select id::text from dairy_assessments where farm_id = $1 and assessed_on = $2 and status = 'active' and supply_number is not distinct from $3", [farmId, assessedOn, supplyNumber]);
   if (same.rows[0]) throw new ConflictError(`There's already a dairy assessment for ${supplyNumber ? `supply number ${supplyNumber}` : "this farm"} on that day (assessment ${same.rows[0].id}). Add findings to it, or remove it first.`);
 
   const source = input.source === "ai" ? "ai" : "typed";
   const inserted = await tx.query<{ id: string }>(
-    `insert into dairy_assessments (farm_id, supply_number, assessed_on, visit_type, assessor, overall_result, section_grades, verification_outcome, reverify_by, note, source, operation_key, created_by_email)
-     values ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10, $11, $12, $13) returning id::text`,
-    [farmId, supplyNumber, assessedOn, visitType, assessor, overallResult, JSON.stringify(sectionGrades), verificationOutcome, reverifyBy, note, source, input.operationKey ?? null, tx.actor.email],
+    `insert into dairy_assessments (farm_id, supply_number, assessed_on, visit_type, assessor, overall_result, section_grades, verification_outcome, reverify_by, audit_outcome, note, source, operation_key, created_by_email)
+     values ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10, $11, $12, $13, $14) returning id::text`,
+    [farmId, supplyNumber, assessedOn, visitType, assessor, overallResult, JSON.stringify(sectionGrades), verificationOutcome, reverifyBy, auditOutcome, note, source, input.operationKey ?? null, tx.actor.email],
   );
   const id = inserted.rows[0].id;
   for (const [index, values] of findings.entries()) await insertFinding(tx, id, index + 1, values);
@@ -342,6 +348,16 @@ export async function addDairyFinding(tx: OrgTx, assessmentIdInput: unknown, inp
   if (count.rows[0].count >= MAX_FINDINGS) throw new ValidationError(`An assessment can have at most ${MAX_FINDINGS} findings.`);
   const id = await insertFinding(tx, assessmentId, count.rows[0].next, values);
   await writeAuditEvent(tx, { eventType: "farming.dairy_finding_added", entityType: "dairy_assessment_finding", entityId: id, details: { assessmentId, part: values.part, item: values.item, rating: values.rating } });
+  return loadFinding(tx, id);
+}
+
+/** One finding, for people who can see its farm. */
+export async function getDairyFinding(tx: OrgTx, idInput: unknown): Promise<DairyFinding> {
+  await requireFarming(tx);
+  const id = requireId(idInput, "findingId");
+  const row = await tx.query<{ farm_id: string }>("select a.farm_id::text from dairy_assessment_findings f join dairy_assessments a on a.id = f.assessment_id where f.id = $1", [id]);
+  if (!row.rows[0]) throw new NotFoundError("Finding not found.");
+  await requireFarmAccess(tx, row.rows[0].farm_id, "Finding not found.");
   return loadFinding(tx, id);
 }
 

@@ -14,6 +14,7 @@ import { FARM_REPORTING_READ_TOOLS, FARM_SETUP_READ_TOOLS } from "@/lib/ai/farm-
 import { FARM_READ_TOOLS, FARM_WRITE_TOOLS } from "@/lib/ai/farm-tools";
 import { FARM_SETUP_WRITE_TOOLS } from "@/lib/ai/farm-setup-write-tools";
 import { DAIRY_ASSESSMENT_READ_TOOLS, DAIRY_ASSESSMENT_WRITE_TOOLS } from "@/lib/ai/dairy-assessment-tools";
+import { DAIRY_VISIT_READ_TOOLS, DAIRY_VISIT_WRITE_TOOLS } from "@/lib/ai/dairy-visit-tools";
 import { HERD_TEST_READ_TOOLS, HERD_TEST_WRITE_TOOLS } from "@/lib/ai/herd-test-tools";
 import { LIVESTOCK_READ_TOOLS } from "@/lib/ai/livestock-read-tools";
 import { CAMERA_READ_TOOLS, SAFETY_READ_TOOLS } from "@/lib/ai/safety-camera-tools";
@@ -45,6 +46,7 @@ export const AI_TOOLS: readonly AiTool[] = [
   ...LIVESTOCK_READ_TOOLS,
   ...HERD_TEST_READ_TOOLS,
   ...DAIRY_ASSESSMENT_READ_TOOLS,
+  ...DAIRY_VISIT_READ_TOOLS,
   ...SAFETY_READ_TOOLS,
   ...CAMERA_READ_TOOLS,
   ...FARM_SETUP_READ_TOOLS,
@@ -72,6 +74,7 @@ export const AI_TOOLS: readonly AiTool[] = [
   ...FARM_MAP_TOOLS,
   ...HERD_TEST_WRITE_TOOLS,
   ...DAIRY_ASSESSMENT_WRITE_TOOLS,
+  ...DAIRY_VISIT_WRITE_TOOLS,
   ...FARM_SETUP_WRITE_TOOLS,
   ...PHOTO_WRITE_TOOLS,
   ...FULL_WRITE_TOOLS,
