@@ -105,6 +105,7 @@ Backups (encrypted with the server's recovery key: save the recovery kit somewhe
                                             what isn't proven (such as off-site copies)
   backups verify [--id ORGANISATION]        read the newest backup files back and check them again
   backups set [--on|--off] [--folder PATH] [--time 02:00] [--every night|hour]
+              [--keep-days N] [--keep-months N] [--mail in|out]
   backup-server status
   backup-server pair --folder PATH [--other-key CODE | --kit-file PATH]   (the main server's recovery kit; asked for if not given)
   backup-server unpair
@@ -682,7 +683,7 @@ async function backups(command: string | undefined, args: string[]) {
     return;
   }
   if (command === "set") {
-    const input: { enabled?: boolean; folder?: string; time?: string; frequency?: "nightly" | "hourly" } = {};
+    const input: { enabled?: boolean; folder?: string; time?: string; frequency?: "nightly" | "hourly"; keepDays?: string; keepMonths?: string; leaveOutMail?: boolean } = {};
     if (flag(args, "on") || flag(args, "off")) input.enabled = onOff(args);
     const folderIndex = args.indexOf("--folder");
     if (folderIndex !== -1) {
@@ -697,7 +698,16 @@ async function backups(command: string | undefined, args: string[]) {
       if (every !== "night" && every !== "hour") throw new UsageError("--every is night or hour.");
       input.frequency = every === "hour" ? "hourly" : "nightly";
     }
-    if (Object.keys(input).length === 0) throw new UsageError("Say what to change: --on/--off, --folder, --time or --every.");
+    const keepDays = option(args, "keep-days");
+    if (keepDays !== null) input.keepDays = keepDays;
+    const keepMonths = option(args, "keep-months");
+    if (keepMonths !== null) input.keepMonths = keepMonths;
+    const mail = option(args, "mail");
+    if (mail !== null) {
+      if (mail !== "in" && mail !== "out") throw new UsageError("--mail is in or out.");
+      input.leaveOutMail = mail === "out";
+    }
+    if (Object.keys(input).length === 0) throw new UsageError("Say what to change: --on/--off, --folder, --time, --every, --keep-days, --keep-months or --mail.");
     if (input.folder) giveServiceAccess(input.folder, "write");
     const settings = await updateBackupSettings(COMMAND_LINE_ADMIN, input);
     console.log(`Backups saved: ${settings.enabled ? (settings.frequency === "hourly" ? "every hour" : `nightly at ${settings.time}`) : "off"}, into ${settings.folder}.`);

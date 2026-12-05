@@ -414,3 +414,11 @@ export async function privateMailCopyOwners(client: { query<T>(sql: string): Pro
   if (!exists.rows[0]?.ok) return [];
   return (await client.query<{ owner_user_id: string }>("select owner_user_id::text from private_mail_copies")).rows.map((row) => row.owner_user_id);
 }
+
+/**
+ * The tables whose rows a backup leaves out when a server admin chooses to
+ * leave mail out (BKL3): the emails, their attachments, and the two lists
+ * that point at attachments. The copy itself (its connection, key and
+ * settings) and the filing rules are not in this list, so they're kept.
+ */
+export const PRIVATE_MAIL_BACKUP_DATA = ["private_mail_messages", "private_mail_attachments", "private_mail_to_file", "private_mail_filings"] as const;

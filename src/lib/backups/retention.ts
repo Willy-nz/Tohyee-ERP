@@ -7,6 +7,13 @@
 export const KEEP_DAILY = 14;
 export const KEEP_MONTHLY = 12;
 /**
+ * A server admin can keep fewer or more (BKL1): 3 to 90 days and 0 to 60
+ * months. At least 3 days, so a mistake found a day or two later can still
+ * be put back.
+ */
+export const KEEP_DAILY_RANGE = { min: 3, max: 90 } as const;
+export const KEEP_MONTHLY_RANGE = { min: 0, max: 60 } as const;
+/**
  * With hourly backups (BKS1), the newest 24 are kept as well, whatever their
  * day: a mistake found in the afternoon can be put back from that morning,
  * and a backup server always finds the last hour's copy. Older than that,

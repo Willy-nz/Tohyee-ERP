@@ -14,7 +14,7 @@ import type { QuietState } from "@/lib/backup-server/alerts";
 import type { BackupServerReport } from "@/lib/backup-server/refresh";
 import { formatDateTime } from "@/lib/format";
 
-type FileRow = { name: string; sizeBytes: number; problem: string | null; header: { createdAt: string; displayName: string | null; kind: string } | null };
+type FileRow = { name: string; sizeBytes: number; problem: string | null; header: { createdAt: string; displayName: string | null; kind: string; withoutMail?: boolean } | null };
 
 type Details = {
   settings: BackupSettings;
@@ -323,6 +323,9 @@ function Destination({ details, onSaved }: { details: Details; onSaved: () => Pr
   const [enabled, setEnabled] = useState(settings.enabled);
   const [time, setTime] = useState(settings.time);
   const [frequency, setFrequency] = useState(settings.frequency);
+  const [keepDays, setKeepDays] = useState(String(settings.keepDays));
+  const [keepMonths, setKeepMonths] = useState(String(settings.keepMonths));
+  const [leaveOutMail, setLeaveOutMail] = useState(settings.leaveOutMail);
   const [folder, setFolder] = useState(settings.folder === settings.defaultFolder ? "" : settings.folder);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<Message>(null);
@@ -332,7 +335,7 @@ function Destination({ details, onSaved }: { details: Details; onSaved: () => Pr
     setBusy(true);
     setMessage(null);
     try {
-      await api("/api/admin/backups", { method: "PUT", body: { enabled, time, frequency, folder } });
+      await api("/api/admin/backups", { method: "PUT", body: { enabled, time, frequency, folder, keepDays, keepMonths, leaveOutMail } });
       await onSaved();
       setMessage({ tone: "success", text: "Saved. Tohyee checked it can write to that folder." });
     } catch (caught) {
@@ -373,7 +376,23 @@ function Destination({ details, onSaved }: { details: Details; onSaved: () => Pr
           >
             <input value={folder} onChange={(event) => setFolder(event.target.value)} placeholder={settings.defaultFolder} />
           </Field>
+          <Field label="Days to keep" hint="The newest backup of each of this many days: 3 to 90. Fewer takes less room. 14 unless you change it.">
+            <input value={keepDays} onChange={(event) => setKeepDays(event.target.value)} inputMode="numeric" pattern="[0-9]{1,2}" />
+          </Field>
+          <Field label="Months to keep" hint="The first backup of each of this many months: 0 to 60. 12 unless you change it.">
+            <input value={keepMonths} onChange={(event) => setKeepMonths(event.target.value)} inputMode="numeric" pattern="[0-9]{1,2}" />
+          </Field>
         </div>
+        <label className={ui.checkbox}>
+          <input type="checkbox" checked={leaveOutMail} onChange={(event) => setLeaveOutMail(event.target.checked)} /> Leave members&apos; private mail copies (My mail) out of backups
+        </label>
+        {leaveOutMail ? (
+          <Notice tone="info">
+            Backups made from now on won&apos;t hold the emails or their attachments, which makes them much smaller. After a restore, the mail is copied again from Gmail or Outlook, so an email since deleted
+            there is gone, and so are the list of what was filed from mail and what was waiting to be filed. Bills, soil tests and reports already filed from mail are ordinary records and stay in every
+            backup. Backups already made keep their mail until they age out.
+          </Notice>
+        ) : null}
         <div>
           <Button type="submit" disabled={busy}>
             {busy ? "Saving…" : "Save"}
@@ -383,7 +402,10 @@ function Destination({ details, onSaved }: { details: Details; onSaved: () => Pr
       <dl className={ui.recordFields} style={{ marginTop: 16 }}>
         <div className={ui.recordField}>
           <dt>Kept</dt>
-          <dd>The newest backup of each of the last 14 days, and the first of each of the last 12 months. Older ones are deleted only after a new backup has been made and checked.</dd>
+          <dd>
+            The newest backup of each of the last {settings.keepDays} days{settings.keepMonths > 0 ? `, and the first of each of the last ${settings.keepMonths} months` : ""}. Older ones are deleted only after a new backup
+            has been made and checked.{settings.leaveOutMail ? " Members' private mail copies are left out." : ""}
+          </dd>
         </div>
         <div className={ui.recordField}>
           <dt>Space used</dt>
@@ -465,7 +487,10 @@ function Files({ files }: { files: FileRow[] }) {
               {files.slice(0, 60).map((file) => (
                 <tr key={file.name}>
                   <td>{file.header ? formatDateTime(file.header.createdAt) : <Badge tone="red">Can&apos;t be read</Badge>}</td>
-                  <td>{file.header ? (file.header.kind === "server" ? "Server (users and settings)" : file.header.displayName) : file.problem}</td>
+                  <td>
+                    {file.header ? (file.header.kind === "server" ? "Server (users and settings)" : file.header.displayName) : file.problem}
+                    {file.header?.withoutMail ? " (without mail)" : ""}
+                  </td>
                   <td className={ui.num}>{size(file.sizeBytes)}</td>
                   <td style={{ overflowWrap: "anywhere" }}>{file.name}</td>
                 </tr>
