@@ -1792,7 +1792,8 @@ that something happened.
   and invoices with their payment into a clearing account, refunds become
   credit notes and refunds, and payouts move money from the clearing
   account to the bank with the fees. Shopify's tax rates are matched to
-  tax codes; untaxed lines take the zero-rated or exempt code chosen.
+  tax codes; untaxed lines take the zero-rated or exempt code chosen, or
+  the GST code when GST is in their price (SPC52).
   Guest checkouts go to the customer contact chosen for them, or are
   refused (SPC24). Refused rather than guessed: test orders, other
   currencies, gift cards, tips or duties.

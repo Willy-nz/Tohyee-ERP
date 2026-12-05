@@ -495,6 +495,25 @@ describeWithDatabase("Shopify orders into the accounts (stage 2)", () => {
     );
   });
 
+  it("SPC52: GST in the price of sales the store charges no tax on", async () => {
+    const w = await setup();
+    // A zero-rated code is still allowed for untaxed sales, and now the standard GST code is too.
+    await expect(w.as((tx) => updateConnectionSettings(tx, w.connectionId, { untaxedTaxCode: "EXPORT" }))).resolves.toMatchObject({ untaxedTaxCode: "EXPORT" });
+    const changed = await w.as((tx) => updateConnectionSettings(tx, w.connectionId, { untaxedTaxCode: "GST" }));
+    expect(changed).toMatchObject({ untaxedTaxCode: "GST" });
+    await w.sync("2026-10-01T01:00:00Z");
+    // A 59.00 kit: the store's prices exclude tax and it charged none.
+    w.state.orders.push(
+      order1001({ taxesIncluded: false, total: "59.00", lines: [{ id: 4001, name: "Impression kit", sku: "KIT", quantity: 1, variantId: 3001, originalTotal: "59.00", tax: [] }], transactions: [{ id: 9001, kind: "SALE", amount: "59.00", processedAt: "2026-10-02T01:30:00Z" }] }),
+    );
+    await w.sync("2026-10-02T02:00:00Z");
+    const kit = (await doc(w, "order", "5001"))!;
+    expect(await w.as((tx) => getInvoice(tx, kit.invoice_id))).toMatchObject({ amountsMode: "inclusive", total: "59.00", taxTotal: "7.70" });
+    expect(await invoiceLines(w, kit.invoice_id)).toEqual([["Impression kit", "1", "59.00", "GST", "7.70"]]);
+    expect(await journal(w, await journalIdOf(w, "sales_invoices", "approval_journal_id", kit.invoice_id))).toEqual({ "1100": "59.00", "2100": "-7.70", "4000": "-51.30" });
+    expect(await journal(w, await journalIdOf(w, "customer_payments", "journal_id", kit.customer_payment_id))).toEqual({ "1010": "59.00", "1100": "-59.00" });
+  });
+
   it("SPC16: with Foreign trade on, an overseas customer's untaxed line takes the export code", async () => {
     const w = await setup({ foreignTrade: true });
     await w.sync("2026-10-01T01:00:00Z");

@@ -7211,6 +7211,24 @@ approve. The 60 days are counted back from the day the orders are read.
   `read_all_orders`. An order Tohyee did read but couldn't post gives its
   latest log line instead (a customer to check, no stock on hand). Shown
   under the payout on the bank reconcile screen and to the AI.
+- **SPC52 GST in the price of sales the store charges no tax on** (built
+  by Claude 5 Dec 2026 for a store that registered for GST while its shop
+  charged no tax; following common practice, not yet reviewed). The
+  setting "Sales with no tax" takes a zero-rated or exempt code, as
+  before, or the standard GST code, shown as "GST is in the price". With
+  it, a line the store charged no tax on is a GST-inclusive sale: a 59.00
+  impression kit is GST 7.70 (59.00 × 3/23) and a sale of 51.30; the
+  invoice is 59.00, as paid, so the payout still agrees. Discounted to
+  53.10, GST is 6.93. The store's own setting for whether prices include
+  tax doesn't matter for these: with this choice every document from the
+  store is entered tax inclusive, so a 200.00 necklace the store added
+  30.00 tax to comes in at 230.00 with GST 30.00 beside the 59.00 kit, 289.00
+  in all. A refund of such a line gives its GST back the same way. Gift
+  cards keep their own rule (GC1) and can use this GST code when no rate
+  is matched. An overseas customer's untaxed line takes the export code
+  when overseas sales are on (SPC16); when they're off, GST is taken and
+  the log says so, for a person to check. Before the organisation's
+  registration date nothing has GST, whatever the setting.
 
 Built. Tests: `tests/integration/shopify-order-history.test.ts` (SPC47-SPC51)
 and `tests/unit/sales-platform-order-history.test.ts`.

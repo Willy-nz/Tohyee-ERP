@@ -179,6 +179,63 @@ describe("orders (SPC11-SPC13, SPC16, SPC17, SPC23)", () => {
     expect(planOrder(order, { ...RULES, foreignTrade: true }, items([]), true)).toMatchObject({ ok: true, total: "23.00", lines: [{ taxCode: "EXPORT" }] });
   });
 
+  it("SPC52: with GST in the price of untaxed sales, a line the store charged no tax on has GST taken out of what was paid", () => {
+    const rules: PostingRules = { ...RULES, untaxedTaxCode: "GST", untaxedTaxRate: "0.15", taxCodes: [] };
+    // A 59.00 kit, in a store whose prices exclude tax and that charges none on it.
+    const kit = order1001({ taxesIncluded: false, total: "59.00", lines: [{ id: 4001, name: "Impression kit", sku: "KIT", quantity: 1, variantId: 3001, originalTotal: "59.00", tax: [] }], transactions: [] });
+    const plan = planOrder(read(kit), rules, items([]), false);
+    expect(plan).toMatchObject({ ok: true, amountsMode: "inclusive", total: "59.00", notes: [], rates: ["0.15"], lines: [{ description: "Impression kit", quantity: "1", unitPrice: "59.00", taxCode: "GST" }] });
+    // A discounted one at 53.10 still comes to what was paid.
+    const discounted = order1001({ ...kit, total: "53.10", lines: [{ ...kit.lines[0], discount: "5.90" }] });
+    expect(planOrder(read(discounted), rules, items([]), false)).toMatchObject({ ok: true, total: "53.10", lines: [{ unitPrice: "53.10", taxCode: "GST" }] });
+    // Zero-rated or exempt, as before: no GST on it, and the document follows the store's prices.
+    expect(planOrder(read(kit), RULES, items([]), false)).toMatchObject({ ok: true, amountsMode: "exclusive", total: "59.00", rates: ["0"], lines: [{ unitPrice: "59.00", taxCode: "ZERO" }] });
+    // Not registered on the order's date: no GST whatever the setting.
+    expect(planOrder(read(kit), { ...rules, gstRegistered: false }, items([]), false)).toMatchObject({ ok: true, amountsMode: "no_tax", lines: [{ taxCode: null }] });
+  });
+
+  it("SPC52: a line the store did tax on top sits on the same document, at what was paid for it", () => {
+    const rules: PostingRules = { ...RULES, untaxedTaxCode: "GST", untaxedTaxRate: "0.15" };
+    // A 200.00 necklace the store added 30.00 tax to, and a 59.00 kit it charged no tax on: 289.00 paid.
+    const mixed = order1001({
+      taxesIncluded: false,
+      total: "289.00",
+      lines: [
+        { id: 4001, name: "Necklace", sku: "NECK", quantity: 1, variantId: 3001, originalTotal: "200.00", tax: [{ title: "GST", rate: 0.15, amount: "30.00" }] },
+        { id: 4002, name: "Impression kit", sku: "KIT", quantity: 1, variantId: 3002, originalTotal: "59.00", tax: [] },
+      ],
+      transactions: [],
+    });
+    expect(planOrder(read(mixed), rules, items([]), false)).toMatchObject({
+      ok: true,
+      amountsMode: "inclusive",
+      total: "289.00",
+      notes: [],
+      rates: ["0.15", "0.15"],
+      lines: [
+        { description: "Necklace", unitPrice: "230.00", taxCode: "GST" },
+        { description: "Impression kit", unitPrice: "59.00", taxCode: "GST" },
+      ],
+    });
+  });
+
+  it("SPC52: an overseas customer's untaxed line is the export code with overseas sales on; without it, GST is taken and a note says so", () => {
+    const rules: PostingRules = { ...RULES, untaxedTaxCode: "GST", untaxedTaxRate: "0.15" };
+    const order = read(order1003());
+    expect(planOrder(order, { ...rules, foreignTrade: true }, items([]), true)).toMatchObject({ ok: true, total: "23.00", rates: ["0"], notes: [], lines: [{ taxCode: "EXPORT" }] });
+    const taken = planOrder(order, rules, items([]), true);
+    expect(taken).toMatchObject({ ok: true, total: "23.00", rates: ["0.15"], lines: [{ taxCode: "GST" }] });
+    expect(taken.ok && taken.notes).toEqual(["#1003: the customer is overseas, and GST was still taken out of what Shopify charged no tax on. If overseas sales are zero-rated, turn them on with their tax code in the GST settings."]);
+  });
+
+  it("SPC52: a refund of such a line is GST inclusive too", () => {
+    const rules: PostingRules = { ...RULES, untaxedTaxCode: "GST", untaxedTaxRate: "0.15", taxCodes: [] };
+    const kit = order1001({ taxesIncluded: false, total: "59.00", lines: [{ id: 4001, name: "Impression kit", sku: "KIT", quantity: 1, variantId: 3001, originalTotal: "59.00", tax: [] }], transactions: [] });
+    const refund = refund6001({ lines: [{ lineId: 4001, quantity: 1, subtotal: "59.00", tax: "0.00" }], transactions: [{ id: 9101, kind: "REFUND", amount: "59.00", processedAt: "2026-10-05T22:00:00Z" }] });
+    const order = read(kit, [refund]);
+    expect(planRefund(order, order.refunds[0], rules, items([]), false)).toMatchObject({ ok: true, amountsMode: "inclusive", total: "59.00", refunded: "59.00", rates: ["0.15"], lines: [{ unitPrice: "59.00", taxCode: "GST" }] });
+  });
+
   it("SPC17: a linked stock item is carried on the line, at its income account", () => {
     expect(planOrder(read(order1004()), RULES, items([["3004", GIFTBOX]]), false)).toMatchObject({
       ok: true,
