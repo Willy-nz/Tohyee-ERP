@@ -275,7 +275,16 @@ export async function receiveBatch(tx: OrgTx, idInput: unknown, input: { receive
       await tx.query("update workshop_batch_items set received_on = $3, outcome = $4, outcome_note = $5, received_by_email = $6 where batch_id = $1 and job_id = $2", [batch.id, jobId, on, outcome, outcomeNote, tx.actor.email]);
       received += 1;
     }
-    if (weight) await tx.query("update workshop_batch_items set weight_grams = $3, weight_source = $4 where batch_id = $1 and job_id = $2", [batch.id, jobId, weight.grams, weight.source]);
+    if (weight) {
+      // A bill already split by weight used the weights as they were: it's taken off before a weight changes (WKC9).
+      const split = await tx.query(
+        `select 1 from workshop_cost_splits s join workshop_jobs j on j.id = $2 join workshop_batch_items i on i.batch_id = s.batch_id and i.job_id = j.id
+          where s.batch_id = $1 and s.status = 'active' and s.method = 'weight' and lower(s.metal) = lower(j.metal) and i.weight_grams is distinct from $3::numeric limit 1`,
+        [batch.id, jobId, weight.grams],
+      );
+      if (split.rowCount) throw new ValidationError(`${label}: a bill has been split by weight across this batch. Take that cost off first, then change the weight (Workshop, Costs).`);
+      await tx.query("update workshop_batch_items set weight_grams = $3, weight_source = $4 where batch_id = $1 and job_id = $2", [batch.id, jobId, weight.grams, weight.source]);
+    }
   }
   await writeAuditEvent(tx, { eventType: "workshop.batch_received", entityType: "workshop_batch", entityId: batch.id, details: { received, pieces: list.length } });
   return getBatch(tx, batch.id);
@@ -288,6 +297,7 @@ export async function removeBatch(tx: OrgTx, idInput: unknown, input: { reason: 
   const batch = await lockBatch(tx, idInput);
   const back = await tx.query("select 1 from workshop_batch_items where batch_id = $1 and received_on is not null limit 1", [batch.id]);
   if (back.rowCount) throw new ValidationError("Pieces have come back from that batch, so it can't be removed.");
+  if ((await tx.query("select 1 from workshop_cost_splits where batch_id = $1 and status = 'active' limit 1", [batch.id])).rowCount) throw new ValidationError("A bill has been split across that batch. Take that cost off first (Workshop, Costs).");
   await tx.query("update workshop_batches set status = 'removed', removed_reason = $2 where id = $1", [batch.id, reason]);
   await writeAuditEvent(tx, { eventType: "workshop.batch_removed", entityType: "workshop_batch", entityId: batch.id, details: { reason } });
   return getBatch(tx, batch.id);

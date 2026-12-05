@@ -67,6 +67,7 @@ const JOURNAL_ORIGINS = [
   { value: "fixed_asset_depreciation", label: "Depreciation" },
   { value: "inventory", label: "Stock" },
   { value: "spreading", label: "Spreading" },
+  { value: "workshop", label: "Workshop job cost" },
   { value: "opening_balance", label: "Opening balances" },
   { value: "correction", label: "Correction" },
 ] as const;

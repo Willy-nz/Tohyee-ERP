@@ -1571,6 +1571,10 @@ export async function voidBill(
   if (voidDate < current.billDate) {
     throw new ValidationError(`The void date can't be before the bill date (${current.billDate}).`);
   }
+  if ((await tx.query("select 1 from workshop_cost_splits s join bill_lines l on l.id = s.bill_line_id where l.bill_id = $1 and s.status = 'active' limit 1", [billId])).rowCount) {
+    // Example WKC9.
+    throw new ConflictError(`${billLabel(current)} has costs on Workshop jobs, so it can't be voided. Take them off the jobs first (Workshop, Costs).`);
+  }
 
   const original = await getJournal(tx, current.approvalJournalId!);
   const voidStock = await planDocumentVoid(

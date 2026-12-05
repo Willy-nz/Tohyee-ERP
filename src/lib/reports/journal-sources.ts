@@ -154,6 +154,7 @@ const ORIGIN_NAMES: Record<string, string> = {
   payroll: "Payroll",
   sales_when_sent: "Shopify sale sent",
   spreading: "Spreading",
+  workshop: "Workshop job cost",
 };
 
 /** The source of a journal from its row. `isReversal` marks a void (or a correction's reversal). */

@@ -63,7 +63,8 @@ export type JournalOrigin =
   | "recode"
   | "history"
   | "sales_when_sent"
-  | "spreading";
+  | "spreading"
+  | "workshop";
 export type CorrectionKind = "reversal" | "replacement";
 
 /**
@@ -1034,6 +1035,11 @@ export async function correctJournal(
   if (original.origin === "sales_when_sent") {
     throw new ValidationError(
       `Journal #${original.id} moved a Shopify sale out of Income in advance when it was sent (${original.reference}), so it can't be corrected in the ledger (SWS9).`,
+    );
+  }
+  if (original.origin === "workshop") {
+    throw new ValidationError(
+      `Journal #${original.id} was posted by Workshop moving a job's cost (${original.reference}), so it can't be corrected in the ledger. To undo it, remove the cost from the job in Workshop (WKC9).`,
     );
   }
   if (original.origin === "spreading") {

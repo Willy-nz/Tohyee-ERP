@@ -25872,7 +25872,94 @@ done there, by a person or their AI.
 
 Tests: `tests/unit/workshop-rules.test.ts`,
 `tests/integration/workshop.test.ts`. Not tried against a real store.
-Not built yet: what each piece costs (a casting bill split by weight
-within each metal; freight and flat charges split evenly per piece in the
-batch), work in progress at month end, and recast costs. Those change the
-books and wait for the owner's check of their worked examples.
+What each piece costs, and work in progress, are in the next section.
+
+## Workshop costing and work in progress (WKC1-WKC12; built by Claude 5 Dec 2026 for issue #181: split by weight within a metal, freight and flat charges evenly per piece, and a work in progress account are the owner's; the rest follows common practice, not yet reviewed)
+
+What a made-to-order piece costs (its metal, the caster's fees, freight)
+is an asset until the piece is sent: work in progress. When the piece is
+sent, its cost becomes cost of sales, in the same period as the sale.
+Workshop does not put the cost into the books: the supplier's bill does,
+coded to the work in progress account. Workshop says which job each bill
+line belongs to, and moves each job's cost to cost of sales when the job
+is sent.
+
+All made-up. A casting batch sent 14 Nov has three pieces: A (sterling
+silver, 4.80 g), B (sterling silver, 3.20 g) and C (9ct gold, 2.00 g).
+
+- **WKC1 Setting up.** An admin chooses a work in progress account (an
+  asset, here 1450) and a cost of sales account (an expense, here 5010;
+  the chart's own Cost of goods sold can be used). Costing is off until
+  both are chosen. A bank account, an account in another currency, or one
+  the system keeps for something else (Inventory, Accounts receivable) is
+  refused. The accounts can't change while costs are on jobs.
+- **WKC2 By weight, within a metal.** The caster's bill of 28 Nov, coded
+  to 1450, has Silver 40.00, 9ct gold 300.00, Casting fee x 3 45.00,
+  Set-up 30.00 and Freight 12.00: 427.00 before GST (64.05 GST on top,
+  claimed as usual). Approving it posts Dr 1450 427.00, Dr GST 64.05, Cr
+  Accounts payable 491.05. The Silver line is put on the batch by weight
+  across its sterling silver pieces: A 24.00 (4.80 of 8.00 g), B 16.00.
+  The gold line goes to its one gold piece: C 300.00. Every piece of that
+  metal needs a weight first; a metal no piece in the batch has is
+  refused, naming the batch's metals.
+- **WKC3 Evenly per piece.** Casting fees, set-up and freight are put on
+  the batch evenly per piece: 15.00, 10.00 and 4.00 each. A job of two
+  pieces takes two shares. So A costs 53.00, B 45.00 and C 329.00, which
+  add up to the bill's 427.00.
+- **WKC4 Cents left over** from a split go to the piece with the biggest
+  weight (the first, when there's a tie), so the shares always add up to
+  the line: 10.00 across 3.00 g, 3.00 g and 1.00 g is 4.30, 4.28 and
+  1.42; 10.00 evenly across three pieces is 3.34, 3.33 and 3.33.
+- **WKC5 What can go on a job.** A line on an approved bill, coded to the
+  work in progress account, once. The amount is the line before GST (the
+  whole line where no GST is claimed), in the organisation's own
+  currency. A line can also go all to one job. Putting a line on jobs
+  posts nothing by itself: the bill already put it in work in progress.
+- **WKC6 Sent.** Piece A is sent to the client on 1 Dec. Its cost moves:
+  Dr 5010 53.00, Cr 1450 53.00, dated 1 Dec. B and C stay in work in
+  progress (374.00). This happens when the shop marks the line sent, or
+  when a person records it. A cancelled job (its order line refunded) has
+  its cost moved to cost of sales the same way, dated the day it's seen:
+  the metal and work are spent.
+- **WKC7 A bill that arrives late.** An engraving bill for A, dated 3
+  Dec, 8.00: approved, it sits in 1450. Put on A, which is already sent,
+  it moves straight to cost of sales, dated the bill's date (3 Dec), not
+  the day the piece was sent.
+- **WKC8 Not sent after all.** If "sent" is undone (or the shop's
+  shipment is cancelled), the job's cost moves back: Dr 1450, Cr 5010,
+  dated the day each amount had moved out. Sent again on 2 Dec, it moves
+  out again on 2 Dec (the 3 Dec bill's share on 3 Dec).
+- **WKC9 Taking a cost off.** A line put on the wrong job is taken off
+  with a reason and kept, marked removed; any share already in cost of
+  sales moves back to work in progress first. The line can then go
+  somewhere else: the engraving comes off A (5010 back to 53.00) and goes
+  on B (still work in progress). While a bill has lines on jobs it can't
+  be voided; a job with costs on it, or a batch a bill was split across,
+  can't be removed; a weight a split used can't be changed. Take the cost
+  off first. The journals Workshop posts can't be corrected in the
+  ledger: they're undone here.
+- **WKC10 A recast** goes away again in a new batch, and its bill is put
+  on that batch, so the recast's cost lands on the same job. A line not
+  coded to the work in progress account can't go on a job: its cost isn't
+  in work in progress.
+- **WKC11 Work in progress at month end.** As at 30 Nov: A 53.00, B
+  45.00, C 329.00, on jobs 427.00; on bills not on a job yet 0.00; the
+  account in the ledger 427.00; difference nil. As at 1 Dec, after A is
+  sent: 374.00 each way. The difference is anything else posted to the
+  account (a manual journal, say). For a past day the list is worked out
+  from what's on jobs now, so a cost put on, taken off or moved since
+  shows as it stands today.
+- **WKC12 Locked periods.** A move is never dated in a locked period: it
+  takes the day after the lock date, and its description says so.
+
+**The AI** has `list_workshop_cost_lines`, `list_workshop_cost_splits`,
+`workshop_work_in_progress`, `split_workshop_bill_line` (Post, as it can
+post a journal) and `remove_workshop_cost_split` (Full access, after a
+preview).
+
+Tests: `tests/unit/workshop-cost-rules.test.ts`,
+`tests/integration/workshop-costing.test.ts` (a cancelled job's cost
+moving is not tested). Not built: chains and kit materials on jobs (they stay as they're coded now),
+a separate write-off account for cancelled jobs, plating bills with a
+line per piece read on their own (put such a line on its one job), and
+overhead or labour on jobs.
