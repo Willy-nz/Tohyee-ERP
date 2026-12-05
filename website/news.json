@@ -2,6 +2,12 @@
   "about": "Announcements shown on the Home page of the Tohyee server app (Windows), next to the GitHub releases. Edit this file on main and GitHub Pages publishes it to https://willy-nz.github.io/Tohyee-ERP/news.json. Each item: date (YYYY-MM-DD), title, body, and optionally link (https) and kind (\"conference\" shows it in the conference card).",
   "items": [
     {
+      "date": "2026-12-05",
+      "title": "Tohyee 0.56.0: Workshop for made-to-order work",
+      "body": "A new module follows each made-to-order piece from its order to the day it's sent: stages worked out from the books and the shop, photos, casting and plating batches, and what each job costs. Shopify sales with no tax can have GST in their price.",
+      "link": "https://github.com/Willy-nz/Tohyee-ERP/releases/tag/v0.56.0"
+    },
+    {
       "date": "2026-12-04",
       "title": "Tohyee 0.55.0: farm dairy assessments",
       "body": "Keep each yearly farm dairy visit as its report gives it, see what's still to put right, and get ready for the next one with a list that carries over. Your AI can add them from the report emails, including zipped ones. Updates have a Check now button.",

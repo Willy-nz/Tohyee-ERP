@@ -51,8 +51,8 @@ before connecting an assistant.
 > organisation and review accounting outputs. Tohyee is provided as is, without
 > warranty; see the [licence](LICENSE).
 
-Latest release: [v0.55.0](https://github.com/Willy-nz/Tohyee-ERP/releases/tag/v0.55.0)
-([notes](docs/releases/0.55.0.md)). Get the installer and what each download
+Latest release: [v0.56.0](https://github.com/Willy-nz/Tohyee-ERP/releases/tag/v0.56.0)
+([notes](docs/releases/0.56.0.md)). Get the installer and what each download
 includes from the [latest release](https://github.com/Willy-nz/Tohyee-ERP/releases/latest).
 The [feature register](docs/FEATURES.md) records implemented features and limits;
 [release notes](docs/releases) describe packaged versions.
@@ -132,6 +132,7 @@ real phone or in a paddock yet.
 
 | Release | What's new |
 | --- | --- |
+| [**0.56.0**](docs/releases/0.56.0.md) | Workshop, a module for made-to-order work: jobs made from shop orders, stages worked out from the books and the shop, photos, casting and plating batches, and what each job costs, held in work in progress until it's sent. Shopify sales the store charges no tax on can have GST in their price. |
 | [**0.55.0**](docs/releases/0.55.0.md) | Farm dairy assessments: each yearly visit as its report gives it, what's still to put right, and booked visits with a list of things to have ready. Zips in your mail can be opened, updates have a Check now button, and the server says whether its connections can use post-quantum encryption. |
 | [**0.54.0**](docs/releases/0.54.0.md) | An AI that fills a farm in from its papers: soil test results, mobs and animals already on the farm, and the opening livestock. Big PDFs in your mail are read a part at a time. |
 | [0.53.0](docs/releases/0.53.0.md) | An AI that sets up a farm's map, reads attachments in your mail and looks up addresses, land parcels and aerial photos with LINZ. Computers keep farms for offline use only when turned on. |
