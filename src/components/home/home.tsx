@@ -191,7 +191,7 @@ export function NeedsAttention({ summary }: { summary: HomeSummary }) {
     { count: summary.toDo.draftsToApprove, text: plural(summary.toDo.draftsToApprove, "1 draft to approve", "# drafts to approve"), action: "Review", href: "/operations/invoices" },
   ].filter((item) => item.count > 0);
   return (
-    <section className={styles.tile}>
+    <section className={`${styles.tile} ${styles.attentionPanel}`}>
       <h2 className={styles.tileTitle}>Needs attention</h2>
       {items.length === 0 ? (
         <p className={ui.muted}>You&apos;re up to date.</p>
@@ -290,6 +290,53 @@ export function BankHealth({ organisationId, currency }: { organisationId: strin
   );
 }
 
+/**
+ * Business-only accounting introduction. The farming landing page uses a
+ * separate component and is intentionally untouched by this design pilot.
+ * All work indicators come from the same real /api/home summary as the tiles.
+ */
+/** The business-home composition is intentionally separate from Farm Home. */
+function AccountingWelcome({ summary }: { summary: HomeSummary }) {
+  return (
+    <header className={styles.welcome}>
+      <div className={styles.welcomeContent}>
+        <p className={styles.welcomeEyebrow}>ACCOUNTING OVERVIEW · {formatDate(summary.today)}</p>
+        <h2 className={styles.welcomeHeading}>Your business, <em>beautifully in focus.</em></h2>
+        <p className={styles.welcomeBody}>The numbers that matter, the work ahead, and everything behind them.</p>
+      </div>
+      <div className={styles.welcomeActions}>
+        <Link className={styles.welcomePrimary} href="/operations/invoices">Create an invoice <span aria-hidden="true">↗</span></Link>
+        <Link className={styles.welcomeSecondary} href="/operations/reports">View reports <span aria-hidden="true">↗</span></Link>
+      </div>
+    </header>
+  );
+}
+
+function AccountingShortcuts({ summary }: { summary: HomeSummary }) {
+  const lines = summary.toDo.accountsToReconcile;
+  const overdue = summary.owedToYou.overdueCount;
+  return (
+    <section className={styles.shortcuts} aria-label="Continue your work">
+      <p className={styles.sectionKicker}>PICK UP WHERE YOU LEFT OFF</p>
+      <h2 className={styles.editorialHeading}>Quick <em>links</em></h2>
+      <div className={styles.shortcutsGrid}>
+        <Link className={`${styles.shortcut} ${styles.shortcutRose}`} href="/operations/bank-accounts">
+          <span className={styles.shortcutSymbol} aria-hidden="true">↔</span><span><strong>Reconcile banks</strong><small>{lines > 0 ? `${lines} ${lines === 1 ? "line" : "lines"} to reconcile` : "Review your accounts"}</small></span><span aria-hidden="true">↗</span>
+        </Link>
+        <Link className={`${styles.shortcut} ${styles.shortcutApricot}`} href="/operations/invoices">
+          <span className={styles.shortcutSymbol} aria-hidden="true">＋</span><span><strong>Create invoice</strong><small>Bill a customer</small></span><span aria-hidden="true">↗</span>
+        </Link>
+        <Link className={`${styles.shortcut} ${styles.shortcutOlive}`} href="/operations/bills">
+          <span className={styles.shortcutSymbol} aria-hidden="true">▤</span><span><strong>Review bills</strong><small>See what you owe</small></span><span aria-hidden="true">↗</span>
+        </Link>
+        <Link className={`${styles.shortcut} ${styles.shortcutLilac}`} href="/operations/reports?report=aged">
+          <span className={styles.shortcutSymbol} aria-hidden="true">▥</span><span><strong>Receivables</strong><small>{overdue ? `${overdue} overdue ${overdue === 1 ? "invoice" : "invoices"}` : "Explore what is owed"}</small></span><span aria-hidden="true">↗</span>
+        </Link>
+      </div>
+    </section>
+  );
+}
+
 export function HomeTiles({ organisationId }: { organisationId: string }) {
   const { current } = useWorkspace();
   const modules = useModules(organisationId);
@@ -318,6 +365,14 @@ export function HomeTiles({ organisationId }: { organisationId: string }) {
   const chartRows = summary.profitByMonth.map((point) => ({ month: point.monthStart, netProfit: point.netProfit }));
   return (
     <>
+      <AccountingWelcome summary={summary} />
+      <div className={styles.overviewHeading}>
+        <div>
+          <p className={styles.sectionKicker}>BUSINESS SNAPSHOT</p>
+          <h2 className={styles.editorialHeading}>Your numbers <em>at a glance</em></h2>
+        </div>
+        <Link href="/operations/reports" className={styles.overviewLink}>All reports <span aria-hidden="true">↗</span></Link>
+      </div>
       {dashboard.error ? <Notice tone="error">{dashboard.error}</Notice> : null}
       <PageDashboardFrame
         hidden={dashboard.hidden}
@@ -348,9 +403,12 @@ export function HomeTiles({ organisationId }: { organisationId: string }) {
           })}
         </div>
       </PageDashboardFrame>
-      <div className={`${styles.split} ${styles.actionSplit}`}>
+      <div className={styles.workRow}>
+        <AccountingShortcuts summary={summary} />
         <NeedsAttention summary={summary} />
-        <section className={styles.tile} aria-label="Net profit by month">
+      </div>
+      <div className={`${styles.split} ${styles.actionSplit}`}>
+        <section className={`${styles.tile} ${styles.profitPanel}`} aria-label="Net profit by month">
           <div className={styles.tileTitle}>
             <Link href="/operations/reports?report=pnl">Net profit by month</Link>
             <span className={styles.chartMeta}>{summary.profitByMonth.length ? `${monthLabel(summary.profitByMonth[0].monthStart)} – ${formatDate(summary.today)}` : "This financial year"} · {summary.currencyCode}</span>
