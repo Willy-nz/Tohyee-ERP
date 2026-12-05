@@ -41,3 +41,23 @@ Please critique the **actual visual result**, not just the diff:
 - This deliberately avoids a global sidebar redesign, general CSS token change, or alterations to accounting data and calculation code.
 
 **Decision point:** If the owner and reviewer prefer this composition, use it as the visual-language baseline for CRM and Analytics, tailoring each module's workflows instead of copying cards wholesale.
+
+## Second design iteration — 5 December 2026
+
+After reviewing the four creator-dashboard screenshots again, the owner requested **Option B: a stronger visual revision**.
+
+V2 changes:
+- Compact editorial header rather than an oversized green hero panel.
+- Existing configurable *real data* KPIs in varied, softly tinted financial cards; values still come from Tohyee.
+- Dedicated pastel **Quick links** and **Needs attention** panels placed side by side, with distinct layouts.
+- The profit chart gets its own wide reporting panel; activity and bank lists remain below.
+- Familiar top navigation and Farming layout still untouched.
+
+The visual concept created for the owner is **illustrative, not a live browser screenshot**: its sample balances, chart trend, name, company and scenic art do not represent Tohyee data or what this PR implements. The implementation intentionally keeps the existing financial and permission logic.
+
+### Reviewer emphasis for V2
+- Ensure the home page is not too tall on a 1366×768 laptop (first useful information should be visible without multiple scrolls).
+- Look at two organisations with different card configurations and one with farming enabled but business home selected.
+- Verify dark/system themes, pinned analytics tiles, data density and contrast.
+- Consider simplifying duplicate CSS created during concept iterations before merge.
+- Compare the actual browser rendering with the design reference; **do not approve based on generated visual concept alone**.
