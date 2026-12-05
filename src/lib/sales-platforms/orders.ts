@@ -49,6 +49,12 @@ export type PostingRules = {
   exportTaxCode: string | null;
   /** For lines Shopify charged no tax on. */
   untaxedTaxCode: string | null;
+  /**
+   * That code's rate (a fraction, "0.15"). Above zero means GST is in the
+   * price (SPC52): the store charges no tax, but what the customer paid
+   * includes it. Not given or zero: untaxed lines carry no GST.
+   */
+  untaxedTaxRate?: string | null;
   /** Shopify's rate (a fraction, "0.15") -> the Tohyee code mapped to it and that code's rate. */
   taxCodes: ReadonlyArray<{ rate: string; code: string; codeRate: string }>;
   salesAccountCode: string;
@@ -180,7 +186,27 @@ export function taxCodeFor(taxLines: readonly PlatformTaxLine[], rules: PostingR
   }
   if (overseas && rules.foreignTrade && rules.exportTaxCode) return { ok: true, code: rules.exportTaxCode, rate: "0" };
   if (!rules.untaxedTaxCode) return refuse(`${what} has no tax, and the connection's settings have no tax code for untaxed sales.`);
-  return { ok: true, code: rules.untaxedTaxCode, rate: "0" };
+  return { ok: true, code: rules.untaxedTaxCode, rate: gstInPrice(rules) ? rules.untaxedTaxRate! : "0" };
+}
+
+/** SPC52: sales the store charges no tax on have GST in their price. */
+export function gstInPrice(rules: PostingRules): boolean {
+  return rules.gstRegistered && rules.untaxedTaxCode !== null && isPositive(dec(rules.untaxedTaxRate ?? "0"));
+}
+
+/**
+ * How a document's amounts are entered. Not registered: no tax. Registered:
+ * as the store's prices are, except that with GST in the price of untaxed
+ * sales (SPC52) every amount is entered including its tax, so a line the
+ * store taxed on top and one it didn't sit on one document.
+ */
+function amountsModeOf(rules: PostingRules, order: PlatformOrder): AmountsMode {
+  return !rules.gstRegistered ? "no_tax" : order.taxesIncluded || gstInPrice(rules) ? "inclusive" : "exclusive";
+}
+
+/** Whether the tax the store added on top of a line is added to its amount: always, unless the document is entered excluding tax. */
+function addsTaxOnTop(amountsMode: AmountsMode, order: PlatformOrder): boolean {
+  return !order.taxesIncluded && amountsMode !== "exclusive";
 }
 
 type Draft = {
@@ -225,13 +251,15 @@ function rulesOn(rules: PostingRules, date: string): PostingRules {
 /** How an order's amounts are entered: no tax when not registered on its date, else as Shopify's prices are. */
 export function orderAmountsMode(givenRules: PostingRules, order: PlatformOrder): AmountsMode {
   const rules = rulesOn(givenRules, localDate(order.processedAt));
-  return !rules.gstRegistered ? "no_tax" : order.taxesIncluded ? "inclusive" : "exclusive";
+  return amountsModeOf(rules, order);
 }
 
 export function giftCardGst(rules: PostingRules, amountsMode: AmountsMode): { ok: true; tax: { code: string | null; rate: string | null } } | { ok: false; message: string } {
   if (amountsMode === "no_tax") return { ok: true, tax: { code: null, rate: null } };
   if (amountsMode === "exclusive") return { ok: false, message: "the store's prices exclude tax, and gift cards are only supported where they include it." };
-  const taxed = [...new Map(rules.taxCodes.filter((entry) => isPositive(dec(entry.codeRate))).map((entry) => [entry.code, entry])).values()];
+  // The codes GST goes on: the ones matched to the store's rates, and the code for untaxed sales when GST is in their price (SPC52).
+  const candidates = gstInPrice(rules) ? [...rules.taxCodes, { rate: rules.untaxedTaxRate!, code: rules.untaxedTaxCode!, codeRate: rules.untaxedTaxRate! }] : rules.taxCodes;
+  const taxed = [...new Map(candidates.filter((entry) => isPositive(dec(entry.codeRate))).map((entry) => [entry.code, entry])).values()];
   if (taxed.length !== 1) return { ok: false, message: "there isn't exactly one GST code matched to the store's tax rates to put the gift card's GST on." };
   return { ok: true, tax: { code: taxed[0].code, rate: taxed[0].codeRate } };
 }
@@ -250,7 +278,8 @@ export function planOrder(order: PlatformOrder, givenRules: PostingRules, items:
   if (order.lines.some(isCard) && !rules.giftCardAccountCode) {
     return refuse(`${name} sells a gift card; choose where gift cards are held in the Shopify settings to bring it in.`);
   }
-  const amountsMode: AmountsMode = !rules.gstRegistered ? "no_tax" : order.taxesIncluded ? "inclusive" : "exclusive";
+  const amountsMode: AmountsMode = amountsModeOf(rules, order);
+  const onTop = addsTaxOnTop(amountsMode, order);
   const cardGst = giftCardGst(rules, amountsMode);
   if (order.lines.some(isCard) && !cardGst.ok) return refuse(`${name} sells a gift card, but ${cardGst.message}`);
   const notes: string[] = [];
@@ -270,8 +299,8 @@ export function planOrder(order: PlatformOrder, givenRules: PostingRules, items:
     const tax = taxCodeFor(taxLines, rules, overseas, what);
     if (!tax.ok) return tax;
     const shopifyTax = taxOf(taxLines);
-    // Not GST registered: tax Shopify added on top is part of the sale.
-    const amount = amountsMode === "no_tax" && !order.taxesIncluded ? add(gross, shopifyTax) : gross;
+    // Not GST registered: tax Shopify added on top is part of the sale. GST in the price (SPC52): it's part of the amount, which includes tax.
+    const amount = onTop ? add(gross, shopifyTax) : gross;
     return { what, amount, quantity, shopifyTax, tax: { code: tax.code, rate: tax.rate }, accountCode, itemId, description, source };
   };
 
@@ -287,7 +316,7 @@ export function planOrder(order: PlatformOrder, givenRules: PostingRules, items:
       if (charged && !charged.ok) return charged;
       drafts.push({
         what: `${name} gift card "${line.name}"`,
-        amount: amountsMode === "no_tax" && !order.taxesIncluded ? add(gross, taxOf(line.taxLines)) : gross,
+        amount: onTop ? add(gross, taxOf(line.taxLines)) : gross,
         quantity: line.quantity,
         shopifyTax: taxOf(line.taxLines),
         tax: charged ? { code: charged.code, rate: charged.rate } : cardGst.ok ? cardGst.tax : { code: null, rate: null },
@@ -329,6 +358,9 @@ export function planOrder(order: PlatformOrder, givenRules: PostingRules, items:
     drafts.push(draft);
   }
   if (drafts.length === 0) return refuse(`${name} has no lines to bring in.`);
+  if (overseas && gstInPrice(rules) && !(rules.foreignTrade && rules.exportTaxCode) && drafts.some((draft) => !draft.giftCard && isZero(draft.shopifyTax) && isPositive(draft.amount))) {
+    notes.push(`${name}: the customer is overseas, and GST was still taken out of what ${rules.platformName ?? "Shopify"} charged no tax on. If overseas sales are zero-rated, turn them on with their tax code in the GST settings.`);
+  }
 
   const lines: PlannedLine[] = [];
   const rates: string[] = [];
@@ -344,7 +376,8 @@ export function planOrder(order: PlatformOrder, givenRules: PostingRules, items:
       if (isPositive(draft.shopifyTax)) {
         notes.push(`${draft.what}: ${rules.platformName ?? "Shopify"} charged ${money(draft.shopifyTax)} tax; it's part of the sale because the organisation isn't GST registered.`);
       }
-    } else if (!draft.giftCard && cmp(ours, draft.shopifyTax) !== 0) {
+    } else if (!draft.giftCard && !(gstInPrice(rules) && isZero(draft.shopifyTax)) && cmp(ours, draft.shopifyTax) !== 0) {
+      // (A line the store charged no tax on, with GST in its price (SPC52), differs by design.)
       notes.push(`${draft.what}: Tohyee works out GST of ${money(ours)} (per line, as on every invoice); ${rules.platformName ?? "Shopify"}'s tax line says ${money(draft.shopifyTax)}.`);
     }
     for (const part of parts) {
@@ -475,7 +508,8 @@ export function planRefund(
   const at = refund.processedAt ?? refund.createdAt ?? returned[0]?.processedAt ?? order.processedAt;
   // A refund is taxed as the order was: registered or not on the order's date.
   rules = rulesOn(rules, localDate(order.processedAt));
-  const amountsMode: AmountsMode = !rules.gstRegistered ? "no_tax" : order.taxesIncluded ? "inclusive" : "exclusive";
+  const amountsMode: AmountsMode = amountsModeOf(rules, order);
+  const onTop = addsTaxOnTop(amountsMode, order);
   const lines: PlannedLine[] = [];
   const rates: Array<string | null> = [];
   const byId = new Map<string, PlatformOrderLine>(order.lines.map((line) => [line.externalId, line]));
@@ -493,7 +527,7 @@ export function planRefund(
       const charged = isPositive(taxOf(line.taxLines)) ? taxCodeFor(line.taxLines, rules, overseas, `${what} gift card "${line.name}"`) : null;
       if (charged && !charged.ok) return charged;
       const cardTax = charged ? { code: charged.code, rate: charged.rate } : gst.tax;
-      const refunded = amountsMode === "no_tax" && !order.taxesIncluded ? add(dec(entry.subtotal), dec(entry.tax)) : dec(entry.subtotal);
+      const refunded = onTop ? add(dec(entry.subtotal), dec(entry.tax)) : dec(entry.subtotal);
       for (const part of splitAmount(money(refunded), isPositive(dec(entry.quantity)) ? entry.quantity : "1")) {
         lines.push({ description: line.name, quantity: part.quantity, unitPrice: part.unitPrice, accountCode: rules.giftCardAccountCode, taxCode: cardTax.code, itemId: null });
         rates.push(cardTax.rate);
@@ -503,7 +537,7 @@ export function planRefund(
     const item = line.variantId ? items.get(line.variantId) ?? null : null;
     const tax = taxCodeFor(line.taxLines, rules, overseas, `${what} line "${line.name}"`);
     if (!tax.ok) return tax;
-    const amount = amountsMode === "no_tax" && !order.taxesIncluded ? add(dec(entry.subtotal), dec(entry.tax)) : dec(entry.subtotal);
+    const amount = onTop ? add(dec(entry.subtotal), dec(entry.tax)) : dec(entry.subtotal);
     // A restocked stock item comes back into stock at the sale's cost (ST5); anything else is a line without the item.
     const keepItem = item !== null && (item.itemType !== "stock" || entry.restocked);
     // Still held (SWS5, SWS6): the part not yet sent comes out of Income in advance, without the item (it never left stock).
@@ -549,7 +583,7 @@ export function planRefund(
     const shipping = order.shipping.find((s) => s.externalId === entry.shippingLineId) ?? order.shipping.find((s) => !s.removed) ?? null;
     const tax = taxCodeFor(shipping?.taxLines ?? [], rules, overseas, `${what} shipping`);
     if (!tax.ok) return tax;
-    const amount = amountsMode === "no_tax" && !order.taxesIncluded ? add(dec(entry.subtotal), dec(entry.tax)) : dec(entry.subtotal);
+    const amount = onTop ? add(dec(entry.subtotal), dec(entry.tax)) : dec(entry.subtotal);
     if (isZero(amount)) continue;
     // Shipping not yet counted (nothing sent yet) comes out of Income in advance (SWS5).
     const shippingHeld = shipping !== null && held !== null && held.shipping.has(shipping.externalId);

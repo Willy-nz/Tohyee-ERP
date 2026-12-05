@@ -906,14 +906,14 @@ function AccountsStep({
       {gstRegistered ? (
         <section className={styles.group} aria-label="GST">
           <h4 className={styles.groupTitle}>GST</h4>
-          <Role label="Sales with no tax" hint={`Overseas orders and anything ${shop} charges no tax on.`}>
+          <Role label="Sales with no tax" hint={`Overseas orders and anything ${shop} charges no tax on. If ${shop} doesn't add GST but your prices already include it, choose "GST is in the price".`}>
             <select aria-label="Tax code for untaxed sales" value={draft.untaxedTaxCode} onChange={(event) => set({ untaxedTaxCode: event.target.value })}>
               <option value="">Not chosen</option>
               {codes
-                .filter((code) => code.category === "zero_rated" || code.category === "exempt")
+                .filter((code) => code.category === "zero_rated" || code.category === "exempt" || (code.category === "standard" && Number(code.rate) > 0))
                 .map((code) => (
                   <option key={code.id} value={code.code}>
-                    {codeLabel(code)}
+                    {code.category === "standard" ? `GST is in the price (${codeLabel(code)})` : codeLabel(code)}
                   </option>
                 ))}
             </select>

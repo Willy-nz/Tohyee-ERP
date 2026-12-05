@@ -98,6 +98,7 @@ type ConnectionSettingsRow = {
   sales_code: string | null;
   shipping_code: string | null;
   untaxed_code: string | null;
+  untaxed_rate: string | null;
   chargebacks_code: string | null;
   reserve_code: string | null;
   guest_contact_id: string | null;
@@ -151,7 +152,7 @@ export async function loadPosting(tx: OrgTx, connectionId: string, startInstant:
   const found = await tx.query<ConnectionSettingsRow>(
     `select c.id, c.platform, c.store_domain, c.post_to_accounts, c.start_date::text as start_date, c.clearing_account_id,
             clearing.code as clearing_code, payout.code as payout_code, fees.code as fees_code, sales.code as sales_code,
-            shipping.code as shipping_code, untaxed.code as untaxed_code, c.guest_contact_id::text,
+            shipping.code as shipping_code, untaxed.code as untaxed_code, untaxed.rate::text as untaxed_rate, c.guest_contact_id::text,
             chargebacks.code as chargebacks_code, reserve.code as reserve_code, when_sent.code as when_sent_code,
             gift_card.code as gift_card_code
        from sales_platform_connections c
@@ -210,6 +211,7 @@ export async function loadPosting(tx: OrgTx, connectionId: string, startInstant:
     foreignTrade: settings.foreignTrade,
     exportTaxCode: settings.exportTaxCode,
     untaxedTaxCode: row.untaxed_code,
+    untaxedTaxRate: row.untaxed_rate,
     taxCodes: mapped.rows.map((entry) => ({ rate: entry.rate, code: entry.code, codeRate: entry.code_rate })),
     platformName: SALES_PLATFORM_LABELS[row.platform],
     salesAccountCode: row.sales_code!,
