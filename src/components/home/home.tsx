@@ -191,7 +191,7 @@ export function NeedsAttention({ summary }: { summary: HomeSummary }) {
     { count: summary.toDo.draftsToApprove, text: plural(summary.toDo.draftsToApprove, "1 draft to approve", "# drafts to approve"), action: "Review", href: "/operations/invoices" },
   ].filter((item) => item.count > 0);
   return (
-    <section className={styles.tile}>
+    <section className={`${styles.tile} ${styles.attentionPanel}`}>
       <h2 className={styles.tileTitle}>Needs attention</h2>
       {items.length === 0 ? (
         <p className={ui.muted}>You&apos;re up to date.</p>
@@ -290,6 +290,50 @@ export function BankHealth({ organisationId, currency }: { organisationId: strin
   );
 }
 
+/**
+ * Business-only accounting introduction. The farming landing page uses a
+ * separate component and is intentionally untouched by this design pilot.
+ * All work indicators come from the same real /api/home summary as the tiles.
+ */
+function AccountingWelcome({ summary }: { summary: HomeSummary }) {
+  const reconciliationCount = summary.toDo.accountsToReconcile;
+  const overdueCount = summary.owedToYou.overdueCount + summary.billsToPay.overdueCount;
+
+  return (
+    <header className={styles.welcome}>
+      <div className={styles.welcomeContent}>
+        <p className={styles.welcomeEyebrow}><span className={styles.welcomeSpark} aria-hidden="true" /> Your accounting workspace</p>
+        <h2 className={styles.welcomeHeading}>A clearer picture of your business.</h2>
+        <p className={styles.welcomeBody}>
+          Your books, priorities and progress in one place. Start with what needs attention, or explore the numbers behind the story.
+        </p>
+        <div className={styles.welcomeActions}>
+          <Link className={styles.welcomePrimary} href="/operations/bank-accounts">Review banking <span aria-hidden="true">↗</span></Link>
+          <Link className={styles.welcomeSecondary} href="/operations/reports">Explore reports <span aria-hidden="true">↗</span></Link>
+        </div>
+      </div>
+      <div className={styles.welcomeAside} aria-label="Accounting work at a glance">
+        <p className={styles.welcomeAsideLabel}>YOUR NEXT STEPS</p>
+        <Link href="/operations/bank-accounts" className={styles.welcomeTask}>
+          <span className={styles.welcomeTaskIcon} aria-hidden="true">01</span>
+          <span className={styles.welcomeTaskText}><strong>Bank reconciliation</strong><small>{reconciliationCount > 0 ? `${reconciliationCount} ${reconciliationCount === 1 ? "line" : "lines"} to review` : "Review your bank accounts"}</small></span>
+          <span aria-hidden="true">↗</span>
+        </Link>
+        <Link href="/operations/reports?report=aged" className={styles.welcomeTask}>
+          <span className={styles.welcomeTaskIcon} aria-hidden="true">02</span>
+          <span className={styles.welcomeTaskText}><strong>Outstanding items</strong><small>{overdueCount > 0 ? `${overdueCount} overdue ${overdueCount === 1 ? "item" : "items"} across bills and invoices` : "Review receivables and payables"}</small></span>
+          <span aria-hidden="true">↗</span>
+        </Link>
+        <Link href="/operations/gst-return" className={styles.welcomeTask}>
+          <span className={styles.welcomeTaskIcon} aria-hidden="true">03</span>
+          <span className={styles.welcomeTaskText}><strong>GST position</strong><small>Check your return and supporting figures</small></span>
+          <span aria-hidden="true">↗</span>
+        </Link>
+      </div>
+    </header>
+  );
+}
+
 export function HomeTiles({ organisationId }: { organisationId: string }) {
   const { current } = useWorkspace();
   const modules = useModules(organisationId);
@@ -318,6 +362,14 @@ export function HomeTiles({ organisationId }: { organisationId: string }) {
   const chartRows = summary.profitByMonth.map((point) => ({ month: point.monthStart, netProfit: point.netProfit }));
   return (
     <>
+      <AccountingWelcome summary={summary} />
+      <div className={styles.overviewHeading}>
+        <div>
+          <p className={styles.sectionKicker}>FINANCIAL SNAPSHOT</p>
+          <h2>Your numbers, at a glance</h2>
+        </div>
+        <Link href="/operations/reports" className={styles.overviewLink}>All reports <span aria-hidden="true">↗</span></Link>
+      </div>
       {dashboard.error ? <Notice tone="error">{dashboard.error}</Notice> : null}
       <PageDashboardFrame
         hidden={dashboard.hidden}
@@ -350,7 +402,7 @@ export function HomeTiles({ organisationId }: { organisationId: string }) {
       </PageDashboardFrame>
       <div className={`${styles.split} ${styles.actionSplit}`}>
         <NeedsAttention summary={summary} />
-        <section className={styles.tile} aria-label="Net profit by month">
+        <section className={`${styles.tile} ${styles.profitPanel}`} aria-label="Net profit by month">
           <div className={styles.tileTitle}>
             <Link href="/operations/reports?report=pnl">Net profit by month</Link>
             <span className={styles.chartMeta}>{summary.profitByMonth.length ? `${monthLabel(summary.profitByMonth[0].monthStart)} – ${formatDate(summary.today)}` : "This financial year"} · {summary.currencyCode}</span>
