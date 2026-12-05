@@ -82,6 +82,7 @@ describe("tool groups by module", () => {
   it("get_organisation's toolGroups say which are hidden and why", () => {
     expect(toolGroupStatuses(modules({ livestock: true }))).toEqual([
       expect.objectContaining({ group: "accounting", offered: true }),
+      expect.objectContaining({ group: "workshop", offered: false, hiddenBecause: "Workshop is turned off for this organisation (Settings › Modules)." }),
       expect.objectContaining({ group: "farming", offered: false, hiddenBecause: "Farming is turned off for this organisation (Settings › Modules)." }),
       expect.objectContaining({ group: "livestock", offered: true }),
       expect.objectContaining({ group: "tracking", offered: false, hiddenBecause: expect.stringContaining("Advanced reporting") }),
@@ -94,10 +95,13 @@ describe("tool groups by module", () => {
 
   it("reads the switches as the menus do: Farming and Livestock need Accounting", () => {
     const row = { accounting_enabled: false, farming_enabled: true, livestock_enabled: true, advanced_features: false, not_for_profit_enabled: false, analytics_enabled: true };
-    expect(toolModulesFrom(row)).toEqual({ accounting: false, farming: false, livestock: false, reporting: false, notForProfit: false, analytics: true, chat: false, crm: false });
+    expect(toolModulesFrom(row)).toEqual({ accounting: false, farming: false, livestock: false, reporting: false, notForProfit: false, analytics: true, chat: false, crm: false, workshop: false });
     // Chat (TCH7) and the CRM don't need Accounting.
     expect(toolModulesFrom({ ...row, crm_enabled: true })).toMatchObject({ crm: true });
     expect(toolModulesFrom({ ...row, chat_enabled: true })).toMatchObject({ chat: true });
     expect(toolModulesFrom({ ...row, accounting_enabled: true })).toMatchObject({ accounting: true, farming: true, livestock: true });
+    // Workshop needs Accounting: its stages are worked out from invoices and payments.
+    expect(toolModulesFrom({ ...row, workshop_enabled: true })).toMatchObject({ workshop: false });
+    expect(toolModulesFrom({ ...row, accounting_enabled: true, workshop_enabled: true })).toMatchObject({ workshop: true });
   });
 });

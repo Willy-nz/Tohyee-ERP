@@ -1,0 +1,70 @@
+import { describe, expect, it } from "vitest";
+import { guessMetal, guessPlated, guessProductKind, type JobFacts, jobProgress, productKey } from "@/lib/workshop/rules";
+
+/** Where a workshop job is at (WK3-WK9 in docs/ACCOUNTING-EXAMPLES.md, following common practice, not yet reviewed). */
+const piece = (facts: Partial<JobFacts> = {}): JobFacts => ({ kind: "piece", plated: false, invoicedOn: "2026-11-01", paidOn: "2026-11-01", lineSentOn: null, refunded: false, recorded: {}, casting: null, plating: null, kit: null, ...facts });
+const names = (facts: JobFacts) => jobProgress(facts).stages.map((stage) => stage.stage);
+
+describe("workshop job stages", () => {
+  it("WK2 reads a product's kind, metal and plating from its name", () => {
+    expect(productKey("Sterling Silver  Paw Necklace - Round / 45cm")).toBe("sterling silver paw necklace");
+    expect(guessProductKind("impression kit")).toBe("kit");
+    expect(guessProductKind("paw print necklace")).toBe("piece");
+    expect(guessProductKind("kitten charm")).toBe("piece");
+    expect(guessMetal("Sterling Silver Paw Necklace")).toBe("Sterling silver");
+    expect(guessMetal("9ct Gold Nose Print Pendant")).toBe("9ct gold");
+    expect(guessMetal("18k Gold Plated Paw Necklace")).toBeNull();
+    expect(guessMetal("Gold Vermeil Paw Necklace")).toBe("Sterling silver");
+    expect(guessPlated("Gold Vermeil Paw Necklace")).toBe(true);
+    expect(guessPlated("Sterling Silver Paw Necklace")).toBe(false);
+  });
+
+  it("WK3 a piece with a kit runs every stage; one that isn't plated has no plating stages", () => {
+    const kit = { lineSentOn: null, recorded: {} };
+    expect(names(piece({ kit }))).toEqual(["invoiced", "paid", "kit_sent", "impression_received", "sent_to_casting", "casting_received", "polished", "sent_to_client"]);
+    expect(names(piece({ kit, plated: true }))).toEqual(["invoiced", "paid", "kit_sent", "impression_received", "sent_to_casting", "casting_received", "polished", "sent_to_plating", "plating_received", "sent_to_client"]);
+    expect(jobProgress(piece({ kit }))).toMatchObject({ reached: "paid", reachedOn: "2026-11-01", waitingOn: "kit_sent", state: "open", redo: null });
+  });
+
+  it("WK4 a kit job ends when its impression is back", () => {
+    const kit: JobFacts = { ...piece(), kind: "kit", lineSentOn: "2026-11-03" };
+    expect(names(kit)).toEqual(["invoiced", "paid", "kit_sent", "impression_received"]);
+    expect(jobProgress(kit)).toMatchObject({ reached: "kit_sent", waitingOn: "impression_received", state: "open" });
+    expect(jobProgress({ ...kit, recorded: { impression_received: "2026-11-12" } })).toMatchObject({ reached: "impression_received", waitingOn: null, state: "done" });
+  });
+
+  it("WK5 a piece follows its kit: sent when the kit's sent, impression back when the kit's is", () => {
+    const progress = jobProgress(piece({ kit: { lineSentOn: "2026-11-03", recorded: { impression_received: "2026-11-12" } } }));
+    expect(progress).toMatchObject({ reached: "impression_received", reachedOn: "2026-11-12", waitingOn: "sent_to_casting" });
+    expect(progress.stages.find((stage) => stage.stage === "kit_sent")).toEqual({ stage: "kit_sent", on: "2026-11-03", how: "worked_out" });
+    expect(progress.stages.find((stage) => stage.stage === "impression_received")).toEqual({ stage: "impression_received", on: "2026-11-12", how: "recorded" });
+  });
+
+  it("WK6 a piece with no kit has no kit stage; its own impression is recorded on it", () => {
+    expect(names(piece())).toEqual(["invoiced", "paid", "impression_received", "sent_to_casting", "casting_received", "polished", "sent_to_client"]);
+    expect(jobProgress(piece({ recorded: { impression_received: "2026-11-05" } }))).toMatchObject({ waitingOn: "sent_to_casting" });
+  });
+
+  it("WK7 a free kit is the same with no money: the kit can be sent before anything's invoiced or paid", () => {
+    const free: JobFacts = { ...piece({ invoicedOn: null, paidOn: null }), kind: "kit", recorded: { kit_sent: "2026-11-03" } };
+    expect(jobProgress(free)).toMatchObject({ reached: "kit_sent", waitingOn: "impression_received", state: "open" });
+  });
+
+  it("WK8 casting and plating stages come from the batch; a piece back to be redone waits to be sent again", () => {
+    const base = { recorded: { impression_received: "2026-11-05" } };
+    expect(jobProgress(piece({ ...base, casting: { sentOn: "2026-11-06", receivedOn: null, outcome: null } }))).toMatchObject({ reached: "sent_to_casting", waitingOn: "casting_received", redo: null });
+    expect(jobProgress(piece({ ...base, casting: { sentOn: "2026-11-06", receivedOn: "2026-11-20", outcome: "back" } }))).toMatchObject({ reached: "casting_received", reachedOn: "2026-11-20", waitingOn: "polished" });
+    expect(jobProgress(piece({ ...base, casting: { sentOn: "2026-11-06", receivedOn: "2026-11-20", outcome: "redo" } }))).toMatchObject({ reached: "impression_received", waitingOn: "sent_to_casting", redo: "casting" });
+    const plated = piece({ ...base, plated: true, casting: { sentOn: "2026-11-06", receivedOn: "2026-11-20", outcome: "back" }, recorded: { impression_received: "2026-11-05", polished: "2026-11-22" } });
+    expect(jobProgress(plated)).toMatchObject({ reached: "polished", waitingOn: "sent_to_plating" });
+    expect(jobProgress({ ...plated, plating: { sentOn: "2026-11-23", receivedOn: "2026-11-30", outcome: "back" } })).toMatchObject({ reached: "plating_received", waitingOn: "sent_to_client" });
+  });
+
+  it("WK9 done when sent to the client; what a person recorded stands over the shop's day; a refunded line is cancelled", () => {
+    const made = piece({ recorded: { impression_received: "2026-11-05", polished: "2026-11-22" }, casting: { sentOn: "2026-11-06", receivedOn: "2026-11-20", outcome: "back" } });
+    expect(jobProgress({ ...made, lineSentOn: "2026-11-24" })).toMatchObject({ reached: "sent_to_client", reachedOn: "2026-11-24", waitingOn: null, state: "done" });
+    const corrected = jobProgress({ ...made, lineSentOn: "2026-11-24", recorded: { ...made.recorded, sent_to_client: "2026-11-25" } });
+    expect(corrected.stages.at(-1)).toEqual({ stage: "sent_to_client", on: "2026-11-25", how: "recorded" });
+    expect(jobProgress({ ...made, refunded: true })).toMatchObject({ state: "cancelled" });
+  });
+});

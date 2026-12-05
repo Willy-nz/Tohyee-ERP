@@ -39,6 +39,7 @@ const RECORD_TABLES: Record<RecordType, { table: string; label: string }> = {
   soil_test: { table: "soil_tests", label: "Soil test" },
   coop_shareholding: { table: "coop_shareholdings", label: "Co-op shareholding" },
   dairy_assessment: { table: "dairy_assessments", label: "Dairy assessment" },
+  workshop_job: { table: "workshop_jobs", label: "Workshop job" },
 };
 
 /**
@@ -68,6 +69,7 @@ const RELATED_EVENTS: Record<RecordType, { entityTypes: string[]; detailKeys: st
   soil_test: null,
   coop_shareholding: null,
   dairy_assessment: null,
+  workshop_job: null,
 };
 
 /** The record type named in a URL (e.g. "invoice"), and the record's id, which must exist (NF14). */
@@ -78,7 +80,7 @@ export async function resolveRecord(
 ): Promise<{ recordType: RecordType; recordId: string }> {
   const recordType = typeof slugInput === "string" ? recordTypeFromSlug(slugInput) : null;
   if (!recordType) {
-    throw new ValidationError("Notes and files can only be added to journals, invoices, bills, credit notes, supplier credit notes, contacts, expense claims, fixed assets, livestock elections, visits, soil tests, co-op shareholdings and dairy assessments.");
+    throw new ValidationError("Notes and files can only be added to journals, invoices, bills, credit notes, supplier credit notes, contacts, expense claims, fixed assets, livestock elections, visits, soil tests, co-op shareholdings, dairy assessments and workshop jobs.");
   }
   const recordId = requireId(recordIdInput, "recordId");
   const { table, label } = RECORD_TABLES[recordType];

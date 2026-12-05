@@ -26,6 +26,8 @@ export type Modules = {
   livestock?: boolean;
   /** Farming: farms, paddocks and maps; needs Accounting. */
   farming?: boolean;
+  /** Workshop: made-to-order jobs; needs Accounting. */
+  workshop?: boolean;
   /** Accounting (MOD2): false only when it's been turned off; left out means on. */
   accounting?: boolean;
   /** Payroll (PAO1): in Accounting's menus while Accounting is on, its own app while it's off. Left out means on. */
@@ -70,6 +72,7 @@ export function useModules(organisationId: string | null): Modules | null {
     payroll: settings.data.settings.payrollEnabled !== false,
     livestock: settings.data.settings.accountingEnabled && settings.data.settings.livestockEnabled,
     farming: settings.data.settings.accountingEnabled && settings.data.settings.farmingEnabled,
+    workshop: settings.data.settings.accountingEnabled && settings.data.settings.workshopEnabled,
     chat: settings.data.settings.chatEnabled === true,
   };
 }
@@ -182,6 +185,20 @@ export function ModulesCard({ organisationId }: { organisationId: string }) {
   }
   const livestockOn = current?.livestockEnabled === true;
   const farmingOn = current?.farmingEnabled === true;
+  const workshopOn = current?.workshopEnabled === true;
+  async function toggleWorkshop(on: boolean) {
+    setBusy("workshop");
+    setError(null);
+    try {
+      await api("/api/workshop/settings", { method: "PATCH", body: { organisationId, enabled: !on } });
+      settings.reload();
+      window.dispatchEvent(new Event(CHANGED));
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setBusy(null);
+    }
+  }
   async function toggleFarming(on: boolean) {
     setBusy("farming");
     setError(null);
@@ -325,6 +342,26 @@ export function ModulesCard({ organisationId }: { organisationId: string }) {
               <td className={ui.num}>
                 <Button variant={farmingOn ? "secondary" : "primary"} size="small" disabled={!current || busy !== null || !accountingOn} onClick={() => void toggleFarming(farmingOn)}>
                   {busy === "farming" ? "Saving…" : farmingOn ? "Turn off Farming" : "Turn on Farming"}
+                </Button>
+              </td>
+            </tr>
+            <tr>
+              <td>
+                <span className={ui.moduleIdentity}><IllustratedIcon name="inspect" size={32} /><strong>Workshop</strong></span>
+                <div className={ui.muted}>
+                  Part of Accounting, for things made to order: a job for each piece a customer orders, followed from the order through casting and plating to sending, with
+                  photos. Jobs come in from a connected shop&apos;s orders.
+                </div>
+                {workshopOn && accountingOn ? (
+                  <div className={ui.actions}>
+                    <Link href="/operations/workshop">Workshop</Link>
+                  </div>
+                ) : null}
+              </td>
+              <td>{!accountingOn ? <Badge>Needs Accounting</Badge> : workshopOn ? <Badge tone="green">On</Badge> : <Badge>Off</Badge>}</td>
+              <td className={ui.num}>
+                <Button variant={workshopOn ? "secondary" : "primary"} size="small" disabled={!current || busy !== null || !accountingOn} onClick={() => void toggleWorkshop(workshopOn)}>
+                  {busy === "workshop" ? "Saving…" : workshopOn ? "Turn off Workshop" : "Turn on Workshop"}
                 </Button>
               </td>
             </tr>

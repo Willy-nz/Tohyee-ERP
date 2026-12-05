@@ -4,7 +4,7 @@ import type { Role } from "@/lib/auth/roles";
 import type { IllustratedIconName } from "@/components/illustrated-icon";
 
 /** An optional module a menu or link belongs to (example MOD1); shown only while it's on. Accounting counts as on unless it's been turned off (MOD2). */
-export type ModuleKey = "accounting" | "payroll" | "crm" | "reporting" | "notForProfit" | "analytics" | "gst" | "livestock" | "farming";
+export type ModuleKey = "accounting" | "payroll" | "crm" | "reporting" | "notForProfit" | "analytics" | "gst" | "livestock" | "farming" | "workshop";
 /** `section`: the sub-heading the link sits under inside its column; links of a section are kept together. */
 export type MenuLink = {
   href: string; label: string; minRole?: Role; module?: ModuleKey; section?: string;
@@ -85,6 +85,7 @@ export const MENUS: Menu[] = [
             { href: "/operations/jobs", label: "Jobs" },
             { href: "/operations/jobs/calendar", label: "Job calendar" },
             { href: "/operations/jobs/my-visits", label: "My visits" },
+            { href: "/operations/workshop", label: "Workshop", module: "workshop" },
             { href: "/operations/projects/staff-rates", label: "Staff cost rates" },
           ]),
         ],
