@@ -1,0 +1,542 @@
+import { roleAtLeast } from "@/lib/auth/roles";
+import { writeAuditEvent } from "@/lib/audit";
+import { parseOptionalIsoDate, todayIsoDate } from "@/lib/dates";
+import type { OrgTx } from "@/lib/db/org-transaction";
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
+import {
+  type BatchFacts,
+  guessMetal,
+  guessPlated,
+  guessProductKind,
+  JOB_KINDS,
+  type JobFacts,
+  type JobKind,
+  type JobProgress,
+  jobProgress,
+  PRODUCT_KINDS,
+  type ProductKind,
+  productKey,
+  RECORDED_STAGES,
+  type RecordedStage,
+  STAGE_WORDS,
+} from "@/lib/workshop/rules";
+import { optionalId, optionalString, requireId, requireOneOf, requireString } from "@/lib/validation";
+
+/*
+ * Made-to-order jobs (examples WK1-WK16, following common practice, not
+ * yet reviewed). A job is one piece (or kit) made for a customer's order.
+ * Jobs are made from a connected shop's order lines on their own, or added
+ * by hand. Where a job is at is worked out (rules.ts); this file reads
+ * what's known and keeps the little a person records.
+ *
+ * Nothing here posts to the books. Costs and work in progress come later.
+ */
+
+export type JobSettings = { enabled: boolean; castingNote: string | null; platingNote: string | null };
+
+export async function getJobSettings(tx: OrgTx): Promise<JobSettings> {
+  const row = await tx.query<{ enabled: boolean; casting_note: string | null; plating_note: string | null }>("select enabled, casting_note, plating_note from workshop_settings where id = true");
+  return { enabled: row.rows[0]?.enabled === true, castingNote: row.rows[0]?.casting_note ?? null, platingNote: row.rows[0]?.plating_note ?? null };
+}
+
+export function requireJobRole(tx: OrgTx, what: string, role: "bookkeeper" | "admin" = "bookkeeper") {
+  if (tx.actor.role && !roleAtLeast(tx.actor.role, role)) throw new ForbiddenError(`${what} needs the ${role} role or higher.`);
+}
+
+export async function requireJobs(tx: OrgTx): Promise<void> {
+  if (!(await getJobSettings(tx)).enabled) throw new ValidationError("Workshop is off. An admin can turn it on under Settings, Modules.");
+}
+
+/**
+ * Turns Workshop on or off (WK1), and keeps the notes that start each casting
+ * and plating batch's note. Turning it on makes jobs from the orders
+ * already in. Admins.
+ */
+export async function updateJobSettings(tx: OrgTx, input: { enabled?: unknown; castingNote?: unknown; platingNote?: unknown }): Promise<JobSettings & { jobsMade: number }> {
+  requireJobRole(tx, "Changing the Workshop settings", "admin");
+  const before = await getJobSettings(tx);
+  if (input.enabled !== undefined && typeof input.enabled !== "boolean") throw new ValidationError("enabled must be true or false.");
+  const enabled = input.enabled === undefined ? before.enabled : input.enabled;
+  const castingNote = input.castingNote === undefined ? before.castingNote : optionalString(input.castingNote, "Casting note", { maxLength: 4000 });
+  const platingNote = input.platingNote === undefined ? before.platingNote : optionalString(input.platingNote, "Plating note", { maxLength: 4000 });
+  await tx.query("update workshop_settings set enabled = $1, casting_note = $2, plating_note = $3, updated_by_email = $4, updated_at = now() where id = true", [enabled, castingNote, platingNote, tx.actor.email]);
+  if (enabled !== before.enabled) await writeAuditEvent(tx, { eventType: enabled ? "workshop.turned_on" : "workshop.turned_off", entityType: "organisation", entityId: tx.organisationId, details: {} });
+  const jobsMade = enabled ? await makeJobsFromOrders(tx) : 0;
+  return { ...(await getJobSettings(tx)), jobsMade };
+}
+
+// Products ---------------------------------------------------------------------------------
+
+export type JobProduct = { productKey: string; kind: ProductKind; chosen: boolean; lines: number };
+
+/** Every product seen on the shop's order lines, with how its lines are treated and whether a person chose that (WK2). */
+export async function listJobProducts(tx: OrgTx): Promise<JobProduct[]> {
+  await requireJobs(tx);
+  const lines = await tx.query<{ description: string; lines: number }>("select description, count(*)::int as lines from sales_platform_held_lines where line_kind = 'line' group by description");
+  const chosen = await tx.query<{ product_key: string; kind: ProductKind }>("select product_key, kind from workshop_products");
+  const kinds = new Map(chosen.rows.map((row) => [row.product_key, row.kind]));
+  const counts = new Map<string, number>();
+  for (const line of lines.rows) counts.set(productKey(line.description), (counts.get(productKey(line.description)) ?? 0) + line.lines);
+  for (const key of kinds.keys()) if (!counts.has(key)) counts.set(key, 0);
+  return [...counts.entries()]
+    .map(([key, count]) => ({ productKey: key, kind: kinds.get(key) ?? guessProductKind(key), chosen: kinds.has(key), lines: count }))
+    .sort((a, b) => a.productKey.localeCompare(b.productKey));
+}
+
+/**
+ * Says how a product's order lines are treated from now on (WK2). Its jobs
+ * still open follow: "not a job" removes them, and piece or kit changes
+ * their kind. Bookkeepers and up.
+ */
+export async function setJobProductKind(tx: OrgTx, input: { productKey: unknown; kind: unknown }): Promise<{ product: JobProduct; jobsRemoved: number; jobsChanged: number; jobsMade: number }> {
+  await requireJobs(tx);
+  requireJobRole(tx, "Changing how a product is treated");
+  const key = productKey(requireString(input.productKey, "Product", { maxLength: 300 }));
+  const kind = requireOneOf(input.kind, "Kind", PRODUCT_KINDS);
+  await tx.query("insert into workshop_products (product_key, kind, set_by_email) values ($1, $2, $3) on conflict (product_key) do update set kind = excluded.kind, set_by_email = excluded.set_by_email, set_at = now()", [key, kind, tx.actor.email]);
+  const jobs = await tx.query<{ id: string; kind: JobKind; description: string }>("select id::text, kind, description from workshop_jobs where source = 'order' and status = 'active' for update");
+  let jobsRemoved = 0;
+  let jobsChanged = 0;
+  for (const job of jobs.rows) {
+    if (productKey(job.description) !== key) continue;
+    if (kind === "not_a_job") {
+      await tx.query("update workshop_jobs set kit_job_id = null where kit_job_id = $1", [job.id]);
+      await tx.query("update workshop_jobs set status = 'removed', removed_reason = $2 where id = $1", [job.id, "Its product was marked as not a job."]);
+      jobsRemoved += 1;
+    } else if (job.kind !== kind) {
+      if (kind === "kit") await tx.query("update workshop_jobs set kind = 'kit', kit_job_id = null, plated = false where id = $1", [job.id]);
+      else await tx.query("update workshop_jobs set kind = 'piece', plated = $2 where id = $1", [job.id, guessPlated(job.description)]);
+      if (kind === "piece") await tx.query("update workshop_jobs set kit_job_id = null where kit_job_id = $1", [job.id]);
+      jobsChanged += 1;
+    }
+  }
+  await writeAuditEvent(tx, { eventType: "workshop.product_kind_set", entityType: "workshop_product", entityId: key, details: { kind, jobsRemoved, jobsChanged } });
+  const jobsMade = kind === "not_a_job" ? 0 : await makeJobsFromOrders(tx);
+  const product = (await listJobProducts(tx)).find((entry) => entry.productKey === key) ?? { productKey: key, kind, chosen: true, lines: 0 };
+  return { product, jobsRemoved, jobsChanged, jobsMade };
+}
+
+// Jobs from orders --------------------------------------------------------------------------
+
+/**
+ * Makes a job for each shop order line that hasn't one (WK2): a piece or a
+ * kit by its product, none for a product marked "not a job", a line wholly
+ * refunded, or shipping. A piece in an order with one kit uses that kit;
+ * with none, it uses the customer's one earlier kit job if they have just
+ * one. Called after each sync, and when Workshop is turned on. Does nothing
+ * while Workshop is off.
+ */
+export async function makeJobsFromOrders(tx: OrgTx, connectionId?: string): Promise<number> {
+  if (!(await getJobSettings(tx)).enabled) return 0;
+  const lines = await tx.query<{ connection_id: string; order_external_id: string; line_external_id: string; description: string; quantity: string; order_name: string | null; contact_id: string | null }>(
+    `select h.connection_id::text, h.order_external_id, h.line_external_id, h.description, h.quantity::text, d.name as order_name, d.contact_id::text
+       from sales_platform_held_lines h
+       left join sales_platform_documents d on d.connection_id = h.connection_id and d.record_kind = 'order' and d.external_id = h.order_external_id
+      where h.line_kind = 'line' and h.refunded_quantity < h.quantity and ($1::bigint is null or h.connection_id = $1)
+        and not exists (select 1 from workshop_jobs j where j.source = 'order' and j.connection_id = h.connection_id and j.order_external_id = h.order_external_id and j.line_external_id = h.line_external_id)
+      order by h.id`,
+    [connectionId ?? null],
+  );
+  if (lines.rows.length === 0) return 0;
+  const chosen = await tx.query<{ product_key: string; kind: ProductKind }>("select product_key, kind from workshop_products");
+  const kinds = new Map(chosen.rows.map((row) => [row.product_key, row.kind]));
+  const orders = new Set<string>();
+  let made = 0;
+  for (const line of lines.rows) {
+    const key = productKey(line.description);
+    const kind = kinds.get(key) ?? guessProductKind(key);
+    if (kind === "not_a_job") continue;
+    await tx.query(
+      `insert into workshop_jobs (kind, source, connection_id, order_external_id, line_external_id, order_name, contact_id, description, quantity, metal, plated, created_by_email)
+       values ($1, 'order', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+      [kind, line.connection_id, line.order_external_id, line.line_external_id, line.order_name, line.contact_id, line.description.slice(0, 500), line.quantity, kind === "piece" ? guessMetal(line.description) : null, kind === "piece" && guessPlated(line.description), tx.actor.email],
+    );
+    orders.add(`${line.connection_id}\n${line.order_external_id}`);
+    made += 1;
+  }
+  // Link each new piece to its kit: the one kit in its own order, else the customer's one kit job from another order.
+  for (const order of orders) {
+    const [connection, external] = order.split("\n");
+    const pieces = await tx.query<{ id: string; contact_id: string | null }>("select id::text, contact_id::text from workshop_jobs where source = 'order' and connection_id = $1 and order_external_id = $2 and kind = 'piece' and status = 'active' and kit_job_id is null", [connection, external]);
+    if (pieces.rows.length === 0) continue;
+    const own = await tx.query<{ id: string }>("select id::text from workshop_jobs where source = 'order' and connection_id = $1 and order_external_id = $2 and kind = 'kit' and status = 'active'", [connection, external]);
+    let kit: string | null = own.rows.length === 1 ? own.rows[0].id : null;
+    if (!kit && own.rows.length === 0 && pieces.rows[0].contact_id) {
+      const others = await tx.query<{ id: string }>("select id::text from workshop_jobs where kind = 'kit' and status = 'active' and contact_id = $1", [pieces.rows[0].contact_id]);
+      if (others.rows.length === 1) kit = others.rows[0].id;
+    }
+    if (kit) await tx.query("update workshop_jobs set kit_job_id = $2 where id = any($1::bigint[])", [pieces.rows.map((piece) => piece.id), kit]);
+  }
+  if (made) await writeAuditEvent(tx, { eventType: "workshop.made_from_orders", entityType: "organisation", entityId: tx.organisationId, details: { made } });
+  return made;
+}
+
+// Reading -------------------------------------------------------------------------------------
+
+export type Job = {
+  id: string;
+  kind: JobKind;
+  source: "order" | "typed" | "ai";
+  orderName: string | null;
+  invoiceId: string | null;
+  invoiceNumber: string | null;
+  contactId: string | null;
+  contactName: string | null;
+  description: string;
+  quantity: string;
+  metal: string | null;
+  plated: boolean;
+  kitJobId: string | null;
+  /** For a kit: how many pieces use it. */
+  piecesUsingKit: number;
+  promisedOn: string | null;
+  note: string | null;
+  status: "active" | "removed";
+  removedReason: string | null;
+  createdAt: string;
+  photos: number;
+  /** Open, past its promised day. */
+  late: boolean;
+  /** Days since it reached the stage it's at. */
+  daysAtStage: number | null;
+} & JobProgress;
+
+type JobRow = {
+  id: string;
+  kind: JobKind;
+  source: "order" | "typed" | "ai";
+  order_name: string | null;
+  invoice_id: string | null;
+  invoice_number: string | null;
+  contact_id: string | null;
+  contact_name: string | null;
+  description: string;
+  quantity: string;
+  metal: string | null;
+  plated: boolean;
+  kit_job_id: string | null;
+  pieces_using_kit: number;
+  promised_on: string | null;
+  note: string | null;
+  status: "active" | "removed";
+  removed_reason: string | null;
+  created_at: string;
+  photos: number;
+  invoiced_on: string | null;
+  paid_on: string | null;
+  line_sent_on: string | null;
+  refunded: boolean;
+  recorded: Partial<Record<RecordedStage, string>> | null;
+  casting: BatchFacts | null;
+  plating: BatchFacts | null;
+};
+
+const BATCH_SQL = (kind: string) => `
+  (select jsonb_build_object('sentOn', b.sent_on::text, 'receivedOn', i.received_on::text, 'outcome', i.outcome)
+     from workshop_batch_items i join workshop_batches b on b.id = i.batch_id
+    where i.job_id = j.id and b.kind = '${kind}' and b.status = 'active'
+    order by b.sent_on desc, b.id desc limit 1)`;
+
+const WK_SQL = `
+  select j.id::text, j.kind, j.source, j.order_name, inv.id::text as invoice_id, inv.invoice_number, j.contact_id::text, c.name as contact_name,
+         j.description, trim_scale(j.quantity)::text as quantity, j.metal, j.plated, j.kit_job_id::text, j.promised_on::text, j.note, j.status, j.removed_reason, j.created_at::text,
+         (select count(*)::int from workshop_jobs p where p.kit_job_id = j.id and p.status = 'active') as pieces_using_kit,
+         (select count(*)::int from record_attachments a where a.record_type = 'workshop_job' and a.record_id = j.id and a.removed_at is null) as photos,
+         inv.invoice_date::text as invoiced_on,
+         (select case when coalesce(sum(p.amount), 0) >= inv.total then max(p.payment_date)::text end from customer_payments p where p.invoice_id = inv.id and p.status = 'active') as paid_on,
+         case when h.id is not null and h.sent_quantity > 0 and h.sent_quantity + h.refunded_quantity >= h.quantity then
+           coalesce((select max(s.sent_on)::text from sales_platform_sent_lines sl join sales_platform_sent s on s.id = sl.sent_id where sl.held_line_id = h.id and s.reversed_at is null),
+                    (select max(s.sent_on)::text from sales_platform_sent s where s.connection_id = h.connection_id and s.order_external_id = h.order_external_id and s.reversed_at is null))
+         end as line_sent_on,
+         coalesce(h.refunded_quantity >= h.quantity, false) as refunded,
+         (select jsonb_object_agg(e.stage, e.happened_on::text) from workshop_job_events e where e.job_id = j.id and e.undone_at is null) as recorded,
+         ${BATCH_SQL("casting")} as casting,
+         ${BATCH_SQL("plating")} as plating
+    from workshop_jobs j
+    left join contacts c on c.id = j.contact_id
+    left join sales_platform_documents d on j.source = 'order' and d.connection_id = j.connection_id and d.record_kind = 'order' and d.external_id = j.order_external_id
+    left join sales_invoices inv on inv.id = coalesce(j.invoice_id, d.invoice_id) and inv.status = 'approved'
+    left join sales_platform_held_lines h on j.source = 'order' and h.connection_id = j.connection_id and h.order_external_id = j.order_external_id and h.line_kind = 'line' and h.line_external_id = j.line_external_id`;
+
+function factsOf(row: JobRow, kits: ReadonlyMap<string, JobRow>): JobFacts {
+  const kit = row.kit_job_id ? kits.get(row.kit_job_id) : undefined;
+  return {
+    kind: row.kind,
+    plated: row.plated,
+    invoicedOn: row.invoiced_on,
+    paidOn: row.paid_on,
+    lineSentOn: row.line_sent_on,
+    refunded: row.refunded,
+    recorded: row.recorded ?? {},
+    casting: row.casting,
+    plating: row.plating,
+    kit: kit ? { lineSentOn: kit.line_sent_on, recorded: kit.recorded ?? {} } : null,
+  };
+}
+
+function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+}
+
+function toJob(row: JobRow, kits: ReadonlyMap<string, JobRow>, today: string): Job {
+  const progress = jobProgress(factsOf(row, kits));
+  return {
+    id: row.id,
+    kind: row.kind,
+    source: row.source,
+    orderName: row.order_name,
+    invoiceId: row.invoice_id,
+    invoiceNumber: row.invoice_number,
+    contactId: row.contact_id,
+    contactName: row.contact_name,
+    description: row.description,
+    quantity: row.quantity,
+    metal: row.metal,
+    plated: row.plated,
+    kitJobId: row.kit_job_id,
+    piecesUsingKit: row.pieces_using_kit,
+    promisedOn: row.promised_on,
+    note: row.note,
+    status: row.status,
+    removedReason: row.removed_reason,
+    createdAt: row.created_at,
+    photos: row.photos,
+    late: progress.state === "open" && row.promised_on !== null && row.promised_on < today,
+    daysAtStage: progress.reachedOn ? Math.max(daysBetween(progress.reachedOn, today), 0) : null,
+    ...progress,
+  };
+}
+
+async function hydrate(tx: OrgTx, rows: JobRow[], today: string): Promise<Job[]> {
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  const missing = [...new Set(rows.map((row) => row.kit_job_id).filter((id): id is string => id !== null && !byId.has(id)))];
+  if (missing.length) {
+    const kits = await tx.query<JobRow>(`${WK_SQL} where j.id = any($1::bigint[])`, [missing]);
+    for (const kit of kits.rows) byId.set(kit.id, kit);
+  }
+  return rows.map((row) => toJob(row, byId, today));
+}
+
+/**
+ * Jobs, the ones waiting longest first (WK10). state: open (default),
+ * done, cancelled or all; removed ones only when asked; search looks in
+ * the order number, customer and description.
+ */
+export async function listJobs(tx: OrgTx, input: { state?: unknown; search?: unknown; includeRemoved?: unknown; today?: string } = {}): Promise<Job[]> {
+  await requireJobs(tx);
+  const state = input.state === undefined || input.state === null || input.state === "" ? "open" : requireOneOf(input.state, "state", ["open", "done", "cancelled", "all"] as const);
+  const search = optionalString(input.search, "search", { maxLength: 100 });
+  const today = input.today ?? todayIsoDate();
+  const rows = await tx.query<JobRow>(
+    `${WK_SQL}
+      where ($1 or j.status = 'active')
+        and ($2::text is null or j.order_name ilike '%' || $2 || '%' or c.name ilike '%' || $2 || '%' or j.description ilike '%' || $2 || '%')
+      order by j.id`,
+    [input.includeRemoved === true || input.includeRemoved === "true", search ? search.replace(/[%_\\]/g, "\\$&") : null],
+  );
+  const jobs = (await hydrate(tx, rows.rows, today)).filter((job) => state === "all" || job.state === state);
+  return jobs.sort((a, b) => (a.reachedOn ?? a.createdAt).localeCompare(b.reachedOn ?? b.createdAt) || Number(a.id) - Number(b.id));
+}
+
+export type JobEvent = { id: string; stage: RecordedStage; happenedOn: string; note: string | null; source: "typed" | "ai"; createdByEmail: string; createdAt: string; undone: boolean };
+export type JobBatchLine = { batchId: string; kind: "casting" | "plating"; sentOn: string; receivedOn: string | null; outcome: "back" | "redo" | null; outcomeNote: string | null; weightGrams: string | null; weightSource: string | null };
+
+/** One job with what's been recorded on it, the batches it's been in, and the pieces using its kit (WK10). */
+export async function getJob(tx: OrgTx, idInput: unknown, input: { today?: string } = {}): Promise<Job & { events: JobEvent[]; batches: JobBatchLine[]; kit: Pick<Job, "id" | "orderName" | "description"> | null }> {
+  await requireJobs(tx);
+  const id = requireId(idInput, "jobId");
+  const rows = await tx.query<JobRow>(`${WK_SQL} where j.id = $1`, [id]);
+  if (!rows.rows[0]) throw new NotFoundError("Job not found.");
+  const [job] = await hydrate(tx, rows.rows, input.today ?? todayIsoDate());
+  const events = await tx.query<{ id: string; stage: RecordedStage; happened_on: string; note: string | null; source: "typed" | "ai"; created_by_email: string; created_at: string; undone: boolean }>(
+    "select e.id::text, e.stage, e.happened_on::text, e.note, e.source, e.created_by_email, e.created_at::text, e.undone_at is not null as undone from workshop_job_events e where e.job_id = $1 order by e.happened_on, e.id",
+    [id],
+  );
+  const batches = await tx.query<{ batch_id: string; kind: "casting" | "plating"; sent_on: string; received_on: string | null; outcome: "back" | "redo" | null; outcome_note: string | null; weight_grams: string | null; weight_source: string | null }>(
+    `select b.id::text as batch_id, b.kind, b.sent_on::text, i.received_on::text, i.outcome, i.outcome_note, i.weight_grams::text, i.weight_source
+       from workshop_batch_items i join workshop_batches b on b.id = i.batch_id where i.job_id = $1 and b.status = 'active' order by b.sent_on, b.id`,
+    [id],
+  );
+  const kit = job.kitJobId ? await tx.query<{ id: string; order_name: string | null; description: string }>("select k.id::text, k.order_name, k.description from workshop_jobs k where k.id = $1", [job.kitJobId]) : null;
+  return {
+    ...job,
+    events: events.rows.map((row) => ({ id: row.id, stage: row.stage, happenedOn: row.happened_on, note: row.note, source: row.source, createdByEmail: row.created_by_email, createdAt: row.created_at, undone: row.undone })),
+    batches: batches.rows.map((row) => ({ batchId: row.batch_id, kind: row.kind, sentOn: row.sent_on, receivedOn: row.received_on, outcome: row.outcome, outcomeNote: row.outcome_note, weightGrams: row.weight_grams, weightSource: row.weight_source })),
+    kit: kit?.rows[0] ? { id: kit.rows[0].id, orderName: kit.rows[0].order_name, description: kit.rows[0].description } : null,
+  };
+}
+
+/** Jobs by id, with where each is at: for the batch tools. */
+export async function jobsById(tx: OrgTx, ids: string[], today = todayIsoDate()): Promise<Map<string, Job>> {
+  const rows = ids.length ? await tx.query<JobRow>(`${WK_SQL} where j.id = any($1::bigint[])`, [ids]) : { rows: [] as JobRow[] };
+  return new Map((await hydrate(tx, rows.rows, today)).map((job) => [job.id, job]));
+}
+
+// Changing ------------------------------------------------------------------------------------
+
+async function lockJob(tx: OrgTx, idInput: unknown): Promise<{ id: string; kind: JobKind; status: string; kitJobId: string | null; createdOn: string }> {
+  await requireJobs(tx);
+  const id = requireId(idInput, "jobId");
+  const row = await tx.query<{ kind: JobKind; status: string; kit_job_id: string | null; created_on: string }>("select kind, status, kit_job_id::text, created_at::date::text as created_on from workshop_jobs where id = $1 for update", [id]);
+  if (!row.rows[0]) throw new NotFoundError("Job not found.");
+  if (row.rows[0].status !== "active") throw new ValidationError("That job is removed.");
+  return { id, kind: row.rows[0].kind, status: row.rows[0].status, kitJobId: row.rows[0].kit_job_id, createdOn: row.rows[0].created_on };
+}
+
+async function kitFor(tx: OrgTx, input: unknown, selfId: string | null): Promise<string | null> {
+  const kitId = optionalId(input, "kitJobId");
+  if (kitId === null) return null;
+  if (kitId === selfId) throw new ValidationError("A job can't use itself as its kit.");
+  const kit = await tx.query<{ kind: JobKind; status: string }>("select kind, status from workshop_jobs where id = $1", [kitId]);
+  if (!kit.rows[0] || kit.rows[0].status !== "active") throw new ValidationError("That kit job isn't there.");
+  if (kit.rows[0].kind !== "kit") throw new ValidationError("That job is a piece, not a kit.");
+  return kitId;
+}
+
+export type JobInput = {
+  kind?: unknown;
+  description: unknown;
+  contactId?: unknown;
+  invoiceId?: unknown;
+  quantity?: unknown;
+  metal?: unknown;
+  plated?: unknown;
+  kitJobId?: unknown;
+  promisedOn?: unknown;
+  note?: unknown;
+  source?: unknown;
+  operationKey?: string | null;
+};
+
+function quantityOf(input: unknown): string {
+  if (input === undefined || input === null || input === "") return "1";
+  const text = String(input).trim();
+  if (!/^\d{1,6}(\.\d{1,3})?$/.test(text) || Number(text) <= 0) throw new ValidationError("Quantity is a number above zero.");
+  return text;
+}
+
+/**
+ * Adds a job by hand (WK11), for an order taken outside the shop. Naming
+ * its invoice lets "invoiced" and "paid" be worked out. Bookkeepers and up.
+ */
+export async function addJob(tx: OrgTx, input: JobInput): Promise<{ created: boolean; job: Job }> {
+  await requireJobs(tx);
+  requireJobRole(tx, "Adding a job");
+  if (input.operationKey) {
+    const earlier = await tx.query<{ id: string }>("select id::text from workshop_jobs where operation_key = $1", [input.operationKey]);
+    if (earlier.rows[0]) return { created: false, job: await getJob(tx, earlier.rows[0].id) };
+  }
+  const kind = input.kind === undefined || input.kind === null || input.kind === "" ? "piece" : requireOneOf(input.kind, "Kind", JOB_KINDS);
+  const description = requireString(input.description, "Description", { maxLength: 500 }).trim();
+  const contactId = optionalId(input.contactId, "contactId");
+  if (contactId && !(await tx.query("select 1 from contacts where id = $1", [contactId])).rowCount) throw new ValidationError("That contact isn't there.");
+  const invoiceId = optionalId(input.invoiceId, "invoiceId");
+  let invoiceContact: string | null = null;
+  if (invoiceId) {
+    const invoice = await tx.query<{ contact_id: string; status: string }>("select contact_id::text, status from sales_invoices where id = $1", [invoiceId]);
+    if (!invoice.rows[0] || invoice.rows[0].status === "voided") throw new ValidationError("That invoice isn't there.");
+    invoiceContact = invoice.rows[0].contact_id;
+    if (contactId && contactId !== invoiceContact) throw new ValidationError("That invoice is for a different contact.");
+  }
+  const plated = kind === "piece" && (input.plated === undefined || input.plated === null ? guessPlated(description) : input.plated === true);
+  if (input.plated !== undefined && input.plated !== null && typeof input.plated !== "boolean") throw new ValidationError("plated must be true or false.");
+  const metal = kind === "piece" ? (optionalString(input.metal, "Metal", { maxLength: 60 }) ?? guessMetal(description)) : null;
+  const kitJobId = kind === "piece" ? await kitFor(tx, input.kitJobId, null) : null;
+  const source = input.source === "ai" ? "ai" : "typed";
+  const inserted = await tx.query<{ id: string }>(
+    `insert into workshop_jobs (kind, source, invoice_id, contact_id, description, quantity, metal, plated, kit_job_id, promised_on, note, operation_key, created_by_email)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) returning id::text`,
+    [kind, source, invoiceId, contactId ?? invoiceContact, description, quantityOf(input.quantity), metal, plated, kitJobId, parseOptionalIsoDate(input.promisedOn, "Promised by"), optionalString(input.note, "Note", { maxLength: 1000 }), input.operationKey ?? null, tx.actor.email],
+  );
+  await writeAuditEvent(tx, { eventType: "workshop.job_added", entityType: "workshop_job", entityId: inserted.rows[0].id, details: { kind, description, source } });
+  return { created: true, job: await getJob(tx, inserted.rows[0].id) };
+}
+
+/**
+ * Changes a job's details (WK12): its metal, whether it's plated, the kit
+ * it uses, the day it's promised by, its note. Only what's given changes.
+ * Bookkeepers and up.
+ */
+export async function updateJob(tx: OrgTx, idInput: unknown, input: { metal?: unknown; plated?: unknown; kitJobId?: unknown; promisedOn?: unknown; note?: unknown }): Promise<Job> {
+  requireJobRole(tx, "Changing a job");
+  const job = await lockJob(tx, idInput);
+  const changes: Array<[string, unknown]> = [];
+  if (input.metal !== undefined) changes.push(["metal", optionalString(input.metal, "Metal", { maxLength: 60 })]);
+  if (input.plated !== undefined) {
+    if (typeof input.plated !== "boolean") throw new ValidationError("plated must be true or false.");
+    if (job.kind === "kit" && input.plated) throw new ValidationError("A kit isn't plated.");
+    changes.push(["plated", input.plated]);
+  }
+  if (input.kitJobId !== undefined) {
+    if (job.kind === "kit") throw new ValidationError("A kit job doesn't use another kit.");
+    changes.push(["kit_job_id", await kitFor(tx, input.kitJobId, job.id)]);
+  }
+  if (input.promisedOn !== undefined) changes.push(["promised_on", parseOptionalIsoDate(input.promisedOn, "Promised by")]);
+  if (input.note !== undefined) changes.push(["note", optionalString(input.note, "Note", { maxLength: 1000 })]);
+  if (changes.length === 0) throw new ValidationError("Give something to change.");
+  await tx.query(`update workshop_jobs set ${changes.map(([column], index) => `${column} = $${index + 2}`).join(", ")} where id = $1`, [job.id, ...changes.map(([, value]) => value)]);
+  await writeAuditEvent(tx, { eventType: "workshop.job_changed", entityType: "workshop_job", entityId: job.id, details: Object.fromEntries(changes) });
+  return getJob(tx, job.id);
+}
+
+/**
+ * Records a stage a person knows about (WK6-WK8): the impression arriving,
+ * the piece polished and finished, or a kit or piece sent when the shop
+ * hasn't said so. An impression for a piece that uses a kit is recorded on
+ * the kit, so every piece using it follows. Bookkeepers and up.
+ */
+export async function recordJobStage(tx: OrgTx, idInput: unknown, input: { stage: unknown; on?: unknown; note?: unknown; source?: unknown }): Promise<Job> {
+  requireJobRole(tx, "Recording a stage");
+  const stage = requireOneOf(input.stage, "Stage", RECORDED_STAGES);
+  let job = await lockJob(tx, idInput);
+  // The kit's own stages belong to the kit job.
+  if (job.kind === "piece" && job.kitJobId && (stage === "kit_sent" || stage === "impression_received")) job = await lockJob(tx, job.kitJobId);
+  if (job.kind === "kit" && (stage === "polished" || stage === "sent_to_client")) throw new ValidationError(`A kit job has no "${STAGE_WORDS[stage]}" stage.`);
+  if (job.kind === "piece" && stage === "kit_sent") throw new ValidationError("This piece has no kit linked. Link its kit job first, or record the impression arriving.");
+  const today = todayIsoDate();
+  const on = parseOptionalIsoDate(input.on, "The date") ?? today;
+  if (on > today) throw new ValidationError("The date is in the future.");
+  const existing = await tx.query("select 1 from workshop_job_events where job_id = $1 and stage = $2 and undone_at is null", [job.id, stage]);
+  if (existing.rowCount) throw new ConflictError(`"${STAGE_WORDS[stage]}" is recorded on that job already. Undo it first to change the day.`);
+  if (stage === "kit_sent" || stage === "sent_to_client") {
+    // The shop's own word is used when there is one: recording is for when it's missing or wrong.
+    const current = await getJob(tx, job.id);
+    const worked = current.stages.find((entry) => entry.stage === stage);
+    if (worked?.how === "worked_out" && worked.on === on) throw new ValidationError(`The shop already says that was sent on ${on}.`);
+  }
+  const inserted = await tx.query<{ id: string }>("insert into workshop_job_events (job_id, stage, happened_on, note, source, created_by_email) values ($1, $2, $3, $4, $5, $6) returning id::text", [
+    job.id,
+    stage,
+    on,
+    optionalString(input.note, "Note", { maxLength: 500 }),
+    input.source === "ai" ? "ai" : "typed",
+    tx.actor.email,
+  ]);
+  await writeAuditEvent(tx, { eventType: "workshop.stage_recorded", entityType: "workshop_job", entityId: job.id, details: { stage, on, eventId: inserted.rows[0].id } });
+  return getJob(tx, requireId(idInput, "jobId"));
+}
+
+/** Undoes a recorded stage (WK8): kept, marked undone, and the job goes back to where it's worked out to be. Bookkeepers and up. */
+export async function undoJobStage(tx: OrgTx, idInput: unknown, input: { stage: unknown }): Promise<Job> {
+  requireJobRole(tx, "Undoing a stage");
+  const stage = requireOneOf(input.stage, "Stage", RECORDED_STAGES);
+  let job = await lockJob(tx, idInput);
+  if (job.kind === "piece" && job.kitJobId && (stage === "kit_sent" || stage === "impression_received")) job = await lockJob(tx, job.kitJobId);
+  const undone = await tx.query("update workshop_job_events set undone_at = now(), undone_by_email = $3 where job_id = $1 and stage = $2 and undone_at is null", [job.id, stage, tx.actor.email]);
+  if (!undone.rowCount) throw new ValidationError(`"${STAGE_WORDS[stage]}" isn't recorded on that job.`);
+  await writeAuditEvent(tx, { eventType: "workshop.stage_undone", entityType: "workshop_job", entityId: job.id, details: { stage } });
+  return getJob(tx, requireId(idInput, "jobId"));
+}
+
+/** Removes a job (WK13): kept, marked removed with the reason; pieces using it as their kit are unlinked. A job from an order isn't made again. Bookkeepers and up. */
+export async function removeJob(tx: OrgTx, idInput: unknown, input: { reason: unknown }): Promise<Job> {
+  requireJobRole(tx, "Removing a job");
+  const reason = requireString(input.reason, "Reason", { maxLength: 500 });
+  const job = await lockJob(tx, idInput);
+  const away = await tx.query("select 1 from workshop_batch_items i join workshop_batches b on b.id = i.batch_id where i.job_id = $1 and b.status = 'active' and i.received_on is null", [job.id]);
+  if (away.rowCount) throw new ValidationError("That job is away in a batch. Record it coming back, or remove the batch, first.");
+  await tx.query("update workshop_jobs set kit_job_id = null where kit_job_id = $1", [job.id]);
+  await tx.query("update workshop_jobs set status = 'removed', removed_reason = $2 where id = $1", [job.id, reason]);
+  await writeAuditEvent(tx, { eventType: "workshop.job_removed", entityType: "workshop_job", entityId: job.id, details: { reason } });
+  return getJob(tx, job.id);
+}

@@ -3405,6 +3405,27 @@ that something happened.
   `add_dairy_visit_ready_items`, `set_dairy_visit_item_ready`,
   `remove_dairy_visit_ready_item` and `remove_dairy_visit` (both after a preview).
 
+- **Workshop** (WK1-WK16, tenant migration 0329, issue #181): a module
+  for made-to-order work, at Sales › Projects and jobs › Workshop. Every
+  order line the shop connection holds becomes a job (a piece to make, or
+  a kit; a piece uses its order's kit), and jobs can be added by hand.
+  Each job shows its stages with their days: invoiced, paid, kit sent,
+  impression received, sent to casting, casting received, polished and
+  finished, sent to plating, plating received, sent to the client. Most
+  are worked out from the invoice, its payment, the shop's shipments and
+  the batches; a person records the impression arriving and the
+  polishing. Pieces go away for casting or plating in batches with a
+  drafted note, and come back right or to redo, with a weight in grams.
+  Photos and notes go on each job. It changes nothing in the books yet:
+  costing and work in progress aren't built. AI tools:
+  `list_workshop_jobs`, `get_workshop_job`, `get_workshop_job_photo`,
+  `list_workshop_products`, `list_workshop_batches`,
+  `get_workshop_batch`, `draft_workshop_batch_note`, `add_workshop_job`,
+  `change_workshop_job`, `record_workshop_stage`,
+  `set_workshop_product_kind`, `send_workshop_batch`,
+  `receive_workshop_batch`, and `undo_workshop_stage`,
+  `remove_workshop_job`, `remove_workshop_batch` (after a preview).
+
 - **Zips in My mail** (PM17c): `read_my_mail_attachment` lists the files
   in a zipped attachment and reads one of them (`file`), the same way as
   any other attachment.

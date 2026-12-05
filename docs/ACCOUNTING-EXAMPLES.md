@@ -25765,3 +25765,114 @@ from scratch each year.
 Tests: `tests/integration/dairy-visits.test.ts`. Not built yet: a
 reminder sent before the visit, and a list of things to have ready that
 comes filled in (it's the farm's own list, built from the notice).
+
+## Workshop: made-to-order jobs, casting and plating batches (WK1-WK16; built by Claude 5 Dec 2026 for issue #181, the stages and their order from the owner, the details following common practice, not yet reviewed)
+
+A business that makes each piece to order (here, jewellery cast from a
+customer's impression) follows every piece from its order to the day it's
+sent. Workshop keeps that. Most stages are worked out from what the books
+and the shop already hold; a person records only what nothing else can
+tell. It changes no figure in the books: what a piece costs, and work in
+progress, are not built yet (see the end).
+
+The stages, in order: **invoiced, paid, kit sent, impression received,
+sent to casting, casting received, polished and finished, sent to
+plating, plating received, sent to the client**.
+
+- **WK1 Turning it on.** Workshop is a module, off until an admin turns
+  it on (Settings › Modules); it needs Accounting. While it's off nothing
+  is made or listed. Turning it on makes jobs from the shop orders
+  already in: for order #1001 below, two jobs.
+- **WK2 A job for each order line.** Order #1001 (made-up) has a
+  "Sterling Silver Paw Pendant - Round" at 115.00 and an "Impression kit"
+  at 23.00. Each line becomes a job. A product is a kit when its name
+  says "kit", otherwise a piece to make, until a person says which
+  (WK13). The pendant's metal is read from its name ("Sterling silver");
+  "vermeil" or "plated" in a name makes it a plated piece. Bringing the
+  same order in again makes nothing twice. Jobs come from order lines the
+  shop connection holds until sent ("sales when sent"), and from jobs
+  added by hand (WK11).
+- **WK3 Where a job is at.** The job has reached the furthest stage that
+  has a day, and is waiting on the next one. The pendant, invoiced and
+  paid on 1 Nov, is "paid", waiting on "kit sent". **Invoiced** is the
+  day of the order's approved invoice; **paid** is the day the invoice
+  was paid in full. A piece that isn't plated has no plating stages.
+- **WK4 A kit job** runs invoiced, paid, kit sent, impression received,
+  and is done when the impression is back. **Kit sent** is the day the
+  shop sent the kit's line: 3 Nov.
+- **WK5 A piece follows its kit.** A piece in the same order as one kit
+  uses that kit; a piece in an order with no kit uses the customer's one
+  earlier kit, if they have exactly one; otherwise a person links it
+  (WK12). The piece's "kit sent" and "impression received" are its
+  kit's. Recording the impression arriving on 12 Nov, on the piece or on
+  the kit, lands on the kit: the kit job is done and every piece using it
+  is waiting to go to casting.
+- **WK6 A piece with no kit** has no "kit sent" stage; its impression is
+  recorded on the piece itself.
+- **WK7 A free kit** is the same with no money: a kit job added by hand
+  with no invoice, its kit sent on 4 Nov on a person's word. "Invoiced"
+  and "paid" stay empty and the job carries on past them.
+- **WK8 Stages a person records:** impression received, polished and
+  finished, and kit sent or sent to the client when the shop hasn't said
+  so or has the wrong day. What a person recorded stands over the shop's
+  day. A day can't be in the future; a stage is recorded once, and
+  undoing it keeps it, marked undone, and puts the job back where it's
+  worked out to be. Each says who recorded it and whether it was typed or
+  came from the AI.
+- **WK9 Done and cancelled.** A piece is done when it's sent to the
+  client: the day the shop sent its line (1 Dec for the pendant), or the
+  day recorded for a piece sold outside the shop. A job whose whole order
+  line was refunded before that is cancelled.
+- **WK10 The list** shows open jobs under what each is waiting on, the
+  longest wait first, with how many days it's been there, whether it's
+  late against a promised day, and whether its last casting or plating
+  has to be redone. Done, cancelled and removed jobs are found when asked
+  for.
+- **WK11 Adding a job by hand**, for an order taken outside the shop:
+  what's being made, the customer, its invoice if there is one (so
+  "invoiced" and "paid" can be worked out), metal, plated or not, a
+  promised day. "Gold Vermeil Nose Print Necklace" comes in as sterling
+  silver, plated.
+- **WK12 Changing a job:** its metal, whether it's plated, the kit it
+  uses, its promised day, its note. A kit isn't plated and doesn't use
+  another kit.
+- **WK13 Removing.** A job that shouldn't be there is removed with a
+  reason and kept; one away in a batch can't be. A product said to be
+  "not a job" (a chain, an add-on) has its open jobs removed and makes no
+  more: order #1002's "Curb Chain - 45cm" stops being a job.
+- **WK14 A batch** is pieces sent away together on a day, for casting or
+  for plating, to a named contact if wanted. A casting batch takes pieces
+  whose impression is back; a plating batch takes plated pieces back from
+  casting. A kit, a piece already away, or a piece not ready is refused
+  with the reason. The pendant and the necklace go to casting on 14 Nov:
+  both are "sent to casting". A batch saved wrongly can be removed, with
+  a reason, until a piece has come back.
+- **WK15 The note with a batch** is drafted: the organisation's own
+  standing note, then "Casting: 2 pieces" and each piece numbered with
+  its order, what it is, its metal and how many. It can be changed before
+  saving.
+- **WK16 Coming back.** Each piece comes back on a day, right ("back") or
+  having to go again ("redo", with why), with its weight in grams if
+  known and where the weight came from: typed, told to the AI, or read
+  by the AI from a photo (kept so it can be checked). On 28 Nov the
+  pendant is back at 4.82 g, read from a photo, and the necklace has to
+  be recast ("Porous on the back", 3.1 g). The pendant is "casting
+  received"; the necklace is waiting to go to casting again, marked "to
+  redo", and both of its batches stay on the job. A weight can be added
+  or corrected later. A day back can't be before the batch was sent.
+
+**Photos and notes** go on a job like on any other record (the
+impression, the casting, the piece on the scales, the finished piece),
+and the AI can look at them.
+
+**The AI** has the same actions through 16 tools; undoing a stage and
+removing a job or batch show what they act on first (Full access). The
+shop is never changed from here: marking an order sent in the shop is
+done there, by a person or their AI.
+
+Tests: `tests/unit/workshop-rules.test.ts`,
+`tests/integration/workshop.test.ts`. Not tried against a real store.
+Not built yet: what each piece costs (a casting bill split by weight
+within each metal; freight and flat charges split evenly per piece in the
+batch), work in progress at month end, and recast costs. Those change the
+books and wait for the owner's check of their worked examples.

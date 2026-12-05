@@ -1,3 +1,4 @@
+import { makeJobsFromOrders } from "@/lib/workshop/jobs";
 import { ACCOUNTING_ON_SQL, accountingEnabled } from "@/lib/organisations/accounting-switch";
 import { randomBytes } from "node:crypto";
 import { parseAccountCodeInput } from "@/lib/accounts/service";
@@ -2107,6 +2108,8 @@ export async function syncConnection(
       if (newLines.rowCount || current.status === "paused") {
         await writeLog(tx, row.id, { source: "sync", action: "sync", message: `Synced ${row.store_domain}: ${summary || "nothing changed"}.` });
       }
+      // JOB2: with Jobs on, each new order line that needs making gets its job.
+      await makeJobsFromOrders(tx, row.id);
       return apply.counts;
     });
   } catch (error) {

@@ -20,6 +20,8 @@ export type ToolModules = {
   accounting: boolean;
   /** Farming: needs Accounting. */
   farming: boolean;
+  /** Workshop: made-to-order jobs; needs Accounting. Left out means off. */
+  workshop?: boolean;
   /** Livestock: part of Accounting. */
   livestock: boolean;
   /** Advanced reporting: tracking categories and custom fields. */
@@ -34,7 +36,7 @@ export type ToolModules = {
   crm?: boolean;
 };
 
-export type ToolGroupKey = "accounting" | "farming" | "livestock" | "tracking" | "analytics" | "chat" | "crm";
+export type ToolGroupKey = "accounting" | "farming" | "livestock" | "tracking" | "analytics" | "chat" | "crm" | "workshop";
 
 type ToolGroup = {
   key: ToolGroupKey;
@@ -284,7 +286,34 @@ export const ANALYTICS_TOOLS: readonly string[] = [
   "delete_analytics_dashboard",
 ];
 
+/** Workshop: made-to-order jobs and their casting and plating batches (module "workshop"). */
+export const WORKSHOP_TOOLS: readonly string[] = [
+  "list_workshop_jobs",
+  "get_workshop_job",
+  "get_workshop_job_photo",
+  "list_workshop_products",
+  "list_workshop_batches",
+  "get_workshop_batch",
+  "draft_workshop_batch_note",
+  "add_workshop_job",
+  "change_workshop_job",
+  "record_workshop_stage",
+  "set_workshop_product_kind",
+  "send_workshop_batch",
+  "receive_workshop_batch",
+  "undo_workshop_stage",
+  "remove_workshop_job",
+  "remove_workshop_batch",
+];
+
 const GROUPS: readonly ToolGroup[] = [
+  {
+    key: "workshop",
+    label: "Workshop (made-to-order jobs, casting and plating batches)",
+    tools: WORKSHOP_TOOLS,
+    hiddenBecause: (modules) =>
+      !modules.accounting ? ACCOUNTING_OFF : modules.workshop ? null : "Workshop is turned off for this organisation (Settings › Modules).",
+  },
   {
     key: "farming",
     label: "Farming (farms, paddocks, pasture, soil, fertiliser, farm notebook)",
@@ -378,6 +407,7 @@ export function toolGroupStatuses(modules: ToolModules | null): ToolGroupStatus[
 type ModuleRow = {
   accounting_enabled: boolean;
   farming_enabled: boolean;
+  workshop_enabled?: boolean;
   livestock_enabled: boolean;
   advanced_features: boolean;
   not_for_profit_enabled: boolean;
@@ -392,6 +422,7 @@ export function toolModulesFrom(row: ModuleRow): ToolModules {
   return {
     accounting,
     farming: accounting && row.farming_enabled === true,
+    workshop: accounting && row.workshop_enabled === true,
     livestock: accounting && row.livestock_enabled === true,
     reporting: row.advanced_features === true,
     notForProfit: row.not_for_profit_enabled === true,
@@ -406,6 +437,7 @@ export async function loadToolModules(tx: OrgTx): Promise<ToolModules> {
     `select accounting_enabled, advanced_features, not_for_profit_enabled, analytics_enabled, crm_enabled,
             coalesce((select enabled from livestock_settings where id = true), false) as livestock_enabled,
             coalesce((select enabled from farming_settings where id = true), false) as farming_enabled,
+            coalesce((select enabled from workshop_settings where id = true), false) as workshop_enabled,
             coalesce((select enabled from team_chat_settings where id = true), false) as chat_enabled
        from organisation_settings where id = true`,
   );

@@ -1,0 +1,243 @@
+import { tool } from "@/lib/ai/document-action-tools";
+import { boundedLimit, CURSOR, limitInput, pageByPosition } from "@/lib/ai/limits";
+import { type AiTool, DATE, schema, ToolFileAnswer } from "@/lib/ai/tools";
+import { IDEMPOTENCY, idempotencyKey } from "@/lib/ai/write-tools";
+import { ValidationError } from "@/lib/errors";
+import { getAttachmentContent, getRecordExtras } from "@/lib/records/extras";
+import { draftBatchNote, getBatch, listBatches, receiveBatch, removeBatch, sendBatch } from "@/lib/workshop/batches";
+import { addJob, getJob, listJobProducts, listJobs, recordJobStage, removeJob, setJobProductKind, undoJobStage, updateJob } from "@/lib/workshop/jobs";
+import { BATCH_KINDS, JOB_KINDS, PRODUCT_KINDS, RECORDED_STAGES, STAGE_WORDS, WEIGHT_SOURCES } from "@/lib/workshop/rules";
+
+/*
+ * Workshop for a person's own AI (WK1-WK16): made-to-order jobs and their
+ * casting and plating batches. Reading, adding and recording are at "Make
+ * drafts": they change no figure in the books. Undoing a stage and removing
+ * a job or batch are at "Full access" and show what they act on first.
+ */
+
+const JOB_ID = { type: "string", description: "The job, from list_workshop_jobs." } as const;
+const BATCH_ID = { type: "string", description: "The batch, from list_workshop_batches." } as const;
+const JOB_IDS = { type: "array", minItems: 1, maxItems: 200, items: { type: "string" }, description: "Job ids, from list_workshop_jobs, in the order they should be listed." } as const;
+const MAX_PHOTO_BYTES = 5_000_000;
+
+export const WORKSHOP_READ_TOOLS: AiTool[] = [
+  {
+    name: "list_workshop_jobs",
+    title: "List workshop jobs",
+    description:
+      "Made-to-order jobs, the ones waiting longest first: the order, customer, what's being made, its metal, the stage it has reached and when, what it's waiting on (waitingOn: the next stage), how many days it's been there, whether it's late against its promised day, and whether its last casting or plating has to be redone. state: open (default), done, cancelled or all. search looks in the order number, customer and description. Stages worked out from the shop, the books and the batches say \"worked_out\"; ones a person recorded say \"recorded\".",
+    level: "read",
+    inputSchema: schema({ state: { type: "string", enum: ["open", "done", "cancelled", "all"] }, search: { type: "string", maxLength: 100 }, includeRemoved: { type: "boolean" }, limit: limitInput(100, 500), cursor: CURSOR }),
+    run: async (tx, args) => {
+      const page = pageByPosition(await listJobs(tx, { state: args.state, search: args.search, includeRemoved: args.includeRemoved }), args.cursor, boundedLimit(args.limit, 100, 500));
+      return { jobs: page.rows, more: page.more, nextCursor: page.nextCursor };
+    },
+  },
+  {
+    name: "get_workshop_job",
+    title: "Get a workshop job",
+    description: "One job with every stage and its day, what's been recorded on it and by whom, the batches it's been in (with its weight), the kit job it uses, and its photos and files (read one with get_workshop_job_photo).",
+    level: "read",
+    inputSchema: schema({ jobId: JOB_ID }, ["jobId"]),
+    run: async (tx, args, context) => {
+      const job = await getJob(tx, args.jobId);
+      const extras = await getRecordExtras(tx, context.role, "workshop-job", job.id);
+      return { ...job, files: extras.attachments.map((file) => ({ fileId: file.id, fileName: file.fileName, contentType: file.contentType, byteSize: file.byteSize, addedAt: file.createdAt, addedBy: file.createdByEmail })), notes: extras.notes.map((note) => ({ body: note.body, by: note.createdByEmail, at: note.createdAt })) };
+    },
+  },
+  {
+    name: "get_workshop_job_photo",
+    title: "Look at a workshop job's photo",
+    description: "One photo or file on a job, as the file itself (a JPG or PNG picture, or a PDF, up to 5 MB), so you can look at it: the impression, the casting, a weight on the scales, the finished piece. fileId is from get_workshop_job.",
+    level: "read",
+    inputSchema: schema({ jobId: JOB_ID, fileId: { type: "string" } }, ["jobId", "fileId"]),
+    run: async (tx, args) => {
+      const file = await getAttachmentContent(tx, "workshop-job", args.jobId, args.fileId);
+      if (!["image/jpeg", "image/png", "application/pdf"].includes(file.contentType)) throw new ValidationError(`${file.fileName} can't be looked at here (${file.contentType}): JPG, PNG and PDF can.`);
+      if (file.content.length > MAX_PHOTO_BYTES) throw new ValidationError(`${file.fileName} is ${(file.content.length / 1_000_000).toFixed(1)} MB: files over 5 MB can't be looked at here.`);
+      return new ToolFileAnswer(
+        { job: String(args.jobId), file: { fileId: String(args.fileId), fileName: file.fileName, contentType: file.contentType, size: file.content.length } },
+        { uri: `tohyee://workshop/jobs/${String(args.jobId)}/files/${String(args.fileId)}/${encodeURIComponent(file.fileName)}`, fileName: file.fileName, contentType: file.contentType, content: file.content },
+      );
+    },
+  },
+  {
+    name: "list_workshop_products",
+    title: "List how products become workshop jobs",
+    description: "Each product on the shop's order lines, whether its lines are pieces to make, kits or not jobs, and whether a person chose that or it's taken from the name.",
+    level: "read",
+    inputSchema: schema({ limit: limitInput(200, 500), cursor: CURSOR }),
+    run: async (tx, args) => {
+      const page = pageByPosition(await listJobProducts(tx), args.cursor, boundedLimit(args.limit, 200, 500));
+      return { products: page.rows, more: page.more, nextCursor: page.nextCursor };
+    },
+  },
+  {
+    name: "list_workshop_batches",
+    title: "List casting and plating batches",
+    description: "Batches of pieces sent away to be cast or plated, the latest first: the day sent, who to, how many pieces and how many are back. away: true keeps only batches with pieces still out.",
+    level: "read",
+    inputSchema: schema({ kind: { type: "string", enum: [...BATCH_KINDS] }, away: { type: "boolean" }, includeRemoved: { type: "boolean" }, limit: limitInput(50, 300), cursor: CURSOR }),
+    run: async (tx, args) => {
+      const page = pageByPosition(await listBatches(tx, { kind: args.kind, away: args.away, includeRemoved: args.includeRemoved }), args.cursor, boundedLimit(args.limit, 50, 300));
+      return { batches: page.rows, more: page.more, nextCursor: page.nextCursor };
+    },
+  },
+  {
+    name: "get_workshop_batch",
+    title: "Get a casting or plating batch",
+    description: "One batch with the note that went with it and each piece: whether it's back, right or to be redone, and its weight and where the weight came from.",
+    level: "read",
+    inputSchema: schema({ batchId: BATCH_ID }, ["batchId"]),
+    run: async (tx, args) => getBatch(tx, args.batchId),
+  },
+  {
+    name: "draft_workshop_batch_note",
+    title: "Draft the note for a casting or plating batch",
+    description: "The note to go with a batch of these jobs: the organisation's own standing note, then each piece numbered with its order, what it is, its metal and how many. Also says which of them can't go yet and why. Saves nothing.",
+    level: "read",
+    inputSchema: schema({ kind: { type: "string", enum: [...BATCH_KINDS] }, jobIds: JOB_IDS }, ["kind", "jobIds"]),
+    run: async (tx, args) => draftBatchNote(tx, { kind: args.kind, jobIds: args.jobIds }),
+  },
+];
+
+export const WORKSHOP_WRITE_TOOLS: AiTool[] = [
+  {
+    name: "add_workshop_job",
+    title: "Add a workshop job",
+    description: "Adds a job by hand, for an order taken outside the shop (jobs for shop orders are made on their own). Name its invoice (invoiceId) so \"invoiced\" and \"paid\" can be worked out. Sending the same idempotencyKey again does nothing. Bookkeepers and up.",
+    level: "draft",
+    inputSchema: schema(
+      {
+        kind: { type: "string", enum: [...JOB_KINDS], description: "piece (default) or kit." },
+        description: { type: "string", maxLength: 500, description: "What's being made, e.g. Sterling silver paw print necklace, 45cm." },
+        contactId: { type: "string", description: "The customer, from list_contacts." },
+        invoiceId: { type: "string", description: "The invoice it's for, from list_invoices." },
+        quantity: { type: "string", description: "How many; 1 when left out." },
+        metal: { type: "string", maxLength: 60 },
+        plated: { type: "boolean", description: "Whether it goes for plating after polishing." },
+        kitJobId: { type: "string", description: "The kit job whose kit and impression this piece uses." },
+        promisedOn: DATE,
+        note: { type: "string", maxLength: 1000 },
+        idempotencyKey: IDEMPOTENCY,
+      },
+      ["description"],
+    ),
+    run: async (tx, args, context) =>
+      addJob(tx, {
+        kind: args.kind,
+        description: args.description,
+        contactId: args.contactId,
+        invoiceId: args.invoiceId,
+        quantity: args.quantity,
+        metal: args.metal,
+        plated: args.plated,
+        kitJobId: args.kitJobId,
+        promisedOn: args.promisedOn,
+        note: args.note,
+        source: "ai",
+        operationKey: `ai:${context.source}:${idempotencyKey(args.idempotencyKey)}`,
+      }),
+  },
+  {
+    name: "change_workshop_job",
+    title: "Change a workshop job",
+    description: "Changes a job's metal, whether it's plated, the kit job it uses (kitJobId; null to unlink), the day it's promised by, or its note. Only what you give changes. Bookkeepers and up.",
+    level: "draft",
+    inputSchema: schema({ jobId: JOB_ID, metal: { type: ["string", "null"], maxLength: 60 }, plated: { type: "boolean" }, kitJobId: { type: ["string", "null"] }, promisedOn: { type: ["string", "null"], description: "YYYY-MM-DD, or null to clear." }, note: { type: ["string", "null"], maxLength: 1000 } }, ["jobId"]),
+    run: async (tx, args) => ({ job: await updateJob(tx, args.jobId, { metal: args.metal, plated: args.plated, kitJobId: args.kitJobId, promisedOn: args.promisedOn, note: args.note }) }),
+  },
+  {
+    name: "record_workshop_stage",
+    title: "Record a workshop stage",
+    description: `Records a stage only a person can know, on their word: ${RECORDED_STAGES.map((stage) => `${stage} (${STAGE_WORDS[stage]})`).join(", ")}. kit_sent and sent_to_client are for when the shop hasn't marked it sent or has the wrong day; otherwise they're worked out. An impression for a piece that uses a kit is recorded on its kit, so every piece using it follows. On a day (today when not given). Casting and plating stages come from batches, not from here. Bookkeepers and up.`,
+    level: "draft",
+    inputSchema: schema({ jobId: JOB_ID, stage: { type: "string", enum: [...RECORDED_STAGES] }, on: DATE, note: { type: "string", maxLength: 500 } }, ["jobId", "stage"]),
+    run: async (tx, args) => ({ job: await recordJobStage(tx, args.jobId, { stage: args.stage, on: args.on, note: args.note, source: "ai" }) }),
+  },
+  {
+    name: "set_workshop_product_kind",
+    title: "Say how a product becomes workshop jobs",
+    description: "Says whether a product's order lines are pieces to make, kits or not jobs (a chain, an add-on, postage), from now on. Its open jobs follow: \"not_a_job\" removes them. productKey is from list_workshop_products. Bookkeepers and up.",
+    level: "draft",
+    inputSchema: schema({ productKey: { type: "string", maxLength: 300 }, kind: { type: "string", enum: [...PRODUCT_KINDS] } }, ["productKey", "kind"]),
+    run: async (tx, args) => setJobProductKind(tx, { productKey: args.productKey, kind: args.kind }),
+  },
+  {
+    name: "send_workshop_batch",
+    title: "Send a casting or plating batch",
+    description: "Records pieces sent away together: a casting batch for pieces whose impression is back, a plating batch for plated pieces back from casting. The note is the drafted one (draft_workshop_batch_note) unless you give another. Check with the person which pieces are going before saving. Sending the same idempotencyKey again does nothing. Bookkeepers and up.",
+    level: "draft",
+    inputSchema: schema({ kind: { type: "string", enum: [...BATCH_KINDS] }, jobIds: JOB_IDS, sentOn: DATE, contactId: { type: "string", description: "Who it went to, from list_contacts." }, note: { type: "string", maxLength: 4000 }, idempotencyKey: IDEMPOTENCY }, ["kind", "jobIds"]),
+    run: async (tx, args, context) => sendBatch(tx, { kind: args.kind, jobIds: args.jobIds, sentOn: args.sentOn, contactId: args.contactId, note: args.note, source: "ai", operationKey: `ai:${context.source}:${idempotencyKey(args.idempotencyKey)}` }),
+  },
+  {
+    name: "receive_workshop_batch",
+    title: "Record pieces back from casting or plating",
+    description: "Records pieces coming back from a batch: each \"back\" (right) or \"redo\" (it has to go again, with a note saying why), on a day, with its weight in grams when known. weightSource says where the weight came from: typed, asked (the person told you) or photo (you read it from a photo, e.g. the caster's weight sheet or the piece on the scales: say so, so it can be checked). Pieces you don't name stay away. To add or correct a weight later, name the piece with its weight and no outcome. Bookkeepers and up.",
+    level: "draft",
+    inputSchema: schema(
+      {
+        batchId: BATCH_ID,
+        receivedOn: DATE,
+        items: {
+          type: "array",
+          minItems: 1,
+          maxItems: 200,
+          items: {
+            type: "object",
+            properties: {
+              jobId: { type: "string" },
+              outcome: { type: "string", enum: ["back", "redo"] },
+              note: { type: "string", maxLength: 500 },
+              weightGrams: { type: "string", description: "Grams, e.g. \"4.82\"." },
+              weightSource: { type: "string", enum: [...WEIGHT_SOURCES] },
+            },
+            required: ["jobId"],
+          },
+        },
+      },
+      ["batchId", "items"],
+    ),
+    run: async (tx, args) => receiveBatch(tx, args.batchId, { receivedOn: args.receivedOn, items: args.items }),
+  },
+  tool({
+    name: "undo_workshop_stage",
+    title: "Undo a recorded workshop stage",
+    description: "Undoes a stage recorded by mistake: it's kept, marked undone, and the job goes back to where it's worked out to be.",
+    level: "full",
+    input: { jobId: JOB_ID, stage: { type: "string", enum: [...RECORDED_STAGES] } },
+    required: ["jobId", "stage"],
+    shows: async (tx, args) => {
+      const job = await getJob(tx, args.jobId);
+      return { id: job.id, status: job.waitingOn ? `waiting on ${STAGE_WORDS[job.waitingOn]}` : "done", reference: job.orderName ?? job.description, contactName: job.contactName };
+    },
+    act: async (tx, args) => ({ job: await undoJobStage(tx, args.jobId, { stage: args.stage }) }),
+  }),
+  tool({
+    name: "remove_workshop_job",
+    title: "Remove a workshop job",
+    description: "Removes a job that shouldn't be there: it's kept, marked removed with the reason. For a whole product that's never a job, use set_workshop_product_kind.",
+    level: "full",
+    input: { jobId: JOB_ID, reason: { type: "string", maxLength: 500 } },
+    required: ["jobId", "reason"],
+    shows: async (tx, args) => {
+      const job = await getJob(tx, args.jobId);
+      return { id: job.id, status: job.status, reference: job.orderName ?? job.description, contactName: job.contactName };
+    },
+    act: async (tx, args) => ({ job: await removeJob(tx, args.jobId, { reason: args.reason }) }),
+  }),
+  tool({
+    name: "remove_workshop_batch",
+    title: "Remove a casting or plating batch",
+    description: "Removes a batch saved wrongly, before any piece has come back: it's kept, marked removed with the reason, and its pieces go back to where they were.",
+    level: "full",
+    input: { batchId: BATCH_ID, reason: { type: "string", maxLength: 500 } },
+    required: ["batchId", "reason"],
+    shows: async (tx, args) => {
+      const batch = await getBatch(tx, args.batchId);
+      return { id: batch.id, status: batch.status, sentDate: batch.sentOn, reference: `${batch.kind} batch, ${batch.pieces} pieces`, contactName: batch.contactName };
+    },
+    act: async (tx, args) => ({ batch: await removeBatch(tx, args.batchId, { reason: args.reason }) }),
+  }),
+];
