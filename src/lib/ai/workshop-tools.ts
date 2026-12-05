@@ -4,6 +4,8 @@ import { type AiTool, DATE, schema, ToolFileAnswer } from "@/lib/ai/tools";
 import { IDEMPOTENCY, idempotencyKey } from "@/lib/ai/write-tools";
 import { ValidationError } from "@/lib/errors";
 import { getAttachmentContent, getRecordExtras } from "@/lib/records/extras";
+import { SPLIT_METHODS } from "@/lib/workshop/cost-rules";
+import { getCostSplit, listCostLines, listCostSplits, removeCostSplit, splitBillLine, workInProgress } from "@/lib/workshop/costs";
 import { draftBatchNote, getBatch, listBatches, receiveBatch, removeBatch, sendBatch } from "@/lib/workshop/batches";
 import { addJob, getJob, listJobProducts, listJobs, recordJobStage, removeJob, setJobProductKind, undoJobStage, updateJob } from "@/lib/workshop/jobs";
 import { BATCH_KINDS, JOB_KINDS, PRODUCT_KINDS, RECORDED_STAGES, STAGE_WORDS, WEIGHT_SOURCES } from "@/lib/workshop/rules";
@@ -13,6 +15,8 @@ import { BATCH_KINDS, JOB_KINDS, PRODUCT_KINDS, RECORDED_STAGES, STAGE_WORDS, WE
  * casting and plating batches. Reading, adding and recording are at "Make
  * drafts": they change no figure in the books. Undoing a stage and removing
  * a job or batch are at "Full access" and show what they act on first.
+ * Putting a bill line's cost on jobs (WKC1-WKC12) can post a journal, so
+ * it's at "Post"; taking it off is at "Full access".
  */
 
 const JOB_ID = { type: "string", description: "The job, from list_workshop_jobs." } as const;
@@ -36,7 +40,7 @@ export const WORKSHOP_READ_TOOLS: AiTool[] = [
   {
     name: "get_workshop_job",
     title: "Get a workshop job",
-    description: "One job with every stage and its day, what's been recorded on it and by whom, the batches it's been in (with its weight), the kit job it uses, and its photos and files (read one with get_workshop_job_photo).",
+    description: "One job with every stage and its day, what's been recorded on it and by whom, the batches it's been in (with its weight), the kit job it uses, what it has cost so far (costs, costTotal, and how much of that is still in work in progress), and its photos and files (read one with get_workshop_job_photo).",
     level: "read",
     inputSchema: schema({ jobId: JOB_ID }, ["jobId"]),
     run: async (tx, args, context) => {
@@ -98,6 +102,38 @@ export const WORKSHOP_READ_TOOLS: AiTool[] = [
     level: "read",
     inputSchema: schema({ kind: { type: "string", enum: [...BATCH_KINDS] }, jobIds: JOB_IDS }, ["kind", "jobIds"]),
     run: async (tx, args) => draftBatchNote(tx, { kind: args.kind, jobIds: args.jobIds }),
+  },
+  {
+    name: "list_workshop_cost_lines",
+    title: "List bill lines not on a workshop job yet",
+    description:
+      "Approved bill lines coded to the work in progress account that haven't been put on a job yet, the oldest first: the supplier, its invoice number and date, the line and its amount before GST. These are what split_workshop_bill_line takes. Refused while costing isn't set up (an admin chooses the two accounts under Workshop, Set-up).",
+    level: "read",
+    inputSchema: schema({ limit: limitInput(100, 500), cursor: CURSOR }),
+    run: async (tx, args) => {
+      const page = pageByPosition(await listCostLines(tx), args.cursor, boundedLimit(args.limit, 100, 500));
+      return { lines: page.rows, more: page.more, nextCursor: page.nextCursor };
+    },
+  },
+  {
+    name: "list_workshop_cost_splits",
+    title: "List bill lines put on workshop jobs",
+    description: "Bill lines whose cost has been put on jobs, the latest first: how each was split (by weight within a metal, evenly per piece, or all to one job) and each job's share, with the day a share moved to cost of sales if it has.",
+    level: "read",
+    inputSchema: schema({ includeRemoved: { type: "boolean" }, limit: limitInput(50, 300), cursor: CURSOR }),
+    run: async (tx, args) => {
+      const page = pageByPosition(await listCostSplits(tx, { includeRemoved: args.includeRemoved }), args.cursor, boundedLimit(args.limit, 50, 300));
+      return { splits: page.rows, more: page.more, nextCursor: page.nextCursor };
+    },
+  },
+  {
+    name: "workshop_work_in_progress",
+    title: "Workshop work in progress",
+    description:
+      "Work in progress as at a day (today when not given), for month end: each unsent job with the cost on it, their total (onJobs), what's coded to the account but not on a job yet (notOnJobs), the account's balance in the ledger (ledgerBalance), and the difference between the ledger and those two, which is nil when it all ties up. For a past day it's worked out from what's on jobs now.",
+    level: "read",
+    inputSchema: schema({ asAt: DATE }),
+    run: async (tx, args) => workInProgress(tx, { asAt: args.asAt }),
   },
 ];
 
@@ -201,6 +237,32 @@ export const WORKSHOP_WRITE_TOOLS: AiTool[] = [
     ),
     run: async (tx, args) => receiveBatch(tx, args.batchId, { receivedOn: args.receivedOn, items: args.items }),
   },
+  {
+    name: "split_workshop_bill_line",
+    title: "Put a bill line's cost on workshop jobs",
+    description:
+      "Puts one bill line's cost (before GST) on jobs. method \"weight\": across the pieces of one metal in a batch, in proportion to their weights in grams (give batchId and metal; every piece of that metal needs a weight first): for the metal itself. method \"even\": evenly per piece across a batch (give batchId): for freight, set-up and other flat charges, and per-piece fees charged the same for each. method \"job\": all to one job (give jobId). The line comes from list_workshop_cost_lines. A share for a job already sent goes straight to cost of sales, which posts a journal. Say what you're about to split and how before saving. Sending the same idempotencyKey again does nothing. Bookkeepers and up.",
+    level: "post",
+    inputSchema: schema(
+      { billLineId: { type: "string", description: "From list_workshop_cost_lines." }, method: { type: "string", enum: [...SPLIT_METHODS] }, batchId: BATCH_ID, jobId: JOB_ID, metal: { type: "string", maxLength: 60, description: "For \"weight\": the metal as the jobs have it, e.g. Sterling silver." }, idempotencyKey: IDEMPOTENCY },
+      ["billLineId", "method"],
+    ),
+    run: async (tx, args, context) =>
+      splitBillLine(tx, { billLineId: args.billLineId, method: args.method, batchId: args.batchId, jobId: args.jobId, metal: args.metal, source: "ai", operationKey: `ai:${context.source}:${idempotencyKey(args.idempotencyKey)}` }),
+  },
+  tool({
+    name: "remove_workshop_cost_split",
+    title: "Take a bill line's cost off workshop jobs",
+    description: "Takes a bill line's cost off its jobs: kept, marked removed with the reason. Shares already in cost of sales are moved back to work in progress by a journal, so the line can be put somewhere else.",
+    level: "full",
+    input: { splitId: { type: "string", description: "From list_workshop_cost_splits." }, reason: { type: "string", maxLength: 500 } },
+    required: ["splitId", "reason"],
+    shows: async (tx, args) => {
+      const split = await getCostSplit(tx, args.splitId);
+      return { id: split.id, status: split.status, billDate: split.billDate, reference: `${split.supplierInvoiceNumber}: ${split.description}, ${split.amount} across ${split.shares.length} job${split.shares.length === 1 ? "" : "s"}`, contactName: split.contactName };
+    },
+    act: async (tx, args) => ({ split: await removeCostSplit(tx, args.splitId, { reason: args.reason }) }),
+  }),
   tool({
     name: "undo_workshop_stage",
     title: "Undo a recorded workshop stage",

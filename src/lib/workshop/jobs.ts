@@ -21,6 +21,7 @@ import {
   STAGE_WORDS,
 } from "@/lib/workshop/rules";
 import { optionalId, optionalString, requireId, requireOneOf, requireString } from "@/lib/validation";
+import { type CostingAccounts, costingAccounts, type JobCost, jobCosts, setCostingAccounts, settleJobCosts } from "@/lib/workshop/costs";
 
 /*
  * Made-to-order jobs (examples WK1-WK16, following common practice, not
@@ -29,10 +30,17 @@ import { optionalId, optionalString, requireId, requireOneOf, requireString } fr
  * by hand. Where a job is at is worked out (rules.ts); this file reads
  * what's known and keeps the little a person records.
  *
- * Nothing here posts to the books. Costs and work in progress come later.
+ * Nothing here posts to the books itself. What a job costs is in costs.ts;
+ * recording or undoing "sent to the client" here has it move the job's cost.
  */
 
 export type JobSettings = { enabled: boolean; castingNote: string | null; platingNote: string | null };
+/** The settings with the two costing accounts, or null while costing isn't set up (WKC1). */
+export type WorkshopSettings = JobSettings & { costing: CostingAccounts | null };
+
+export async function getWorkshopSettings(tx: OrgTx): Promise<WorkshopSettings> {
+  return { ...(await getJobSettings(tx)), costing: await costingAccounts(tx) };
+}
 
 export async function getJobSettings(tx: OrgTx): Promise<JobSettings> {
   const row = await tx.query<{ enabled: boolean; casting_note: string | null; plating_note: string | null }>("select enabled, casting_note, plating_note from workshop_settings where id = true");
@@ -52,7 +60,7 @@ export async function requireJobs(tx: OrgTx): Promise<void> {
  * and plating batch's note. Turning it on makes jobs from the orders
  * already in. Admins.
  */
-export async function updateJobSettings(tx: OrgTx, input: { enabled?: unknown; castingNote?: unknown; platingNote?: unknown }): Promise<JobSettings & { jobsMade: number }> {
+export async function updateJobSettings(tx: OrgTx, input: { enabled?: unknown; castingNote?: unknown; platingNote?: unknown; wipAccountCode?: unknown; costAccountCode?: unknown }): Promise<WorkshopSettings & { jobsMade: number }> {
   requireJobRole(tx, "Changing the Workshop settings", "admin");
   const before = await getJobSettings(tx);
   if (input.enabled !== undefined && typeof input.enabled !== "boolean") throw new ValidationError("enabled must be true or false.");
@@ -61,8 +69,10 @@ export async function updateJobSettings(tx: OrgTx, input: { enabled?: unknown; c
   const platingNote = input.platingNote === undefined ? before.platingNote : optionalString(input.platingNote, "Plating note", { maxLength: 4000 });
   await tx.query("update workshop_settings set enabled = $1, casting_note = $2, plating_note = $3, updated_by_email = $4, updated_at = now() where id = true", [enabled, castingNote, platingNote, tx.actor.email]);
   if (enabled !== before.enabled) await writeAuditEvent(tx, { eventType: enabled ? "workshop.turned_on" : "workshop.turned_off", entityType: "organisation", entityId: tx.organisationId, details: {} });
+  if (input.wipAccountCode !== undefined || input.costAccountCode !== undefined) await setCostingAccounts(tx, { wipAccountCode: input.wipAccountCode, costAccountCode: input.costAccountCode });
   const jobsMade = enabled ? await makeJobsFromOrders(tx) : 0;
-  return { ...(await getJobSettings(tx)), jobsMade };
+  if (enabled) await settleJobCosts(tx);
+  return { ...(await getWorkshopSettings(tx)), jobsMade };
 }
 
 // Products ---------------------------------------------------------------------------------
@@ -342,7 +352,11 @@ export type JobEvent = { id: string; stage: RecordedStage; happenedOn: string; n
 export type JobBatchLine = { batchId: string; kind: "casting" | "plating"; sentOn: string; receivedOn: string | null; outcome: "back" | "redo" | null; outcomeNote: string | null; weightGrams: string | null; weightSource: string | null };
 
 /** One job with what's been recorded on it, the batches it's been in, and the pieces using its kit (WK10). */
-export async function getJob(tx: OrgTx, idInput: unknown, input: { today?: string } = {}): Promise<Job & { events: JobEvent[]; batches: JobBatchLine[]; kit: Pick<Job, "id" | "orderName" | "description"> | null }> {
+export async function getJob(
+  tx: OrgTx,
+  idInput: unknown,
+  input: { today?: string } = {},
+): Promise<Job & { events: JobEvent[]; batches: JobBatchLine[]; kit: Pick<Job, "id" | "orderName" | "description"> | null; costs: JobCost[]; costTotal: string; inWorkInProgress: string }> {
   await requireJobs(tx);
   const id = requireId(idInput, "jobId");
   const rows = await tx.query<JobRow>(`${WK_SQL} where j.id = $1`, [id]);
@@ -363,6 +377,7 @@ export async function getJob(tx: OrgTx, idInput: unknown, input: { today?: strin
     events: events.rows.map((row) => ({ id: row.id, stage: row.stage, happenedOn: row.happened_on, note: row.note, source: row.source, createdByEmail: row.created_by_email, createdAt: row.created_at, undone: row.undone })),
     batches: batches.rows.map((row) => ({ batchId: row.batch_id, kind: row.kind, sentOn: row.sent_on, receivedOn: row.received_on, outcome: row.outcome, outcomeNote: row.outcome_note, weightGrams: row.weight_grams, weightSource: row.weight_source })),
     kit: kit?.rows[0] ? { id: kit.rows[0].id, orderName: kit.rows[0].order_name, description: kit.rows[0].description } : null,
+    ...(await jobCosts(tx, id)),
   };
 }
 
@@ -513,6 +528,7 @@ export async function recordJobStage(tx: OrgTx, idInput: unknown, input: { stage
     tx.actor.email,
   ]);
   await writeAuditEvent(tx, { eventType: "workshop.stage_recorded", entityType: "workshop_job", entityId: job.id, details: { stage, on, eventId: inserted.rows[0].id } });
+  await settleJobCosts(tx);
   return getJob(tx, requireId(idInput, "jobId"));
 }
 
@@ -525,6 +541,7 @@ export async function undoJobStage(tx: OrgTx, idInput: unknown, input: { stage: 
   const undone = await tx.query("update workshop_job_events set undone_at = now(), undone_by_email = $3 where job_id = $1 and stage = $2 and undone_at is null", [job.id, stage, tx.actor.email]);
   if (!undone.rowCount) throw new ValidationError(`"${STAGE_WORDS[stage]}" isn't recorded on that job.`);
   await writeAuditEvent(tx, { eventType: "workshop.stage_undone", entityType: "workshop_job", entityId: job.id, details: { stage } });
+  await settleJobCosts(tx);
   return getJob(tx, requireId(idInput, "jobId"));
 }
 
@@ -535,6 +552,8 @@ export async function removeJob(tx: OrgTx, idInput: unknown, input: { reason: un
   const job = await lockJob(tx, idInput);
   const away = await tx.query("select 1 from workshop_batch_items i join workshop_batches b on b.id = i.batch_id where i.job_id = $1 and b.status = 'active' and i.received_on is null", [job.id]);
   if (away.rowCount) throw new ValidationError("That job is away in a batch. Record it coming back, or remove the batch, first.");
+  const costed = await tx.query("select 1 from workshop_job_costs c join workshop_cost_splits s on s.id = c.split_id where c.job_id = $1 and s.status = 'active' limit 1", [job.id]);
+  if (costed.rowCount) throw new ValidationError("That job has costs on it. Take them off first (Workshop, Costs).");
   await tx.query("update workshop_jobs set kit_job_id = null where kit_job_id = $1", [job.id]);
   await tx.query("update workshop_jobs set status = 'removed', removed_reason = $2 where id = $1", [job.id, reason]);
   await writeAuditEvent(tx, { eventType: "workshop.job_removed", entityType: "workshop_job", entityId: job.id, details: { reason } });

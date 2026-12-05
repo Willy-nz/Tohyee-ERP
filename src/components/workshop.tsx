@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { AccountSelect, Money, useAccounts } from "@/components/books";
 import { DateInput } from "@/components/date-input";
 import { useApiData } from "@/components/hooks";
 import { RecordExtrasPanel } from "@/components/records/record-extras";
@@ -9,7 +10,9 @@ import { useWorkspace } from "@/components/workspace";
 import { api, errorMessage, newIdempotencyKey } from "@/lib/client/api";
 import { formatDate, todayInBrowser } from "@/lib/format";
 import type { Batch, BatchItem } from "@/lib/workshop/batches";
-import type { Job, JobBatchLine, JobEvent, JobProduct, JobSettings } from "@/lib/workshop/jobs";
+import { SPLIT_METHODS, SPLIT_WORDS, type SplitMethod } from "@/lib/workshop/cost-rules";
+import type { CostLine, CostSplit, JobCost, WorkInProgress } from "@/lib/workshop/costs";
+import type { Job, JobBatchLine, JobEvent, JobProduct, WorkshopSettings } from "@/lib/workshop/jobs";
 import { BATCH_WORDS, type BatchKind, PRODUCT_KIND_WORDS, PRODUCT_KINDS, RECORDED_STAGES, type RecordedStage, type Stage, STAGE_WORDS, STAGES, WAITING_WORDS } from "@/lib/workshop/rules";
 
 /*
@@ -20,9 +23,11 @@ import { BATCH_WORDS, type BatchKind, PRODUCT_KIND_WORDS, PRODUCT_KINDS, RECORDE
  * ones nothing else can tell.
  */
 
-type JobDetail = Job & { events: JobEvent[]; batches: JobBatchLine[]; kit: Pick<Job, "id" | "orderName" | "description"> | null };
+type JobDetail = Job & { events: JobEvent[]; batches: JobBatchLine[]; kit: Pick<Job, "id" | "orderName" | "description"> | null; costs: JobCost[]; costTotal: string; inWorkInProgress: string };
 type BatchDetail = Batch & { items: BatchItem[] };
-type View = "jobs" | "batches" | "setup";
+type View = "jobs" | "batches" | "costs" | "setup";
+type Costs = { setUp: false } | { setUp: true; workInProgress: WorkInProgress; lines: CostLine[]; splits: CostSplit[] };
+const VIEW_WORDS: Record<View, string> = { jobs: "Jobs", batches: "Casting and plating", costs: "Costs", setup: "Set-up" };
 
 const jobTitle = (job: Pick<Job, "orderName" | "description">) => (job.orderName ? `${job.orderName} · ${job.description}` : job.description);
 const sendableTo = (job: Job): BatchKind | null => (job.waitingOn === "sent_to_casting" ? "casting" : job.waitingOn === "sent_to_plating" ? "plating" : null);
@@ -30,7 +35,7 @@ const sendableTo = (job: Job): BatchKind | null => (job.waitingOn === "sent_to_c
 export function Workshop({ organisationId }: { organisationId: string }) {
   const { can } = useWorkspace();
   const canEdit = can("bookkeeper");
-  const settings = useApiData<{ settings: JobSettings }>("/api/workshop/settings", { organisationId });
+  const settings = useApiData<{ settings: WorkshopSettings }>("/api/workshop/settings", { organisationId });
   const [view, setView] = useState<View>("jobs");
   if (settings.error) return <Notice tone="error">{settings.error}</Notice>;
   if (!settings.data) return null;
@@ -38,14 +43,15 @@ export function Workshop({ organisationId }: { organisationId: string }) {
   return (
     <div className={ui.stack}>
       <div className={ui.row}>
-        {(["jobs", "batches", "setup"] as const).map((name) => (
+        {(["jobs", "batches", "costs", "setup"] as const).map((name) => (
           <Button key={name} size="small" variant={view === name ? "primary" : "secondary"} onClick={() => setView(name)}>
-            {name === "jobs" ? "Jobs" : name === "batches" ? "Casting and plating" : "Set-up"}
+            {VIEW_WORDS[name]}
           </Button>
         ))}
       </div>
       {view === "jobs" ? <Jobs organisationId={organisationId} canEdit={canEdit} /> : null}
       {view === "batches" ? <Batches organisationId={organisationId} canEdit={canEdit} /> : null}
+      {view === "costs" ? <CostsView organisationId={organisationId} canEdit={canEdit} /> : null}
       {view === "setup" ? <SetUp organisationId={organisationId} canEdit={canEdit} canAdmin={can("admin")} settings={settings.data.settings} onChanged={settings.reload} /> : null}
     </div>
   );
@@ -263,6 +269,40 @@ function JobCard({ organisationId, jobId, canEdit, onChanged }: { organisationId
             ))}
           </tbody>
         </table>
+        </div>
+      ) : null}
+      {job.costs.length > 0 ? (
+        <div className={ui.tableWrap}>
+          <table className={`${ui.table} ${ui.stackOnPhone}`}>
+            <thead>
+              <tr>
+                <th>Cost</th>
+                <th>Bill</th>
+                <th>Amount</th>
+                <th>Where it is</th>
+              </tr>
+            </thead>
+            <tbody>
+              {job.costs.map((cost) => (
+                <tr key={cost.splitId}>
+                  <td data-label="Cost">{cost.description}</td>
+                  <td data-label="Bill">{`${cost.contactName} ${cost.supplierInvoiceNumber}, ${formatDate(cost.billDate)}`}</td>
+                  <td data-label="Amount">
+                    <Money value={cost.amount} />
+                  </td>
+                  <td data-label="Where it is">{cost.movedOn ? `Cost of sales since ${formatDate(cost.movedOn)}` : "Work in progress"}</td>
+                </tr>
+              ))}
+              <tr>
+                <td data-label="Cost">Total</td>
+                <td data-label="Bill" />
+                <td data-label="Amount">
+                  <Money value={job.costTotal} />
+                </td>
+                <td data-label="Where it is" />
+              </tr>
+            </tbody>
+          </table>
         </div>
       ) : null}
       <RecordExtrasPanel organisationId={organisationId} recordType="workshop_job" recordId={job.id} title="Photos, notes and history" />
@@ -548,8 +588,11 @@ function BatchCard({ organisationId, batchId, canEdit, onChanged }: { organisati
   );
 }
 
-function SetUp({ organisationId, canEdit, canAdmin, settings, onChanged }: { organisationId: string; canEdit: boolean; canAdmin: boolean; settings: JobSettings; onChanged: () => void }) {
+function SetUp({ organisationId, canEdit, canAdmin, settings, onChanged }: { organisationId: string; canEdit: boolean; canAdmin: boolean; settings: WorkshopSettings; onChanged: () => void }) {
   const products = useApiData<{ products: JobProduct[] }>("/api/workshop/products", { organisationId });
+  const accounts = useAccounts(organisationId);
+  const [wipCode, setWipCode] = useState(settings.costing?.wip.code ?? "");
+  const [costCode, setCostCode] = useState(settings.costing?.cost.code ?? "");
   const [castingNote, setCastingNote] = useState(settings.castingNote ?? "");
   const [platingNote, setPlatingNote] = useState(settings.platingNote ?? "");
   const [busy, setBusy] = useState(false);
@@ -579,11 +622,49 @@ function SetUp({ organisationId, canEdit, canAdmin, settings, onChanged }: { org
       setSaid("Saved.");
       onChanged();
     });
+  const saveAccounts = () =>
+    run(async () => {
+      await api("/api/workshop/settings", { method: "PATCH", body: { organisationId, wipAccountCode: wipCode === "" ? null : wipCode, costAccountCode: costCode === "" ? null : costCode } });
+      setSaid("Saved.");
+      onChanged();
+    });
   const list = products.data?.products ?? [];
   return (
     <div className={ui.stack}>
       {error ? <Notice tone="error">{error}</Notice> : null}
       {said ? <Notice tone="success">{said}</Notice> : null}
+      <Card
+        title="Costing"
+        description="What each job costs sits in a work in progress account until the piece is sent, then moves to cost of sales. Code the caster's and plater's bills to the work in progress account, then put each line on its batch under Costs. Costing is off until both accounts are chosen."
+      >
+        <div className={ui.stack}>
+          <div className={ui.row}>
+            <Field label="Work in progress account" hint="An asset account kept for this.">
+              {canAdmin ? (
+                <AccountSelect accounts={accounts.data?.accounts ?? []} value={wipCode} onChange={setWipCode} filter={(account) => account.accountClass === "asset"} placeholder="None" />
+              ) : (
+                <span>{settings.costing ? `${settings.costing.wip.code} · ${settings.costing.wip.name}` : "Not chosen"}</span>
+              )}
+            </Field>
+            <Field label="Cost of sales account" hint="An expense account.">
+              {canAdmin ? (
+                <AccountSelect accounts={accounts.data?.accounts ?? []} value={costCode} onChange={setCostCode} filter={(account) => account.accountClass === "expense"} placeholder="None" />
+              ) : (
+                <span>{settings.costing ? `${settings.costing.cost.code} · ${settings.costing.cost.name}` : "Not chosen"}</span>
+              )}
+            </Field>
+          </div>
+          {canAdmin ? (
+            <div>
+              <Button size="small" disabled={busy} onClick={saveAccounts}>
+                Save the accounts
+              </Button>
+            </div>
+          ) : (
+            <p>An admin can change these.</p>
+          )}
+        </div>
+      </Card>
       <Card title="Products" description="Which of the shop's products are pieces to make, which are kits, and which aren't jobs at all (a chain, an add-on). Taken from the name until you choose.">
         <div className={ui.stack}>
           {products.error ? <Notice tone="error">{products.error}</Notice> : null}
@@ -644,6 +725,207 @@ function SetUp({ organisationId, canEdit, canAdmin, settings, onChanged }: { org
           )}
         </div>
       </Card>
+    </div>
+  );
+}
+
+function CostsView({ organisationId, canEdit }: { organisationId: string; canEdit: boolean }) {
+  const [asAt, setAsAt] = useState(todayInBrowser());
+  const costs = useApiData<Costs>("/api/workshop/costs", { organisationId, asAt });
+  const batches = useApiData<{ batches: Batch[] }>("/api/workshop/batches", { organisationId });
+  const jobs = useApiData<{ jobs: Job[] }>("/api/workshop/jobs", { organisationId, state: "all" });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [removing, setRemoving] = useState<{ id: string; reason: string } | null>(null);
+  const run = async (work: () => Promise<unknown>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await work();
+      costs.reload();
+    } catch (failure) {
+      setError(errorMessage(failure));
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (costs.error) return <Notice tone="error">{costs.error}</Notice>;
+  const data = costs.data;
+  if (!data) return null;
+  if (!data.setUp) return <Empty picture="inspect">Costing isn&apos;t set up. An admin chooses the work in progress and cost of sales accounts under Set-up.</Empty>;
+  const wip = data.workInProgress;
+  const tiesUp = /^-?0+(\.0+)?$/.test(wip.difference);
+  return (
+    <div className={ui.stack}>
+      {error ? <Notice tone="error">{error}</Notice> : null}
+      <Card
+        title={`Bills to put on jobs (${data.lines.length})`}
+        description={`Approved bill lines coded to ${wip.account.code} ${wip.account.name} that aren't on a job yet. Metal goes by weight across the pieces of that metal in a batch; freight, set-up and other flat charges go evenly per piece.`}
+      >
+        <div className={ui.stack}>
+          {data.lines.length === 0 ? <Empty picture="inspect">Nothing waiting.</Empty> : null}
+          {data.lines.map((line) => (
+            <SplitLine key={line.billLineId} line={line} batches={batches.data?.batches ?? []} jobs={jobs.data?.jobs ?? []} organisationId={organisationId} canEdit={canEdit} busy={busy} run={run} />
+          ))}
+        </div>
+      </Card>
+      <Card title="Work in progress" description="Each unsent job with the cost on it, and how that ties to the account in the ledger.">
+        <div className={ui.stack}>
+          <Field label="As at" hint="For a past day, it's worked out from what's on jobs now.">
+            <DateInput value={asAt} onChange={(event) => setAsAt(event.target.value)} />
+          </Field>
+          <div className={ui.tableWrap}>
+            <table className={`${ui.table} ${ui.stackOnPhone}`}>
+              <thead>
+                <tr>
+                  <th>Job</th>
+                  <th>Waiting on</th>
+                  <th>Cost</th>
+                </tr>
+              </thead>
+              <tbody>
+                {wip.jobs.map((job) => (
+                  <tr key={job.jobId}>
+                    <td data-label="Job">{`${jobTitle(job)}${job.contactName ? ` · ${job.contactName}` : ""}`}</td>
+                    <td data-label="Waiting on">{job.waitingOn ? WAITING_WORDS[job.waitingOn as Stage] : "—"}</td>
+                    <td data-label="Cost">
+                      <Money value={job.amount} />
+                    </td>
+                  </tr>
+                ))}
+                {(
+                  [
+                    ["On jobs", wip.onJobs],
+                    ["On bills, not on a job yet", wip.notOnJobs],
+                    [`${wip.account.code} ${wip.account.name} in the ledger`, wip.ledgerBalance],
+                  ] as const
+                ).map(([label, amount]) => (
+                  <tr key={label}>
+                    <td data-label="Job">{label}</td>
+                    <td data-label="Waiting on" />
+                    <td data-label="Cost">
+                      <Money value={amount} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {tiesUp ? null : (
+            <Notice tone="info">{`The ledger has ${wip.difference} more in ${wip.account.code} ${wip.account.name} than is on jobs and bills here: something else has been posted to that account.`}</Notice>
+          )}
+        </div>
+      </Card>
+      <Card title="On jobs" description="Bill lines put on jobs, the latest first.">
+        <div className={ui.stack}>
+          {data.splits.length === 0 ? <Empty picture="inspect">Nothing yet.</Empty> : null}
+          {data.splits.map((split) => (
+            <div key={split.id} className={ui.stack}>
+              <div className={ui.row}>
+                <strong>{`${split.description} · ${split.contactName} ${split.supplierInvoiceNumber}, ${formatDate(split.billDate)}`}</strong>
+                <Money value={split.amount} />
+                <Badge tone="neutral">{`${SPLIT_WORDS[split.method]}${split.metal ? `: ${split.metal}` : ""}`}</Badge>
+                {canEdit && removing?.id !== split.id ? (
+                  <Button size="small" variant="secondary" onClick={() => setRemoving({ id: split.id, reason: "" })}>
+                    Take it off
+                  </Button>
+                ) : null}
+              </div>
+              <p>{split.shares.map((share) => `${jobTitle(share)} ${share.amount}${share.movedOn ? " (in cost of sales)" : ""}`).join("; ")}</p>
+              {removing?.id === split.id ? (
+                <div className={ui.row}>
+                  <input aria-label="Why it's being taken off" placeholder="why" maxLength={500} value={removing.reason} onChange={(event) => setRemoving({ id: split.id, reason: event.target.value })} />
+                  <Button
+                    size="small"
+                    variant="danger"
+                    disabled={busy || removing.reason.trim() === ""}
+                    onClick={() => run(async () => { await api(`/api/workshop/costs/${split.id}/remove`, { method: "POST", body: { organisationId, reason: removing.reason.trim() } }); setRemoving(null); })}
+                  >
+                    Take it off
+                  </Button>
+                  <Button size="small" variant="secondary" onClick={() => setRemoving(null)}>
+                    Leave it
+                  </Button>
+                </div>
+              ) : null}
+            </div>
+          ))}
+        </div>
+      </Card>
+    </div>
+  );
+}
+
+function SplitLine({ line, batches, jobs, organisationId, canEdit, busy, run }: { line: CostLine; batches: Batch[]; jobs: Job[]; organisationId: string; canEdit: boolean; busy: boolean; run: (work: () => Promise<unknown>) => Promise<void> }) {
+  const [method, setMethod] = useState<SplitMethod>("even");
+  const [batchId, setBatchId] = useState("");
+  const [jobId, setJobId] = useState("");
+  const [metal, setMetal] = useState("");
+  const [key] = useState(() => newIdempotencyKey("workshop-cost"));
+  const ready = method === "job" ? jobId !== "" : batchId !== "" && (method === "even" || metal.trim() !== "");
+  const metals = [...new Set(jobs.map((job) => job.metal).filter((name): name is string => name !== null))].sort();
+  return (
+    <div className={ui.stack}>
+      <div className={ui.row}>
+        <strong>{line.description}</strong>
+        <span>{`${line.contactName} ${line.supplierInvoiceNumber}, ${formatDate(line.billDate)}`}</span>
+        <Money value={line.amount} />
+      </div>
+      {canEdit ? (
+        <div className={ui.row}>
+          <Field label="Split">
+            <select value={method} onChange={(event) => setMethod(event.target.value as SplitMethod)}>
+              {SPLIT_METHODS.map((name) => (
+                <option key={name} value={name}>
+                  {SPLIT_WORDS[name]}
+                </option>
+              ))}
+            </select>
+          </Field>
+          {method === "job" ? (
+            <Field label="Job">
+              <select value={jobId} onChange={(event) => setJobId(event.target.value)}>
+                <option value="">Choose a job</option>
+                {jobs.map((job) => (
+                  <option key={job.id} value={job.id}>
+                    {jobTitle(job)}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          ) : (
+            <Field label="Batch">
+              <select value={batchId} onChange={(event) => setBatchId(event.target.value)}>
+                <option value="">Choose a batch</option>
+                {batches.map((batch) => (
+                  <option key={batch.id} value={batch.id}>
+                    {`${BATCH_WORDS[batch.kind]}, sent ${formatDate(batch.sentOn)} (${batch.pieces} piece${batch.pieces === 1 ? "" : "s"})`}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
+          {method === "weight" ? (
+            <Field label="Metal">
+              <select value={metal} onChange={(event) => setMetal(event.target.value)}>
+                <option value="">Choose a metal</option>
+                {metals.map((name) => (
+                  <option key={name} value={name}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          ) : null}
+          <Button
+            size="small"
+            disabled={busy || !ready}
+            onClick={() => run(() => api("/api/workshop/costs", { method: "POST", body: { organisationId, billLineId: line.billLineId, method, batchId: method === "job" ? undefined : batchId, jobId: method === "job" ? jobId : undefined, metal: method === "weight" ? metal : undefined, idempotencyKey: key } }))}
+          >
+            Put it on
+          </Button>
+        </div>
+      ) : null}
     </div>
   );
 }

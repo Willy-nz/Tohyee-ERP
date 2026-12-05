@@ -65,6 +65,7 @@ const ORIGIN_LABELS: Record<Journal["origin"], string> = {
   history: "Imported history",
   sales_when_sent: "Sale sent (Shopify)",
   spreading: "Spreading",
+  workshop: "Workshop job cost",
 };
 
 const REVERSED_BY: Partial<Record<Journal["origin"], string>> = {
