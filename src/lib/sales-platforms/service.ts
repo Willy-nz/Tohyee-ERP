@@ -910,8 +910,11 @@ export async function updateConnectionSettings(tx: OrgTx, connectionIdInput: unk
   let untaxed: TaxCodeChoice | null | undefined;
   if (body.untaxedTaxCode !== undefined) {
     untaxed = await chooseTaxCode(tx, body.untaxedTaxCode, "untaxedTaxCode");
-    if (untaxed && (!(untaxed.category === "zero_rated" || untaxed.category === "exempt") || isPositive(dec(untaxed.rate)))) {
-      throw new ValidationError(`Tax code ${untaxed.code} isn't zero-rated or exempt, so it can't be the code for untaxed sales.`);
+    // Zero-rated or exempt (no GST on them), or the standard GST code (SPC52: GST is in their price).
+    const noGst = untaxed !== null && (untaxed.category === "zero_rated" || untaxed.category === "exempt") && !isPositive(dec(untaxed.rate));
+    const inPrice = untaxed !== null && untaxed.category === "standard" && isPositive(dec(untaxed.rate));
+    if (untaxed && !noGst && !inPrice) {
+      throw new ValidationError(`Tax code ${untaxed.code} isn't zero-rated, exempt or the standard GST code, so it can't be the code for untaxed sales.`);
     }
   }
 
@@ -1028,7 +1031,7 @@ export async function updateConnectionSettings(tx: OrgTx, connectionIdInput: unk
     }
     //  (GSR6): only a confirmed registration covering the start date on needs GST codes; unconfirmed orders wait instead.
     if (storeGstSetup(await getGstRegistration(tx), startDate!, todayIsoDate()) === "registered" && next.untaxed === null) {
-      throw new ValidationError("The organisation is GST registered, so posting needs a tax code for untaxed sales (zero-rated or exempt).");
+      throw new ValidationError("The organisation is GST registered, so posting needs a tax code for untaxed sales (zero-rated or exempt, or the GST code when GST is in their price).");
     }
   }
 
