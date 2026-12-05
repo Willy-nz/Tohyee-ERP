@@ -452,7 +452,7 @@ function NoticesMenu({ notices }: { notices: Array<{ id: string; message: string
 function PhoneMenu({ app, modules, menus, chatUnread, onSignOut }: { app: AppKey; modules: Modules | null; menus: Menu[]; chatUnread: number; onSignOut: () => void }) {
   const pathname = usePathname();
   const search = useSearchParams();
-  const { user, current } = useWorkspace();
+  const { user, current, can } = useWorkspace();
   const reportViewer = current?.role === "report_viewer";
   const farmWorker = current?.role === "farm_worker";
   const [open, setOpen] = useState(false);
@@ -615,6 +615,18 @@ function PhoneMenu({ app, modules, menus, chatUnread, onSignOut }: { app: AppKey
             {current?.role === "owner" ? (
               <Link href="/operations/my-mail" onClick={close}>
                 My mail
+              </Link>
+            ) : null}
+            {current && can("admin") ? (
+              // The same account links as the desktop menu: a phone has no other way to them (MOD2).
+              <Link href="/operations/modules" onClick={close}>
+                Modules
+              </Link>
+            ) : null}
+            {user.isServerAdmin ? (
+              // Updating works from any device (UPD1).
+              <Link href="/operations/update-tohyee" onClick={close}>
+                Update Tohyee
               </Link>
             ) : null}
             <ThemeSwitch />
