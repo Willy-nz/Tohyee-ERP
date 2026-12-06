@@ -677,7 +677,8 @@
     flex-direction: column;
     overflow-y: auto;
     background: var(--bg);
-    padding: 8px 16px 24px;
+    /* Clear of the phone's own bar at the bottom, so the account links can be reached. */
+    padding: 8px 16px calc(24px + env(safe-area-inset-bottom, 0px));
     color: var(--text);
     animation: panelIn 160ms cubic-bezier(0.2, 0.7, 0.2, 1);
   }
