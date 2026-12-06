@@ -52,6 +52,13 @@ export async function saveExtras(tx: OrgTx, connectionId: string, extras: Extras
       extras.stats.daily.map((d) => [connectionId, d.day, d.sessions, d.conversionRate, d.orders, d.grossSales, d.netSales]));
     await insertRows(tx, "sales_platform_shop_sales", ["connection_id", "day", "dimension", "value", "orders", "gross_sales", "net_sales"],
       extras.stats.breakdown.map((b) => [connectionId, b.day, b.dimension, b.value, b.orders, b.grossSales, b.netSales]));
+    if (extras.stats.sources) {
+      // Where visits and sales came from (SPD3a): the same days are replaced, as a source can drop out of a day.
+      const sourceDays = [...new Set([...days, ...extras.stats.sources.map((s) => s.day)])];
+      await tx.query("delete from sales_platform_shop_sources where connection_id = $1 and day = any($2::date[])", [connectionId, sourceDays]);
+      await insertRows(tx, "sales_platform_shop_sources", ["connection_id", "day", "source", "name", "sessions", "orders", "gross_sales", "net_sales"],
+        extras.stats.sources.map((s) => [connectionId, s.day, s.source, s.name, s.sessions, s.orders, s.grossSales, s.netSales]));
+    }
   }
   if (extras.discounts) {
     await tx.query("delete from sales_platform_discounts where connection_id = $1", [connectionId]);

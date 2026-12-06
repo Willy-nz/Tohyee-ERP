@@ -37,6 +37,8 @@ export type ExtrasState = {
   sales: Array<{ day: string; orders: string; gross_sales: string; net_sales: string }>;
   byProduct: Array<{ day: string; product_title: string; orders: string; gross_sales: string; net_sales: string }>;
   byChannel: Array<{ day: string; sales_channel: string; orders: string; gross_sales: string; net_sales: string }>;
+  sessionsBySource: Array<{ day: string; referrer_source: string | null; referrer_name: string | null; sessions: string }>;
+  salesBySource: Array<{ day: string; order_referrer_source: string | null; order_referrer_name: string | null; orders: string; gross_sales: string; net_sales: string }>;
   /** Shopify hasn't approved shop reports (level 2 protected customer data). */
   statsDenied: boolean;
   /** Shopify hasn't approved fulfilment orders. */
@@ -83,6 +85,15 @@ export function extrasState(overrides: Partial<ExtrasState> = {}): ExtrasState {
     byChannel: [
       { day: "2026-10-01", sales_channel: "Online Store", orders: "2", gross_sales: "80.00", net_sales: "70.00" },
       { day: "2026-10-01", sales_channel: "Point of Sale", orders: "1", gross_sales: "40.00", net_sales: "40.00" },
+    ],
+    // As a real store answered on 7 Dec 2026: a direct visit has no name, and an order can have a name and no kind.
+    sessionsBySource: [
+      { day: "2026-10-01", referrer_source: "search", referrer_name: "google", sessions: "50" },
+      { day: "2026-10-01", referrer_source: "direct", referrer_name: null, sessions: "70" },
+    ],
+    salesBySource: [
+      { day: "2026-10-01", order_referrer_source: "search", order_referrer_name: "google", orders: "2", gross_sales: "80.00", net_sales: "75.00" },
+      { day: "2026-10-01", order_referrer_source: null, order_referrer_name: "instagram", orders: "1", gross_sales: "40.00", net_sales: "35.00" },
     ],
     statsDenied: false,
     fulfilmentOrdersDenied: false,
@@ -261,6 +272,8 @@ export function fakeShopifyStoreWithExtras(state: StoreState, extras: ExtrasStat
         data: { shopifyqlQuery: { tableData: { columns: columns.map(([name, dataType]) => ({ name, dataType, displayName: name })), rows }, parseErrors: [] } },
       });
       const sales: Array<[string, string]> = [["orders", "INTEGER"], ["gross_sales", "MONEY"], ["net_sales", "MONEY"]];
+      if (ql.includes("order_referrer_source")) return json(table([["day", "DAY_TIMESTAMP"], ["order_referrer_source", "STRING"], ["order_referrer_name", "STRING"], ...sales], extras.salesBySource));
+      if (ql.includes("referrer_source")) return json(table([["day", "DAY_TIMESTAMP"], ["referrer_source", "STRING"], ["referrer_name", "STRING"], ["sessions", "INTEGER"]], extras.sessionsBySource));
       if (ql.startsWith("FROM sessions")) return json(table([["day", "DAY_TIMESTAMP"], ["sessions", "INTEGER"], ["conversion_rate", "PERCENT"]], extras.sessions));
       if (ql.includes("product_title")) return json(table([["day", "DAY_TIMESTAMP"], ["product_title", "STRING"], ...sales], extras.byProduct));
       if (ql.includes("sales_channel")) return json(table([["day", "DAY_TIMESTAMP"], ["sales_channel", "STRING"], ...sales], extras.byChannel));

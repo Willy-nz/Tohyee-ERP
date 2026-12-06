@@ -7509,6 +7509,19 @@ Otago Farmers Market**. Items GIFTBOX (a stock item, SPC17) and CANDLE-L
   75.00, Wax melts 35.00) and by channel (Online Store 70.00, Point of
   Sale 40.00). When Shopify later says 2 Oct had 2 orders and 63.00, that
   day is replaced.
+- **SPD3a** Where visits and sales came from (built by Claude 7 Dec 2026
+  at the owner's request; the two questions were tried against a real
+  store). The same read also asks ShopifyQL for sessions by day, kind of
+  source and name, and for orders and sales by the day, kind and name of
+  the order's visit. 1 Oct: **search / google 50 sessions, 2 orders, net
+  75.00**; direct / (none) 70 sessions and no orders; (none) / instagram
+  1 order, net 35.00 and no sessions. Shopify leaves the kind or the name
+  empty for some: a direct visit has no name, and an order can carry a
+  name with no kind; those read "(none)" and are not guessed. Analytics
+  has them as `shopify_visits_by_source`. Shopify can't tell a paid
+  Google ad from an unpaid search result here, and holds no ad spend,
+  clicks or impressions: those are Google's. A store connected before
+  this gets the last 30 days at its next read, not 90.
 - **SPD4** Shopify refuses shop reports (no level 2 protected customer
   data approval; `ACCESS_DENIED`): the log says "Shopify hasn't approved
   shop reports for this app yet…", the connection stays Connected with no
