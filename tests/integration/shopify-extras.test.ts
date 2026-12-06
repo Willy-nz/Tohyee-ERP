@@ -212,7 +212,7 @@ describeWithDatabase("Shopify's read-only extras: stock, shop stats, discounts, 
       "shopifyql:FROM sales SHOW orders, gross_sales, net_sales GROUP BY day, order_referrer_source, order_referrer_name SINCE -90d ORDER BY day ASC LIMIT 1000",
     ]);
     // SPD3a: where the visits and sales came from.
-    expect(await rows(w, "select source, name, sessions::text, orders::text, net_sales::text from sales_platform_shop_sources order by source, name")).toEqual([
+    expect(await rows(w, "select source, name, sessions::text, orders::text, net_sales::text from sales_platform_shop_sources order by source collate \"C\", name collate \"C\"")).toEqual([
       { source: "(none)", name: "instagram", sessions: null, orders: "1", net_sales: "35" },
       { source: "direct", name: "(none)", sessions: "70", orders: null, net_sales: null },
       { source: "search", name: "google", sessions: "50", orders: "2", net_sales: "75" },
