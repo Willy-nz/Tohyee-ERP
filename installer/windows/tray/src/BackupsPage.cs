@@ -23,6 +23,10 @@ namespace Tohyee.Tray
         private readonly CheckBox _enabled = new DarkCheckBox { Text = "Back up automatically", AutoSize = true };
         private readonly CheckBox _hourly = new DarkCheckBox { Text = "Every hour (for a server with a backup server at a second place)", AutoSize = true };
         private readonly TextBox _time = new TextBox { Width = Theme.S(80) };
+        // How many backups are kept, and whether members' private mail copies go in them (BKL1, BKL3).
+        private readonly TextBox _keepDays = new TextBox { Width = Theme.S(80) };
+        private readonly TextBox _keepMonths = new TextBox { Width = Theme.S(80) };
+        private readonly CheckBox _leaveOutMail = new DarkCheckBox { Text = "Leave members' private mail copies (My mail) out: much smaller; after a restore the mail is copied again from Gmail or Outlook", AutoSize = true };
         private readonly TextBox _folder = new TextBox { Width = Theme.S(330) };
         private readonly Label _folderNote = new Label { AutoSize = true, ForeColor = Ui.Muted, MaximumSize = new Size(Theme.S(600), 0), Margin = new Padding(0, 2, 0, 6) };
         private readonly ListView _status = Ui.List("Organisation", "Last good backup", "Size", "Latest attempt");
@@ -37,7 +41,7 @@ namespace Tohyee.Tray
             _status.Height = Theme.S(150);
             _files.Height = Theme.S(200);
             BackColor = Theme.Bg;
-            var page = Ui.Page("Backups", "Every night Tohyee backs up each organisation into its own file, encrypted with this server's recovery key, keeps 14 daily and 12 monthly backups, checks each file after it's made, and reads the newest ones back to check them again every week. Choose a OneDrive or Google Drive folder to get copies off this computer.");
+            var page = Ui.Page("Backups", "Every night Tohyee backs up each organisation into its own file, encrypted with this server's recovery key, keeps 14 daily and 12 monthly backups (or as many as you set below), checks each file after it's made, and reads the newest ones back to check them again every week. Choose a OneDrive or Google Drive folder to get copies off this computer.");
 
             // What's known, and on what evidence. No "safe" badge: what isn't proven is said.
             var status = Ui.Card(page, "Status", "What Tohyee has done and checked, and what it can't see.");
@@ -55,6 +59,11 @@ namespace Tohyee.Tray
             Ui.Field(form, "How often", _hourly);
             Ui.Field(form, "Nightly at (24-hour)", _time);
             _time.Dock = DockStyle.None;
+            Ui.Field(form, "Days to keep (3 to 90)", _keepDays);
+            _keepDays.Dock = DockStyle.None;
+            Ui.Field(form, "Months to keep (0 to 60)", _keepMonths);
+            _keepMonths.Dock = DockStyle.None;
+            Ui.Field(form, "Mail", _leaveOutMail);
             // Wraps the buttons under the folder in a narrow window rather than running off the card.
             var folderRow = new FlowLayoutPanel { AutoSize = true, WrapContents = true, Margin = new Padding(0), BackColor = Theme.Card, Tag = "wrap" };
             folderRow.Controls.Add(Ui.Input(_folder));
@@ -111,6 +120,9 @@ namespace Tohyee.Tray
             _enabled.Checked = J.Bool(settings, "enabled");
             _time.Text = J.Str(settings, "time") ?? "02:00";
             _hourly.Checked = J.Str(settings, "frequency") == "hourly";
+            _keepDays.Text = J.Str(settings, "keepDays") ?? "";
+            _keepMonths.Text = J.Str(settings, "keepMonths") ?? "";
+            _leaveOutMail.Checked = J.Bool(settings, "leaveOutMail");
             _folder.Text = J.Str(settings, "folder") ?? "";
             _folderNote.Text = "Tohyee's service writes here, so it must be a folder on this computer. Blank means the default: " + _defaultFolder;
 
@@ -322,8 +334,12 @@ namespace Tohyee.Tray
                 { "enabled", _enabled.Checked },
                 { "time", _time.Text.Trim() },
                 { "frequency", _hourly.Checked ? "hourly" : "nightly" },
+                { "leaveOutMail", _leaveOutMail.Checked },
                 { "folder", _folder.Text.Trim() == _defaultFolder ? "" : _folder.Text.Trim() },
             };
+            // Left blank, the server keeps what it has.
+            if (_keepDays.Text.Trim() != "") body["keepDays"] = _keepDays.Text.Trim();
+            if (_keepMonths.Text.Trim() != "") body["keepMonths"] = _keepMonths.Text.Trim();
             //: the service runs as its own account, so it's given the chosen folder first.
             var chosen = (string)body["folder"];
             var problem = FolderAccess.Grant(chosen, true);

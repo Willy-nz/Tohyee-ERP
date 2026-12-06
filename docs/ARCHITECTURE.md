@@ -1867,7 +1867,11 @@ as the admin login, straight into an encrypted file:
 - **Checked** after writing: the whole file is decrypted (so the tag is
   verified) into `pg_restore --list`.
 - **Kept**: the newest of each of the last 14 days that have a backup and the
-  first of each of the last 12 months (`retention.ts`); only files with that
+  first of each of the last 12 months (`retention.ts`), or as many days (3
+  to 90) and months (0 to 60) as a server admin sets (BKL1). With "leave
+  mail out" on (BKL3), `pg_dump` skips the rows of the private mail tables
+  that hold emails, attachments and the lists pointing at them
+  (`BACKUP_MAIL_DATA`), and the file's header says `withoutMail`; only files with that
   organisation's prefix in its folder whose header reads as that
   organisation's are counted or deleted, so a damaged file never pushes out
   a good one and is left for a person to look at.

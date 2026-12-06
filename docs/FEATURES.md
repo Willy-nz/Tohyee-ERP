@@ -55,8 +55,11 @@ that something happened.
 - **Nightly backups** of each organisation (and the server's own database),
   encrypted with the server's backup recovery key, into a folder the server admin
   chooses (a OneDrive folder gets copies off the computer); each checked after
-  it's made; 14 daily and 12 monthly kept; failures retried hourly and
-  emailed to server admins. They can be made **every hour** instead (BKS1-BKS3,
+  it's made; 14 daily and 12 monthly kept, or as many days (3 to 90) and
+  months (0 to 60) as the server admin sets (BKL1-BKL2); members' private
+  mail copies can be left out to make them much smaller, and are copied
+  again from the mail provider after a restore (BKL3-BKL4); failures
+  retried hourly and emailed to server admins. They can be made **every hour** instead (BKS1-BKS3,
   for a server with a backup server at a second place): the newest 24 are
   kept as well. A fresh Tohyee can be made a **backup server** for another
   one (BKS4-BKS7, Server › Backup server or `backup-server pair`): it takes

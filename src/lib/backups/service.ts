@@ -14,7 +14,8 @@ import { diskSpace, explainBackupError, formatBytes, notEnoughSpace } from "@/li
 import { startPgTool } from "@/lib/backups/pg-tools";
 import { folderAccessHint } from "@/lib/server-admin/folder-access";
 import { serverRole } from "@/lib/backup-server/mode";
-import { backupsToKeep, KEEP_DAILY, KEEP_MONTHLY, KEEP_RECENT_HOURLY } from "@/lib/backups/retention";
+import { PRIVATE_MAIL_BACKUP_DATA } from "@/lib/private-mail/store";
+import { backupsToKeep, KEEP_DAILY, KEEP_DAILY_RANGE, KEEP_MONTHLY, KEEP_MONTHLY_RANGE, KEEP_RECENT_HOURLY } from "@/lib/backups/retention";
 import { coreDatabaseName } from "@/lib/db/connection";
 import { LATEST_TENANT_VERSION } from "@/lib/db/migrations";
 import { connectAsAdmin, getAdminPool, getCorePool } from "@/lib/db/pools";
@@ -40,7 +41,7 @@ import { deleteServerSetting, readServerSetting, writeServerSetting } from "@/li
  */
 
 export type BackupFrequency = "nightly" | "hourly";
-type BackupValue = { enabled: boolean; folder: string | null; time: string; frequency?: BackupFrequency };
+type BackupValue = { enabled: boolean; folder: string | null; time: string; frequency?: BackupFrequency; keepDays?: number; keepMonths?: number; leaveOutMail?: boolean };
 
 export type BackupSettings = {
   enabled: boolean;
@@ -50,6 +51,11 @@ export type BackupSettings = {
   time: string;
   /** Nightly at `time`, or every hour (BKS1): what a backup server at a second place copies from. */
   frequency: BackupFrequency;
+  /** How many days' and months' backups are kept (BKL1): 14 and 12 unless a server admin chose otherwise. */
+  keepDays: number;
+  keepMonths: number;
+  /** Leaves the private copies of members' own mail out of backups (BKL3). Off unless a server admin turns it on. */
+  leaveOutMail: boolean;
   timeZone: string;
   keySet: boolean;
   updatedAt: string | null;
@@ -92,10 +98,32 @@ const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
  */
 export const BACKUP_EXCLUDED_DATA = ["farm_location_shares", "weather_forecast_cache"] as const;
 
+/**
+ * Left out as well when a server admin chooses to leave mail out (BKL3):
+ * the private copies of members' own mail (My mail), which are a copy of
+ * what the mail provider still holds and are by far the biggest thing in an
+ * organisation that uses them. The emails and their attachments, and the
+ * two lists that point at those attachments (what was filed, and what's
+ * waiting to be filed), which couldn't be put back without them. The
+ * mailbox connection, the copy's own key and settings, and the filing rules
+ * stay in, so after a restore the mail is copied again from the provider.
+ * Anything already filed into the books from mail (a bill, a soil test, a
+ * report on a record) is an ordinary record and is always backed up.
+ */
+export const BACKUP_MAIL_DATA = PRIVATE_MAIL_BACKUP_DATA;
+
 /** pg_dump's arguments for a backup ("plain" only for tests that read what would be kept). */
-export function pgDumpArgs(format: "custom" | "plain"): string[] {
-  return [`--format=${format}`, "--no-owner", "--no-privileges", ...BACKUP_EXCLUDED_DATA.map((table) => `--exclude-table-data=${table}`)];
+export function pgDumpArgs(format: "custom" | "plain", options: { leaveOutMail?: boolean } = {}): string[] {
+  const excluded = [...BACKUP_EXCLUDED_DATA, ...(options.leaveOutMail ? BACKUP_MAIL_DATA : [])];
+  return [`--format=${format}`, "--no-owner", "--no-privileges", ...excluded.map((table) => `--exclude-table-data=${table}`)];
 }
+
+function wholeNumberIn(value: unknown, label: string, range: { min: number; max: number }): number {
+  const number = typeof value === "string" && /^\d+$/.test(value.trim()) ? Number(value.trim()) : value;
+  if (typeof number !== "number" || !Number.isInteger(number) || number < range.min || number > range.max) throw new ValidationError(`${label} is a whole number from ${range.min} to ${range.max}.`);
+  return number;
+}
+const storedNumber = (value: unknown, range: { min: number; max: number }, otherwise: number) => (typeof value === "number" && Number.isInteger(value) && value >= range.min && value <= range.max ? value : otherwise);
 const SERVER_FOLDER = "_server";
 
 export function defaultBackupFolder(): string {
@@ -137,6 +165,9 @@ export async function getBackupSettings(): Promise<BackupSettings> {
     defaultFolder,
     time: stored.value.time ?? "02:00",
     frequency: stored.value.frequency === "hourly" ? "hourly" : "nightly",
+    keepDays: storedNumber(stored.value.keepDays, KEEP_DAILY_RANGE, KEEP_DAILY),
+    keepMonths: storedNumber(stored.value.keepMonths, KEEP_MONTHLY_RANGE, KEEP_MONTHLY),
+    leaveOutMail: stored.value.leaveOutMail === true,
     timeZone: businessTimeZone(),
     keySet: secretsAvailable(),
     updatedAt: stored.updatedAt,
@@ -163,10 +194,13 @@ async function assertWritableFolder(folder: string): Promise<void> {
   }
 }
 
-/** Saves the backup settings: `enabled`, `folder` (blank = the default), `time` (HH:MM, 24-hour), `frequency` (nightly or hourly). `reset: true` goes back to the defaults. */
+/**
+ * Saves the backup settings: `enabled`, `folder` (blank = the default), `time` (HH:MM, 24-hour), `frequency` (nightly or hourly),
+ * `keepDays` and `keepMonths` (how many to keep, BKL1) and `leaveOutMail` (BKL3). `reset: true` goes back to the defaults.
+ */
 export async function updateBackupSettings(
   auth: ServerAdminAuth,
-  input: { enabled?: unknown; folder?: unknown; time?: unknown; frequency?: unknown; reset?: unknown },
+  input: { enabled?: unknown; folder?: unknown; time?: unknown; frequency?: unknown; keepDays?: unknown; keepMonths?: unknown; leaveOutMail?: unknown; reset?: unknown },
 ): Promise<BackupSettings> {
   if (!auth.user.isServerAdmin) throw new ForbiddenError("Only a server admin can change backups.");
   const actor = { userId: auth.user.id, email: auth.user.email };
@@ -196,6 +230,13 @@ export async function updateBackupSettings(
     if (input.frequency !== "nightly" && input.frequency !== "hourly") throw new ValidationError("How often is nightly or hourly.");
     frequency = input.frequency;
   }
+  const keepDays = input.keepDays === undefined ? current.keepDays : wholeNumberIn(input.keepDays, "Days to keep", KEEP_DAILY_RANGE);
+  const keepMonths = input.keepMonths === undefined ? current.keepMonths : wholeNumberIn(input.keepMonths, "Months to keep", KEEP_MONTHLY_RANGE);
+  let leaveOutMail = current.leaveOutMail;
+  if (input.leaveOutMail !== undefined) {
+    if (typeof input.leaveOutMail !== "boolean") throw new ValidationError("leaveOutMail must be true or false.");
+    leaveOutMail = input.leaveOutMail;
+  }
   let folder = stored.value.folder ?? null;
   if (input.folder !== undefined) {
     if (input.folder !== null && typeof input.folder !== "string") throw new ValidationError("folder must be a path.");
@@ -209,12 +250,12 @@ export async function updateBackupSettings(
   }
   await assertWritableFolder(folder ?? current.defaultFolder);
   await withCoreTransaction(async (client) => {
-    await writeServerSetting<BackupValue, Record<string, never>>(client, "backups", { enabled, folder, time, frequency }, {}, auth.user.email);
+    await writeServerSetting<BackupValue, Record<string, never>>(client, "backups", { enabled, folder, time, frequency, keepDays, keepMonths, leaveOutMail }, {}, auth.user.email);
     await writeAdminAuditEvent(client, actor, {
       eventType: "server.backups_updated",
       entityType: "server_setting",
       entityId: "backups",
-      details: { enabled, folder, time, frequency },
+      details: { enabled, folder, time, frequency, keepDays, keepMonths, leaveOutMail },
     });
   });
   return getBackupSettings();
@@ -319,7 +360,7 @@ export async function checkBackup(file: string, material?: RecoveryMaterial): Pr
   return header;
 }
 
-async function backUpTarget(root: string, target: Target, trigger: BackupRun["trigger"], requestedByEmail: string | null, recovery: RecoveryKey, frequency: BackupFrequency): Promise<BackupRun> {
+async function backUpTarget(root: string, target: Target, trigger: BackupRun["trigger"], requestedByEmail: string | null, recovery: RecoveryKey, settings: Pick<BackupSettings, "frequency" | "keepDays" | "keepMonths" | "leaveOutMail">): Promise<BackupRun> {
   const run = await coreQuery<{ id: string }>(
     "insert into backup_runs (organisation_id, trigger, requested_by_email) values ($1, $2, $3) returning id::text as id",
     [target.organisationId, trigger, requestedByEmail],
@@ -351,7 +392,9 @@ async function backUpTarget(root: string, target: Target, trigger: BackupRun["tr
         { code: "ENOSPC_ESTIMATE" },
       );
     }
-    const dump = startPgTool("pg_dump", pgDumpArgs("custom"), target.databaseName);
+    // Only an organisation's database has mail copies to leave out (BKL3).
+    const withoutMail = settings.leaveOutMail && target.organisationId !== null;
+    const dump = startPgTool("pg_dump", pgDumpArgs("custom", { leaveOutMail: withoutMail }), target.databaseName);
     dump.child.stdin?.end();
     const out = createWriteStream(partial, { mode: 0o600 });
     await Promise.all([
@@ -363,6 +406,7 @@ async function backUpTarget(root: string, target: Target, trigger: BackupRun["tr
         schemaVersion: target.schemaVersion,
         createdAt: new Date().toISOString(),
         tohyeeVersion: packageJson.version,
+        ...(withoutMail ? { withoutMail: true as const } : {}),
       }, recovery),
       dump.done,
     ]).catch(async (error) => {
@@ -378,7 +422,7 @@ async function backUpTarget(root: string, target: Target, trigger: BackupRun["tr
         where id = $1 returning ${RUN_COLUMNS}`,
       [runId, finalPath, size, sha256],
     );
-    await prune(folder, target, frequency);
+    await prune(folder, target, settings);
     return toRun(done.rows[0]);
   } catch (error) {
     await fs.rm(partial, { force: true }).catch(() => undefined);
@@ -426,9 +470,9 @@ export async function datedBackupFiles(folder: string, target: { organisationId:
  * the place of a good one in the 14 days and 12 months, and pruning never
  * deletes it either (it's reported instead, for a person to look at).
  */
-async function prune(folder: string, target: { organisationId: string | null }, frequency: BackupFrequency): Promise<string[]> {
+async function prune(folder: string, target: { organisationId: string | null }, settings: Pick<BackupSettings, "frequency" | "keepDays" | "keepMonths">): Promise<string[]> {
   const dated = (await datedBackupFiles(folder, target)).filter((entry) => entry.readable);
-  const keep = backupsToKeep(dated, KEEP_DAILY, KEEP_MONTHLY, frequency === "hourly" ? KEEP_RECENT_HOURLY : 0);
+  const keep = backupsToKeep(dated, settings.keepDays, settings.keepMonths, settings.frequency === "hourly" ? KEEP_RECENT_HOURLY : 0);
   const removed: string[] = [];
   for (const backup of dated) {
     if (!keep.has(backup.name)) {
@@ -499,7 +543,7 @@ export async function backUpNow(options: {
       return runs;
     }
     for (const target of list) {
-      runs.push(await backUpTarget(settings.folder, target, options.trigger, options.requestedByEmail, recovery, settings.frequency));
+      runs.push(await backUpTarget(settings.folder, target, options.trigger, options.requestedByEmail, recovery, settings));
     }
     return runs;
   });

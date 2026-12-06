@@ -45,6 +45,8 @@ export type BackupHeader = {
   cipher: "aes-256-gcm";
   format: 2;
   kdf: "hkdf-sha256";
+  /** Set when the private copies of members' own mail were left out (BKL3): after a restore the mail is copied again from the mail provider. */
+  withoutMail?: true;
   /** Which recovery key opens it: its version and fingerprint (not the key). */
   recoveryKey: { version: number; id: string };
   /** 32 random bytes, base64: the file's own key is HKDF(recovery key, salt). */

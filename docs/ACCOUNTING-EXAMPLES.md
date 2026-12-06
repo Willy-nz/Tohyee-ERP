@@ -25198,6 +25198,53 @@ what viewers can do there is TCH27.
   Vic reads it. Unchanged: farm staff use only their farm's chat in the farm
   app, and report viewers (the report-only role) aren't in Chat.
 
+## How many backups are kept, and leaving mail out of them (BKL1-BKL4; built by Claude 6 Dec 2026 at the owner's request, the details following common practice, not yet reviewed)
+
+Backups are whole copies, so a big organisation's backups take a lot of
+room: each of 26 files is as big as the organisation. Two settings on
+Server › Backups (and `backups set`) make them take less.
+
+- **BKL1 How many are kept.** Unless a server admin chooses otherwise:
+  the newest backup of each of the last 14 days that have one, and the
+  first of each of the last 12 months. Days can be 3 to 90 and months 0
+  to 60. At least 3 days, so a mistake found a day or two later can still
+  be put back. Set to 7 days and 3 months, the folder settles at up to 10
+  files per organisation.
+- **BKL2 When the old ones go.** Nothing is deleted when the setting is
+  saved. After the next backup has been made and checked, the ones the
+  new setting no longer keeps are deleted. With backups on 1 Sep, 1 Oct,
+  1 Nov and 1, 2, 3, 4 (twice) and 5 Dec, keeping 3 days and 0 months
+  leaves 3 Dec, the later one of 4 Dec, and 5 Dec; keeping 3 days and 2
+  months leaves those and 1 Nov and 1 Dec.
+- **BKL3 Leaving mail out.** Off unless a server admin turns it on. A
+  member's private copy of their own mail (My mail) is a copy of what
+  Gmail or Outlook still holds, and is by far the biggest thing in an
+  organisation that uses it. With mail left out, a backup holds no emails
+  and no attachments, nor the two lists that point at attachments (what
+  was filed from mail, and what's waiting to be filed). It keeps the
+  mailbox connection, the copy's settings and key, and the filing rules.
+  An organisation with a 300 KB attachment makes a backup about 300 KB
+  smaller. The file says it was made without mail, and the Backups page
+  shows "(without mail)" beside it. The live organisation isn't touched:
+  only what goes into the backup. Backups made before the switch keep
+  their mail until they age out (BKL1). The server's own backup has no
+  mail in it either way.
+- **BKL4 Restoring a backup made without mail.** It restores like any
+  other. My mail is empty and copies again from Gmail or Outlook at its
+  next sync, back as far as the member's read-back setting. What that
+  loses, and the switch says so before it's turned on: an email deleted
+  at the provider since it was copied (the copy alone had it), the list
+  of what was filed from mail, and what was waiting to be filed, so a
+  filing rule may offer an attachment again that was filed before.
+  Anything already filed into the books from mail (a bill, a soil test, a
+  report on a record) is an ordinary record and is in every backup.
+
+Tests: `tests/unit/backup-schedule.test.ts`,
+`tests/integration/backup-limits.test.ts`. Not tested: the mail copying
+again from a real provider after a restore (the sync adds any email it
+doesn't have, which its own tests cover). Not built: a size cap on the
+folder, and leaving mail out for one organisation but not another.
+
 ## Backup server at a second place (BKS; built by Claude from 27 Nov 2026 to the owner's plan in issue #11, following common practice, not yet reviewed)
 
 No accounting: nothing here posts. The plan is two Tohyee servers, a main

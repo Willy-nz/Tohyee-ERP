@@ -116,4 +116,12 @@ describe("hourly backups, for a server with a backup server (BKS1-BKS2)", () => 
     expect(dueToday(at("2026-09-27T21:40:00Z"), hourly, targets, runs)).toEqual([]);
     expect(dueToday(at("2026-09-27T22:01:00Z"), hourly, targets, runs)).toEqual(targets);
   });
+
+  it("BKL2 with fewer days and no months, only the newest backup of each of those days is kept", () => {
+    const stamps = ["2026-09-01_020000", "2026-10-01_020000", "2026-11-01_020000", "2026-12-01_020000", "2026-12-02_020000", "2026-12-03_020000", "2026-12-04_020000", "2026-12-04_150000", "2026-12-05_020000"];
+    const all = stamps.map((stamp) => ({ name: stamp, stamp }));
+    expect([...backupsToKeep(all, 3, 0)].sort()).toEqual(["2026-12-03_020000", "2026-12-04_150000", "2026-12-05_020000"]);
+    // Three days and two months: the first backup of December and of November as well.
+    expect([...backupsToKeep(all, 3, 2)].sort()).toEqual(["2026-11-01_020000", "2026-12-01_020000", "2026-12-03_020000", "2026-12-04_150000", "2026-12-05_020000"]);
+  });
 });
