@@ -300,6 +300,7 @@ import { migration as m0327 } from "@/lib/db/migrations/tenant/0327-farm-linz-da
 import { migration as m0328 } from "@/lib/db/migrations/tenant/0328-dairy-assessments";
 import { migration as m0329 } from "@/lib/db/migrations/tenant/0329-workshop";
 import { migration as m0330 } from "@/lib/db/migrations/tenant/0330-workshop-costing";
+import { migration as m0331 } from "@/lib/db/migrations/tenant/0331-sales-platform-shop-sources";
 import { migration as m0315 } from "@/lib/db/migrations/tenant/0315-tax-decisions";
 import { migration as m0314 } from "@/lib/db/migrations/tenant/0314-sales-platform-cancelled-fulfilments";
 import { migration as m0310 } from "@/lib/db/migrations/tenant/0310-sales-platform-fixes";
@@ -673,4 +674,5 @@ export const tenantMigrations: readonly Migration[] = [
   m0328,
   m0329,
   m0330,
+  m0331,
 ];

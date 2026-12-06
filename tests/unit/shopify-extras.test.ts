@@ -20,6 +20,7 @@ import {
   lastCharacters,
   orderExtraFields,
   salesBreakdown,
+  sourceStats,
   shopifyDiscountFromGraphql,
   shopifyGiftCardFromGraphql,
   shopifyLocationFromGraphql,
@@ -105,7 +106,27 @@ describe("SPD3: shop stats (ShopifyQL)", () => {
       sales: "FROM sales SHOW orders, gross_sales, net_sales TIMESERIES day SINCE -30d ORDER BY day ASC",
       byProduct: "FROM sales SHOW orders, gross_sales, net_sales GROUP BY day, product_title SINCE -30d ORDER BY day ASC LIMIT 1000",
       byChannel: "FROM sales SHOW orders, gross_sales, net_sales GROUP BY day, sales_channel SINCE -30d ORDER BY day ASC LIMIT 1000",
+      sessionsBySource: "FROM sessions SHOW sessions GROUP BY day, referrer_source, referrer_name SINCE -30d ORDER BY day ASC LIMIT 1000",
+      salesBySource: "FROM sales SHOW orders, gross_sales, net_sales GROUP BY day, order_referrer_source, order_referrer_name SINCE -30d ORDER BY day ASC LIMIT 1000",
     });
+  });
+  it("SPD3a: joins visits and sales by where they came from, with (none) where Shopify gives no kind or name", () => {
+    expect(
+      sourceStats(
+        [
+          { day: "2026-12-04", referrer_source: "search", referrer_name: "google", sessions: "5" },
+          { day: "2026-12-04", referrer_source: "direct", referrer_name: null, sessions: "31" },
+        ],
+        [
+          { day: "2026-12-04", order_referrer_source: "search", order_referrer_name: "google", orders: "1", gross_sales: "59", net_sales: "59" },
+          { day: "2026-12-04", order_referrer_source: null, order_referrer_name: "instagram", orders: "0", gross_sales: "0", net_sales: "0" },
+        ],
+      ),
+    ).toEqual([
+      { day: "2026-12-04", source: "(none)", name: "instagram", sessions: null, orders: "0", grossSales: "0", netSales: "0" },
+      { day: "2026-12-04", source: "direct", name: "(none)", sessions: "31", orders: null, grossSales: null, netSales: null },
+      { day: "2026-12-04", source: "search", name: "google", sessions: "5", orders: "1", grossSales: "59", netSales: "59" },
+    ]);
   });
   it("reads rows as objects or arrays, and refuses parse errors", () => {
     const columns = [{ name: "day" }, { name: "orders" }];

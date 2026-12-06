@@ -246,6 +246,17 @@ export type PlatformSalesBreakdown = {
   netSales: string | null;
 };
 
+/** A day's visits and sales from one source (SPD3a): the kind of source and its name, "(none)" where Shopify gives none. */
+export type PlatformSourceStats = {
+  day: string;
+  source: string;
+  name: string;
+  sessions: string | null;
+  orders: string | null;
+  grossSales: string | null;
+  netSales: string | null;
+};
+
 export type PlatformDiscount = {
   externalId: string;
   method: "code" | "automatic";
@@ -319,7 +330,7 @@ export type ExtrasResult = {
   stock: PlatformStockLevel[] | null;
   /** False when there were more stock items than are read in one sync. */
   stockComplete: boolean;
-  stats: { daily: PlatformDailyStats[]; breakdown: PlatformSalesBreakdown[]; days: number } | null;
+  stats: { daily: PlatformDailyStats[]; breakdown: PlatformSalesBreakdown[]; sources?: PlatformSourceStats[]; days: number } | null;
   discounts: PlatformDiscount[] | null;
   giftCards: PlatformGiftCard[] | null;
   abandonedCheckouts?: PlatformAbandonedCheckout[] | null;

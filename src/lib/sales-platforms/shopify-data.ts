@@ -13,6 +13,7 @@ import type {
   PlatformLocation,
   PlatformOrderExtras,
   PlatformSalesBreakdown,
+  PlatformSourceStats,
   PlatformShippingPlace,
   PlatformStockLevel,
 } from "@/lib/sales-platforms/connector";
@@ -237,13 +238,16 @@ const SHOPIFYQL_QUERY = `query TohyeeShopStats($query: String!) {
 }`;
 
 /** The ShopifyQL asked, for the last `days` days (Shopify's own day boundaries, in the store's time zone). */
-export function statsQueries(days: number): { sessions: string; sales: string; byProduct: string; byChannel: string } {
+export function statsQueries(days: number): { sessions: string; sales: string; byProduct: string; byChannel: string; sessionsBySource: string; salesBySource: string } {
   const since = `SINCE -${days}d`;
   return {
     sessions: `FROM sessions SHOW sessions, conversion_rate TIMESERIES day ${since} ORDER BY day ASC`,
     sales: `FROM sales SHOW orders, gross_sales, net_sales TIMESERIES day ${since} ORDER BY day ASC`,
     byProduct: `FROM sales SHOW orders, gross_sales, net_sales GROUP BY day, product_title ${since} ORDER BY day ASC LIMIT ${STATS_BREAKDOWN_LIMIT}`,
     byChannel: `FROM sales SHOW orders, gross_sales, net_sales GROUP BY day, sales_channel ${since} ORDER BY day ASC LIMIT ${STATS_BREAKDOWN_LIMIT}`,
+    // Where visits and orders came from (SPD3a): tried against a real store on 7 Dec 2026.
+    sessionsBySource: `FROM sessions SHOW sessions GROUP BY day, referrer_source, referrer_name ${since} ORDER BY day ASC LIMIT ${STATS_BREAKDOWN_LIMIT}`,
+    salesBySource: `FROM sales SHOW orders, gross_sales, net_sales GROUP BY day, order_referrer_source, order_referrer_name ${since} ORDER BY day ASC LIMIT ${STATS_BREAKDOWN_LIMIT}`,
   };
 }
 
@@ -304,6 +308,43 @@ export function salesBreakdown(rows: Array<Record<string, unknown>>, dimension: 
   return [...seen.values()];
 }
 
+/**
+ * Visits and sales by where they came from (SPD3a): one row for each day,
+ * kind of source and name, with the sessions Shopify counted from there and
+ * the orders and sales whose visit came from there. Shopify leaves the kind
+ * or the name empty for some (a direct visit has no name): those read
+ * "(none)".
+ */
+export function sourceStats(sessions: Array<Record<string, unknown>>, sales: Array<Record<string, unknown>>): PlatformSourceStats[] {
+  const seen = new Map<string, PlatformSourceStats>();
+  const plus = (a: string | null, b: string | null) => (a === null ? b : b === null ? a : toPlainString(add(dec(a), dec(b))));
+  const rowFor = (row: Record<string, unknown>, sourceField: string, nameField: string) => {
+    const day = dateOnly(row.day);
+    if (!day) return null;
+    const source = (text(row[sourceField]) ?? "(none)").slice(0, 100);
+    const name = (text(row[nameField]) ?? "(none)").slice(0, 255);
+    const key = `${day}\u0000${source}\u0000${name}`;
+    let found = seen.get(key);
+    if (!found) {
+      found = { day, source, name, sessions: null, orders: null, grossSales: null, netSales: null };
+      seen.set(key, found);
+    }
+    return found;
+  };
+  for (const row of sessions) {
+    const found = rowFor(row, "referrer_source", "referrer_name");
+    if (found) found.sessions = plus(found.sessions, wholeNumber(row.sessions));
+  }
+  for (const row of sales) {
+    const found = rowFor(row, "order_referrer_source", "order_referrer_name");
+    if (!found) continue;
+    found.orders = plus(found.orders, wholeNumber(row.orders));
+    found.grossSales = plus(found.grossSales, decimalText(row.gross_sales));
+    found.netSales = plus(found.netSales, decimalText(row.net_sales));
+  }
+  return [...seen.values()].sort((a, b) => a.day.localeCompare(b.day) || a.source.localeCompare(b.source) || a.name.localeCompare(b.name));
+}
+
 async function fetchStats(gql: Gql, days: number, notes: string[]): Promise<ExtrasResult["stats"]> {
   const queries = statsQueries(days);
   const ask = async (query: string) => shopifyqlRows((await gql(SHOPIFYQL_QUERY, { query })).shopifyqlQuery);
@@ -314,9 +355,14 @@ async function fetchStats(gql: Gql, days: number, notes: string[]): Promise<Extr
     const byChannel = await ask(queries.byChannel);
     if (byProduct.length >= STATS_BREAKDOWN_LIMIT) notes.push(`Sales by product had more than ${STATS_BREAKDOWN_LIMIT} rows; only the first ${STATS_BREAKDOWN_LIMIT} came in.`);
     if (byChannel.length >= STATS_BREAKDOWN_LIMIT) notes.push(`Sales by channel had more than ${STATS_BREAKDOWN_LIMIT} rows; only the first ${STATS_BREAKDOWN_LIMIT} came in.`);
+    const sessionsBySource = await ask(queries.sessionsBySource);
+    const salesBySource = await ask(queries.salesBySource);
+    if (sessionsBySource.length >= STATS_BREAKDOWN_LIMIT) notes.push(`Visits by source had more than ${STATS_BREAKDOWN_LIMIT} rows; only the first ${STATS_BREAKDOWN_LIMIT} came in.`);
+    if (salesBySource.length >= STATS_BREAKDOWN_LIMIT) notes.push(`Sales by source had more than ${STATS_BREAKDOWN_LIMIT} rows; only the first ${STATS_BREAKDOWN_LIMIT} came in.`);
     return {
       daily: dailyStats(sessions, sales),
       breakdown: [...salesBreakdown(byProduct, "product"), ...salesBreakdown(byChannel, "channel")],
+      sources: sourceStats(sessionsBySource, salesBySource),
       days,
     };
   } catch (error) {

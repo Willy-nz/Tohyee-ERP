@@ -185,6 +185,16 @@ export async function readShopifyTables(tx: OrgTx): Promise<TableCopy[]> {
     });
   }
 
+  const sources = await read(
+    `select ${storeOf("s")}, s.day::text, s.source, s.name, s.sessions::text, s.orders::text, s.gross_sales::text, s.net_sales::text
+       from sales_platform_shop_sources s order by 1, s.day, s.source, s.name`,
+  );
+  tables.push({
+    name: "shopify_visits_by_source",
+    columns: [v("store"), v("date", "DATE"), v("source"), v("source_name"), v("sessions", "BIGINT"), v("orders", "BIGINT"), v("gross_sales", MONEY), v("net_sales", MONEY)],
+    rows: sources.map((r) => [r.store, r.day, r.source, r.name, r.sessions, r.orders, r.gross_sales, r.net_sales]),
+  });
+
   const discounts = await read(
     `select ${storeOf("d")}, d.external_id, d.method, d.title, d.discount_type, d.value_type, d.value::text, d.starts_at::text, d.ends_at::text, d.status,
             d.times_used::text

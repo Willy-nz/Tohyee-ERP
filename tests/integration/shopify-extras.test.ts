@@ -208,6 +208,14 @@ describeWithDatabase("Shopify's read-only extras: stock, shop stats, discounts, 
       "shopifyql:FROM sales SHOW orders, gross_sales, net_sales TIMESERIES day SINCE -90d ORDER BY day ASC",
       "shopifyql:FROM sales SHOW orders, gross_sales, net_sales GROUP BY day, product_title SINCE -90d ORDER BY day ASC LIMIT 1000",
       "shopifyql:FROM sales SHOW orders, gross_sales, net_sales GROUP BY day, sales_channel SINCE -90d ORDER BY day ASC LIMIT 1000",
+      "shopifyql:FROM sessions SHOW sessions GROUP BY day, referrer_source, referrer_name SINCE -90d ORDER BY day ASC LIMIT 1000",
+      "shopifyql:FROM sales SHOW orders, gross_sales, net_sales GROUP BY day, order_referrer_source, order_referrer_name SINCE -90d ORDER BY day ASC LIMIT 1000",
+    ]);
+    // SPD3a: where the visits and sales came from.
+    expect(await rows(w, "select source, name, sessions::text, orders::text, net_sales::text from sales_platform_shop_sources order by source, name")).toEqual([
+      { source: "(none)", name: "instagram", sessions: null, orders: "1", net_sales: "35" },
+      { source: "direct", name: "(none)", sessions: "70", orders: null, net_sales: null },
+      { source: "search", name: "google", sessions: "50", orders: "2", net_sales: "75" },
     ]);
     expect(await rows(w, "select day::text, sessions::text, conversion_rate::text, orders::text, gross_sales::text, net_sales::text from sales_platform_shop_stats order by day")).toEqual([
       { day: "2026-10-01", sessions: "120", conversion_rate: "2.5", orders: "3", gross_sales: "120", net_sales: "110" },
@@ -381,6 +389,7 @@ describeWithDatabase("Shopify's read-only extras: stock, shop stats, discounts, 
         "shopify_sales_by_product",
         "shopify_shop_stats",
         "shopify_stock",
+        "shopify_visits_by_source",
       ]);
       // No names, emails or phones: customers are contact IDs.
       for (const [name, columns] of tables) {
