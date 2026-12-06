@@ -4,7 +4,7 @@ import { InfoTip } from "@/components/info-tip";
 import Link from "next/link";
 import { ConnectorPicker, type Connector, isDatabaseConnector } from "@/components/analytics/studio";
 import { DatabaseConnector, DatabaseSourceSetup } from "@/components/analytics-databases";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useApiData } from "@/components/hooks";
 import { useModules } from "@/components/modules";
 import { Badge, Button, Card, Empty, Field, Notice, ui } from "@/components/ui";
@@ -100,6 +100,14 @@ export function DataSourcesPage({ organisationId }: { organisationId: string }) 
     : null;
   const [tab, setTab] = useState<"sources" | "connect" | "history">(googleReturn || searchReturn || merchantReturn || profileReturn || adsReturn || metaReturn ? "connect" : "sources");
   const [connector, setConnector] = useState<Connector | null>(googleReturn ? "google-analytics" : searchReturn ? "google-search-console" : merchantReturn ? "google-merchant-center" : profileReturn ? "google-business-profile" : adsReturn ? "google-ads" : metaReturn ? "meta" : null);
+  // Counts each choice of a connector card, so choosing the same one again moves the page too.
+  const [chosenAt, setChosenAt] = useState(0);
+  const setUpStart = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (chosenAt === 0) return;
+    const reduce = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    setUpStart.current?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+  }, [chosenAt]);
   const [search, setSearch] = useState("");
   const [setUp, setSetUp] = useState<{ file: string; source?: AnalyticsSource } | null>(null);
   const [databaseEdit, setDatabaseEdit] = useState<AnalyticsSource | null>(null);
@@ -133,7 +141,9 @@ export function DataSourcesPage({ organisationId }: { organisationId: string }) 
         {data.canManage ? <Button variant={tab === "connect" ? "primary" : "secondary"} aria-pressed={tab === "connect"} onClick={() => setTab("connect")}>Add data source</Button> : null}
         <Button variant={tab === "history" ? "primary" : "secondary"} aria-pressed={tab === "history"} onClick={() => setTab("history")}>Load history</Button>
       </div>
-      {tab === "connect" && data.canManage ? <ConnectorPicker selected={connector} onSelect={(next) => { setConnector(next); setSetUp(null); setDatabaseEdit(null); }} /> : null}
+      {tab === "connect" && data.canManage ? <ConnectorPicker selected={connector} onSelect={(next) => { setConnector(next); setSetUp(null); setDatabaseEdit(null); setChosenAt((count) => count + 1); }} /> : null}
+      {/* The chosen connector's set-up opens under the cards: this is where the page moves to, so choosing one visibly does something. */}
+      <div ref={setUpStart} style={{ scrollMarginTop: 72 }} />
       {tab === "connect" && (connector === "csv" || connector === "excel" || connector === "email") && !data.folder.chosen ? (
         <Notice tone="warning">
           This organisation doesn&apos;t have an analytics folder yet. A server admin chooses it on the server computer, in the
