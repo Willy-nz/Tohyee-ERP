@@ -101,6 +101,7 @@ namespace Tohyee.Tray
             var fileButtons = Ui.Row();
             fileButtons.Controls.Add(Ui.Btn("Restore as a copy…", async (s, e) => await Restore()));
             fileButtons.Controls.Add(Ui.Btn("Restore on this computer…", (s, e) => TrayApp.Open(_api.BaseUrl + "/server/backups/restore")));
+            fileButtons.Controls.Add(Ui.Btn("Delete this backup…", async (s, e) => await DeleteFile()));
             fileButtons.Controls.Add(Ui.Btn("Refresh", async (s, e) => await Reload()));
             files.Body.Controls.Add(fileButtons);
             Controls.Add(page);
@@ -373,6 +374,28 @@ namespace Tohyee.Tray
                 var keepColour = _message.ForeColor;
                 await Reload();
                 Ui.Show(_message, keep, keepColour == Ui.Danger);
+            }
+        }
+
+        // Deletes the chosen backup file, to make room (BKL5). The server refuses the newest backup of a database.
+        private async Task DeleteFile()
+        {
+            if (_files.SelectedItems.Count == 0)
+            {
+                Ui.Show(_message, "Choose a backup file in the list first.", true);
+                return;
+            }
+            var file = (Dictionary<string, object>)_files.SelectedItems[0].Tag;
+            var name = J.Str(file, "name");
+            if (!Ui.Confirm(FindForm(), "Delete " + name + "?\n\nThis can't be undone. The newest backup of each organisation can't be deleted.")) return;
+            var body = new Dictionary<string, object> { { "file", name } };
+            if (await Ui.Busy(this, _message, async () =>
+            {
+                await _api.Post("/api/admin/backups/delete", body);
+            }))
+            {
+                await Reload();
+                Ui.Show(_message, "Deleted " + name + ".", false);
             }
         }
 

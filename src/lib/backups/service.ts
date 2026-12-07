@@ -671,6 +671,45 @@ export async function backupFileInFolder(name: unknown): Promise<string> {
   return full;
 }
 
+/**
+ * Deletes one backup file, to make room (BKL5). The file is named as the
+ * list names it and must be in the backup folder. The newest backup that
+ * can be read of each database is never deleted: there has to be something
+ * to restore from. A file that can't be read can always go. Not while a
+ * backup or check is running. It's permanent; who did it and which file is
+ * kept in the audit trail. Server admins.
+ */
+export async function deleteBackupFile(auth: ServerAdminAuth, nameInput: unknown): Promise<{ deleted: string; freedBytes: number }> {
+  const full = await backupFileInFolder(nameInput);
+  const root = path.resolve(/* turbopackIgnore: true */ (await getBackupSettings()).folder);
+  const name = path.relative(root, full);
+  return withBackupLock("A backup or check is running. Try again when it's finished.", async () => {
+    const stat = await fs.stat(full).catch(() => null);
+    if (!stat?.isFile()) throw new NotFoundError("That backup file isn't in the backup folder any more.");
+    // The other backup files beside it are the same database's.
+    const folder = path.dirname(full);
+    const beside = (await fs.readdir(folder)).filter((entry) => entry.endsWith(BACKUP_EXTENSION));
+    const readable: { file: string; createdAt: string; displayName: string | null }[] = [];
+    for (const entry of beside) {
+      try {
+        const { header } = await readBackupHeader(path.join(folder, entry));
+        readable.push({ file: entry, createdAt: header.createdAt, displayName: header.kind === "server" ? "the server (users and settings)" : header.displayName });
+      } catch {
+        // A file that can't be read is never anyone's newest good backup.
+      }
+    }
+    const newest = readable.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))[0];
+    if (newest && newest.file === path.basename(full)) {
+      throw new ValidationError(`That's the newest backup of ${newest.displayName ?? "that database"}, so it can't be deleted: there has to be something to restore from. Back up again first, then delete this one.`);
+    }
+    await fs.unlink(full);
+    await withCoreTransaction((client) =>
+      writeAdminAuditEvent(client, { userId: auth.user.id, email: auth.user.email }, { eventType: "server.backup_file_deleted", entityType: "backup_file", entityId: name.slice(0, 200), details: { file: name, sizeBytes: stat.size } }),
+    );
+    return { deleted: name, freedBytes: stat.size };
+  });
+}
+
 // ------------------------------------------------------------------ restoring
 
 /** What a restore checked and did, shown in the wizard and kept in `backup_checks`. */

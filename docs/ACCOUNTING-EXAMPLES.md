@@ -25252,6 +25252,15 @@ Server › Backups (and `backups set`) make them take less.
   Anything already filed into the books from mail (a bill, a soil test, a
   report on a record) is an ordinary record and is in every backup.
 
+- **BKL5 Deleting one backup file** (7 Dec 2026, at the owner's request:
+  the disk filled and the update's own backup had no room). On the
+  Backups page, and in the server app, a server admin can delete a backup
+  file to make room. It asks once more first and can't be undone; who
+  deleted which file is in the audit trail. The newest backup that can be
+  read of each database can't be deleted: there has to be something to
+  restore from. A file that can't be read can always go. Only files in
+  the backup folder, and not while a backup or check is running.
+
 Tests: `tests/unit/backup-schedule.test.ts`,
 `tests/integration/backup-limits.test.ts`. Not tested: the mail copying
 again from a real provider after a restore (the sync adds any email it
