@@ -186,7 +186,18 @@ export default function ServerBackupsPage() {
       {details ? <Destination details={details} onSaved={load} /> : null}
       {details?.backupServer ? <BackupServerCard report={details.backupServer} quiet={details.backupServerQuiet} /> : null}
       {details ? <Databases overview={details.overview} /> : null}
-      {details ? <Files files={details.files} /> : null}
+      {details ? (
+        <Files
+          files={details.files}
+          busy={busy !== null}
+          onDelete={(file) =>
+            act("delete", async () => {
+              const done = await api<{ deleted: string; freedBytes: number }>("/api/admin/backups/delete", { method: "POST", body: { file } });
+              return `Deleted ${done.deleted} (${size(done.freedBytes)} freed).`;
+            })
+          }
+        />
+      ) : null}
       {details ? <RecoveryKit details={details} onChanged={load} /> : null}
       <IndependentCopy />
     </Page>
@@ -467,9 +478,14 @@ function Databases({ overview }: { overview: BackupOverview }) {
   );
 }
 
-function Files({ files }: { files: FileRow[] }) {
+function Files({ files, busy, onDelete }: { files: FileRow[]; busy: boolean; onDelete: (file: string) => void }) {
+  // Deleting asks once more on the same row, as it can't be undone.
+  const [asking, setAsking] = useState<string | null>(null);
   return (
-    <Card title="Backup files" description="Restoring one makes a new organisation (a copy), so the current books are never overwritten: use Restore on this computer.">
+    <Card
+      title="Backup files"
+      description="Restoring one makes a new organisation (a copy), so the current books are never overwritten: use Restore on this computer. To make room, an older file can be deleted; the newest backup of each database can't be."
+    >
       {files.length === 0 ? (
         <p className={ui.muted}>There are no backup files in the folder yet.</p>
       ) : (
@@ -481,6 +497,7 @@ function Files({ files }: { files: FileRow[] }) {
                 <th>Database</th>
                 <th className={ui.num}>Size</th>
                 <th>File</th>
+                <th aria-label="Delete" />
               </tr>
             </thead>
             <tbody>
@@ -493,6 +510,30 @@ function Files({ files }: { files: FileRow[] }) {
                   </td>
                   <td className={ui.num}>{size(file.sizeBytes)}</td>
                   <td style={{ overflowWrap: "anywhere" }}>{file.name}</td>
+                  <td>
+                    {asking === file.name ? (
+                      <span style={{ display: "inline-flex", gap: 6, flexWrap: "wrap" }}>
+                        <Button
+                          size="small"
+                          variant="danger"
+                          disabled={busy}
+                          onClick={() => {
+                            setAsking(null);
+                            onDelete(file.name);
+                          }}
+                        >
+                          Delete for good
+                        </Button>
+                        <Button size="small" variant="secondary" onClick={() => setAsking(null)}>
+                          Keep
+                        </Button>
+                      </span>
+                    ) : (
+                      <Button size="small" variant="secondary" disabled={busy} onClick={() => setAsking(file.name)}>
+                        Delete
+                      </Button>
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>

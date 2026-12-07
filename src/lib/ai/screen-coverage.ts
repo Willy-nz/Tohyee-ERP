@@ -18,6 +18,7 @@ export const SCREEN_COVERAGE: Record<string, ScreenCoverage> = {
   "POST /api/server-update": {"person": "Updating the server is for a server admin to choose (UPD1)."},
   "PUT /api/server-update": {"person": "Checking for a new version is part of a server admin updating the server (UPD1)."},
   "POST /api/admin/backups/check": {"person": "Server settings are for server admins on the server computer."},
+  "POST /api/admin/backups/delete": {"person": "Deleting a backup file can't be undone: a server admin does it."},
   "POST /api/admin/backups/recovery-kit/check": {"person": "Server settings are for server admins on the server computer."},
   "POST /api/admin/backups/recovery-kit/rotate": {"person": "Server settings are for server admins on the server computer."},
   "POST /api/admin/backups/recovery-kit": {"person": "Server settings are for server admins on the server computer."},

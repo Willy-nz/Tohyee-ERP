@@ -3,7 +3,8 @@ import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import type { SessionUser } from "@/lib/auth/sessions";
-import { backUpNow, getBackupSettings, listBackupFiles, restoreBackupAsCopy, updateBackupSettings } from "@/lib/backups/service";
+import { backUpNow, deleteBackupFile, getBackupSettings, listBackupFiles, restoreBackupAsCopy, updateBackupSettings } from "@/lib/backups/service";
+import { getCorePool } from "@/lib/db/pools";
 import type { Actor } from "@/lib/db/org-transaction";
 import { createTestOrganisation, createTestUser, describeWithDatabase, inOrganisation, startTestServer, type TestServer } from "../helpers/test-server";
 
@@ -98,6 +99,27 @@ describeWithDatabase("backup limits", () => {
     // New emails get ids after the old ones, so nothing left over can be mistaken for them.
     const next = await inOrganisation(lean.id, actor, (tx) => tx.query<{ id: string }>("select nextval('private_mail_attachments_id_seq')::text as id"));
     expect(Number(next.rows[0].id)).toBeGreaterThan(1);
+  });
+
+  it("BKL5 an older backup file can be deleted to make room; the newest of a database can't, nor a file outside the folder", async () => {
+    const files = (await listBackupFiles(ORG)).filter((file) => file.header?.organisationId === ORG);
+    expect(files.length).toBeGreaterThanOrEqual(2);
+    const [newest, older] = files;
+    await expect(deleteBackupFile({ user: owner }, newest.name)).rejects.toThrow("That's the newest backup of");
+    await expect(deleteBackupFile({ user: owner }, "../somewhere/else.tohyee-backup")).rejects.toThrow("That isn't a backup file in the backup folder.");
+    await expect(deleteBackupFile({ user: owner }, path.join(ORG, "notes.txt"))).rejects.toThrow("That isn't a backup file in the backup folder.");
+    await expect(deleteBackupFile({ user: owner }, path.join(ORG, "missing.tohyee-backup"))).rejects.toThrow("isn't in the backup folder any more");
+    const done = await deleteBackupFile({ user: owner }, older.name);
+    expect(done).toEqual({ deleted: older.name, freedBytes: older.sizeBytes });
+    await expect(fs.stat(older.path)).rejects.toThrow();
+    await fs.stat(newest.path);
+    expect((await listBackupFiles(ORG)).map((file) => file.name)).not.toContain(older.name);
+    const audit = await getCorePool().query<{ details: { file: string } }>("select details from admin_audit_events where event_type = 'server.backup_file_deleted'");
+    expect(audit.rows.map((row) => row.details.file)).toEqual([older.name]);
+    // A file that can't be read is never the newest good one, so it can always go.
+    const junk = path.join(path.dirname(newest.path), "zz-broken.tohyee-backup");
+    await fs.writeFile(junk, "not a backup");
+    expect((await deleteBackupFile({ user: owner }, path.relative(folder, junk))).freedBytes).toBe(12);
   });
 
   it("BKL3 the server's own backup has no mail to leave out and isn't marked", async () => {
