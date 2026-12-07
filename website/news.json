@@ -2,6 +2,12 @@
   "about": "Announcements shown on the Home page of the Tohyee server app (Windows), next to the GitHub releases. Edit this file on main and GitHub Pages publishes it to https://willy-nz.github.io/Tohyee-ERP/news.json. Each item: date (YYYY-MM-DD), title, body, and optionally link (https) and kind (\"conference\" shows it in the conference card).",
   "items": [
     {
+      "date": "2026-12-08",
+      "title": "Tohyee 0.58.0: Workshop redesigned",
+      "body": "Workshop opens on a dashboard, with a board of stage columns you drag cards across. Cards are sorted most pressing first, in colour, and stages follow the status tags you already keep in your shop.",
+      "link": "https://github.com/Willy-nz/Tohyee-ERP/releases/tag/v0.58.0"
+    },
+    {
       "date": "2026-12-07",
       "title": "Tohyee 0.57.1: delete a backup to make room",
       "body": "Each backup file now has a Delete button, on the Backups page and in the server app. The newest backup of each organisation is always kept, so there's something to restore from.",
