@@ -4,11 +4,12 @@ import { type AiTool, DATE, schema, ToolFileAnswer } from "@/lib/ai/tools";
 import { IDEMPOTENCY, idempotencyKey } from "@/lib/ai/write-tools";
 import { ValidationError } from "@/lib/errors";
 import { getAttachmentContent, getRecordExtras } from "@/lib/records/extras";
+import { moveJob, workshopSummary } from "@/lib/workshop/board";
 import { SPLIT_METHODS } from "@/lib/workshop/cost-rules";
 import { getCostSplit, listCostLines, listCostSplits, removeCostSplit, splitBillLine, workInProgress } from "@/lib/workshop/costs";
 import { draftBatchNote, getBatch, listBatches, receiveBatch, removeBatch, sendBatch } from "@/lib/workshop/batches";
-import { addJob, getJob, listJobProducts, listJobs, recordJobStage, removeJob, setJobProductKind, undoJobStage, updateJob } from "@/lib/workshop/jobs";
-import { BATCH_KINDS, JOB_KINDS, PRODUCT_KINDS, RECORDED_STAGES, STAGE_WORDS, WEIGHT_SOURCES } from "@/lib/workshop/rules";
+import { addJob, getJob, listJobProducts, listJobs, recordJobStage, removeJob, setJobProductKind, undoJobStage, updateJob, listStatusTags, setStatusTag } from "@/lib/workshop/jobs";
+import { BATCH_KINDS, JOB_KINDS, PRODUCT_KINDS, RECORDED_STAGES, STAGE_WORDS, WEIGHT_SOURCES, STAGES, STATUS_TAG_STAGES } from "@/lib/workshop/rules";
 
 /*
  * Workshop for a person's own AI (WK1-WK16): made-to-order jobs and their
@@ -102,6 +103,26 @@ export const WORKSHOP_READ_TOOLS: AiTool[] = [
     level: "read",
     inputSchema: schema({ kind: { type: "string", enum: [...BATCH_KINDS] }, jobIds: JOB_IDS }, ["kind", "jobIds"]),
     run: async (tx, args) => draftBatchNote(tx, { kind: args.kind, jobIds: args.jobIds }),
+  },
+  {
+    name: "workshop_summary",
+    title: "Workshop at a glance",
+    description:
+      "The Workshop dashboard's figures, counted from the jobs and batches: open jobs, late against a promised day, due today, finished in the last 7 days, to redo, waiting on the customer (a kit out with no impression back), away at the caster or plater, open jobs by the stage each is waiting on, jobs finished in each of the last 12 weeks, what needs a look and why (attention), batches with pieces still away, and work in progress when costing is set up.",
+    level: "read",
+    inputSchema: schema({}),
+    run: async (tx) => workshopSummary(tx),
+  },
+  {
+    name: "list_workshop_status_tags",
+    title: "List what the shop's order tags mean",
+    description: "The tags on the shop's orders that have jobs, and the stage each one means (or that it isn't a status), with whether a person chose that or it's taken from the tag's words. An order's jobs move on to the furthest stage its tags say, each time the shop is read.",
+    level: "read",
+    inputSchema: schema({ limit: limitInput(200, 500), cursor: CURSOR }),
+    run: async (tx, args) => {
+      const page = pageByPosition(await listStatusTags(tx), args.cursor, boundedLimit(args.limit, 200, 500));
+      return { tags: page.rows, more: page.more, nextCursor: page.nextCursor };
+    },
   },
   {
     name: "list_workshop_cost_lines",
@@ -236,6 +257,23 @@ export const WORKSHOP_WRITE_TOOLS: AiTool[] = [
       ["batchId", "items"],
     ),
     run: async (tx, args) => receiveBatch(tx, args.batchId, { receivedOn: args.receivedOn, items: args.items }),
+  },
+  {
+    name: "move_workshop_job",
+    title: "Move a workshop job to a stage",
+    description:
+      "Moves a job to a stage, as dragging its card on the board does. Forward: kit_sent, impression_received, polished or sent_to_client is recorded today; sent_to_casting or sent_to_plating puts the piece in today's batch (pieces moved on the same day travel together); casting_received or plating_received records it back, right, today (a weight or a redo is recorded with receive_workshop_batch). Back: the stages a person recorded after it are undone; a stage that comes from the invoice, the shop or a batch can't be moved away and the answer says where to change it. Bookkeepers and up.",
+    level: "draft",
+    inputSchema: schema({ jobId: JOB_ID, stage: { type: "string", enum: [...STAGES] } }, ["jobId", "stage"]),
+    run: async (tx, args) => ({ job: await moveJob(tx, args.jobId, { stage: args.stage, source: "ai" }) }),
+  },
+  {
+    name: "set_workshop_status_tag",
+    title: "Say what a shop's order tag means",
+    description: "Says which stage a tag on the shop's orders means (kit_sent, impression_received, polished, sent_to_client), or \"none\" for a tag that isn't a status, from now on. The jobs follow at once: each moves on to the furthest stage its order's tags say. tag is from list_workshop_status_tags. Bookkeepers and up.",
+    level: "draft",
+    inputSchema: schema({ tag: { type: "string", maxLength: 255 }, stage: { type: "string", enum: [...STATUS_TAG_STAGES] } }, ["tag", "stage"]),
+    run: async (tx, args) => setStatusTag(tx, { tag: args.tag, stage: args.stage }),
   },
   {
     name: "split_workshop_bill_line",

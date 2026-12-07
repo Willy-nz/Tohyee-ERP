@@ -3419,7 +3419,14 @@ that something happened.
   the batches; a person records the impression arriving and the
   polishing. Pieces go away for casting or plating in batches with a
   drafted note, and come back right or to redo, with a weight in grams.
-  Photos and notes go on each job. **Costing** (WKC1-WKC12, tenant
+  Photos and notes go on each job. It opens on a **dashboard** (open,
+  late, to redo, waiting on customers, away, finished each week, what
+  needs a look), with a **board** of stage columns whose cards are
+  dragged (or moved from a menu) to do what the stage means, a list and a
+  panel for one job (WKB1-WKB8). A shop that keeps each order's status as
+  a tag is followed: a tag that means a stage moves the order's jobs on,
+  and a kit sold on its own finishes when it's sent (WKS1-WKS6, tenant
+  migration 0332). **Costing** (WKC1-WKC12, tenant
   migration 0330): once an admin chooses a work in progress account and a
   cost of sales account, bill lines coded to work in progress are put on
   a batch (by weight within a metal, or evenly per piece) or on one job;
@@ -3435,7 +3442,9 @@ that something happened.
   `remove_workshop_job`, `remove_workshop_batch` (after a preview); for
   costing `list_workshop_cost_lines`, `list_workshop_cost_splits`,
   `workshop_work_in_progress`, `split_workshop_bill_line` and
-  `remove_workshop_cost_split` (after a preview).
+  `remove_workshop_cost_split` (after a preview); and `workshop_summary`,
+  `move_workshop_job`, `list_workshop_status_tags`,
+  `set_workshop_status_tag`.
 
 - **Zips in My mail** (PM17c): `read_my_mail_attachment` lists the files
   in a zipped attachment and reads one of them (`file`), the same way as

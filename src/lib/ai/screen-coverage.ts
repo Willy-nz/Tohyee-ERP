@@ -711,6 +711,8 @@ export const SCREEN_COVERAGE: Record<string, ScreenCoverage> = {
   "POST /api/workshop/costs": {"tool": "split_workshop_bill_line"},
   "POST /api/workshop/costs/[splitId]/remove": {"tool": "remove_workshop_cost_split"},
   "POST /api/workshop/jobs": {"tool": "add_workshop_job"},
+  "POST /api/workshop/jobs/[jobId]/move": {"tool": "move_workshop_job"},
+  "POST /api/workshop/status-tags": {"tool": "set_workshop_status_tag"},
   "PATCH /api/workshop/jobs/[jobId]": {"tool": "change_workshop_job"},
   "POST /api/workshop/jobs/[jobId]/stage": {"tool": "record_workshop_stage"},
   "POST /api/workshop/jobs/[jobId]/undo-stage": {"tool": "undo_workshop_stage"},

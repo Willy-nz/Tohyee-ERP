@@ -309,6 +309,10 @@ export const WORKSHOP_TOOLS: readonly string[] = [
   "workshop_work_in_progress",
   "split_workshop_bill_line",
   "remove_workshop_cost_split",
+  "workshop_summary",
+  "list_workshop_status_tags",
+  "move_workshop_job",
+  "set_workshop_status_tag",
 ];
 
 const GROUPS: readonly ToolGroup[] = [

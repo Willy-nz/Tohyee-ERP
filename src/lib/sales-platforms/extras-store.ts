@@ -117,8 +117,8 @@ export async function saveOrderExtras(tx: OrgTx, connectionId: string, order: Pl
   await tx.query(
     `insert into sales_platform_order_details (connection_id, order_external_id, order_name, processed_at, currency, discounts_total, shipping_charged,
                                               fulfilment_status, fulfilment_order_statuses, closed_at,
-                                              shipping_region, shipping_town, shipping_country, shipping_place_read)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+                                              shipping_region, shipping_town, shipping_country, shipping_place_read, order_tags)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
      on conflict (connection_id, order_external_id) do update set
        order_name = excluded.order_name, processed_at = excluded.processed_at, currency = excluded.currency,
        discounts_total = coalesce(excluded.discounts_total, sales_platform_order_details.discounts_total),
@@ -132,6 +132,8 @@ export async function saveOrderExtras(tx: OrgTx, connectionId: string, order: Pl
        shipping_town = case when excluded.shipping_place_read then excluded.shipping_town else sales_platform_order_details.shipping_town end,
        shipping_country = case when excluded.shipping_place_read then excluded.shipping_country else sales_platform_order_details.shipping_country end,
        shipping_place_read = sales_platform_order_details.shipping_place_read or excluded.shipping_place_read,
+       -- WKS1: the tags as the order now has them; kept when this read didn't ask for them.
+       order_tags = coalesce(excluded.order_tags, sales_platform_order_details.order_tags),
        synced_at = now()`,
     [
       connectionId,
@@ -149,6 +151,7 @@ export async function saveOrderExtras(tx: OrgTx, connectionId: string, order: Pl
       extras.shippingPlace?.country ?? null,
       // Undefined from a connector that doesn't read places (WooCommerce): not read, so nothing is overwritten.
       extras.shippingPlace !== undefined,
+      extras.tags ?? null,
     ],
   );
   if (extras.discountApplications) {

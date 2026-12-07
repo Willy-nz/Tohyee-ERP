@@ -1,0 +1,549 @@
+/*
+ * Workshop (WKB1): one workspace of a dashboard, a board, a list and a job
+ * panel. Neutral surfaces with the organisation's accent; warning colours
+ * only where something needs a look.
+ */
+
+.tabs {
+  display: flex;
+  gap: var(--space-1);
+  overflow-x: auto;
+  border-bottom: 1px solid var(--border);
+}
+
+.tab {
+  flex: none;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tab:hover {
+  color: var(--text);
+}
+
+.tabOn {
+  border-bottom-color: var(--accent);
+  color: var(--text);
+}
+
+.tab:focus-visible,
+.kpi:focus-visible,
+.card:focus-visible,
+.rowButton:focus-visible,
+.stageBar:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* Dashboard ------------------------------------------------------------ */
+
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+  gap: var(--space-2);
+}
+
+.kpi {
+  display: grid;
+  gap: 2px;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.kpi:hover {
+  border-color: var(--border-strong);
+}
+
+.kpiValue {
+  font-size: var(--text-xl);
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.kpiLabel {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.kpiAlert .kpiValue {
+  color: var(--danger-text);
+}
+
+.kpiWarn .kpiValue {
+  color: var(--warning-text);
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.panel {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.panelHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.panelTitle {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 700;
+}
+
+.muted {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.rows {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rowButton {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px var(--space-3);
+  width: 100%;
+  padding: var(--space-2) 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rows li:first-child .rowButton {
+  border-top: 0;
+}
+
+.rowButton:hover .rowTitle {
+  color: var(--link);
+}
+
+.rowTitle {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rowWhy {
+  grid-column: 1 / -1;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.stageBars {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.stageBar {
+  display: grid;
+  grid-template-columns: minmax(0, 12rem) minmax(0, 1fr) 2.5rem;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.stageBarTrack {
+  height: 10px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-sunken);
+}
+
+.stageBarFill {
+  display: block;
+  height: 100%;
+  min-width: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+}
+
+.stageBarCount {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  text-align: right;
+}
+
+/* Tools above the board and list --------------------------------------- */
+
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-2) var(--space-3);
+}
+
+.tools input[type="search"] {
+  min-width: 14rem;
+}
+
+.grow {
+  flex: 1;
+}
+
+/* Board ---------------------------------------------------------------- */
+
+.board {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(232px, 264px);
+  gap: var(--space-3);
+  overflow-x: auto;
+  padding-bottom: var(--space-2);
+  align-items: start;
+}
+
+.column {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  min-height: 120px;
+  padding: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-sunken);
+}
+
+.columnOver {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.columnHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 2px var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.count {
+  min-width: 1.5rem;
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  text-align: center;
+}
+
+.columnEmpty {
+  padding: var(--space-3) var(--space-1);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.card {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.card[draggable="true"] {
+  cursor: grab;
+}
+
+.card:hover {
+  border-color: var(--border-strong);
+}
+
+/* How pressing a job is (WKB9): red overdue, orange due soon or to redo,
+   yellow sitting too long. The words are always there too, so the colour
+   is never the only sign. */
+.levelOverdue {
+  --level: var(--danger-text);
+  --level-soft: var(--danger-bg);
+}
+
+.levelSoon {
+  --level: #d9690f;
+  --level-soft: color-mix(in srgb, #d9690f 12%, var(--surface));
+}
+
+.levelSlow {
+  --level: var(--chart-warning);
+  --level-soft: color-mix(in srgb, var(--chart-warning) 12%, var(--surface));
+}
+
+.card.marked {
+  border-left: 4px solid var(--level, var(--border));
+  background: var(--level-soft, var(--surface));
+}
+
+.why {
+  color: var(--text);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.why::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: var(--level, var(--text-muted));
+}
+
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  padding: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  list-style: none;
+}
+
+.keyMark {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 2px;
+  background: var(--level, var(--border-strong));
+}
+
+.rowButton.rowMarked {
+  padding-left: var(--space-2);
+  border-left: 4px solid var(--level, transparent);
+}
+
+.rowLevel > td:first-child {
+  box-shadow: inset 4px 0 0 var(--level, transparent);
+}
+
+.cardMoving {
+  opacity: 0.5;
+}
+
+.cardTop {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.cardOrder {
+  font-weight: 700;
+}
+
+.cardDays {
+  flex: none;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.cardBody {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2);
+  align-items: start;
+}
+
+.cardWhat {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.3;
+}
+
+.cardWho {
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.thumb {
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+}
+
+.cardFoot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.card select.move {
+  width: auto;
+  min-height: 0;
+  height: 24px;
+  margin-left: auto;
+  max-width: 7.5rem;
+  padding: 0 20px 0 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--text-xs);
+}
+
+/* Job panel ------------------------------------------------------------ */
+
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: var(--overlay);
+}
+
+.drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 41;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  width: min(560px, 100vw);
+  border-left: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+}
+
+.drawerHead {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border);
+}
+
+.drawerTitle {
+  margin: 0;
+  font-size: var(--text-lg);
+  line-height: 1.25;
+}
+
+.drawerBody {
+  overflow-y: auto;
+  padding: var(--space-4);
+}
+
+.steps {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  gap: var(--space-2);
+  align-items: center;
+  min-height: 34px;
+  padding: 2px 0;
+}
+
+.dot {
+  width: 10px;
+  height: 10px;
+  margin: 0 auto;
+  border: 2px solid var(--border-strong);
+  border-radius: 50%;
+  background: var(--surface);
+}
+
+.dotDone {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.dotNext {
+  border-color: var(--accent);
+}
+
+.stepName {
+  font-weight: 600;
+}
+
+.stepTodo .stepName {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.stepWhen {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+@media (max-width: 760px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .board {
+    grid-auto-columns: 78vw;
+  }
+
+  .stageBar {
+    grid-template-columns: minmax(0, 9rem) minmax(0, 1fr) 2rem;
+  }
+
+  .tools input[type="search"] {
+    min-width: 0;
+    width: 100%;
+  }
+}

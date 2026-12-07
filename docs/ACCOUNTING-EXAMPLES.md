@@ -25943,6 +25943,94 @@ Tests: `tests/unit/workshop-rules.test.ts`,
 `tests/integration/workshop.test.ts`. Not tried against a real store.
 What each piece costs, and work in progress, are in the next section.
 
+## Workshop: the shop's own status, the board and the dashboard (WKS1-WKS6, WKB1-WKB8; built by Claude 7 Dec 2026 for issue #201 and from the first real use, following common practice, not yet reviewed)
+
+The first real shop to use Workshop already kept every order's status as
+a tag in the shop, and sold most kits on their own. Workshop follows the
+shop instead of asking for the same thing twice, and its screens are a
+dashboard, a board, a list and a panel for one job.
+
+- **WKS1 Order tags come in.** Each read of the shop keeps the order's
+  tags as the shop has them: `sterling-silver`, `⋮⋮ Status ➡ In
+  production`.
+- **WKS2 What a tag means.** A tag is matched in lower case with its
+  symbols and a leading "status" taken off: "⋮⋮ Status ➡ In production"
+  is "in production". Until a person says, its meaning is taken from its
+  words: "impressions received", "in production" → impression received;
+  "shipping soon", "ready" → polished and finished; "completed",
+  "shipped" → sent to the client; "kit sent" → kit sent; anything else
+  ("sterling silver") is not a status. "In production" is only known to
+  mean the impression is in: whether the piece is at the caster isn't
+  said. A person can say what each tag means under Set-up, and the jobs
+  follow at once.
+- **WKS3 A status moves the order's jobs on.** Order #1001 is tagged "In
+  production": its pendant is at "impression received", waiting to go to
+  casting. The day is the day Workshop first saw the tag, as the shop
+  doesn't say when it went on. It's kept like a stage a person recorded,
+  marked as from the shop with the tag's words, so it can be undone.
+  Reading the shop again records nothing twice.
+- **WKS4 Only ever on.** A tag taken off, or an earlier one put on,
+  moves nothing back.
+- **WKS5 Completed.** Order #1002 gets "Completed": its pendant is sent
+  to the client and the job is finished (and its cost moves, WKC6).
+- **WKS6 A kit sold on its own** is finished when it's sent: no piece is
+  waiting on its impression. A kit a piece uses stays open until the
+  impression is back. If a piece is later linked to a kit that was sold
+  on its own, the kit job opens again.
+- **WKB1 The board** has a column for each stage, with a count, and a
+  card for each job in the column of the stage it has reached (one with
+  nothing yet is under "New"). Finished jobs stay in the last column for
+  14 days. A card shows the order, what's being made, the customer, its
+  metal, how long it's been there, its newest photo, and "Late" or "to
+  redo".
+- **WKB2 Moving a card** (dragging it, or "Move to" on the card, or the
+  AI's `move_workshop_job`) does what the stage already means, with the
+  same checks. To a stage a person records: recorded, today.
+- **WKB3 To "sent to casting" or "sent to plating":** the piece goes in
+  the batch of that kind sent today that has nothing back yet, or starts
+  one. Two pieces moved on the same day travel in one batch, whose note
+  lists both, so one bill can be split across them (WKC2).
+- **WKB4 To "casting received" or "plating received":** recorded back,
+  right, today. A weight, or a piece to redo, is recorded under Casting
+  and plating. A job can be moved on past stages nobody recorded: a piece
+  polished before Workshop was turned on has no casting days.
+- **WKB5 Moving a card back** undoes the stages a person (or the shop's
+  status) recorded after it. A stage that comes from the invoice, the
+  shop's shipment or a batch can't be moved away: the answer says where
+  to change it ("can't go back past "Sent to casting": it's in a batch:
+  change that under Casting and plating"). When a move is refused the
+  card stays where it was, with why.
+- **WKB6 The dashboard's figures** are counted from the jobs: open, late
+  (a promised day has passed), to redo, waiting on customers (a kit is
+  out and its impression isn't back), away at casting or plating,
+  finished in the last 7 days, open jobs by what each is waiting on, and
+  jobs finished in each of the last 12 weeks (Monday to Sunday). Each
+  opens the jobs behind it. With costing set up, work in progress (WKC11)
+  is shown too.
+- **WKB7 Needs a look** lists up to 12 jobs, the most pressing first:
+  late; a casting or plating to redo; away for more than 21 days; a kit
+  out for more than 21 days with no impression back; waiting on the
+  workshop itself for more than 7 days.
+- **WKB9 Most pressing first, in colour.** One rule orders the cards in
+  each column, the list and "Needs a look", and colours them: **red**,
+  past its promised day (longest overdue first: promised 1 Dec, today
+  7 Dec, "6 days overdue"); **orange**, a casting or plating to redo, or
+  promised today or within 3 days ("Due in 2 days"); **yellow**, sitting
+  too long (WKB7's days); no colour, on track, the longest at its stage
+  first. The reason is always written on the card beside the colour.
+  Nobody sets a priority: it's read from the job's promised day and its
+  stages.
+- **WKB8 Nothing is estimated.** What the records can't give isn't
+  shown: who is doing a job, hours, a schedule, missing materials,
+  customer approvals. Those need their own records first.
+
+Tests: `tests/unit/workshop-rules.test.ts`,
+`tests/integration/workshop-board.test.ts`. The screens were checked as
+pictures made from the real stylesheets with made-up jobs, on a desktop
+and a phone width; not in a running Tohyee. Not built from issue #201:
+assigning jobs to people, a schedule and workload, stages an organisation
+names for itself, and revenue on the dashboard.
+
 ## Workshop costing and work in progress (WKC1-WKC12; built by Claude 5 Dec 2026 for issue #181: split by weight within a metal, freight and flat charges evenly per piece, and a work in progress account are the owner's; the rest follows common practice, not yet reviewed)
 
 What a made-to-order piece costs (its metal, the caster's fees, freight)

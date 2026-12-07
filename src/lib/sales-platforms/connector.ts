@@ -206,6 +206,8 @@ export type PlatformOrderExtras = {
   fulfilmentStatus: string | null;
   shippingCharged: string | null;
   fulfilmentOrderStatuses: string[] | null;
+  /** The order's tags as the shop has them (WKS1): a shop that tracks its orders by tag keeps its status there. Null when not read. */
+  tags?: string[] | null;
   /** Where it's going (SHP1): never the street, postcode or name. Null when its address hasn't one (or Shopify kept it back). */
   shippingPlace?: PlatformShippingPlace | null;
 };

@@ -70,6 +70,8 @@ export type OrderFixture = {
   fulfilments?: FulfilmentFixture[];
   /** Shopify's displayFulfillmentStatus (UNFULFILLED, PARTIALLY_FULFILLED, FULFILLED...). */
   fulfilmentStatus?: string;
+  /** The order's tags, e.g. a status the shop keeps by tag. */
+  tags?: string[];
   test?: boolean;
 };
 export type BalanceTransactionFixture = { id: number; type: string; amount: string; fee: string; net: string; orderName?: string | null; adjustmentReason?: string | null };
@@ -179,6 +181,7 @@ export function orderNode(o: OrderFixture) {
     transactions: o.transactions.map((t) => transactionNode(t, currency)),
     refunds: (o.refunds ?? []).map((r) => ({ id: gid("Refund", r.id) })),
     ...(o.fulfilmentStatus ? { displayFulfillmentStatus: o.fulfilmentStatus } : {}),
+    tags: o.tags ?? [],
     // The alias the order query gives Fulfillment for sales when sent.
     sentLines: (o.fulfilments ?? []).map((f) => ({
       id: gid("Fulfillment", f.id),

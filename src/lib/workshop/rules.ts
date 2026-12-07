@@ -106,6 +106,8 @@ export type JobFacts = {
   plating: BatchFacts | null;
   /** The kit job this piece uses, when it has one. */
   kit: Pick<JobFacts, "lineSentOn" | "recorded"> | null;
+  /** A kit job no piece uses (WKS6): a kit sold on its own, finished once it's sent. */
+  kitUnused?: boolean;
 };
 export type BatchFacts = { sentOn: string; receivedOn: string | null; outcome: "back" | "redo" | null };
 
@@ -158,7 +160,9 @@ export function jobProgress(facts: JobFacts): JobProgress {
     if (stage.on) reachedIndex = index;
   });
   const reached = reachedIndex >= 0 ? stages[reachedIndex] : null;
-  const next = stages[reachedIndex + 1] ?? null;
+  // WKS6: a kit sold on its own is finished when it's sent; there's no piece waiting on its impression.
+  const kitOnlySent = facts.kind === "kit" && facts.kitUnused === true && reached?.stage === "kit_sent";
+  const next = kitOnlySent ? null : (stages[reachedIndex + 1] ?? null);
   const redo = facts.kind === "piece" ? (facts.plating?.outcome === "redo" ? "plating" : facts.casting?.outcome === "redo" ? "casting" : null) : null;
   return {
     stages,
@@ -168,4 +172,97 @@ export function jobProgress(facts: JobFacts): JobProgress {
     state: next === null ? "done" : facts.refunded ? "cancelled" : "open",
     redo: next === null ? null : redo,
   };
+}
+
+// The shop's own status (WKS2) ---------------------------------------------------------------
+
+/** What a shop's order tag can mean. "none" is a tag that isn't a status. */
+export const STATUS_TAG_STAGES = ["none", "kit_sent", "impression_received", "polished", "sent_to_client"] as const;
+export type StatusTagStage = (typeof STATUS_TAG_STAGES)[number];
+export const STATUS_TAG_WORDS: Record<StatusTagStage, string> = {
+  none: "Not a status",
+  kit_sent: "Kit sent",
+  impression_received: "Impression received (in production)",
+  polished: "Polished and finished (ready to send)",
+  sent_to_client: "Sent to the client (completed)",
+};
+
+/** A tag as it's matched: lower case, with any leading symbols and a "status" label taken off ("⋮⋮ Status ➡ In production" is "in production"). */
+export function statusTagKey(tag: string): string {
+  const plain = tag.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  return plain.replace(/^(order )?status /, "").trim().slice(0, 255);
+}
+
+/**
+ * What a tag means until a person says (WKS2), from its words. Being made
+ * is the furthest "in production" can be known to be: the impression is in,
+ * but whether the piece is at the caster isn't said.
+ */
+export function guessStatusTagStage(key: string): StatusTagStage {
+  if (/\b(completed?|shipped|dispatched|delivered|sent to (the )?(client|customer))\b/.test(key)) return "sent_to_client";
+  if (/\b(shipping soon|ready to (ship|send)|ready|finished|polished)\b/.test(key)) return "polished";
+  if (/\b(impressions? (received|back|arrived)|in production|in progress|being made|casting)\b/.test(key)) return "impression_received";
+  if (/\bkit (sent|shipped|posted)\b/.test(key)) return "kit_sent";
+  return "none";
+}
+
+/** The furthest stage a set of tags says, given what each means; null when none of them is a status. */
+export function furthestStatusStage(stages: readonly StatusTagStage[]): RecordedStage | null {
+  const order: RecordedStage[] = ["kit_sent", "impression_received", "polished", "sent_to_client"];
+  let best = -1;
+  for (const stage of stages) best = Math.max(best, stage === "none" ? -1 : order.indexOf(stage));
+  return best < 0 ? null : order[best];
+}
+
+/** How long a job can sit at a stage before it's pointed at (WKB7): 21 days waiting on a customer or a supplier, 7 days on the workshop itself. */
+export const SLOW_AFTER_DAYS = { customer: 21, away: 21, workshop: 7 } as const;
+/** A promised day this close (today counts) is "due soon" (WKB9). */
+export const DUE_SOON_DAYS = 3;
+
+export const URGENCY_LEVELS = ["overdue", "soon", "slow", "normal"] as const;
+export type UrgencyLevel = (typeof URGENCY_LEVELS)[number];
+export const URGENCY_WORDS: Record<UrgencyLevel, string> = { overdue: "Overdue", soon: "Due soon or to redo", slow: "Sitting too long", normal: "On track" };
+
+/** How pressing an open job is, and why (WKB7, WKB9). The lower the rank, the sooner it's looked at. */
+export type JobUrgency = { level: UrgencyLevel; rank: number; why: string | null; dueIn: number | null };
+
+/**
+ * One rule for the board's order, its colours and "Needs a look" (WKB9):
+ * past its promised day first, then to redo, then promised within three
+ * days, then sitting too long (away, with the customer, in the workshop).
+ * Nothing here is a priority somebody set: it's all read from the job.
+ */
+export function jobUrgency(job: {
+  open: boolean;
+  promisedOn: string | null;
+  /** Days from today to the promised day; negative once it has passed. */
+  dueIn: number | null;
+  redo: "casting" | "plating" | null;
+  reached: Stage | null;
+  waitingOn: Stage | null;
+  /** A kit is out and its impression isn't back. */
+  kitOut: boolean;
+  daysAtStage: number | null;
+}): JobUrgency {
+  const dueIn = job.open ? job.dueIn : null;
+  if (!job.open) return { level: "normal", rank: 9, why: null, dueIn };
+  const days = job.daysAtStage ?? 0;
+  const away = job.waitingOn === "casting_received" || job.waitingOn === "plating_received";
+  if (dueIn !== null && dueIn < 0) return { level: "overdue", rank: 0, why: `Promised by ${job.promisedOn}, ${-dueIn} day${dueIn === -1 ? "" : "s"} ago`, dueIn };
+  if (job.redo) return { level: "soon", rank: 1, why: `${job.redo === "casting" ? "Casting" : "Plating"} came back to be redone`, dueIn };
+  if (dueIn !== null && dueIn <= DUE_SOON_DAYS) return { level: "soon", rank: 2, why: dueIn === 0 ? "Promised for today" : `Promised by ${job.promisedOn}, in ${dueIn} day${dueIn === 1 ? "" : "s"}`, dueIn };
+  if (away && days > SLOW_AFTER_DAYS.away) return { level: "slow", rank: 3, why: `Away at ${job.waitingOn === "casting_received" ? "casting" : "plating"} for ${days} days`, dueIn };
+  if (job.kitOut && days > SLOW_AFTER_DAYS.customer) return { level: "slow", rank: 4, why: `Kit out for ${days} days, no impression back`, dueIn };
+  if (!away && !job.kitOut && job.reached !== null && job.waitingOn !== null && days > SLOW_AFTER_DAYS.workshop) return { level: "slow", rank: 5, why: `Waiting on "${STAGE_WORDS[job.waitingOn]}" for ${days} days`, dueIn };
+  return { level: "normal", rank: 9, why: null, dueIn };
+}
+
+/** Most pressing first (WKB9): by rank, then the nearest (or longest past) promised day, then the longest at its stage. */
+export function byUrgency(a: { id: string; urgency: JobUrgency; daysAtStage: number | null }, b: { id: string; urgency: JobUrgency; daysAtStage: number | null }): number {
+  if (a.urgency.rank !== b.urgency.rank) return a.urgency.rank - b.urgency.rank;
+  const dueA = a.urgency.dueIn ?? Number.POSITIVE_INFINITY;
+  const dueB = b.urgency.dueIn ?? Number.POSITIVE_INFINITY;
+  if (dueA !== dueB) return dueA < dueB ? -1 : 1;
+  if ((a.daysAtStage ?? 0) !== (b.daysAtStage ?? 0)) return (b.daysAtStage ?? 0) - (a.daysAtStage ?? 0);
+  return Number(a.id) - Number(b.id);
 }

@@ -1,0 +1,262 @@
+import { afterAll, afterEach, beforeAll, expect, it } from "vitest";
+import * as moveRoute from "@/app/api/workshop/jobs/[jobId]/move/route";
+import * as summaryRoute from "@/app/api/workshop/summary/route";
+import { findAiTool } from "@/lib/ai/catalogue";
+import type { SessionUser } from "@/lib/auth/sessions";
+import { approveBill, createBill } from "@/lib/bills/service";
+import { createContact } from "@/lib/contacts/service";
+import type { OrgTx } from "@/lib/db/org-transaction";
+import { coreQuery } from "@/lib/db/transactions";
+import { getOrganisation } from "@/lib/organisations/registry";
+import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { connectStore, syncConnection, updateConnectionSettings } from "@/lib/sales-platforms/service";
+import { setSalesPlatformFetchForTests } from "@/lib/sales-platforms/shopify";
+import { createTaxCode } from "@/lib/tax/codes";
+import { getBatch, receiveBatch } from "@/lib/workshop/batches";
+import { moveJob, workshopSummary } from "@/lib/workshop/board";
+import { addJob, getJob, listJobs, listStatusTags, recordJobStage, setStatusTag, updateJob, updateJobSettings } from "@/lib/workshop/jobs";
+import { AROHA, CLIENT_ID, CLIENT_SECRET, fakeShopifyStore, type OrderFixture, storeState } from "../helpers/fake-shopify-orders";
+import { apiRequest, createTestOrganisation, createTestUser, describeWithDatabase, inOrganisation, key, sessionCookieFor, startTestServer, type TestServer } from "../helpers/test-server";
+
+const ORG = "workshop-board-co";
+const SECRET_KEY = "a-test-secret-key-that-is-long-enough-123";
+const GST = (amount: string) => [{ title: "GST", rate: 0.15, amount }];
+type Handler = (request: Request, context: never) => Promise<Response>;
+
+const order = (id: number, name: string, lines: OrderFixture["lines"], tags: string[] = []): OrderFixture => ({
+  id,
+  name,
+  processedAt: "2026-10-31T20:00:00Z",
+  updatedAt: "2026-10-31T20:01:00Z",
+  financialStatus: "PAID",
+  taxesIncluded: true,
+  total: lines.reduce((sum, line) => sum + Number(line.originalTotal), 0).toFixed(2),
+  customer: AROHA,
+  billingCountry: "NZ",
+  lines,
+  shipping: [],
+  tags,
+  transactions: [{ id: id + 2000, kind: "SALE", amount: lines.reduce((sum, line) => sum + Number(line.originalTotal), 0).toFixed(2), processedAt: "2026-10-31T20:00:00Z" }],
+});
+const pendant = (id: number) => ({ id, name: "Sterling Silver Paw Pendant - Round", sku: "GIFTBOX", quantity: 1, variantId: 3004, originalTotal: "115.00", tax: GST("15.00") });
+const kit = (id: number) => ({ id, name: "Impression kit", sku: "CANDLE-L", quantity: 1, variantId: 3001, originalTotal: "23.00", tax: GST("3.00") });
+
+/** The Workshop board, dashboard and the shop's own status (WKB1-WKB8, WKS1-WKS6 in docs/ACCOUNTING-EXAMPLES.md, following common practice, not yet reviewed). */
+describeWithDatabase("workshop board, dashboard and shop status", () => {
+  let server: TestServer;
+  let owner: SessionUser;
+  let viewer: SessionUser;
+  const savedKey = process.env.TOHYEE_SECRET_KEY;
+  const w = {} as Record<string, string>;
+  const state = storeState();
+  let sync: (at: string) => Promise<unknown>;
+  const as = (user: SessionUser) => <T>(work: (tx: OrgTx) => Promise<T>) => inOrganisation(ORG, { userId: user.id, email: user.email }, work);
+  const run = <T>(work: (tx: OrgTx) => Promise<T>) => as(owner)(work);
+  const context = { source: "ai:test", role: "owner" } as never;
+  const byOrder = async (name: string, kind: "piece" | "kit") => (await run((tx) => listJobs(tx, { state: "all" }))).find((job) => job.orderName === name && job.kind === kind)!;
+
+  beforeAll(async () => {
+    server = await startTestServer();
+    process.env.TOHYEE_SECRET_KEY = SECRET_KEY;
+    owner = await createTestUser("jade@workshop-board.nz", { serverAdmin: true });
+    viewer = await createTestUser("viewer@workshop-board.nz");
+    await createTestOrganisation(owner, ORG);
+    await coreQuery("insert into organisation_members (organisation_id, user_id, role) values ($1, $2, 'viewer')", [ORG, viewer.id]);
+    await run(async (tx) => {
+      await createTaxCode(tx, { idempotencyKey: key("tax"), code: "EXPORT", label: "Exports", category: "zero_rated", rate: "0", effectiveFrom: "2010-10-01" });
+      await updateOrganisationSettings(tx, { gstNumber: "123-456-789", gstRegistered: true, exportTaxCode: "EXPORT" });
+    });
+    setSalesPlatformFetchForTests(fakeShopifyStore(state));
+    const record = (await getOrganisation(ORG))!;
+    const actor = { userId: owner.id, email: owner.email };
+    const connection = await connectStore(record, actor, { platform: "shopify", storeDomain: "glenmore", authMethod: "client_credentials", clientId: CLIENT_ID, clientSecret: CLIENT_SECRET }, { webhookOrigin: null, now: new Date("2026-10-01T00:03:01Z") });
+    await run((tx) =>
+      updateConnectionSettings(tx, connection.id, {
+        postToAccounts: true,
+        startDate: "2026-10-01",
+        newClearingAccount: { code: "1010", name: "Shopify clearing" },
+        payoutAccountCode: "1000",
+        feesAccountCode: "6020",
+        salesAccountCode: "4000",
+        shippingAccountCode: "4000",
+        taxCodes: [{ rate: "15", taxCode: "GST" }],
+        untaxedTaxCode: "ZERO",
+        newSalesWhenSentAccount: { code: "2350", name: "Income in advance" },
+      }),
+    );
+    sync = (at) => {
+      setSalesPlatformFetchForTests(fakeShopifyStore(state));
+      return syncConnection(record, connection.id, undefined, new Date(at));
+    };
+    await sync("2026-10-01T01:00:00Z");
+    const item = (await run((tx) => tx.query<{ id: string }>("select id from items where code = 'GIFTBOX'"))).rows[0];
+    const supplier = (await run((tx) => createContact(tx, { idempotencyKey: key("c"), name: "Silver Co", isSupplier: true }))).contact;
+    const bill = await run((tx) =>
+      createBill(tx, { idempotencyKey: key("bill"), contactId: supplier.id, billDate: "2026-10-01", dueDate: "2026-10-20", supplierInvoiceNumber: "S-1", amountsMode: "exclusive", lines: [{ itemId: item.id, description: "Pendants", quantity: "5", unitPrice: "20.00", accountCode: "1400", taxCode: "GST" }] }),
+    );
+    await run((tx) => approveBill(tx, bill.bill.id, { idempotencyKey: key("a") }));
+    await run((tx) => updateJobSettings(tx, { enabled: true }));
+  });
+  afterEach(() => setSalesPlatformFetchForTests(null));
+  afterAll(async () => {
+    process.env.TOHYEE_SECRET_KEY = savedKey;
+    await server?.teardown();
+  });
+
+  it("WKS1, WKS3 the shop's order tags come in, and a status tag moves the order's jobs on, the day it's first seen", async () => {
+    state.orders.push(order(7001, "#1001", [pendant(8001)], ["sterling-silver", "⋮⋮ Status ➡ In production"]));
+    state.orders.push(order(7002, "#1002", [pendant(8002)], ["sterling-silver"]));
+    state.orders.push(order(7003, "#1003", [pendant(8003)], ["⋮⋮ Status ➡ Shipping soon"]));
+    await sync("2026-11-01T01:00:00Z");
+    const made = await byOrder("#1001", "piece");
+    w.inProduction = made.id;
+    expect(made).toMatchObject({ reached: "impression_received", waitingOn: "sent_to_casting", state: "open", daysAtStage: 0 });
+    const detail = await run((tx) => getJob(tx, made.id));
+    expect(detail.events).toEqual([expect.objectContaining({ stage: "impression_received", source: "shop", note: 'From the shop\'s status "⋮⋮ Status ➡ In production".', createdByEmail: "the shop's status", undone: false })]);
+    expect(detail.stages.find((entry) => entry.stage === "impression_received")).toMatchObject({ how: "recorded" });
+    // No status tag: left where the books put it. "Shipping soon" is polished.
+    expect(await byOrder("#1002", "piece")).toMatchObject({ reached: "paid", waitingOn: "impression_received" });
+    w.plain = (await byOrder("#1002", "piece")).id;
+    expect(await byOrder("#1003", "piece")).toMatchObject({ reached: "polished", waitingOn: "sent_to_client" });
+    // Read again: nothing is recorded twice.
+    await sync("2026-11-01T02:00:00Z");
+    expect((await run((tx) => getJob(tx, made.id))).events).toHaveLength(1);
+  });
+
+  it("WKS2 each tag's meaning is taken from its words until a person says; saying moves the jobs at once", async () => {
+    expect(await run((tx) => listStatusTags(tx))).toEqual([
+      { tag: "⋮⋮ Status ➡ In production", key: "in production", stage: "impression_received", chosen: false, orders: 1 },
+      { tag: "⋮⋮ Status ➡ Shipping soon", key: "shipping soon", stage: "polished", chosen: false, orders: 1 },
+      { tag: "sterling-silver", key: "sterling silver", stage: "none", chosen: false, orders: 2 },
+    ]);
+    await expect(as(viewer)((tx) => setStatusTag(tx, { tag: "sterling-silver", stage: "polished" }))).rejects.toThrow();
+    await expect(run((tx) => setStatusTag(tx, { tag: "sterling-silver", stage: "sent_to_casting" }))).rejects.toThrow();
+    // This shop decides "Shipping soon" means sent: its job is finished.
+    const said = await run((tx) => setStatusTag(tx, { tag: "⋮⋮ Status ➡ Shipping soon", stage: "sent_to_client" }));
+    expect(said).toMatchObject({ tag: { key: "shipping soon", stage: "sent_to_client", chosen: true }, jobsMoved: 1 });
+    expect(await byOrder("#1003", "piece")).toMatchObject({ reached: "sent_to_client", state: "done" });
+  });
+
+  it("WKS4, WKS5 a status only moves a job on; a later tag moves it further, and 'completed' finishes it", async () => {
+    // The tag is taken off #1001: nothing goes back.
+    state.orders[0].tags = ["sterling-silver"];
+    state.orders[0].updatedAt = "2026-11-02T00:00:00Z";
+    // #1002 gets "Completed".
+    state.orders[1].tags = ["⋮⋮ Status ➡ Completed"];
+    state.orders[1].updatedAt = "2026-11-02T00:00:00Z";
+    await sync("2026-11-02T01:00:00Z");
+    expect(await byOrder("#1001", "piece")).toMatchObject({ reached: "impression_received", state: "open" });
+    expect(await byOrder("#1002", "piece")).toMatchObject({ reached: "sent_to_client", state: "done" });
+  });
+
+  it("WKS6 a kit sold on its own is finished when the shop sends it; a kit a piece uses waits for its impression", async () => {
+    state.orders.push({ ...order(7004, "#1004", [kit(8004)]), updatedAt: "2026-11-02T01:30:00Z" });
+    state.orders.push({ ...order(7005, "#1005", [pendant(8005), kit(8006)]), updatedAt: "2026-11-02T01:30:00Z" });
+    await sync("2026-11-02T02:00:00Z");
+    expect(await byOrder("#1004", "kit")).toMatchObject({ reached: "paid", waitingOn: "kit_sent", state: "open" });
+    // The shop sends both kits, and tags the kit-only order completed (which a kit has no stage for).
+    Object.assign(state.orders[3], { fulfilmentStatus: "FULFILLED", fulfilments: [{ id: 9904, createdAt: "2026-11-02T22:00:00Z", lines: [{ lineId: 8004, quantity: 1 }] }], tags: ["⋮⋮ Status ➡ Completed"], updatedAt: "2026-11-02T22:00:01Z" });
+    Object.assign(state.orders[4], { fulfilmentStatus: "PARTIALLY_FULFILLED", fulfilments: [{ id: 9905, createdAt: "2026-11-02T22:00:00Z", lines: [{ lineId: 8006, quantity: 1 }] }], updatedAt: "2026-11-02T22:00:01Z" });
+    await sync("2026-11-03T01:00:00Z");
+    expect(await byOrder("#1004", "kit")).toMatchObject({ reached: "kit_sent", waitingOn: null, state: "done", piecesUsingKit: 0 });
+    expect(await byOrder("#1005", "kit")).toMatchObject({ reached: "kit_sent", waitingOn: "impression_received", state: "open", piecesUsingKit: 1 });
+    w.withKit = (await byOrder("#1005", "piece")).id;
+    w.kit = (await byOrder("#1005", "kit")).id;
+  });
+
+  it("WKB2, WKB3 moving a job forward does what the stage means: records it, or puts the piece in today's batch", async () => {
+    await expect(as(viewer)((tx) => moveJob(tx, w.withKit, { stage: "impression_received" }))).rejects.toThrow();
+    await expect(run((tx) => moveJob(tx, w.withKit, { stage: "paid" }))).rejects.toThrow('can\'t go back past "Kit sent": the shop says so: change it in the shop.');
+    await expect(run((tx) => moveJob(tx, w.kit, { stage: "polished" }))).rejects.toThrow('has no "Polished and finished" stage');
+    await expect(run((tx) => moveJob(tx, w.withKit, { stage: "sent_to_casting" }))).rejects.toThrow("has no impression received yet");
+    // The impression arrives: recorded today, on the kit, so the kit job is finished too.
+    expect(await run((tx) => moveJob(tx, w.withKit, { stage: "impression_received" }))).toMatchObject({ reached: "impression_received", waitingOn: "sent_to_casting" });
+    expect(await run((tx) => getJob(tx, w.kit))).toMatchObject({ state: "done" });
+    // Two pieces dragged to casting on the same day travel in one batch.
+    const first = await run((tx) => moveJob(tx, w.withKit, { stage: "sent_to_casting" }));
+    expect(first).toMatchObject({ reached: "sent_to_casting", waitingOn: "casting_received" });
+    const second = await run((tx) => moveJob(tx, w.inProduction, { stage: "sent_to_casting" }));
+    expect(second.batches).toHaveLength(1);
+    expect(second.batches[0].batchId).toBe(first.batches[0].batchId);
+    w.batch = first.batches[0].batchId;
+    const batch = await run((tx) => getBatch(tx, w.batch));
+    expect(batch).toMatchObject({ kind: "casting", pieces: 2, back: 0 });
+    expect(batch.note).toContain("Casting: 2 pieces");
+    await expect(run((tx) => moveJob(tx, w.withKit, { stage: "sent_to_casting" }))).resolves.toMatchObject({ reached: "sent_to_casting" });
+    await expect(run((tx) => moveJob(tx, w.withKit, { stage: "plating_received" }))).rejects.toThrow('has no "Plating received" stage');
+  });
+
+  it("WKB4 moving to 'casting received' records the piece back, right, today; a piece can be moved on past stages nobody recorded", async () => {
+    expect(await run((tx) => moveJob(tx, w.withKit, { stage: "casting_received" }))).toMatchObject({ reached: "casting_received", waitingOn: "polished", redo: null });
+    expect(await run((tx) => getBatch(tx, w.batch))).toMatchObject({ pieces: 2, back: 1 });
+    await expect(run((tx) => moveJob(tx, w.withKit, { stage: "casting_received" }))).resolves.toMatchObject({ reached: "casting_received" });
+    expect(await run((tx) => moveJob(tx, w.withKit, { stage: "polished" }))).toMatchObject({ reached: "polished", waitingOn: "sent_to_client" });
+    // A hand-made job that was finished before Workshop was turned on: straight to polished.
+    const old = await run((tx) => addJob(tx, { description: "Silver paw ring" }));
+    w.old = old.job.id;
+    await expect(run((tx) => moveJob(tx, w.old, { stage: "paid" }))).rejects.toThrow("comes from the job's invoice and its payment");
+    await expect(run((tx) => moveJob(tx, w.old, { stage: "casting_received" }))).rejects.toThrow("isn't away at casting");
+    expect(await run((tx) => moveJob(tx, w.old, { stage: "polished" }))).toMatchObject({ reached: "polished", waitingOn: "sent_to_client" });
+  });
+
+  it("WKB5 moving a job back undoes what a person recorded; what comes from the shop, the books or a batch says where to change it", async () => {
+    // Polished is undone; the casting batch stays where it is.
+    expect(await run((tx) => moveJob(tx, w.withKit, { stage: "casting_received" }))).toMatchObject({ reached: "casting_received", waitingOn: "polished" });
+    await expect(run((tx) => moveJob(tx, w.withKit, { stage: "impression_received" }))).rejects.toThrow('can\'t go back past "Sent to casting": it\'s in a batch: change that under Casting and plating.');
+    await expect(run((tx) => moveJob(tx, w.withKit, { stage: "invoiced" }))).rejects.toThrow("can't go back past");
+    expect(await run((tx) => moveJob(tx, w.old, { stage: "impression_received" }))).toMatchObject({ reached: null, waitingOn: "invoiced" });
+    // A finished job can be brought back when "sent" was a person's (or the shop status's) word.
+    const done = await byOrder("#1002", "piece");
+    expect(await run((tx) => moveJob(tx, done.id, { stage: "paid" }))).toMatchObject({ reached: "paid", state: "open" });
+    await expect(run((tx) => moveJob(tx, w.kit, { stage: "paid" }))).rejects.toThrow('can\'t go back past "Kit sent": the shop says so: change it in the shop.');
+  });
+
+  it("WKB6, WKB7, WKB8 the dashboard counts from the jobs: open, late, finished this week, what needs a look, and what's away", async () => {
+    await run((tx) => updateJob(tx, w.old, { promisedOn: "2026-11-01" }));
+    await run((tx) => recordJobStage(tx, w.plain, { stage: "impression_received", on: "2026-11-05" }));
+    const today = (await run((tx) => workshopSummary(tx))).today;
+    const summary = await run((tx) => workshopSummary(tx));
+    const jobs = await run((tx) => listJobs(tx, { state: "all" }));
+    const open = jobs.filter((job) => job.state === "open");
+    expect(summary.active).toBe(open.length);
+    expect(summary.late).toBe(1);
+    expect(summary.away).toBe(1);
+    expect(summary.byStage.reduce((sum, entry) => sum + entry.jobs, 0)).toBe(open.length);
+    // Only what was finished in the last 7 days: the kits the shop sent on 3 Nov aren't in it.
+    const weekAgo = new Date(Date.parse(`${today}T00:00:00Z`) - 6 * 86_400_000).toISOString().slice(0, 10);
+    expect(summary.doneThisWeek).toBe(jobs.filter((job) => job.state === "done" && job.reachedOn! >= weekAgo).length);
+    expect(summary.doneThisWeek).toBeGreaterThan(0);
+    expect(summary.finishedByWeek).toHaveLength(12);
+    expect(summary.finishedByWeek.at(-1)!.jobs).toBe(summary.doneThisWeek);
+    expect(summary.batchesAway).toEqual([expect.objectContaining({ batchId: w.batch, kind: "casting", pieces: 2, back: 1, days: 0 })]);
+    expect(summary.workInProgress).toBeNull();
+    // Late comes first; #1002 has waited on the workshop since 5 Nov.
+    expect(summary.attention[0]).toMatchObject({ jobId: w.old, why: expect.stringContaining("Promised by 2026-11-01") });
+    expect(summary.attention.find((entry) => entry.jobId === w.plain)?.why).toMatch(/^Waiting on "Sent to casting" for \d+ days$/);
+    // A casting back to be redone is pointed at.
+    await run((tx) => receiveBatch(tx, w.batch, { items: [{ jobId: w.inProduction, outcome: "redo", note: "Porous" }] }));
+    const after = await run((tx) => workshopSummary(tx));
+    expect(after).toMatchObject({ toRedo: 1, away: 0, batchesAway: [] });
+    expect(after.attention.find((entry) => entry.jobId === w.inProduction)?.why).toBe("Casting came back to be redone");
+    expect(today).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+
+  it("the AI's tools and the screen's routes do the same", async () => {
+    expect(findAiTool("move_workshop_job")).toMatchObject({ level: "draft" });
+    expect(await run((tx) => findAiTool("workshop_summary")!.run(tx, {}, context))).toMatchObject({ toRedo: 1 });
+    const tags = (await run((tx) => findAiTool("list_workshop_status_tags")!.run(tx, {}, context))) as { tags: Array<{ key: string }> };
+    expect(tags.tags.map((tag) => tag.key)).toContain("completed");
+    const moved = (await run((tx) => findAiTool("move_workshop_job")!.run(tx, { jobId: w.old, stage: "impression_received" }, context))) as { job: { reached: string } };
+    expect(moved.job.reached).toBe("impression_received");
+    expect((await run((tx) => getJob(tx, w.old))).events.at(-1)).toMatchObject({ source: "ai" });
+    const ownerCookie = await sessionCookieFor(owner);
+    const viewerCookie = await sessionCookieFor(viewer);
+    const read = await (summaryRoute.GET as Handler)(apiRequest(`/api/workshop/summary?organisationId=${ORG}`, { cookie: viewerCookie }), {} as never);
+    expect(read.status).toBe(200);
+    const refused = await (moveRoute.POST as Handler)(apiRequest(`/api/workshop/jobs/${w.old}/move`, { method: "POST", cookie: viewerCookie, body: { organisationId: ORG, stage: "polished" } }), { params: Promise.resolve({ jobId: w.old }) } as never);
+    expect(refused.status).toBe(403);
+    const done = await (moveRoute.POST as Handler)(apiRequest(`/api/workshop/jobs/${w.old}/move`, { method: "POST", cookie: ownerCookie, body: { organisationId: ORG, stage: "polished" } }), { params: Promise.resolve({ jobId: w.old }) } as never);
+    expect(done.status).toBe(200);
+    expect(((await done.json()) as { job: { reached: string } }).job.reached).toBe("polished");
+  });
+});

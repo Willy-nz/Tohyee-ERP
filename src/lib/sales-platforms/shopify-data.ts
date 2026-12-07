@@ -705,7 +705,7 @@ export function orderExtraFields(parts: OrderParts): { order: string; allocation
     }`);
   }
   if (parts.fulfilments) {
-    order.push(`displayFulfillmentStatus totalShippingPriceSet { ${MONEY} }
+    order.push(`displayFulfillmentStatus tags totalShippingPriceSet { ${MONEY} }
     fulfillments(first: ${FULFILMENTS_PER_ORDER}) { id status createdAt deliveredAt trackingInfo(first: 1) { company number } }`);
   }
   if (parts.sent) {
@@ -812,6 +812,8 @@ export function shopifyOrderExtrasFromGraphql(node: unknown, parts: OrderParts):
       ];
     });
     extras.fulfilmentStatus = text(n.displayFulfillmentStatus);
+    // WKS1: tags come as a list here and as a comma-separated string in webhooks.
+    extras.tags = (Array.isArray(n.tags) ? n.tags : typeof n.tags === "string" ? n.tags.split(",") : []).map((tag) => String(tag).trim().slice(0, 255)).filter((tag) => tag !== "");
     extras.shippingCharged = n.totalShippingPriceSet ? bagMoney(n.totalShippingPriceSet) : "0";
     if (parts.fulfilmentOrders) extras.fulfilmentOrderStatuses = nodes(n.fulfillmentOrders).map((fo) => text(fo.status) ?? "UNKNOWN");
   }
