@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { guessMetal, guessPlated, guessProductKind, type JobFacts, jobProgress, productKey } from "@/lib/workshop/rules";
+import { furthestStatusStage, guessMetal, guessPlated, guessProductKind, guessStatusTagStage, type JobFacts, jobProgress, productKey, statusTagKey } from "@/lib/workshop/rules";
 
 /** Where a workshop job is at (WK3-WK9 in docs/ACCOUNTING-EXAMPLES.md, following common practice, not yet reviewed). */
 const piece = (facts: Partial<JobFacts> = {}): JobFacts => ({ kind: "piece", plated: false, invoicedOn: "2026-11-01", paidOn: "2026-11-01", lineSentOn: null, refunded: false, recorded: {}, casting: null, plating: null, kit: null, ...facts });
@@ -66,5 +66,29 @@ describe("workshop job stages", () => {
     const corrected = jobProgress({ ...made, lineSentOn: "2026-11-24", recorded: { ...made.recorded, sent_to_client: "2026-11-25" } });
     expect(corrected.stages.at(-1)).toEqual({ stage: "sent_to_client", on: "2026-11-25", how: "recorded" });
     expect(jobProgress({ ...made, refunded: true })).toMatchObject({ state: "cancelled" });
+  });
+});
+
+describe("workshop: the shop's own status and kits sold on their own", () => {
+  it("WKS2 reads a status tag past its symbols, and takes what it means from its words until a person says", () => {
+    expect(statusTagKey("⋮⋮ Status ➡ In production")).toBe("in production");
+    expect(statusTagKey("sterling-silver")).toBe("sterling silver");
+    expect(guessStatusTagStage("in production")).toBe("impression_received");
+    expect(guessStatusTagStage("impressions received")).toBe("impression_received");
+    expect(guessStatusTagStage("shipping soon")).toBe("polished");
+    expect(guessStatusTagStage("completed")).toBe("sent_to_client");
+    expect(guessStatusTagStage("kit sent")).toBe("kit_sent");
+    expect(guessStatusTagStage("sterling silver")).toBe("none");
+    expect(guessStatusTagStage("gold vermeil")).toBe("none");
+    expect(furthestStatusStage(["none", "impression_received", "polished"])).toBe("polished");
+    expect(furthestStatusStage(["none"])).toBeNull();
+  });
+
+  it("WKS6 a kit sold on its own is finished when it's sent; one a piece uses waits for its impression", () => {
+    const kit: JobFacts = { ...piece(), kind: "kit", lineSentOn: "2026-11-03" };
+    expect(jobProgress({ ...kit, kitUnused: true })).toMatchObject({ reached: "kit_sent", waitingOn: null, state: "done" });
+    expect(jobProgress({ ...kit, kitUnused: false })).toMatchObject({ reached: "kit_sent", waitingOn: "impression_received", state: "open" });
+    // Not sent yet: still open, either way.
+    expect(jobProgress({ ...kit, lineSentOn: null, kitUnused: true })).toMatchObject({ waitingOn: "kit_sent", state: "open" });
   });
 });

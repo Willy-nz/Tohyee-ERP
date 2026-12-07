@@ -5,9 +5,11 @@ import type { OrgTx } from "@/lib/db/org-transaction";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import {
   type BatchFacts,
+  furthestStatusStage,
   guessMetal,
   guessPlated,
   guessProductKind,
+  guessStatusTagStage,
   JOB_KINDS,
   type JobFacts,
   type JobKind,
@@ -19,6 +21,9 @@ import {
   RECORDED_STAGES,
   type RecordedStage,
   STAGE_WORDS,
+  STATUS_TAG_STAGES,
+  type StatusTagStage,
+  statusTagKey,
 } from "@/lib/workshop/rules";
 import { optionalId, optionalString, requireId, requireOneOf, requireString } from "@/lib/validation";
 import { type CostingAccounts, costingAccounts, type JobCost, jobCosts, setCostingAccounts, settleJobCosts } from "@/lib/workshop/costs";
@@ -71,6 +76,7 @@ export async function updateJobSettings(tx: OrgTx, input: { enabled?: unknown; c
   if (enabled !== before.enabled) await writeAuditEvent(tx, { eventType: enabled ? "workshop.turned_on" : "workshop.turned_off", entityType: "organisation", entityId: tx.organisationId, details: {} });
   if (input.wipAccountCode !== undefined || input.costAccountCode !== undefined) await setCostingAccounts(tx, { wipAccountCode: input.wipAccountCode, costAccountCode: input.costAccountCode });
   const jobsMade = enabled ? await makeJobsFromOrders(tx) : 0;
+  if (enabled) await applyShopStatus(tx);
   if (enabled) await settleJobCosts(tx);
   return { ...(await getWorkshopSettings(tx)), jobsMade };
 }
@@ -205,6 +211,8 @@ export type Job = {
   removedReason: string | null;
   createdAt: string;
   photos: number;
+  /** Its newest picture, for a thumbnail: read from the record's own files address. */
+  photoId: string | null;
   /** Open, past its promised day. */
   late: boolean;
   /** Days since it reached the stage it's at. */
@@ -226,6 +234,7 @@ type JobRow = {
   plated: boolean;
   kit_job_id: string | null;
   pieces_using_kit: number;
+  photo_id: string | null;
   promised_on: string | null;
   note: string | null;
   status: "active" | "removed";
@@ -252,6 +261,7 @@ const WK_SQL = `
          j.description, trim_scale(j.quantity)::text as quantity, j.metal, j.plated, j.kit_job_id::text, j.promised_on::text, j.note, j.status, j.removed_reason, j.created_at::text,
          (select count(*)::int from workshop_jobs p where p.kit_job_id = j.id and p.status = 'active') as pieces_using_kit,
          (select count(*)::int from record_attachments a where a.record_type = 'workshop_job' and a.record_id = j.id and a.removed_at is null) as photos,
+         (select a.id::text from record_attachments a where a.record_type = 'workshop_job' and a.record_id = j.id and a.removed_at is null and a.content_type like 'image/%' order by a.id desc limit 1) as photo_id,
          inv.invoice_date::text as invoiced_on,
          (select case when coalesce(sum(p.amount), 0) >= inv.total then max(p.payment_date)::text end from customer_payments p where p.invoice_id = inv.id and p.status = 'active') as paid_on,
          case when h.id is not null and h.sent_quantity > 0 and h.sent_quantity + h.refunded_quantity >= h.quantity then
@@ -281,6 +291,7 @@ function factsOf(row: JobRow, kits: ReadonlyMap<string, JobRow>): JobFacts {
     casting: row.casting,
     plating: row.plating,
     kit: kit ? { lineSentOn: kit.line_sent_on, recorded: kit.recorded ?? {} } : null,
+    kitUnused: row.kind === "kit" && row.pieces_using_kit === 0,
   };
 }
 
@@ -311,6 +322,7 @@ function toJob(row: JobRow, kits: ReadonlyMap<string, JobRow>, today: string): J
     removedReason: row.removed_reason,
     createdAt: row.created_at,
     photos: row.photos,
+    photoId: row.photo_id,
     late: progress.state === "open" && row.promised_on !== null && row.promised_on < today,
     daysAtStage: progress.reachedOn ? Math.max(daysBetween(progress.reachedOn, today), 0) : null,
     ...progress,
@@ -348,7 +360,7 @@ export async function listJobs(tx: OrgTx, input: { state?: unknown; search?: unk
   return jobs.sort((a, b) => (a.reachedOn ?? a.createdAt).localeCompare(b.reachedOn ?? b.createdAt) || Number(a.id) - Number(b.id));
 }
 
-export type JobEvent = { id: string; stage: RecordedStage; happenedOn: string; note: string | null; source: "typed" | "ai"; createdByEmail: string; createdAt: string; undone: boolean };
+export type JobEvent = { id: string; stage: RecordedStage; happenedOn: string; note: string | null; source: "typed" | "ai" | "shop"; createdByEmail: string; createdAt: string; undone: boolean };
 export type JobBatchLine = { batchId: string; kind: "casting" | "plating"; sentOn: string; receivedOn: string | null; outcome: "back" | "redo" | null; outcomeNote: string | null; weightGrams: string | null; weightSource: string | null };
 
 /** One job with what's been recorded on it, the batches it's been in, and the pieces using its kit (WK10). */
@@ -558,4 +570,99 @@ export async function removeJob(tx: OrgTx, idInput: unknown, input: { reason: un
   await tx.query("update workshop_jobs set status = 'removed', removed_reason = $2 where id = $1", [job.id, reason]);
   await writeAuditEvent(tx, { eventType: "workshop.job_removed", entityType: "workshop_job", entityId: job.id, details: { reason } });
   return getJob(tx, job.id);
+}
+
+// The shop's own status (WKS1-WKS5) -----------------------------------------------------------
+
+export type StatusTag = { tag: string; key: string; stage: StatusTagStage; chosen: boolean; orders: number };
+
+/** The tags on the orders that have jobs, each with what it means and whether a person chose that (WKS2). */
+export async function listStatusTags(tx: OrgTx): Promise<StatusTag[]> {
+  await requireJobs(tx);
+  const seen = await tx.query<{ tag: string; orders: number }>(
+    `select t.tag, count(distinct (d.connection_id, d.order_external_id))::int as orders
+       from sales_platform_order_details d cross join lateral unnest(coalesce(d.order_tags, '{}')) as t(tag)
+      where exists (select 1 from workshop_jobs j where j.source = 'order' and j.connection_id = d.connection_id and j.order_external_id = d.order_external_id)
+      group by t.tag`,
+  );
+  const chosen = new Map((await tx.query<{ tag_key: string; stage: StatusTagStage }>("select tag_key, stage from workshop_status_tags")).rows.map((row) => [row.tag_key, row.stage]));
+  const byKey = new Map<string, StatusTag>();
+  for (const row of seen.rows) {
+    const key = statusTagKey(row.tag);
+    if (key === "") continue;
+    const before = byKey.get(key);
+    if (before) before.orders += row.orders;
+    else byKey.set(key, { tag: row.tag, key, stage: chosen.get(key) ?? guessStatusTagStage(key), chosen: chosen.has(key), orders: row.orders });
+  }
+  // One a person chose stays listed when no order carries it now.
+  for (const [key, stage] of chosen) if (!byKey.has(key)) byKey.set(key, { tag: key, key, stage, chosen: true, orders: 0 });
+  return [...byKey.values()].sort((a, b) => a.key.localeCompare(b.key));
+}
+
+/** Says what a shop's order tag means, from now on (WKS2); the jobs follow at once. Bookkeepers and up. */
+export async function setStatusTag(tx: OrgTx, input: { tag: unknown; stage: unknown }): Promise<{ tag: StatusTag; jobsMoved: number }> {
+  await requireJobs(tx);
+  requireJobRole(tx, "Saying what a status tag means");
+  const key = statusTagKey(requireString(input.tag, "Tag", { maxLength: 255 }));
+  if (key === "") throw new ValidationError("That tag has no words in it.");
+  const stage = requireOneOf(input.stage, "Stage", STATUS_TAG_STAGES);
+  await tx.query(
+    `insert into workshop_status_tags (tag_key, stage, updated_by_email) values ($1, $2, $3)
+     on conflict (tag_key) do update set stage = excluded.stage, updated_by_email = excluded.updated_by_email, updated_at = now()`,
+    [key, stage, tx.actor.email],
+  );
+  await writeAuditEvent(tx, { eventType: "workshop.status_tag_set", entityType: "organisation", entityId: tx.organisationId, details: { tag: key, stage } });
+  const jobsMoved = await applyShopStatus(tx);
+  const tag = (await listStatusTags(tx)).find((entry) => entry.key === key) ?? { tag: key, key, stage, chosen: true, orders: 0 };
+  return { tag, jobsMoved };
+}
+
+/**
+ * Moves each order's jobs to the stage its shop status says (WKS3-WKS5),
+ * when that's further than where the job is. It only moves jobs on: a tag
+ * taken off, or an earlier one put on, changes nothing. The day is the day
+ * it's first seen here, as the shop doesn't say when the tag went on. The
+ * stage is kept like one a person recorded, marked as from the shop, so it
+ * can be undone. Run after each read of the shop.
+ */
+export async function applyShopStatus(tx: OrgTx, connectionId?: string): Promise<number> {
+  if (!(await getJobSettings(tx)).enabled) return 0;
+  const rows = await tx.query<{ id: string; order_tags: string[] }>(
+    `select j.id::text, d.order_tags from workshop_jobs j
+       join sales_platform_order_details d on d.connection_id = j.connection_id and d.order_external_id = j.order_external_id
+      where j.source = 'order' and j.status = 'active' and coalesce(array_length(d.order_tags, 1), 0) > 0 and ($1::bigint is null or j.connection_id = $1)
+      order by j.id`,
+    [connectionId ?? null],
+  );
+  if (rows.rows.length === 0) return 0;
+  const chosen = new Map((await tx.query<{ tag_key: string; stage: StatusTagStage }>("select tag_key, stage from workshop_status_tags")).rows.map((row) => [row.tag_key, row.stage]));
+  const today = todayIsoDate();
+  const jobs = await jobsById(tx, rows.rows.map((row) => row.id), today);
+  let moved = 0;
+  for (const row of rows.rows) {
+    const job = jobs.get(row.id);
+    if (!job || job.state !== "open") continue;
+    const meanings = row.order_tags.map((tag) => ({ tag, key: statusTagKey(tag) })).filter((entry) => entry.key !== "").map((entry) => ({ tag: entry.tag, stage: chosen.get(entry.key) ?? guessStatusTagStage(entry.key) }));
+    const stage = furthestStatusStage(meanings.map((entry) => entry.stage));
+    if (!stage) continue;
+    const at = job.stages.findIndex((entry) => entry.stage === stage);
+    // A kit has no "polished" or "sent to the client"; a piece with no kit has no "kit sent".
+    if (at < 0) continue;
+    const reachedAt = job.reached ? job.stages.findIndex((entry) => entry.stage === job.reached) : -1;
+    if (reachedAt >= at) continue;
+    // The kit's own stages are kept on the kit, so every piece using it follows.
+    const onJob = job.kind === "piece" && job.kitJobId && (stage === "kit_sent" || stage === "impression_received") ? job.kitJobId : job.id;
+    const tag = meanings.find((entry) => entry.stage === stage)!.tag;
+    const inserted = await tx.query(
+      `insert into workshop_job_events (job_id, stage, happened_on, note, source, created_by_email)
+       select $1, $2, $3, $4, 'shop', 'the shop''s status'
+        where not exists (select 1 from workshop_job_events e where e.job_id = $1 and e.stage = $2 and e.undone_at is null)`,
+      [onJob, stage, today, `From the shop's status "${tag}".`.slice(0, 500)],
+    );
+    if (inserted.rowCount) {
+      moved += 1;
+      await writeAuditEvent(tx, { eventType: "workshop.stage_from_shop", entityType: "workshop_job", entityId: onJob, details: { stage, tag, on: today } });
+    }
+  }
+  return moved;
 }

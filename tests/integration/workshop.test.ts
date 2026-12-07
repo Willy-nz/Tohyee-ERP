@@ -175,10 +175,12 @@ describeWithDatabase("workshop jobs and batches", () => {
     // A free kit: no invoice, no payment, the same stages.
     const free = await run((tx) => addJob(tx, { kind: "kit", description: "Free impression kit", contactId: customer.id }));
     w.freeKit = free.job.id;
-    expect(await run((tx) => recordJobStage(tx, w.freeKit, { stage: "kit_sent", on: "2026-11-04" }))).toMatchObject({ reached: "kit_sent", waitingOn: "impression_received", state: "open" });
+    // On its own it's finished once sent (WKS6); a piece linked to it opens it again.
+    expect(await run((tx) => recordJobStage(tx, w.freeKit, { stage: "kit_sent", on: "2026-11-04" }))).toMatchObject({ reached: "kit_sent", waitingOn: null, state: "done" });
     // Linking the piece to it brings the kit's stages onto the piece.
     const linked = await run((tx) => updateJob(tx, w.plated, { kitJobId: w.freeKit, note: "Nose print, 45cm chain" }));
     expect(linked).toMatchObject({ kitJobId: w.freeKit, note: "Nose print, 45cm chain", reached: "kit_sent", waitingOn: "impression_received" });
+    expect(await run((tx) => getJob(tx, w.freeKit))).toMatchObject({ state: "open", waitingOn: "impression_received", piecesUsingKit: 1 });
     await expect(run((tx) => updateJob(tx, w.freeKit, { plated: true }))).rejects.toThrow("A kit isn't plated");
     await expect(run((tx) => updateJob(tx, w.freeKit, { kitJobId: w.kit }))).rejects.toThrow("A kit job doesn't use another kit");
     await expect(run((tx) => updateJob(tx, w.plated, {}))).rejects.toThrow("Give something to change");

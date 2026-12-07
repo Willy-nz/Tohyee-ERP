@@ -106,6 +106,8 @@ export type JobFacts = {
   plating: BatchFacts | null;
   /** The kit job this piece uses, when it has one. */
   kit: Pick<JobFacts, "lineSentOn" | "recorded"> | null;
+  /** A kit job no piece uses (WKS6): a kit sold on its own, finished once it's sent. */
+  kitUnused?: boolean;
 };
 export type BatchFacts = { sentOn: string; receivedOn: string | null; outcome: "back" | "redo" | null };
 
@@ -158,7 +160,9 @@ export function jobProgress(facts: JobFacts): JobProgress {
     if (stage.on) reachedIndex = index;
   });
   const reached = reachedIndex >= 0 ? stages[reachedIndex] : null;
-  const next = stages[reachedIndex + 1] ?? null;
+  // WKS6: a kit sold on its own is finished when it's sent; there's no piece waiting on its impression.
+  const kitOnlySent = facts.kind === "kit" && facts.kitUnused === true && reached?.stage === "kit_sent";
+  const next = kitOnlySent ? null : (stages[reachedIndex + 1] ?? null);
   const redo = facts.kind === "piece" ? (facts.plating?.outcome === "redo" ? "plating" : facts.casting?.outcome === "redo" ? "casting" : null) : null;
   return {
     stages,
@@ -168,4 +172,44 @@ export function jobProgress(facts: JobFacts): JobProgress {
     state: next === null ? "done" : facts.refunded ? "cancelled" : "open",
     redo: next === null ? null : redo,
   };
+}
+
+// The shop's own status (WKS2) ---------------------------------------------------------------
+
+/** What a shop's order tag can mean. "none" is a tag that isn't a status. */
+export const STATUS_TAG_STAGES = ["none", "kit_sent", "impression_received", "polished", "sent_to_client"] as const;
+export type StatusTagStage = (typeof STATUS_TAG_STAGES)[number];
+export const STATUS_TAG_WORDS: Record<StatusTagStage, string> = {
+  none: "Not a status",
+  kit_sent: "Kit sent",
+  impression_received: "Impression received (in production)",
+  polished: "Polished and finished (ready to send)",
+  sent_to_client: "Sent to the client (completed)",
+};
+
+/** A tag as it's matched: lower case, with any leading symbols and a "status" label taken off ("⋮⋮ Status ➡ In production" is "in production"). */
+export function statusTagKey(tag: string): string {
+  const plain = tag.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  return plain.replace(/^(order )?status /, "").trim().slice(0, 255);
+}
+
+/**
+ * What a tag means until a person says (WKS2), from its words. Being made
+ * is the furthest "in production" can be known to be: the impression is in,
+ * but whether the piece is at the caster isn't said.
+ */
+export function guessStatusTagStage(key: string): StatusTagStage {
+  if (/\b(completed?|shipped|dispatched|delivered|sent to (the )?(client|customer))\b/.test(key)) return "sent_to_client";
+  if (/\b(shipping soon|ready to (ship|send)|ready|finished|polished)\b/.test(key)) return "polished";
+  if (/\b(impressions? (received|back|arrived)|in production|in progress|being made|casting)\b/.test(key)) return "impression_received";
+  if (/\bkit (sent|shipped|posted)\b/.test(key)) return "kit_sent";
+  return "none";
+}
+
+/** The furthest stage a set of tags says, given what each means; null when none of them is a status. */
+export function furthestStatusStage(stages: readonly StatusTagStage[]): RecordedStage | null {
+  const order: RecordedStage[] = ["kit_sent", "impression_received", "polished", "sent_to_client"];
+  let best = -1;
+  for (const stage of stages) best = Math.max(best, stage === "none" ? -1 : order.indexOf(stage));
+  return best < 0 ? null : order[best];
 }

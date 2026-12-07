@@ -149,8 +149,40 @@ function cantGo(kind: BatchKind, job: Job | undefined, id: string): string | nul
   }
   if (!job.plated) return `${what} isn't a plated piece.`;
   if (job.waitingOn === "plating_received") return `${what} is at plating already.`;
-  if (!job.stages.find((stage) => stage.stage === "casting_received")?.on) return `${what} hasn't come back from casting yet.`;
+  // Back from casting, or known to be polished (a piece the shop's status moved on has no casting days).
+  if (!job.stages.find((stage) => stage.stage === "casting_received")?.on && !job.stages.find((stage) => stage.stage === "polished")?.on) return `${what} hasn't come back from casting yet.`;
   return null;
+}
+
+/**
+ * Puts one piece in the batch of that kind that went today and has nothing
+ * back yet, or starts one (WKB3): how the board sends a piece away, so
+ * pieces dragged over on the same day travel together and can share a bill.
+ */
+export async function sendPieceToday(tx: OrgTx, input: { kind: BatchKind; jobId: string; source?: unknown }): Promise<Batch & { items: BatchItem[] }> {
+  await requireJobs(tx);
+  requireJobRole(tx, "Sending a batch");
+  const today = todayIsoDate();
+  await tx.query("select 1 from workshop_jobs where id = $1 for update", [input.jobId]);
+  const open = await tx.query<{ id: string }>(
+    `select b.id::text from workshop_batches b
+      where b.kind = $1 and b.status = 'active' and b.sent_on = $2
+        and not exists (select 1 from workshop_batch_items i where i.batch_id = b.id and i.received_on is not null)
+        and not exists (select 1 from workshop_cost_splits s where s.batch_id = b.id and s.status = 'active')
+      order by b.id desc limit 1 for update`,
+    [input.kind, today],
+  );
+  if (!open.rows[0]) return (await sendBatch(tx, { kind: input.kind, jobIds: [input.jobId], sentOn: today, source: input.source })).batch;
+  const job = (await jobsById(tx, [input.jobId])).get(input.jobId);
+  const problem = cantGo(input.kind, job, input.jobId);
+  if (problem) throw new ValidationError(problem);
+  const batchId = open.rows[0].id;
+  await tx.query("insert into workshop_batch_items (batch_id, job_id) values ($1, $2)", [batchId, input.jobId]);
+  // The note lists every piece in it, so it's drafted again with this one added.
+  const ids = (await tx.query<{ job_id: string }>("select job_id::text from workshop_batch_items where batch_id = $1 order by id", [batchId])).rows.map((row) => row.job_id);
+  await tx.query("update workshop_batches set note = $2 where id = $1", [batchId, (await draftBatchNote(tx, { kind: input.kind, jobIds: ids })).note.slice(0, 4000)]);
+  await writeAuditEvent(tx, { eventType: "workshop.batch_piece_added", entityType: "workshop_batch", entityId: batchId, details: { jobId: input.jobId } });
+  return getBatch(tx, batchId);
 }
 
 /**

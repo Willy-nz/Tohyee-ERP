@@ -1,5 +1,5 @@
 import { settleJobCosts } from "@/lib/workshop/costs";
-import { makeJobsFromOrders } from "@/lib/workshop/jobs";
+import { applyShopStatus, makeJobsFromOrders } from "@/lib/workshop/jobs";
 import { ACCOUNTING_ON_SQL, accountingEnabled } from "@/lib/organisations/accounting-switch";
 import { randomBytes } from "node:crypto";
 import { parseAccountCodeInput } from "@/lib/accounts/service";
@@ -2111,6 +2111,8 @@ export async function syncConnection(
       }
       // JOB2: with Jobs on, each new order line that needs making gets its job.
       await makeJobsFromOrders(tx, row.id);
+      // An order the shop's own status has moved on moves its jobs (WKS3).
+      await applyShopStatus(tx, row.id);
       // A piece the shop has now sent has its cost moved out of work in progress (WKC6).
       await settleJobCosts(tx);
       return apply.counts;
