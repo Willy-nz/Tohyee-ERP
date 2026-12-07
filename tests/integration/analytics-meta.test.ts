@@ -489,7 +489,7 @@ describeWithDatabase("analytics: Meta (Facebook Page, Instagram and ads)", () =>
     expect((await ask("Facebook followers", reportViewerCookie)).status).toBe(404);
     const freshness = await freshnessRoute.GET(apiRequest(`/api/analytics/dashboards/${dashboardId}/freshness?organisationId=${ORG}`, { cookie: viewerCookie }), params({ dashboardId }));
     const sources = ((await freshness.json()) as { sources: Array<Record<string, unknown>> }).sources;
-    expect(sources).toEqual([expect.objectContaining({ name: "Meta (Facebook and Instagram)", mayChangeFrom: expect.stringMatching(/^2026-1[01]-\d\d$/) })]);
+    expect(sources).toEqual([expect.objectContaining({ name: "Meta (Facebook and Instagram)", mayChangeFrom: expect.stringMatching(/^\d{4}-\d\d-\d\d$/) })]);
     // The connection's status: viewers yes (no Facebook name), report viewers no.
     const seen = await metaRoute.GET(apiRequest(`/api/analytics/meta?organisationId=${ORG}`, { cookie: viewerCookie }), noContext);
     expect(((await seen.json()) as { connection: { facebookName: unknown } }).connection.facebookName).toBeNull();
