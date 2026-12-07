@@ -3,6 +3,12 @@
   "items": [
     {
       "date": "2026-12-07",
+      "title": "Tohyee 0.57.1: delete a backup to make room",
+      "body": "Each backup file now has a Delete button, on the Backups page and in the server app. The newest backup of each organisation is always kept, so there's something to restore from.",
+      "link": "https://github.com/Willy-nz/Tohyee-ERP/releases/tag/v0.57.1"
+    },
+    {
+      "date": "2026-12-07",
       "title": "Tohyee 0.57.0: where your shop's sales come from",
       "body": "Analytics now has Shopify's visits and sales by source, day by day, so you can see what Google, Instagram and direct visits bring in without connecting anything at Google.",
       "link": "https://github.com/Willy-nz/Tohyee-ERP/releases/tag/v0.57.0"
