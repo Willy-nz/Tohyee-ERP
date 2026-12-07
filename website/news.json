@@ -3,6 +3,12 @@
   "items": [
     {
       "date": "2026-12-08",
+      "title": "Tohyee 0.59.1: library updates",
+      "body": "The libraries Tohyee is built on are brought up to date. Nothing on the screens or in the books changes.",
+      "link": "https://github.com/Willy-nz/Tohyee-ERP/releases/tag/v0.59.1"
+    },
+    {
+      "date": "2026-12-08",
       "title": "Tohyee 0.59.0: due days and rush jobs",
       "body": "Workshop gives each job a due day from the turnaround you tell customers, turns it red once that day has passed, and sorts rush jobs to the top.",
       "link": "https://github.com/Willy-nz/Tohyee-ERP/releases/tag/v0.59.0"
