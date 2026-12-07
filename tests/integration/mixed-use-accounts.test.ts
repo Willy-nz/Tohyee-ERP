@@ -213,6 +213,12 @@ describeWithDatabase("Personal and mixed-use accounts (MU1-MU14)", () => {
       const [line] = await importLines(visa, ["24/05/2026,-46.00,Z ENERGY PARKING"]);
       await expect(fuel(line.id, "46.00", { gstEvidence: null })).rejects.toThrow(/tick that you have the receipt/);
       await expect(asUser(owner, (tx) => reviewLine(tx, line.id, { idempotencyKey: key("ai"), decision: "business", contactId: zEnergy.id, lines: [{ accountCode: "6120", taxCode: "GST", amount: "46.00" }] }, { ai: true }))).rejects.toThrow(/gstEvidence/);
+      // GSR10a doesn't reach mixed-use accounts: the AI's judgement alone isn't enough here.
+      await expect(
+        asUser(owner, (tx) =>
+          reviewLine(tx, line.id, { idempotencyKey: key("ai-judgement"), decision: "business", contactId: zEnergy.id, lines: [{ accountCode: "6120", taxCode: "GST", amount: "46.00" }], gstEvidence: "supplier_registered" }, { ai: true }),
+        ),
+      ).rejects.toThrow(/supplier_registered isn't enough/);
       const done = await review(line.id, { decision: "business", contactId: zEnergy.id, lines: [{ accountCode: "6120", taxCode: null, amount: "46.00" }] });
       expect(await journalLines(await btJournal(done.line.review!.bankTransactionId!))).toEqual(["6120 Dr 46.00", "2410 Cr 46.00"]);
       await asUser(bookkeeper, (tx) => undoReview(tx, line.id, { idempotencyKey: key("undo") }));

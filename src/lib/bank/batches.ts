@@ -79,7 +79,7 @@ export async function matchLine(tx: OrgTx, args: Record<string, unknown>, source
 
 /** An AI's spend or receive money (create_and_match, also in bulk_reconcile batches). */
 export async function createAndMatch(tx: OrgTx, args: Record<string, unknown>, source: string, key: string): Promise<Reconciled> {
-  //  (GSR10): no GST treatment invented from a merchant's name.
+  //  (GSR10): the GST treatment says what it rests on.
   await assertAiGstTreatment(tx, args);
   return reconcileStatementLine(tx, args.lineId, {
     source,

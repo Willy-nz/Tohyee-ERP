@@ -150,6 +150,8 @@ describeWithDatabase("GST registration a person has confirmed (GSR1-GSR10)", () 
     await as(org, (tx) => updateOrganisationSettings(tx, { gstRegistrationConfirmed: true }));
     await expect(as(org, (tx) => assertAiGstTreatment(tx, petrol))).rejects.toThrow(/gstEvidence/);
     await as(org, (tx) => assertAiGstTreatment(tx, { ...petrol, gstEvidence: "tax_document" }));
+    // GSR10a: the AI's own judgement that the supplier charges GST.
+    await as(org, (tx) => assertAiGstTreatment(tx, { ...petrol, gstEvidence: "supplier_registered" }));
   });
 
   it("migration 0216: confirmed from the audit trail or a GST number; NR8's guesses wait for a person", async () => {

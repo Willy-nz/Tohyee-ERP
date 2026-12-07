@@ -551,6 +551,10 @@ export async function reviewLine(
       ? aiGstRefusal(status, parsed.gstEvidence ?? undefined, categories as never, registration.organisationName)
       : personGstRefusal(status, claimsGst(categories), parsed.gstEvidence === "tax_document");
     if (why) throw new ValidationError(why);
+    // MU5: on a mixed-use or personal account, GST still needs a document or the person's word.
+    if (parsed.gstEvidence === "supplier_registered" && claimsGst(categories)) {
+      throw new ValidationError("On a mixed-use or personal account, GST needs a tax invoice or receipt, the person's word or the contact's usual code (gstEvidence supplier_registered isn't enough here).");
+    }
   } else if (!posts) {
     gstEvidence = null;
   }

@@ -37,6 +37,7 @@ export const GST_EVIDENCE_LABELS: Record<string, string> = {
   tax_document: "Tax invoice or receipt",
   person_said: "A person said",
   contact_usual: "Contact's usual code",
+  supplier_registered: "AI's judgement: the supplier charges GST",
   no_gst_supply: "No GST (e.g. bank fees, wages)",
 };
 

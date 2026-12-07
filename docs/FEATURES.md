@@ -472,7 +472,9 @@ that something happened.
   with entries it reaches and needs the person to say they'll correct
   them; nothing posted is rewritten. MCP's `get_organisation` reports the
   same status. AI bank coding needs `gstEvidence` for registered
-  organisations.
+  organisations; `supplier_registered` (GSR10a, tenant migration 0334)
+  lets the AI claim GST on its own judgement that the supplier charges
+  it, except on mixed-use and personal accounts.
 - **Tax codes** as settings. Sales invoices and bills apply them; manual
   journals don't. A new organisation starts with the standard NZ codes
   (GST 15%, Zero rated, Exempt, No GST, from 1 Oct 2010); existing
