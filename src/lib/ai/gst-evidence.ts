@@ -9,18 +9,22 @@ import { type GstStatus, getGstRegistration, gstStatusOn } from "@/lib/tax/regis
  * - `tax_document`: a tax invoice or receipt the AI has read (in Tohyee or given by the person);
  * - `person_said`: the person told it;
  * - `contact_usual`: the contact's usual tax code in Tohyee;
+ * - `supplier_registered`: the AI's own judgement that the supplier is registered for GST and
+ *   charges it on this kind of sale, with no document read (GSR10a, the owner, 7 Dec 2026: the
+ *   tax invoice is in the mail or can be got). Kept on the coding so a person can see it was
+ *   the AI's call;
  * - `no_gst_supply`: there's no GST to work out (bank fees, interest, wages, drawings, loans,
  *   tax payments, transfers); every line then has no tax code or an out-of-scope one.
- * A merchant's name alone isn't evidence: then the line is left for a person to review.
+ * When the AI can't tell whether the supplier charges GST, the line is left for a person to review.
  */
-export const GST_EVIDENCE = ["tax_document", "person_said", "contact_usual", "no_gst_supply"] as const;
+export const GST_EVIDENCE = ["tax_document", "person_said", "contact_usual", "supplier_registered", "no_gst_supply"] as const;
 export type GstEvidence = (typeof GST_EVIDENCE)[number];
 
 export const GST_EVIDENCE_FIELD = {
   type: "string",
   enum: [...GST_EVIDENCE],
   description:
-    "Required when the organisation is registered for GST on the line's date (get_organisation's gstRegistration): what supports the GST treatment. tax_document: a tax invoice or receipt you read; person_said: the person told you; contact_usual: the contact's usual tax code; no_gst_supply: nothing with GST (bank fees, interest, wages, drawings, loans, tax, transfers), so no GST codes. A merchant's name alone isn't evidence: leave the line unreconciled for the person to review.",
+    "Required when the organisation is registered for GST on the line's date (get_organisation's gstRegistration): what supports the GST treatment. tax_document: a tax invoice or receipt you read; person_said: the person told you; contact_usual: the contact's usual tax code; supplier_registered: you've read no document, but you know this supplier is registered for GST and charges it on this kind of sale (a New Zealand business selling ordinary goods or services; an overseas service that charges New Zealand GST), so the tax invoice can be got if it's asked for; no_gst_supply: nothing with GST (bank fees, interest, wages, drawings, loans, tax, transfers), so no GST codes. If you can't tell whether the supplier charges GST (an overseas seller, a private person, a very small trader), leave the line unreconciled for the person to review.",
 } as const;
 
 /**
@@ -39,7 +43,7 @@ export function aiGstRefusal(status: GstStatus, evidence: unknown, categories: R
     return `${organisationName}'s GST registration hasn't been confirmed, so GST can't be chosen for this line. Leave it for the person to review, and ask them to confirm GST registration in Settings.`;
   }
   if (evidence === undefined || evidence === null) {
-    return "Say what supports this line's GST treatment (gstEvidence). If there's no tax invoice, receipt, usual code or word from the person, leave the line unreconciled for the person to review rather than guessing from the merchant's name.";
+    return "Say what supports this line's GST treatment (gstEvidence). Use supplier_registered when you've read no document but know the supplier is registered for GST and charges it on this; if you can't tell, leave the line unreconciled for the person to review.";
   }
   if (evidence === "no_gst_supply" && withGst) return "gstEvidence no_gst_supply means no GST: use no tax code (or an out-of-scope one) on every line.";
   return null;

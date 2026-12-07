@@ -115,6 +115,9 @@ describe("AI bank coding (GSR10)", () => {
     expect(aiGstRefusal("registered", "no_gst_supply", [null, "out_of_scope"], "Kowhai Crafts")).toBeNull();
     expect(aiGstRefusal("registered", "no_gst_supply", ["standard"], "Kowhai Crafts")).toMatch(/no tax code/);
     expect(aiGstRefusal("registered", "merchant_name", ["standard"], "Kowhai Crafts")).toMatch(/must be one of/);
+    // GSR10a: the AI's own judgement that the supplier charges GST is enough, once registration is confirmed.
+    expect(aiGstRefusal("registered", "supplier_registered", ["standard"], "Kowhai Crafts")).toBeNull();
+    expect(aiGstRefusal("unconfirmed", "supplier_registered", ["standard"], "Kowhai Crafts")).toMatch(/hasn't been confirmed/);
     expect(aiGstRefusal("unconfirmed", "tax_document", ["standard"], "Kowhai Crafts")).toMatch(/hasn't been confirmed.*review/);
     expect(aiGstRefusal("unconfirmed", "tax_document", [null], "Kowhai Crafts")).toMatch(/hasn't been confirmed/);
     expect(aiGstRefusal("unconfirmed", "no_gst_supply", [null], "Kowhai Crafts")).toBeNull();

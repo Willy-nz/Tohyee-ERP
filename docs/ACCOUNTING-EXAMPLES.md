@@ -22315,6 +22315,18 @@ EXEMPT, NONE). Koru Cafe is a customer; Z Energy a supplier.
   refused; only `no_gst_supply` lines can be coded. Not registered: no
   evidence needed; GST codes are refused as NR2. "Needs review" is the
   line staying unreconciled, never a tax code.
+- **GSR10a GST on the AI's own judgement** (the owner, 7 Dec 2026: "claim
+  GST, invoices are in emails or gettable anyway"). The same 46.00 Z ENERGY
+  line, registered and confirmed, with no receipt read and nobody asked:
+  `gstEvidence: "supplier_registered"` posts Dr 6120 40.00, Dr GST 6.00, Cr
+  bank 46.00. It says the AI knows the supplier is registered and charges
+  GST on this kind of sale; the tax invoice still has to be held or got if
+  it's asked for. A proposed coding shows it as "AI's judgement: the
+  supplier charges GST". When the AI can't tell (an overseas seller, a
+  private person), the line stays unreconciled. Unconfirmed registration
+  still refuses any GST code. A mixed-use or personal account doesn't take
+  it (MU5): there GST still needs a document, the person's word or the
+  contact's usual code.
 
 Not built: an automatic rewrite of past postings (the issue rules it out),
 and GST on Shopify's fees. Tested in
