@@ -51,8 +51,8 @@ before connecting an assistant.
 > organisation and review accounting outputs. Tohyee is provided as is, without
 > warranty; see the [licence](LICENSE).
 
-Latest release: [v0.57.0](https://github.com/Willy-nz/Tohyee-ERP/releases/tag/v0.57.0)
-([notes](docs/releases/0.57.0.md)). Get the installer and what each download
+Latest release: [v0.57.1](https://github.com/Willy-nz/Tohyee-ERP/releases/tag/v0.57.1)
+([notes](docs/releases/0.57.1.md)). Get the installer and what each download
 includes from the [latest release](https://github.com/Willy-nz/Tohyee-ERP/releases/latest).
 The [feature register](docs/FEATURES.md) records implemented features and limits;
 [release notes](docs/releases) describe packaged versions.
@@ -132,6 +132,7 @@ real phone or in a paddock yet.
 
 | Release | What's new |
 | --- | --- |
+| [**0.57.1**](docs/releases/0.57.1.md) | Delete a backup file to make room, from the Backups page or the server app; the newest backup of each database can't be deleted. |
 | [**0.57.0**](docs/releases/0.57.0.md) | Where a Shopify store's visits and sales come from, by day and source, in Analytics. Choosing a data source now moves the page to its set-up. |
 | [**0.56.1**](docs/releases/0.56.1.md) | Backups that take less room: choose how many days and months to keep, and leave members' private mail copies out. Update Tohyee and Modules are in the phone menu. |
 | [**0.56.0**](docs/releases/0.56.0.md) | Workshop, a module for made-to-order work: jobs made from shop orders, stages worked out from the books and the shop, photos, casting and plating batches, and what each job costs, held in work in progress until it's sent. Shopify sales the store charges no tax on can have GST in their price. |
