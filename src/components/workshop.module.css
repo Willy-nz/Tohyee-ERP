@@ -295,12 +295,72 @@
   border-color: var(--border-strong);
 }
 
-.cardAlert {
-  border-left-color: var(--danger-text);
+/* How pressing a job is (WKB9): red overdue, orange due soon or to redo,
+   yellow sitting too long. The words are always there too, so the colour
+   is never the only sign. */
+.levelOverdue {
+  --level: var(--danger-text);
+  --level-soft: var(--danger-bg);
 }
 
-.cardWarn {
-  border-left-color: var(--warning-text);
+.levelSoon {
+  --level: #d9690f;
+  --level-soft: color-mix(in srgb, #d9690f 12%, var(--surface));
+}
+
+.levelSlow {
+  --level: var(--chart-warning);
+  --level-soft: color-mix(in srgb, var(--chart-warning) 12%, var(--surface));
+}
+
+.card.marked {
+  border-left: 4px solid var(--level, var(--border));
+  background: var(--level-soft, var(--surface));
+}
+
+.why {
+  color: var(--text);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.why::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: var(--level, var(--text-muted));
+}
+
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  padding: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  list-style: none;
+}
+
+.keyMark {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 2px;
+  background: var(--level, var(--border-strong));
+}
+
+.rowButton.rowMarked {
+  padding-left: var(--space-2);
+  border-left: 4px solid var(--level, transparent);
+}
+
+.rowLevel > td:first-child {
+  box-shadow: inset 4px 0 0 var(--level, transparent);
 }
 
 .cardMoving {

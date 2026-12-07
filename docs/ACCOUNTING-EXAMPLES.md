@@ -26011,6 +26011,15 @@ dashboard, a board, a list and a panel for one job.
   late; a casting or plating to redo; away for more than 21 days; a kit
   out for more than 21 days with no impression back; waiting on the
   workshop itself for more than 7 days.
+- **WKB9 Most pressing first, in colour.** One rule orders the cards in
+  each column, the list and "Needs a look", and colours them: **red**,
+  past its promised day (longest overdue first: promised 1 Dec, today
+  7 Dec, "6 days overdue"); **orange**, a casting or plating to redo, or
+  promised today or within 3 days ("Due in 2 days"); **yellow**, sitting
+  too long (WKB7's days); no colour, on track, the longest at its stage
+  first. The reason is always written on the card beside the colour.
+  Nobody sets a priority: it's read from the job's promised day and its
+  stages.
 - **WKB8 Nothing is estimated.** What the records can't give isn't
   shown: who is doing a job, hours, a schedule, missing materials,
   customer approvals. Those need their own records first.

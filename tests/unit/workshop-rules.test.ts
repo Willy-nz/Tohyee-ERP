@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { furthestStatusStage, guessMetal, guessPlated, guessProductKind, guessStatusTagStage, type JobFacts, jobProgress, productKey, statusTagKey } from "@/lib/workshop/rules";
+import { furthestStatusStage, guessMetal, guessPlated, guessProductKind, guessStatusTagStage, type JobFacts, jobProgress, productKey, statusTagKey, byUrgency, jobUrgency } from "@/lib/workshop/rules";
 
 /** Where a workshop job is at (WK3-WK9 in docs/ACCOUNTING-EXAMPLES.md, following common practice, not yet reviewed). */
 const piece = (facts: Partial<JobFacts> = {}): JobFacts => ({ kind: "piece", plated: false, invoicedOn: "2026-11-01", paidOn: "2026-11-01", lineSentOn: null, refunded: false, recorded: {}, casting: null, plating: null, kit: null, ...facts });
@@ -90,5 +90,40 @@ describe("workshop: the shop's own status and kits sold on their own", () => {
     expect(jobProgress({ ...kit, kitUnused: false })).toMatchObject({ reached: "kit_sent", waitingOn: "impression_received", state: "open" });
     // Not sent yet: still open, either way.
     expect(jobProgress({ ...kit, lineSentOn: null, kitUnused: true })).toMatchObject({ waitingOn: "kit_sent", state: "open" });
+  });
+});
+
+describe("WKB9 how pressing a job is", () => {
+  const base: Parameters<typeof jobUrgency>[0] = { open: true, promisedOn: null, dueIn: null, redo: null, reached: "impression_received", waitingOn: "sent_to_casting", kitOut: false, daysAtStage: 2 };
+  it("ranks overdue, then to redo, then due soon, then sitting too long", () => {
+    expect(jobUrgency({ ...base, promisedOn: "2026-12-01", dueIn: -6 })).toEqual({ level: "overdue", rank: 0, why: "Promised by 2026-12-01, 6 days ago", dueIn: -6 });
+    expect(jobUrgency({ ...base, promisedOn: "2026-12-01", dueIn: -1, redo: "casting" })).toMatchObject({ level: "overdue", why: "Promised by 2026-12-01, 1 day ago" });
+    expect(jobUrgency({ ...base, redo: "casting" })).toMatchObject({ level: "soon", rank: 1, why: "Casting came back to be redone" });
+    expect(jobUrgency({ ...base, promisedOn: "2026-12-07", dueIn: 0 })).toMatchObject({ level: "soon", rank: 2, why: "Promised for today" });
+    expect(jobUrgency({ ...base, promisedOn: "2026-12-10", dueIn: 3 })).toMatchObject({ level: "soon", why: "Promised by 2026-12-10, in 3 days" });
+    expect(jobUrgency({ ...base, promisedOn: "2026-12-11", dueIn: 4 })).toMatchObject({ level: "normal", rank: 9, why: null, dueIn: 4 });
+    expect(jobUrgency({ ...base, reached: "sent_to_casting", waitingOn: "casting_received", daysAtStage: 22 })).toMatchObject({ level: "slow", rank: 3, why: "Away at casting for 22 days" });
+    expect(jobUrgency({ ...base, reached: "sent_to_casting", waitingOn: "casting_received", daysAtStage: 21 })).toMatchObject({ level: "normal" });
+    expect(jobUrgency({ ...base, reached: "kit_sent", waitingOn: "impression_received", kitOut: true, daysAtStage: 30 })).toMatchObject({ level: "slow", rank: 4, why: "Kit out for 30 days, no impression back" });
+    expect(jobUrgency({ ...base, daysAtStage: 8 })).toMatchObject({ level: "slow", rank: 5, why: 'Waiting on "Sent to casting" for 8 days' });
+    expect(jobUrgency({ ...base, daysAtStage: 7 })).toMatchObject({ level: "normal" });
+    // A finished job is never pressing, whatever its promised day was.
+    expect(jobUrgency({ ...base, open: false, promisedOn: "2026-12-01", dueIn: -6 })).toEqual({ level: "normal", rank: 9, why: null, dueIn: null });
+  });
+  it("orders cards most pressing first", () => {
+    const job = (id: string, facts: Partial<typeof base>) => ({ id, daysAtStage: facts.daysAtStage ?? base.daysAtStage, urgency: jobUrgency({ ...base, ...facts }) });
+    const jobs = [
+      job("1", {}),
+      job("2", { daysAtStage: 5 }),
+      job("3", { daysAtStage: 9 }),
+      job("4", { promisedOn: "2026-12-09", dueIn: 2 }),
+      job("5", { redo: "plating" }),
+      job("6", { promisedOn: "2026-12-05", dueIn: -2 }),
+      job("7", { promisedOn: "2026-11-30", dueIn: -7 }),
+      job("8", { promisedOn: "2026-12-07", dueIn: 0 }),
+      job("9", { promisedOn: "2026-12-20", dueIn: 13 }),
+    ];
+    // Longest overdue, overdue, to redo, due today, due in 2, sitting too long, then a promised day before none, then longest waiting.
+    expect(jobs.sort(byUrgency).map((entry) => entry.id)).toEqual(["7", "6", "5", "8", "4", "3", "9", "2", "1"]);
   });
 });

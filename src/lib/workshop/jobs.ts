@@ -24,6 +24,8 @@ import {
   STATUS_TAG_STAGES,
   type StatusTagStage,
   statusTagKey,
+  type JobUrgency,
+  jobUrgency,
 } from "@/lib/workshop/rules";
 import { optionalId, optionalString, requireId, requireOneOf, requireString } from "@/lib/validation";
 import { type CostingAccounts, costingAccounts, type JobCost, jobCosts, setCostingAccounts, settleJobCosts } from "@/lib/workshop/costs";
@@ -217,6 +219,8 @@ export type Job = {
   late: boolean;
   /** Days since it reached the stage it's at. */
   daysAtStage: number | null;
+  /** How pressing it is and why (WKB9): the board's order and colours. */
+  urgency: JobUrgency;
 } & JobProgress;
 
 type JobRow = {
@@ -301,6 +305,8 @@ function daysBetween(from: string, to: string): number {
 
 function toJob(row: JobRow, kits: ReadonlyMap<string, JobRow>, today: string): Job {
   const progress = jobProgress(factsOf(row, kits));
+  const daysAtStage = progress.reachedOn ? Math.max(daysBetween(progress.reachedOn, today), 0) : null;
+  const kitOut = progress.waitingOn === "impression_received" && (row.kind === "kit" ? progress.reached === "kit_sent" : progress.stages.some((entry) => entry.stage === "kit_sent" && entry.on !== null));
   return {
     id: row.id,
     kind: row.kind,
@@ -324,7 +330,8 @@ function toJob(row: JobRow, kits: ReadonlyMap<string, JobRow>, today: string): J
     photos: row.photos,
     photoId: row.photo_id,
     late: progress.state === "open" && row.promised_on !== null && row.promised_on < today,
-    daysAtStage: progress.reachedOn ? Math.max(daysBetween(progress.reachedOn, today), 0) : null,
+    daysAtStage,
+    urgency: jobUrgency({ open: progress.state === "open", promisedOn: row.promised_on, dueIn: row.promised_on === null ? null : daysBetween(today, row.promised_on), redo: progress.redo, reached: progress.reached, waitingOn: progress.waitingOn, kitOut, daysAtStage }),
     ...progress,
   };
 }

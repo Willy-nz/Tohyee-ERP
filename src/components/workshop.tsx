@@ -16,7 +16,7 @@ import { SPLIT_METHODS, SPLIT_WORDS, type SplitMethod } from "@/lib/workshop/cos
 import type { CostLine, CostSplit, JobCost, WorkInProgress } from "@/lib/workshop/costs";
 import type { Job, JobBatchLine, JobEvent, JobProduct, StatusTag, WorkshopSettings } from "@/lib/workshop/jobs";
 import styles from "./workshop.module.css";
-import { BATCH_WORDS, type BatchKind, PRODUCT_KIND_WORDS, PRODUCT_KINDS, RECORDED_STAGES, type RecordedStage, type Stage, STAGE_WORDS, STAGES, WAITING_WORDS, STATUS_TAG_STAGES, STATUS_TAG_WORDS } from "@/lib/workshop/rules";
+import { BATCH_WORDS, type BatchKind, PRODUCT_KIND_WORDS, PRODUCT_KINDS, RECORDED_STAGES, type RecordedStage, type Stage, STAGE_WORDS, STAGES, WAITING_WORDS, STATUS_TAG_STAGES, STATUS_TAG_WORDS, byUrgency, type JobUrgency, type UrgencyLevel, URGENCY_LEVELS, URGENCY_WORDS } from "@/lib/workshop/rules";
 
 /*
  * Workshop (WK1-WK16): each made-to-order job under what it's waiting on,
@@ -158,7 +158,7 @@ function Dashboard({ organisationId, onShow, onOpen, onBatches }: { organisation
               <ul className={styles.rows}>
                 {summary.attention.map((entry) => (
                   <li key={entry.jobId}>
-                    <button type="button" className={styles.rowButton} onClick={() => onOpen(entry.jobId)}>
+                    <button type="button" className={`${styles.rowButton} ${styles.rowMarked} ${LEVEL_CLASS[entry.level]}`} onClick={() => onOpen(entry.jobId)}>
                       <span className={styles.rowTitle}>{jobTitle(entry)}</span>
                       <span className={styles.muted}>{entry.contactName ?? ""}</span>
                       <span className={styles.rowWhy}>{entry.why}</span>
@@ -211,7 +211,7 @@ function Board({ organisationId, canEdit, onOpen }: { organisationId: string; ca
   // A job sits in the column of the stage it has reached; one with nothing yet sits in the first.
   const shown = all.filter((job) => job.state === "open" || (job.state === "done" && (job.daysAtStage ?? 0) <= DONE_SHOWN_DAYS));
   const columnOf = (job: Job): Stage => job.reached ?? "invoiced";
-  const columns = STAGES.filter((stage) => stage !== "paid" || shown.some((job) => columnOf(job) === "paid")).map((stage) => ({ stage, jobs: shown.filter((job) => columnOf(job) === stage) }));
+  const columns = STAGES.filter((stage) => stage !== "paid" || shown.some((job) => columnOf(job) === "paid")).map((stage) => ({ stage, jobs: shown.filter((job) => columnOf(job) === stage).sort(byUrgency) }));
   const move = async (jobId: string, stage: Stage) => {
     const job = shown.find((entry) => entry.id === jobId);
     if (!job || columnOf(job) === stage) return;
@@ -243,6 +243,7 @@ function Board({ organisationId, canEdit, onOpen }: { organisationId: string; ca
         <span className={styles.grow} />
         <span className={styles.muted}>{canEdit ? "Drag a card to move it, or use Move to on the card." : ""}</span>
       </div>
+      <UrgencyKey />
       {error ? <Notice tone="error">{error}</Notice> : null}
       {jobs.error ? <Notice tone="error">{jobs.error}</Notice> : null}
       {jobs.data && shown.length === 0 ? <Empty picture="inspect">{search.trim() === "" ? "No open jobs." : "Nothing matches."}</Empty> : null}
@@ -281,8 +282,33 @@ function Board({ organisationId, canEdit, onOpen }: { organisationId: string; ca
   );
 }
 
+const LEVEL_CLASS: Record<UrgencyLevel, string> = { overdue: styles.levelOverdue, soon: styles.levelSoon, slow: styles.levelSlow, normal: "" };
+
+/** The short reason on a card (WKB9): the same rule that orders the cards and colours them. */
+function urgencyWords(urgency: JobUrgency): string | null {
+  const due = urgency.dueIn;
+  if (urgency.rank === 0 && due !== null) return `${-due} day${due === -1 ? "" : "s"} overdue`;
+  if (urgency.rank === 2 && due !== null) return due === 0 ? "Due today" : `Due in ${due} day${due === 1 ? "" : "s"}`;
+  return urgency.why;
+}
+
+/** What the colours mean, in the order the cards are sorted. */
+function UrgencyKey() {
+  return (
+    <ul className={styles.key} aria-label="What the colours mean. Cards are in this order.">
+      {URGENCY_LEVELS.map((level) => (
+        <li key={level} className={LEVEL_CLASS[level]}>
+          <span className={styles.keyMark} aria-hidden="true" />
+          {URGENCY_WORDS[level]}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function BoardCard({ organisationId, job, canEdit, moving, onOpen, onMove }: { organisationId: string; job: Job; canEdit: boolean; moving: boolean; onOpen: () => void; onMove: (stage: Stage) => void }) {
-  const tone = job.late ? styles.cardAlert : job.redo ? styles.cardWarn : "";
+  const tone = `${styles.marked} ${LEVEL_CLASS[job.urgency.level]}`;
+  const why = urgencyWords(job.urgency);
   return (
     <article
       className={`${styles.card} ${tone} ${moving ? styles.cardMoving : ""}`}
@@ -316,8 +342,7 @@ function BoardCard({ organisationId, job, canEdit, moving, onOpen, onMove }: { o
       <div className={styles.cardFoot}>
         {job.kind === "kit" ? <Badge tone="blue">Kit</Badge> : null}
         {job.metal ? <Badge tone="neutral">{job.plated ? `${job.metal}, plated` : job.metal}</Badge> : null}
-        {job.late ? <Badge tone="red">Late</Badge> : null}
-        {job.redo ? <Badge tone="amber">{`${BATCH_WORDS[job.redo]} to redo`}</Badge> : null}
+        {why ? <span className={styles.why}>{why}</span> : null}
         {canEdit ? (
           // The same move as dragging, for a keyboard or a phone.
           <select
@@ -358,6 +383,7 @@ function JobList({ organisationId, canEdit, filter, onFilter, onOpen }: { organi
       (filter.stage === "" || job.waitingOn === filter.stage) &&
       (filter.only === "" || (filter.only === "late" ? job.late : filter.only === "redo" ? job.redo !== null : filter.only === "away" ? isAway(job) : waitingOnCustomer(job))),
   );
+  if (filter.state === "open") list.sort(byUrgency);
   const pickedJobs = list.filter((job) => picked.includes(job.id));
   const pickedKind = pickedJobs.length > 0 ? sendableTo(pickedJobs[0]) : null;
   const toggle = (job: Job) => {
@@ -449,7 +475,7 @@ function JobList({ organisationId, canEdit, filter, onFilter, onOpen }: { organi
             </thead>
             <tbody>
               {list.map((job) => (
-                <tr key={job.id}>
+                <tr key={job.id} className={`${styles.rowLevel} ${LEVEL_CLASS[job.urgency.level]}`}>
                   {canEdit && filter.state === "open" ? (
                     <td data-label="Batch">{sendableTo(job) ? <input type="checkbox" aria-label={`Send ${jobTitle(job)} in a batch`} checked={picked.includes(job.id)} onChange={() => toggle(job)} /> : null}</td>
                   ) : null}
@@ -457,7 +483,7 @@ function JobList({ organisationId, canEdit, filter, onFilter, onOpen }: { organi
                     <Button size="small" variant="secondary" onClick={() => onOpen(job.id)}>
                       {jobTitle(job)}
                     </Button>{" "}
-                    {job.kind === "kit" ? <Badge tone="blue">Kit</Badge> : null} {job.late ? <Badge tone="red">Late</Badge> : null} {job.redo ? <Badge tone="amber">{`${BATCH_WORDS[job.redo]} to redo`}</Badge> : null}
+                    {job.kind === "kit" ? <Badge tone="blue">Kit</Badge> : null} {urgencyWords(job.urgency) ? <span className={styles.why}>{urgencyWords(job.urgency)}</span> : null}
                   </td>
                   <td data-label="Customer">{job.contactName ?? "—"}</td>
                   <td data-label={filter.state === "open" ? "Waiting on" : "Reached"}>{job.waitingOn ? STAGE_WORDS[job.waitingOn] : job.reached ? STAGE_WORDS[job.reached] : "—"}</td>

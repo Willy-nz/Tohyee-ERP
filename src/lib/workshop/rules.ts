@@ -213,3 +213,56 @@ export function furthestStatusStage(stages: readonly StatusTagStage[]): Recorded
   for (const stage of stages) best = Math.max(best, stage === "none" ? -1 : order.indexOf(stage));
   return best < 0 ? null : order[best];
 }
+
+/** How long a job can sit at a stage before it's pointed at (WKB7): 21 days waiting on a customer or a supplier, 7 days on the workshop itself. */
+export const SLOW_AFTER_DAYS = { customer: 21, away: 21, workshop: 7 } as const;
+/** A promised day this close (today counts) is "due soon" (WKB9). */
+export const DUE_SOON_DAYS = 3;
+
+export const URGENCY_LEVELS = ["overdue", "soon", "slow", "normal"] as const;
+export type UrgencyLevel = (typeof URGENCY_LEVELS)[number];
+export const URGENCY_WORDS: Record<UrgencyLevel, string> = { overdue: "Overdue", soon: "Due soon or to redo", slow: "Sitting too long", normal: "On track" };
+
+/** How pressing an open job is, and why (WKB7, WKB9). The lower the rank, the sooner it's looked at. */
+export type JobUrgency = { level: UrgencyLevel; rank: number; why: string | null; dueIn: number | null };
+
+/**
+ * One rule for the board's order, its colours and "Needs a look" (WKB9):
+ * past its promised day first, then to redo, then promised within three
+ * days, then sitting too long (away, with the customer, in the workshop).
+ * Nothing here is a priority somebody set: it's all read from the job.
+ */
+export function jobUrgency(job: {
+  open: boolean;
+  promisedOn: string | null;
+  /** Days from today to the promised day; negative once it has passed. */
+  dueIn: number | null;
+  redo: "casting" | "plating" | null;
+  reached: Stage | null;
+  waitingOn: Stage | null;
+  /** A kit is out and its impression isn't back. */
+  kitOut: boolean;
+  daysAtStage: number | null;
+}): JobUrgency {
+  const dueIn = job.open ? job.dueIn : null;
+  if (!job.open) return { level: "normal", rank: 9, why: null, dueIn };
+  const days = job.daysAtStage ?? 0;
+  const away = job.waitingOn === "casting_received" || job.waitingOn === "plating_received";
+  if (dueIn !== null && dueIn < 0) return { level: "overdue", rank: 0, why: `Promised by ${job.promisedOn}, ${-dueIn} day${dueIn === -1 ? "" : "s"} ago`, dueIn };
+  if (job.redo) return { level: "soon", rank: 1, why: `${job.redo === "casting" ? "Casting" : "Plating"} came back to be redone`, dueIn };
+  if (dueIn !== null && dueIn <= DUE_SOON_DAYS) return { level: "soon", rank: 2, why: dueIn === 0 ? "Promised for today" : `Promised by ${job.promisedOn}, in ${dueIn} day${dueIn === 1 ? "" : "s"}`, dueIn };
+  if (away && days > SLOW_AFTER_DAYS.away) return { level: "slow", rank: 3, why: `Away at ${job.waitingOn === "casting_received" ? "casting" : "plating"} for ${days} days`, dueIn };
+  if (job.kitOut && days > SLOW_AFTER_DAYS.customer) return { level: "slow", rank: 4, why: `Kit out for ${days} days, no impression back`, dueIn };
+  if (!away && !job.kitOut && job.reached !== null && job.waitingOn !== null && days > SLOW_AFTER_DAYS.workshop) return { level: "slow", rank: 5, why: `Waiting on "${STAGE_WORDS[job.waitingOn]}" for ${days} days`, dueIn };
+  return { level: "normal", rank: 9, why: null, dueIn };
+}
+
+/** Most pressing first (WKB9): by rank, then the nearest (or longest past) promised day, then the longest at its stage. */
+export function byUrgency(a: { id: string; urgency: JobUrgency; daysAtStage: number | null }, b: { id: string; urgency: JobUrgency; daysAtStage: number | null }): number {
+  if (a.urgency.rank !== b.urgency.rank) return a.urgency.rank - b.urgency.rank;
+  const dueA = a.urgency.dueIn ?? Number.POSITIVE_INFINITY;
+  const dueB = b.urgency.dueIn ?? Number.POSITIVE_INFINITY;
+  if (dueA !== dueB) return dueA < dueB ? -1 : 1;
+  if ((a.daysAtStage ?? 0) !== (b.daysAtStage ?? 0)) return (b.daysAtStage ?? 0) - (a.daysAtStage ?? 0);
+  return Number(a.id) - Number(b.id);
+}

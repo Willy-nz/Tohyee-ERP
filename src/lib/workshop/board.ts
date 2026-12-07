@@ -6,7 +6,9 @@ import { requireId, requireOneOf } from "@/lib/validation";
 import { listBatches, receiveBatch, sendPieceToday } from "@/lib/workshop/batches";
 import { costingAccounts, workInProgress } from "@/lib/workshop/costs";
 import { getJob, type Job, listJobs, recordJobStage, requireJobRole, requireJobs, undoJobStage } from "@/lib/workshop/jobs";
-import { RECORDED_STAGES, type RecordedStage, type Stage, STAGE_WORDS, STAGES } from "@/lib/workshop/rules";
+import { byUrgency, RECORDED_STAGES, type RecordedStage, SLOW_AFTER_DAYS, type Stage, STAGE_WORDS, STAGES, type UrgencyLevel } from "@/lib/workshop/rules";
+
+export { SLOW_AFTER_DAYS };
 
 /*
  * The Workshop board and dashboard (examples WKB1-WKB8, following common
@@ -99,7 +101,7 @@ export type WorkshopSummary = {
   /** Jobs finished in each of the last 12 weeks (Monday to Sunday), the oldest first. */
   finishedByWeek: Array<{ weekStarting: string; jobs: number }>;
   /** What needs a look, the most pressing first: each with why. At most 12. */
-  attention: Array<{ jobId: string; orderName: string | null; description: string; contactName: string | null; why: string }>;
+  attention: Array<{ jobId: string; orderName: string | null; description: string; contactName: string | null; why: string; level: UrgencyLevel }>;
   /** Batches with pieces still away, the longest away first. */
   batchesAway: Array<{ batchId: string; kind: "casting" | "plating"; sentOn: string; days: number; pieces: number; back: number }>;
   /** What's in work in progress on unsent jobs, when costing is set up. */
@@ -112,9 +114,6 @@ function monday(day: string): string {
   const weekday = new Date(`${day}T00:00:00Z`).getUTCDay();
   return addDays(day, -((weekday + 6) % 7));
 }
-
-/** How long a job can sit at a stage before the dashboard points at it (WKB7): 21 days waiting on a customer or a supplier, 7 days on the workshop itself. */
-export const SLOW_AFTER_DAYS = { customer: 21, away: 21, workshop: 7 } as const;
 
 /**
  * The dashboard's figures (WKB6-WKB8), all counted from the jobs and batches
@@ -137,17 +136,8 @@ export async function workshopSummary(tx: OrgTx, input: { today?: string } = {})
   const waitingOnCustomer = (job: Job) => job.waitingOn === "impression_received" && (job.kind === "kit" ? job.reached === "kit_sent" : job.stages.some((entry) => entry.stage === "kit_sent" && entry.on !== null));
   const isAway = (job: Job) => job.waitingOn === "casting_received" || job.waitingOn === "plating_received";
 
-  const attention: Array<WorkshopSummary["attention"][number] & { rank: number }> = [];
-  for (const job of open) {
-    const base = { jobId: job.id, orderName: job.orderName, description: job.description, contactName: job.contactName };
-    const days = job.daysAtStage ?? 0;
-    if (job.late) attention.push({ ...base, rank: 0, why: `Promised by ${job.promisedOn}, ${daysBetween(job.promisedOn!, today)} day${daysBetween(job.promisedOn!, today) === 1 ? "" : "s"} ago` });
-    else if (job.redo) attention.push({ ...base, rank: 1, why: `${job.redo === "casting" ? "Casting" : "Plating"} came back to be redone` });
-    else if (isAway(job) && days > SLOW_AFTER_DAYS.away) attention.push({ ...base, rank: 2, why: `Away at ${job.waitingOn === "casting_received" ? "casting" : "plating"} for ${days} days` });
-    else if (waitingOnCustomer(job) && days > SLOW_AFTER_DAYS.customer) attention.push({ ...base, rank: 3, why: `Kit out for ${days} days, no impression back` });
-    else if (!isAway(job) && !waitingOnCustomer(job) && job.reached !== null && days > SLOW_AFTER_DAYS.workshop) attention.push({ ...base, rank: 4, why: `Waiting on "${STAGE_WORDS[job.waitingOn!]}" for ${days} days` });
-  }
-  attention.sort((a, b) => a.rank - b.rank);
+  // The same rule as the board's order and colours (WKB9).
+  const attention = open.filter((job) => job.urgency.why !== null).sort(byUrgency);
 
   const batches = await listBatches(tx, { away: true });
   const costing = await costingAccounts(tx);
@@ -162,7 +152,7 @@ export async function workshopSummary(tx: OrgTx, input: { today?: string } = {})
     away: open.filter(isAway).length,
     byStage: STAGES.map((stage) => ({ stage, jobs: open.filter((job) => job.waitingOn === stage).length })).filter((entry) => entry.jobs > 0),
     finishedByWeek,
-    attention: attention.slice(0, 12).map((entry) => ({ jobId: entry.jobId, orderName: entry.orderName, description: entry.description, contactName: entry.contactName, why: entry.why })),
+    attention: attention.slice(0, 12).map((job) => ({ jobId: job.id, orderName: job.orderName, description: job.description, contactName: job.contactName, why: job.urgency.why!, level: job.urgency.level })),
     batchesAway: batches
       .map((batch) => ({ batchId: batch.id, kind: batch.kind, sentOn: batch.sentOn, days: Math.max(daysBetween(batch.sentOn, today), 0), pieces: batch.pieces, back: batch.back }))
       .sort((a, b) => b.days - a.days),
