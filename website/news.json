@@ -3,6 +3,12 @@
   "items": [
     {
       "date": "2026-12-08",
+      "title": "Tohyee 0.59.0: due days and rush jobs",
+      "body": "Workshop gives each job a due day from the turnaround you tell customers, turns it red once that day has passed, and sorts rush jobs to the top.",
+      "link": "https://github.com/Willy-nz/Tohyee-ERP/releases/tag/v0.59.0"
+    },
+    {
+      "date": "2026-12-08",
       "title": "Tohyee 0.58.0: Workshop redesigned",
       "body": "Workshop opens on a dashboard, with a board of stage columns you drag cards across. Cards are sorted most pressing first, in colour, and stages follow the status tags you already keep in your shop.",
       "link": "https://github.com/Willy-nz/Tohyee-ERP/releases/tag/v0.58.0"

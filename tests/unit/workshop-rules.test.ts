@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { furthestStatusStage, guessMetal, guessPlated, guessProductKind, guessStatusTagStage, type JobFacts, jobProgress, productKey, statusTagKey, byUrgency, jobUrgency } from "@/lib/workshop/rules";
+import { furthestStatusStage, guessMetal, guessPlated, guessProductKind, guessStatusTagStage, type JobFacts, jobProgress, productKey, statusTagKey, byUrgency, jobUrgency, addWorkingDays, jobDue } from "@/lib/workshop/rules";
 
 /** Where a workshop job is at (WK3-WK9 in docs/ACCOUNTING-EXAMPLES.md, following common practice, not yet reviewed). */
 const piece = (facts: Partial<JobFacts> = {}): JobFacts => ({ kind: "piece", plated: false, invoicedOn: "2026-11-01", paidOn: "2026-11-01", lineSentOn: null, refunded: false, recorded: {}, casting: null, plating: null, kit: null, ...facts });
@@ -93,22 +93,25 @@ describe("workshop: the shop's own status and kits sold on their own", () => {
   });
 });
 
-describe("WKB9 how pressing a job is", () => {
-  const base: Parameters<typeof jobUrgency>[0] = { open: true, promisedOn: null, dueIn: null, redo: null, reached: "impression_received", waitingOn: "sent_to_casting", kitOut: false, daysAtStage: 2 };
-  it("ranks overdue, then to redo, then due soon, then sitting too long", () => {
-    expect(jobUrgency({ ...base, promisedOn: "2026-12-01", dueIn: -6 })).toEqual({ level: "overdue", rank: 0, why: "Promised by 2026-12-01, 6 days ago", dueIn: -6 });
-    expect(jobUrgency({ ...base, promisedOn: "2026-12-01", dueIn: -1, redo: "casting" })).toMatchObject({ level: "overdue", why: "Promised by 2026-12-01, 1 day ago" });
-    expect(jobUrgency({ ...base, redo: "casting" })).toMatchObject({ level: "soon", rank: 1, why: "Casting came back to be redone" });
-    expect(jobUrgency({ ...base, promisedOn: "2026-12-07", dueIn: 0 })).toMatchObject({ level: "soon", rank: 2, why: "Promised for today" });
-    expect(jobUrgency({ ...base, promisedOn: "2026-12-10", dueIn: 3 })).toMatchObject({ level: "soon", why: "Promised by 2026-12-10, in 3 days" });
-    expect(jobUrgency({ ...base, promisedOn: "2026-12-11", dueIn: 4 })).toMatchObject({ level: "normal", rank: 9, why: null, dueIn: 4 });
-    expect(jobUrgency({ ...base, reached: "sent_to_casting", waitingOn: "casting_received", daysAtStage: 22 })).toMatchObject({ level: "slow", rank: 3, why: "Away at casting for 22 days" });
+describe("WKB9, WKD5 how pressing a job is", () => {
+  const base: Parameters<typeof jobUrgency>[0] = { open: true, dueOn: null, dueIn: null, redo: null, reached: "impression_received", waitingOn: "sent_to_casting", kitOut: false, daysAtStage: 2 };
+  it("ranks overdue, then a rush, then to redo, then due soon, then sitting too long", () => {
+    expect(jobUrgency({ ...base, dueOn: "2026-12-01", dueIn: -6 })).toEqual({ level: "overdue", rank: 0, why: "Promised by 2026-12-01, 6 days ago", dueIn: -6, rush: false });
+    expect(jobUrgency({ ...base, dueOn: "2026-12-01", promised: false, dueIn: -6 })).toMatchObject({ level: "overdue", why: "Due by 2026-12-01, 6 days ago" });
+    expect(jobUrgency({ ...base, dueOn: "2026-12-01", dueIn: -1, redo: "casting", rush: true })).toMatchObject({ level: "overdue", why: "Promised by 2026-12-01, 1 day ago", rush: true });
+    expect(jobUrgency({ ...base, rush: true, redo: "casting" })).toMatchObject({ level: "rush", rank: 1, why: "Rush", rush: true });
+    expect(jobUrgency({ ...base, rush: true, dueOn: "2026-12-09", dueIn: 2 })).toMatchObject({ level: "rush", why: "Rush, due in 2 days" });
+    expect(jobUrgency({ ...base, redo: "casting" })).toMatchObject({ level: "soon", rank: 2, why: "Casting came back to be redone" });
+    expect(jobUrgency({ ...base, dueOn: "2026-12-07", dueIn: 0 })).toMatchObject({ level: "soon", rank: 3, why: "Promised for today" });
+    expect(jobUrgency({ ...base, dueOn: "2026-12-10", promised: false, dueIn: 3 })).toMatchObject({ level: "soon", why: "Due by 2026-12-10, in 3 days" });
+    expect(jobUrgency({ ...base, dueOn: "2026-12-11", dueIn: 4 })).toMatchObject({ level: "normal", rank: 9, why: null, dueIn: 4 });
+    expect(jobUrgency({ ...base, reached: "sent_to_casting", waitingOn: "casting_received", daysAtStage: 22 })).toMatchObject({ level: "slow", rank: 4, why: "Away at casting for 22 days" });
     expect(jobUrgency({ ...base, reached: "sent_to_casting", waitingOn: "casting_received", daysAtStage: 21 })).toMatchObject({ level: "normal" });
-    expect(jobUrgency({ ...base, reached: "kit_sent", waitingOn: "impression_received", kitOut: true, daysAtStage: 30 })).toMatchObject({ level: "slow", rank: 4, why: "Kit out for 30 days, no impression back" });
-    expect(jobUrgency({ ...base, daysAtStage: 8 })).toMatchObject({ level: "slow", rank: 5, why: 'Waiting on "Sent to casting" for 8 days' });
+    expect(jobUrgency({ ...base, reached: "kit_sent", waitingOn: "impression_received", kitOut: true, daysAtStage: 30 })).toMatchObject({ level: "slow", rank: 5, why: "Kit out for 30 days, no impression back" });
+    expect(jobUrgency({ ...base, daysAtStage: 8 })).toMatchObject({ level: "slow", rank: 6, why: 'Waiting on "Sent to casting" for 8 days' });
     expect(jobUrgency({ ...base, daysAtStage: 7 })).toMatchObject({ level: "normal" });
-    // A finished job is never pressing, whatever its promised day was.
-    expect(jobUrgency({ ...base, open: false, promisedOn: "2026-12-01", dueIn: -6 })).toEqual({ level: "normal", rank: 9, why: null, dueIn: null });
+    // A finished job is never pressing, whatever its due day was or however it was marked.
+    expect(jobUrgency({ ...base, open: false, dueOn: "2026-12-01", dueIn: -6, rush: true })).toEqual({ level: "normal", rank: 9, why: null, dueIn: null, rush: false });
   });
   it("orders cards most pressing first", () => {
     const job = (id: string, facts: Partial<typeof base>) => ({ id, daysAtStage: facts.daysAtStage ?? base.daysAtStage, urgency: jobUrgency({ ...base, ...facts }) });
@@ -116,14 +119,50 @@ describe("WKB9 how pressing a job is", () => {
       job("1", {}),
       job("2", { daysAtStage: 5 }),
       job("3", { daysAtStage: 9 }),
-      job("4", { promisedOn: "2026-12-09", dueIn: 2 }),
+      job("4", { dueOn: "2026-12-09", dueIn: 2 }),
       job("5", { redo: "plating" }),
-      job("6", { promisedOn: "2026-12-05", dueIn: -2 }),
-      job("7", { promisedOn: "2026-11-30", dueIn: -7 }),
-      job("8", { promisedOn: "2026-12-07", dueIn: 0 }),
-      job("9", { promisedOn: "2026-12-20", dueIn: 13 }),
+      job("6", { dueOn: "2026-12-05", dueIn: -2 }),
+      job("7", { dueOn: "2026-11-30", dueIn: -7 }),
+      job("8", { dueOn: "2026-12-07", dueIn: 0 }),
+      job("9", { dueOn: "2026-12-20", dueIn: 13 }),
+      job("10", { rush: true }),
+      job("11", { rush: true, dueOn: "2026-12-06", dueIn: -1 }),
     ];
-    // Longest overdue, overdue, to redo, due today, due in 2, sitting too long, then a promised day before none, then longest waiting.
-    expect(jobs.sort(byUrgency).map((entry) => entry.id)).toEqual(["7", "6", "5", "8", "4", "3", "9", "2", "1"]);
+    // An overdue rush, longest overdue, overdue, a rush, to redo, due today, due in 2, sitting too long, then a due day before none, then longest waiting.
+    expect(jobs.sort(byUrgency).map((entry) => entry.id)).toEqual(["11", "7", "6", "10", "5", "8", "4", "3", "9", "2", "1"]);
+  });
+});
+
+describe("WKD1-WKD4 when a job is due", () => {
+  const usual = { pieceWeeks: 6, platedExtraWeeks: 2, kitWorkingDays: 2 };
+  const piece = { kind: "piece" as const, plated: false, promisedOn: null, orderedOn: "2026-10-31", impressionOn: "2026-11-05" };
+  it("a piece is due so many weeks after its impression arrives, more when plated", () => {
+    expect(jobDue(piece, usual)).toEqual({ on: "2026-12-17", from: "turnaround" });
+    expect(jobDue({ ...piece, plated: true }, usual)).toEqual({ on: "2026-12-31", from: "turnaround" });
+    expect(jobDue({ ...piece, plated: true }, { ...usual, platedExtraWeeks: null })).toEqual({ on: "2026-12-17", from: "turnaround" });
+    // Not before the impression is in, and not when no turnaround is set.
+    expect(jobDue({ ...piece, impressionOn: null }, usual)).toBeNull();
+    expect(jobDue(piece, { ...usual, pieceWeeks: null })).toBeNull();
+  });
+  it("a promised day wins", () => {
+    expect(jobDue({ ...piece, promisedOn: "2026-11-20" }, usual)).toEqual({ on: "2026-11-20", from: "promised" });
+    expect(jobDue({ ...piece, impressionOn: null, promisedOn: "2026-11-20" }, { pieceWeeks: null, platedExtraWeeks: null, kitWorkingDays: null })).toEqual({ on: "2026-11-20", from: "promised" });
+  });
+  it("a kit is due so many working days after the order, until it's sent", () => {
+    const kit = { kind: "kit" as const, plated: false, promisedOn: null, impressionOn: null };
+    // Ordered Saturday 31 Oct: Monday and Tuesday are the two working days.
+    expect(jobDue({ ...kit, orderedOn: "2026-10-31" }, usual)).toEqual({ on: "2026-11-03", from: "turnaround" });
+    // Ordered Thursday: Friday and Monday.
+    expect(jobDue({ ...kit, orderedOn: "2026-11-05" }, usual)).toEqual({ on: "2026-11-09", from: "turnaround" });
+    expect(jobDue({ ...kit, orderedOn: "2026-10-31", kitSent: true }, usual)).toBeNull();
+    expect(jobDue({ ...kit, orderedOn: "2026-10-31" }, { ...usual, kitWorkingDays: null })).toBeNull();
+    expect(addWorkingDays("2026-11-06", 1)).toBe("2026-11-09");
+  });
+  it("a tag that says rush is one", () => {
+    expect(guessStatusTagStage(statusTagKey("RUSH"))).toBe("rush");
+    expect(guessStatusTagStage(statusTagKey("⋮⋮ Status ➡ Urgent order"))).toBe("rush");
+    expect(guessStatusTagStage(statusTagKey("express shipping"))).toBe("none");
+    expect(furthestStatusStage(["rush", "impression_received"])).toBe("impression_received");
+    expect(furthestStatusStage(["rush"])).toBeNull();
   });
 });

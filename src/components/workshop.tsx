@@ -282,13 +282,13 @@ function Board({ organisationId, canEdit, onOpen }: { organisationId: string; ca
   );
 }
 
-const LEVEL_CLASS: Record<UrgencyLevel, string> = { overdue: styles.levelOverdue, soon: styles.levelSoon, slow: styles.levelSlow, normal: "" };
+const LEVEL_CLASS: Record<UrgencyLevel, string> = { overdue: styles.levelOverdue, rush: styles.levelRush, soon: styles.levelSoon, slow: styles.levelSlow, normal: "" };
 
 /** The short reason on a card (WKB9): the same rule that orders the cards and colours them. */
 function urgencyWords(urgency: JobUrgency): string | null {
   const due = urgency.dueIn;
   if (urgency.rank === 0 && due !== null) return `${-due} day${due === -1 ? "" : "s"} overdue`;
-  if (urgency.rank === 2 && due !== null) return due === 0 ? "Due today" : `Due in ${due} day${due === 1 ? "" : "s"}`;
+  if (urgency.rank === 3 && due !== null) return due === 0 ? "Due today" : `Due in ${due} day${due === 1 ? "" : "s"}`;
   return urgency.why;
 }
 
@@ -342,6 +342,7 @@ function BoardCard({ organisationId, job, canEdit, moving, onOpen, onMove }: { o
       <div className={styles.cardFoot}>
         {job.kind === "kit" ? <Badge tone="blue">Kit</Badge> : null}
         {job.metal ? <Badge tone="neutral">{job.plated ? `${job.metal}, plated` : job.metal}</Badge> : null}
+        {job.rush && job.urgency.level !== "rush" ? <Badge tone="blue">Rush</Badge> : null}
         {why ? <span className={styles.why}>{why}</span> : null}
         {canEdit ? (
           // The same move as dragging, for a keyboard or a phone.
@@ -488,7 +489,7 @@ function JobList({ organisationId, canEdit, filter, onFilter, onOpen }: { organi
                   <td data-label="Customer">{job.contactName ?? "—"}</td>
                   <td data-label={filter.state === "open" ? "Waiting on" : "Reached"}>{job.waitingOn ? STAGE_WORDS[job.waitingOn] : job.reached ? STAGE_WORDS[job.reached] : "—"}</td>
                   <td data-label="For">{job.state === "open" ? daysWords(job.daysAtStage) || "—" : job.reachedOn ? formatDate(job.reachedOn) : "—"}</td>
-                  <td data-label="Promised">{job.promisedOn ? formatDate(job.promisedOn) : "—"}</td>
+                  <td data-label="Due">{job.dueOn ? formatDate(job.dueOn) : "—"}</td>
                 </tr>
               ))}
             </tbody>
@@ -563,7 +564,8 @@ function JobCard({ organisationId, jobId, canEdit, onChanged }: { organisationId
       {job.kit ? <p>{`Uses the kit on ${jobTitle(job.kit)}.`}</p> : null}
       {job.kind === "kit" && job.piecesUsingKit > 0 ? <p>{`${job.piecesUsingKit} piece${job.piecesUsingKit === 1 ? " uses" : "s use"} this kit.`}</p> : null}
       {job.invoiceNumber ? <p>{`Invoice ${job.invoiceNumber}`}</p> : null}
-      {job.promisedOn ? <p>{`Promised by ${formatDate(job.promisedOn)}`}</p> : null}
+      {job.rush ? <p><Badge tone="blue">Rush</Badge>{job.rushMarked ? "" : " From the order's tag in the shop."}</p> : null}
+      {job.dueOn ? <p>{job.dueFrom === "promised" ? `Promised by ${formatDate(job.dueOn)}` : `Due by ${formatDate(job.dueOn)}, from the usual turnaround`}</p> : null}
       {job.note ? <p>{job.note}</p> : null}
       {job.status === "removed" ? <Notice tone="info">{`Removed: ${job.removedReason ?? ""}`}</Notice> : null}
       <ol className={styles.steps}>
@@ -608,8 +610,14 @@ function JobCard({ organisationId, jobId, canEdit, onChanged }: { organisationId
               </select>
             </Field>
           ) : null}
-          <Field label="Promised by">
+          <Field label="Promised by" hint="Leave empty to use the usual turnaround.">
             <DateInput value={job.promisedOn ?? ""} onChange={(event) => act("", { promisedOn: event.target.value === "" ? null : event.target.value }, "PATCH")} />
+          </Field>
+          <Field label="Rush" hint="Sorts first on the board.">
+            <select value={job.rushMarked ? "yes" : "no"} disabled={busy} onChange={(event) => act("", { rush: event.target.value === "yes" }, "PATCH")}>
+              <option value="no">No</option>
+              <option value="yes">Yes</option>
+            </select>
           </Field>
         </div>
       ) : null}
@@ -959,6 +967,11 @@ function SetUp({ organisationId, canEdit, canAdmin, settings, onChanged }: { org
   const accounts = useAccounts(organisationId);
   const [wipCode, setWipCode] = useState(settings.costing?.wip.code ?? "");
   const [costCode, setCostCode] = useState(settings.costing?.cost.code ?? "");
+  const [turnaround, setTurnaround] = useState({
+    pieceWeeks: String(settings.turnaround.pieceWeeks ?? ""),
+    platedExtraWeeks: String(settings.turnaround.platedExtraWeeks ?? ""),
+    kitWorkingDays: String(settings.turnaround.kitWorkingDays ?? ""),
+  });
   const [castingNote, setCastingNote] = useState(settings.castingNote ?? "");
   const [platingNote, setPlatingNote] = useState(settings.platingNote ?? "");
   const [busy, setBusy] = useState(false);
@@ -985,6 +998,13 @@ function SetUp({ organisationId, canEdit, canAdmin, settings, onChanged }: { org
   const saveNotes = () =>
     run(async () => {
       await api("/api/workshop/settings", { method: "PATCH", body: { organisationId, castingNote: castingNote.trim() === "" ? null : castingNote, platingNote: platingNote.trim() === "" ? null : platingNote } });
+      setSaid("Saved.");
+      onChanged();
+    });
+  const saveTurnaround = () =>
+    run(async () => {
+      const count = (value: string) => (value.trim() === "" ? null : value.trim());
+      await api("/api/workshop/settings", { method: "PATCH", body: { organisationId, pieceWeeks: count(turnaround.pieceWeeks), platedExtraWeeks: count(turnaround.platedExtraWeeks), kitWorkingDays: count(turnaround.kitWorkingDays) } });
       setSaid("Saved.");
       onChanged();
     });
@@ -1024,6 +1044,30 @@ function SetUp({ organisationId, canEdit, canAdmin, settings, onChanged }: { org
             <div>
               <Button size="small" disabled={busy} onClick={saveAccounts}>
                 Save the accounts
+              </Button>
+            </div>
+          ) : (
+            <p>An admin can change these.</p>
+          )}
+        </div>
+      </Card>
+      <Card title="Usual turnaround" description="How long you tell customers a job takes. Each job gets a due day from it, and the board turns a job red once that day has passed. A day promised on a job itself is used instead. Leave empty for no due days.">
+        <div className={ui.stack}>
+          <div className={ui.row}>
+            <Field label="Weeks to make a piece" hint="From the day its impression arrives.">
+              <input inputMode="numeric" value={turnaround.pieceWeeks} disabled={!canAdmin} onChange={(event) => setTurnaround({ ...turnaround, pieceWeeks: event.target.value })} />
+            </Field>
+            <Field label="Weeks more when plated" hint="Added for a plated piece.">
+              <input inputMode="numeric" value={turnaround.platedExtraWeeks} disabled={!canAdmin} onChange={(event) => setTurnaround({ ...turnaround, platedExtraWeeks: event.target.value })} />
+            </Field>
+            <Field label="Working days to send a kit" hint="From the order, Monday to Friday.">
+              <input inputMode="numeric" value={turnaround.kitWorkingDays} disabled={!canAdmin} onChange={(event) => setTurnaround({ ...turnaround, kitWorkingDays: event.target.value })} />
+            </Field>
+          </div>
+          {canAdmin ? (
+            <div>
+              <Button size="small" disabled={busy} onClick={saveTurnaround}>
+                Save the turnaround
               </Button>
             </div>
           ) : (

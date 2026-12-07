@@ -145,7 +145,7 @@ export async function workshopSummary(tx: OrgTx, input: { today?: string } = {})
     today,
     active: open.length,
     late: open.filter((job) => job.late).length,
-    dueToday: open.filter((job) => job.promisedOn === today).length,
+    dueToday: open.filter((job) => job.dueOn === today).length,
     doneThisWeek: done.filter((job) => job.reachedOn! >= weekAgo && job.reachedOn! <= today).length,
     toRedo: open.filter((job) => job.redo !== null).length,
     waitingOnCustomer: open.filter(waitingOnCustomer).length,
