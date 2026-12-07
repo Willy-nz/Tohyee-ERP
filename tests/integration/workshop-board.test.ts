@@ -14,6 +14,7 @@ import { setSalesPlatformFetchForTests } from "@/lib/sales-platforms/shopify";
 import { createTaxCode } from "@/lib/tax/codes";
 import { getBatch, receiveBatch } from "@/lib/workshop/batches";
 import { moveJob, workshopSummary } from "@/lib/workshop/board";
+import { byUrgency } from "@/lib/workshop/rules";
 import { addJob, getJob, listJobs, listStatusTags, recordJobStage, setStatusTag, updateJob, updateJobSettings } from "@/lib/workshop/jobs";
 import { AROHA, CLIENT_ID, CLIENT_SECRET, fakeShopifyStore, type OrderFixture, storeState } from "../helpers/fake-shopify-orders";
 import { apiRequest, createTestOrganisation, createTestUser, describeWithDatabase, inOrganisation, key, sessionCookieFor, startTestServer, type TestServer } from "../helpers/test-server";
@@ -258,5 +259,70 @@ describeWithDatabase("workshop board, dashboard and shop status", () => {
     const done = await (moveRoute.POST as Handler)(apiRequest(`/api/workshop/jobs/${w.old}/move`, { method: "POST", cookie: ownerCookie, body: { organisationId: ORG, stage: "polished" } }), { params: Promise.resolve({ jobId: w.old }) } as never);
     expect(done.status).toBe(200);
     expect(((await done.json()) as { job: { reached: string } }).job.reached).toBe("polished");
+  });
+
+  it("WKD1-WKD4 the usual turnaround gives each job a due day; a promised day wins; admins set it", async () => {
+    const today = (await run((tx) => workshopSummary(tx))).today;
+    const ago = (days: number) => new Date(Date.parse(`${today}T00:00:00Z`) - days * 86_400_000).toISOString().slice(0, 10);
+    // #1002's impression arrived on 5 Nov. No turnaround yet: nothing is due.
+    expect(await run((tx) => getJob(tx, w.plain))).toMatchObject({ dueOn: null, dueFrom: null, late: false });
+    await expect(run((tx) => updateJobSettings(tx, { pieceWeeks: 0 }))).rejects.toThrow("Weeks to make a piece must be a whole number from 1 to 52, or empty.");
+    await expect(as(viewer)((tx) => updateJobSettings(tx, { pieceWeeks: 6 }))).rejects.toThrow("admin");
+    expect((await run((tx) => updateJobSettings(tx, { pieceWeeks: "6", platedExtraWeeks: 2, kitWorkingDays: 2 }))).turnaround).toEqual({ pieceWeeks: 6, platedExtraWeeks: 2, kitWorkingDays: 2 });
+    expect(await run((tx) => getJob(tx, w.plain))).toMatchObject({ dueOn: "2026-12-17", dueFrom: "turnaround" });
+    // A plated piece whose impression came in 60 days ago was due 8 weeks after: 4 days ago.
+    const plated = (await run((tx) => addJob(tx, { description: "Vermeil nose print", plated: true }))).job;
+    w.platedLate = plated.id;
+    expect(plated).toMatchObject({ dueOn: null });
+    const late = await run((tx) => recordJobStage(tx, plated.id, { stage: "impression_received", on: ago(60) }));
+    expect(late).toMatchObject({ dueOn: ago(4), dueFrom: "turnaround", late: true, urgency: { level: "overdue", rank: 0, why: `Due by ${ago(4)}, 4 days ago`, dueIn: -4 } });
+    // Not plated after all: 6 weeks, 18 days ago.
+    expect(await run((tx) => updateJob(tx, plated.id, { plated: false }))).toMatchObject({ dueOn: ago(18), late: true });
+    // A day promised on the job is used instead.
+    expect(await run((tx) => updateJob(tx, plated.id, { promisedOn: ago(-10) }))).toMatchObject({ dueOn: ago(-10), dueFrom: "promised", late: false, urgency: { level: "slow" } });
+    expect(await run((tx) => updateJob(tx, plated.id, { promisedOn: null, plated: true }))).toMatchObject({ dueOn: ago(4), late: true });
+    // A kit is due two working days after it was added, until it's sent.
+    const kitJob = (await run((tx) => addJob(tx, { kind: "kit", description: "Free kit" }))).job;
+    expect(kitJob).toMatchObject({ dueFrom: "turnaround", late: false });
+    expect(kitJob.dueOn! > today).toBe(true);
+    expect(await run((tx) => recordJobStage(tx, kitJob.id, { stage: "kit_sent" }))).toMatchObject({ dueOn: null, state: "done" });
+    // The dashboard counts what's past its due day, promised or not.
+    expect((await run((tx) => workshopSummary(tx))).attention.find((entry) => entry.jobId === plated.id)).toMatchObject({ level: "overdue", why: `Due by ${ago(4)}, 4 days ago` });
+    // Emptied: no due days again.
+    await run((tx) => updateJobSettings(tx, { pieceWeeks: null, platedExtraWeeks: "", kitWorkingDays: null }));
+    expect(await run((tx) => getJob(tx, plated.id))).toMatchObject({ dueOn: null, late: false });
+    await run((tx) => updateJobSettings(tx, { pieceWeeks: 6, platedExtraWeeks: 2, kitWorkingDays: 2 }));
+  });
+
+  it("WKD5, WKD6 a rush is marked on the job or by a tag on its order, and sorts first after the overdue", async () => {
+    const quick = (await run((tx) => addJob(tx, { description: "Birthday ring" }))).job;
+    expect(quick).toMatchObject({ rush: false, rushMarked: false, urgency: { level: "normal" } });
+    expect(await run((tx) => updateJob(tx, quick.id, { rush: true }))).toMatchObject({ rush: true, rushMarked: true, urgency: { level: "rush", rank: 1, why: "Rush", rush: true } });
+    await expect(run((tx) => updateJob(tx, quick.id, { rush: "yes" }))).rejects.toThrow("rush must be true or false.");
+    // An overdue job that's also a rush stays overdue, and is still a rush.
+    expect(await run((tx) => updateJob(tx, w.platedLate, { rush: true }))).toMatchObject({ rush: true, urgency: { level: "overdue", rush: true } });
+    await run((tx) => updateJob(tx, w.platedLate, { rush: false }));
+    // An order tagged "RUSH" in the shop: its jobs are rushes while the tag is on.
+    state.orders.push({ ...order(7010, "#1010", [pendant(8010)], ["RUSH", "sterling-silver"]), updatedAt: "2026-11-10T01:30:00Z" });
+    await sync("2026-11-10T02:00:00Z");
+    const tagged = await byOrder("#1010", "piece");
+    expect(tagged).toMatchObject({ rush: true, rushMarked: false, urgency: { level: "rush" } });
+    expect((await run((tx) => listStatusTags(tx))).find((tag) => tag.key === "rush")).toMatchObject({ stage: "rush", chosen: false });
+    // Said not to mean a rush: the jobs follow at once. And back.
+    await run((tx) => setStatusTag(tx, { tag: "RUSH", stage: "none" }));
+    expect(await run((tx) => getJob(tx, tagged.id))).toMatchObject({ rush: false, urgency: { rush: false } });
+    await run((tx) => setStatusTag(tx, { tag: "RUSH", stage: "rush" }));
+    expect(await run((tx) => getJob(tx, tagged.id))).toMatchObject({ rush: true, reached: "paid" });
+    // The tag taken off in the shop: no longer a rush.
+    Object.assign(state.orders.find((entry) => entry.name === "#1010")!, { tags: ["sterling-silver"], updatedAt: "2026-11-11T01:30:00Z" });
+    await sync("2026-11-11T02:00:00Z");
+    expect(await run((tx) => getJob(tx, tagged.id))).toMatchObject({ rush: false });
+    // The board's order: overdue, then the rush, then the rest.
+    const open = (await run((tx) => listJobs(tx, { state: "open" }))).sort(byUrgency);
+    expect(open[0].urgency.level).toBe("overdue");
+    expect(open.findIndex((job) => job.id === w.platedLate)).toBeLessThan(open.findIndex((job) => job.id === quick.id));
+    expect(open.findIndex((job) => job.id === quick.id)).toBe(open.filter((job) => job.urgency.level === "overdue").length);
+    // The AI's tool marks a rush too.
+    expect(((await run((tx) => findAiTool("change_workshop_job")!.run(tx, { jobId: quick.id, rush: false }, context))) as { job: { rush: boolean } }).job.rush).toBe(false);
   });
 });

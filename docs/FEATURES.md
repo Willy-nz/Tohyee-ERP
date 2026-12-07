@@ -3426,7 +3426,12 @@ that something happened.
   panel for one job (WKB1-WKB8). A shop that keeps each order's status as
   a tag is followed: a tag that means a stage moves the order's jobs on,
   and a kit sold on its own finishes when it's sent (WKS1-WKS6, tenant
-  migration 0332). **Costing** (WKC1-WKC12, tenant
+  migration 0332). Cards are sorted most pressing first, in colour
+  (WKB9); each job gets a **due day** from the usual turnaround an admin
+  sets (weeks from the impression arriving, more when plated; working
+  days to send a kit) unless one is promised on the job, and a job can be
+  a **rush**, marked on the job or by a tag on its order (WKD1-WKD6,
+  tenant migration 0333). **Costing** (WKC1-WKC12, tenant
   migration 0330): once an admin chooses a work in progress account and a
   cost of sales account, bill lines coded to work in progress are put on
   a batch (by weight within a metal, or evenly per piece) or on one job;

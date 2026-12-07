@@ -26013,13 +26013,44 @@ dashboard, a board, a list and a panel for one job.
   workshop itself for more than 7 days.
 - **WKB9 Most pressing first, in colour.** One rule orders the cards in
   each column, the list and "Needs a look", and colours them: **red**,
-  past its promised day (longest overdue first: promised 1 Dec, today
+  past its due day (longest overdue first: due 1 Dec, today
   7 Dec, "6 days overdue"); **orange**, a casting or plating to redo, or
-  promised today or within 3 days ("Due in 2 days"); **yellow**, sitting
+  due today or within 3 days ("Due in 2 days"); **yellow**, sitting
   too long (WKB7's days); no colour, on track, the longest at its stage
   first. The reason is always written on the card beside the colour.
-  Nobody sets a priority: it's read from the job's promised day and its
-  stages.
+  The due day is WKD1-WKD4's; a rush (WKD5) sits between red and
+  orange, in purple.
+- **WKD1 The usual turnaround** (built by Claude 8 Dec 2026 at the
+  owner's request: "due dates and rush; the website says turnaround
+  times for default"; following common practice, not yet reviewed). An
+  admin says, under Set-up, what customers are told: weeks to make a
+  piece from the day its impression arrives, weeks more when it's plated,
+  and working days to send a kit. All empty to begin with: then nothing
+  is due unless a job has its own promised day. The shop this was built
+  for tells customers "approx. 4-6 weeks" (6-8 plated) once impressions
+  are received, and kits within 2 business days: the outer end is what
+  makes a job overdue, so it would enter 6, 2 and 2.
+- **WKD2 A piece's due day.** With 6 weeks and 2 more when plated: a
+  silver pendant whose impression arrived 5 Nov is due 17 Dec; plated, 31
+  Dec. Before the impression is in it has no due day: the workshop can't
+  start, and the wait is the customer's (WKB7). An impression taken from
+  the shop's status (WKS3) counts from the day Tohyee first saw the tag.
+- **WKD3 A kit's due day.** With 2 working days: ordered Saturday 31 Oct,
+  due Tuesday 3 Nov (Monday to Friday are working days; public holidays
+  aren't known, so they count). Once sent it has no due day.
+- **WKD4 A promised day wins.** A day typed on the job is used instead of
+  the turnaround, and is worded "Promised by"; one from the turnaround is
+  "Due by". Emptying it goes back to the turnaround.
+- **WKD5 A rush.** A job can be marked a rush on the job. It sorts after
+  the overdue and before everything else, in purple, with "Rush" (and
+  "due in 2 days" when it has a due day). An overdue rush stays red, says
+  "Rush" too, and comes first among the overdue. A finished job is never
+  a rush.
+- **WKD6 A rush from the shop.** An order tag can mean "rush" (taken from
+  the words "rush", "urgent" or "priority" until a person says, WKS2):
+  every job on that order is a rush while the tag is on, and stops being
+  one when the tag comes off or is said not to mean it. It isn't a stage
+  and moves nothing.
 - **WKB8 Nothing is estimated.** What the records can't give isn't
   shown: who is doing a job, hours, a schedule, missing materials,
   customer approvals. Those need their own records first.

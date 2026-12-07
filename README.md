@@ -51,8 +51,8 @@ before connecting an assistant.
 > organisation and review accounting outputs. Tohyee is provided as is, without
 > warranty; see the [licence](LICENSE).
 
-Latest release: [v0.58.0](https://github.com/Willy-nz/Tohyee-ERP/releases/tag/v0.58.0)
-([notes](docs/releases/0.58.0.md)). Get the installer and what each download
+Latest release: [v0.59.0](https://github.com/Willy-nz/Tohyee-ERP/releases/tag/v0.59.0)
+([notes](docs/releases/0.59.0.md)). Get the installer and what each download
 includes from the [latest release](https://github.com/Willy-nz/Tohyee-ERP/releases/latest).
 The [feature register](docs/FEATURES.md) records implemented features and limits;
 [release notes](docs/releases) describe packaged versions.
@@ -132,6 +132,7 @@ real phone or in a paddock yet.
 
 | Release | What's new |
 | --- | --- |
+| [**0.59.0**](docs/releases/0.59.0.md) | Workshop: due days from your usual turnaround, and rush jobs marked on the job or by a tag on the order. |
 | [**0.58.0**](docs/releases/0.58.0.md) | Workshop redesigned: a dashboard, a drag-and-drop board sorted most pressing first with colours to match, and stages that follow the shop's status tags. |
 | [**0.57.1**](docs/releases/0.57.1.md) | Delete a backup file to make room, from the Backups page or the server app; the newest backup of each database can't be deleted. |
 | [**0.57.0**](docs/releases/0.57.0.md) | Where a Shopify store's visits and sales come from, by day and source, in Analytics. Choosing a data source now moves the page to its set-up. |

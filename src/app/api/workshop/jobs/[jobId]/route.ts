@@ -14,6 +14,6 @@ export const GET = route<Context>(async (request, context) => {
 export const PATCH = route<Context>(async (request, context) => {
   const { jobId } = await context.params;
   const body = await readJson(request);
-  const job = await withOrganisation(request, body.organisationId, "bookkeeper", (tx) => updateJob(tx, jobId, { metal: body.metal, plated: body.plated, kitJobId: body.kitJobId, promisedOn: body.promisedOn, note: body.note }));
+  const job = await withOrganisation(request, body.organisationId, "bookkeeper", (tx) => updateJob(tx, jobId, { metal: body.metal, plated: body.plated, kitJobId: body.kitJobId, promisedOn: body.promisedOn, note: body.note, rush: body.rush }));
   return json(job);
 });

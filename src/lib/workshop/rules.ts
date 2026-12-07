@@ -177,7 +177,7 @@ export function jobProgress(facts: JobFacts): JobProgress {
 // The shop's own status (WKS2) ---------------------------------------------------------------
 
 /** What a shop's order tag can mean. "none" is a tag that isn't a status. */
-export const STATUS_TAG_STAGES = ["none", "kit_sent", "impression_received", "polished", "sent_to_client"] as const;
+export const STATUS_TAG_STAGES = ["none", "kit_sent", "impression_received", "polished", "sent_to_client", "rush"] as const;
 export type StatusTagStage = (typeof STATUS_TAG_STAGES)[number];
 export const STATUS_TAG_WORDS: Record<StatusTagStage, string> = {
   none: "Not a status",
@@ -185,6 +185,7 @@ export const STATUS_TAG_WORDS: Record<StatusTagStage, string> = {
   impression_received: "Impression received (in production)",
   polished: "Polished and finished (ready to send)",
   sent_to_client: "Sent to the client (completed)",
+  rush: "Rush: do this order first",
 };
 
 /** A tag as it's matched: lower case, with any leading symbols and a "status" label taken off ("⋮⋮ Status ➡ In production" is "in production"). */
@@ -203,6 +204,7 @@ export function guessStatusTagStage(key: string): StatusTagStage {
   if (/\b(shipping soon|ready to (ship|send)|ready|finished|polished)\b/.test(key)) return "polished";
   if (/\b(impressions? (received|back|arrived)|in production|in progress|being made|casting)\b/.test(key)) return "impression_received";
   if (/\bkit (sent|shipped|posted)\b/.test(key)) return "kit_sent";
+  if (/\b(rush|urgent|priority)\b/.test(key)) return "rush";
   return "none";
 }
 
@@ -210,33 +212,80 @@ export function guessStatusTagStage(key: string): StatusTagStage {
 export function furthestStatusStage(stages: readonly StatusTagStage[]): RecordedStage | null {
   const order: RecordedStage[] = ["kit_sent", "impression_received", "polished", "sent_to_client"];
   let best = -1;
-  for (const stage of stages) best = Math.max(best, stage === "none" ? -1 : order.indexOf(stage));
+  for (const stage of stages) best = Math.max(best, stage === "none" || stage === "rush" ? -1 : order.indexOf(stage));
   return best < 0 ? null : order[best];
 }
 
 /** How long a job can sit at a stage before it's pointed at (WKB7): 21 days waiting on a customer or a supplier, 7 days on the workshop itself. */
 export const SLOW_AFTER_DAYS = { customer: 21, away: 21, workshop: 7 } as const;
-/** A promised day this close (today counts) is "due soon" (WKB9). */
+/** A due day this close (today counts) is "due soon" (WKB9). */
 export const DUE_SOON_DAYS = 3;
 
-export const URGENCY_LEVELS = ["overdue", "soon", "slow", "normal"] as const;
-export type UrgencyLevel = (typeof URGENCY_LEVELS)[number];
-export const URGENCY_WORDS: Record<UrgencyLevel, string> = { overdue: "Overdue", soon: "Due soon or to redo", slow: "Sitting too long", normal: "On track" };
+// When a job is due (WKD1-WKD4) --------------------------------------------------------------
 
-/** How pressing an open job is, and why (WKB7, WKB9). The lower the rank, the sooner it's looked at. */
-export type JobUrgency = { level: UrgencyLevel; rank: number; why: string | null; dueIn: number | null };
+/** A workshop's usual turnaround; each is null until an admin says. */
+export type Turnaround = {
+  /** Weeks to make a piece, from the day its impression arrives. */
+  pieceWeeks: number | null;
+  /** Weeks more when the piece is plated. */
+  platedExtraWeeks: number | null;
+  /** Working days (Monday to Friday) to send a kit, from the order. */
+  kitWorkingDays: number | null;
+};
+
+function addDays(date: string, days: number): string {
+  return new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+}
+
+/** The day so many working days (Monday to Friday) after a date. Public holidays aren't known, so they count as working days. */
+export function addWorkingDays(date: string, days: number): string {
+  let day = date;
+  for (let left = days; left > 0; ) {
+    day = addDays(day, 1);
+    const weekday = new Date(`${day}T00:00:00Z`).getUTCDay();
+    if (weekday !== 0 && weekday !== 6) left -= 1;
+  }
+  return day;
+}
+
+/** The day a job is due and where that came from; null when nothing says. */
+export type JobDue = { on: string; from: "promised" | "turnaround" } | null;
 
 /**
- * One rule for the board's order, its colours and "Needs a look" (WKB9):
- * past its promised day first, then to redo, then promised within three
- * days, then sitting too long (away, with the customer, in the workshop).
- * Nothing here is a priority somebody set: it's all read from the job.
+ * When a job is due (WKD1-WKD4). A day a person promised always wins.
+ * Otherwise, from the usual turnaround: a piece so many weeks after its
+ * impression arrived (more when plated), and not before, as the workshop
+ * can't start without it; a kit so many working days after it was ordered.
+ */
+export function jobDue(job: { kind: JobKind; plated: boolean; promisedOn: string | null; orderedOn: string | null; kitSent?: boolean; impressionOn: string | null }, turnaround: Turnaround): JobDue {
+  if (job.promisedOn) return { on: job.promisedOn, from: "promised" };
+  // Once a kit is sent the workshop has done its part: the wait is the customer's (WKB7).
+  if (job.kind === "kit") return turnaround.kitWorkingDays !== null && job.orderedOn && !job.kitSent ? { on: addWorkingDays(job.orderedOn, turnaround.kitWorkingDays), from: "turnaround" } : null;
+  if (turnaround.pieceWeeks === null || !job.impressionOn) return null;
+  return { on: addDays(job.impressionOn, 7 * (turnaround.pieceWeeks + (job.plated ? (turnaround.platedExtraWeeks ?? 0) : 0))), from: "turnaround" };
+}
+
+export const URGENCY_LEVELS = ["overdue", "rush", "soon", "slow", "normal"] as const;
+export type UrgencyLevel = (typeof URGENCY_LEVELS)[number];
+export const URGENCY_WORDS: Record<UrgencyLevel, string> = { overdue: "Overdue", rush: "Rush", soon: "Due soon or to redo", slow: "Sitting too long", normal: "On track" };
+
+/** How pressing an open job is, and why (WKB7, WKB9). The lower the rank, the sooner it's looked at. */
+export type JobUrgency = { level: UrgencyLevel; rank: number; why: string | null; dueIn: number | null; rush: boolean };
+
+/**
+ * One rule for the board's order, its colours and "Needs a look" (WKB9,
+ * WKD5): past its due day first, then a rush, then to redo, then due within
+ * three days, then sitting too long (away, with the customer, in the
+ * workshop).
  */
 export function jobUrgency(job: {
   open: boolean;
-  promisedOn: string | null;
-  /** Days from today to the promised day; negative once it has passed. */
+  /** The day it's due (WKD1), and whether a person promised it. */
+  dueOn: string | null;
+  promised?: boolean;
+  /** Days from today to the due day; negative once it has passed. */
   dueIn: number | null;
+  rush?: boolean;
   redo: "casting" | "plating" | null;
   reached: Stage | null;
   waitingOn: Stage | null;
@@ -245,21 +294,26 @@ export function jobUrgency(job: {
   daysAtStage: number | null;
 }): JobUrgency {
   const dueIn = job.open ? job.dueIn : null;
-  if (!job.open) return { level: "normal", rank: 9, why: null, dueIn };
+  const rush = job.open && job.rush === true;
+  const made = (level: UrgencyLevel, rank: number, why: string | null): JobUrgency => ({ level, rank, why, dueIn, rush });
+  if (!job.open) return made("normal", 9, null);
   const days = job.daysAtStage ?? 0;
   const away = job.waitingOn === "casting_received" || job.waitingOn === "plating_received";
-  if (dueIn !== null && dueIn < 0) return { level: "overdue", rank: 0, why: `Promised by ${job.promisedOn}, ${-dueIn} day${dueIn === -1 ? "" : "s"} ago`, dueIn };
-  if (job.redo) return { level: "soon", rank: 1, why: `${job.redo === "casting" ? "Casting" : "Plating"} came back to be redone`, dueIn };
-  if (dueIn !== null && dueIn <= DUE_SOON_DAYS) return { level: "soon", rank: 2, why: dueIn === 0 ? "Promised for today" : `Promised by ${job.promisedOn}, in ${dueIn} day${dueIn === 1 ? "" : "s"}`, dueIn };
-  if (away && days > SLOW_AFTER_DAYS.away) return { level: "slow", rank: 3, why: `Away at ${job.waitingOn === "casting_received" ? "casting" : "plating"} for ${days} days`, dueIn };
-  if (job.kitOut && days > SLOW_AFTER_DAYS.customer) return { level: "slow", rank: 4, why: `Kit out for ${days} days, no impression back`, dueIn };
-  if (!away && !job.kitOut && job.reached !== null && job.waitingOn !== null && days > SLOW_AFTER_DAYS.workshop) return { level: "slow", rank: 5, why: `Waiting on "${STAGE_WORDS[job.waitingOn]}" for ${days} days`, dueIn };
-  return { level: "normal", rank: 9, why: null, dueIn };
+  const by = `${job.promised === false ? "Due" : "Promised"} by ${job.dueOn}`;
+  if (dueIn !== null && dueIn < 0) return made("overdue", 0, `${by}, ${-dueIn} day${dueIn === -1 ? "" : "s"} ago`);
+  if (rush) return made("rush", 1, dueIn === null ? "Rush" : dueIn === 0 ? "Rush, due today" : `Rush, due in ${dueIn} day${dueIn === 1 ? "" : "s"}`);
+  if (job.redo) return made("soon", 2, `${job.redo === "casting" ? "Casting" : "Plating"} came back to be redone`);
+  if (dueIn !== null && dueIn <= DUE_SOON_DAYS) return made("soon", 3, dueIn === 0 ? `${job.promised === false ? "Due" : "Promised for"} today` : `${by}, in ${dueIn} day${dueIn === 1 ? "" : "s"}`);
+  if (away && days > SLOW_AFTER_DAYS.away) return made("slow", 4, `Away at ${job.waitingOn === "casting_received" ? "casting" : "plating"} for ${days} days`);
+  if (job.kitOut && days > SLOW_AFTER_DAYS.customer) return made("slow", 5, `Kit out for ${days} days, no impression back`);
+  if (!away && !job.kitOut && job.reached !== null && job.waitingOn !== null && days > SLOW_AFTER_DAYS.workshop) return made("slow", 6, `Waiting on "${STAGE_WORDS[job.waitingOn]}" for ${days} days`);
+  return made("normal", 9, null);
 }
 
-/** Most pressing first (WKB9): by rank, then the nearest (or longest past) promised day, then the longest at its stage. */
+/** Most pressing first (WKB9): by rank (a rush first among the overdue), then the nearest (or longest past) due day, then the longest at its stage. */
 export function byUrgency(a: { id: string; urgency: JobUrgency; daysAtStage: number | null }, b: { id: string; urgency: JobUrgency; daysAtStage: number | null }): number {
   if (a.urgency.rank !== b.urgency.rank) return a.urgency.rank - b.urgency.rank;
+  if (a.urgency.rush !== b.urgency.rush) return a.urgency.rush ? -1 : 1;
   const dueA = a.urgency.dueIn ?? Number.POSITIVE_INFINITY;
   const dueB = b.urgency.dueIn ?? Number.POSITIVE_INFINITY;
   if (dueA !== dueB) return dueA < dueB ? -1 : 1;

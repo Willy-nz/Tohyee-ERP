@@ -201,8 +201,8 @@ export const WORKSHOP_WRITE_TOOLS: AiTool[] = [
     title: "Change a workshop job",
     description: "Changes a job's metal, whether it's plated, the kit job it uses (kitJobId; null to unlink), the day it's promised by, or its note. Only what you give changes. Bookkeepers and up.",
     level: "draft",
-    inputSchema: schema({ jobId: JOB_ID, metal: { type: ["string", "null"], maxLength: 60 }, plated: { type: "boolean" }, kitJobId: { type: ["string", "null"] }, promisedOn: { type: ["string", "null"], description: "YYYY-MM-DD, or null to clear." }, note: { type: ["string", "null"], maxLength: 1000 } }, ["jobId"]),
-    run: async (tx, args) => ({ job: await updateJob(tx, args.jobId, { metal: args.metal, plated: args.plated, kitJobId: args.kitJobId, promisedOn: args.promisedOn, note: args.note }) }),
+    inputSchema: schema({ jobId: JOB_ID, metal: { type: ["string", "null"], maxLength: 60 }, plated: { type: "boolean" }, rush: { type: "boolean", description: "Mark it a rush: it sorts first. A rush that comes from the order's tag is changed in the shop." }, kitJobId: { type: ["string", "null"] }, promisedOn: { type: ["string", "null"], description: "YYYY-MM-DD, or null to clear." }, note: { type: ["string", "null"], maxLength: 1000 } }, ["jobId"]),
+    run: async (tx, args) => ({ job: await updateJob(tx, args.jobId, { metal: args.metal, plated: args.plated, kitJobId: args.kitJobId, promisedOn: args.promisedOn, note: args.note, rush: args.rush }) }),
   },
   {
     name: "record_workshop_stage",
@@ -270,7 +270,7 @@ export const WORKSHOP_WRITE_TOOLS: AiTool[] = [
   {
     name: "set_workshop_status_tag",
     title: "Say what a shop's order tag means",
-    description: "Says which stage a tag on the shop's orders means (kit_sent, impression_received, polished, sent_to_client), or \"none\" for a tag that isn't a status, from now on. The jobs follow at once: each moves on to the furthest stage its order's tags say. tag is from list_workshop_status_tags. Bookkeepers and up.",
+    description: "Says which stage a tag on the shop's orders means (kit_sent, impression_received, polished, sent_to_client), \"rush\" for a tag that marks the order's jobs to be done first while it's on, or \"none\" for a tag that isn't a status, from now on. The jobs follow at once: each moves on to the furthest stage its order's tags say. tag is from list_workshop_status_tags. Bookkeepers and up.",
     level: "draft",
     inputSchema: schema({ tag: { type: "string", maxLength: 255 }, stage: { type: "string", enum: [...STATUS_TAG_STAGES] } }, ["tag", "stage"]),
     run: async (tx, args) => setStatusTag(tx, { tag: args.tag, stage: args.stage }),

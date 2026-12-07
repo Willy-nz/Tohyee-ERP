@@ -25,7 +25,9 @@ import {
   type StatusTagStage,
   statusTagKey,
   type JobUrgency,
+  jobDue,
   jobUrgency,
+  type Turnaround,
 } from "@/lib/workshop/rules";
 import { optionalId, optionalString, requireId, requireOneOf, requireString } from "@/lib/validation";
 import { type CostingAccounts, costingAccounts, type JobCost, jobCosts, setCostingAccounts, settleJobCosts } from "@/lib/workshop/costs";
@@ -41,7 +43,7 @@ import { type CostingAccounts, costingAccounts, type JobCost, jobCosts, setCosti
  * recording or undoing "sent to the client" here has it move the job's cost.
  */
 
-export type JobSettings = { enabled: boolean; castingNote: string | null; platingNote: string | null };
+export type JobSettings = { enabled: boolean; castingNote: string | null; platingNote: string | null; turnaround: Turnaround };
 /** The settings with the two costing accounts, or null while costing isn't set up (WKC1). */
 export type WorkshopSettings = JobSettings & { costing: CostingAccounts | null };
 
@@ -50,8 +52,16 @@ export async function getWorkshopSettings(tx: OrgTx): Promise<WorkshopSettings> 
 }
 
 export async function getJobSettings(tx: OrgTx): Promise<JobSettings> {
-  const row = await tx.query<{ enabled: boolean; casting_note: string | null; plating_note: string | null }>("select enabled, casting_note, plating_note from workshop_settings where id = true");
-  return { enabled: row.rows[0]?.enabled === true, castingNote: row.rows[0]?.casting_note ?? null, platingNote: row.rows[0]?.plating_note ?? null };
+  const row = await tx.query<{ enabled: boolean; casting_note: string | null; plating_note: string | null; piece_weeks: number | null; plated_extra_weeks: number | null; kit_working_days: number | null }>(
+    "select enabled, casting_note, plating_note, piece_weeks, plated_extra_weeks, kit_working_days from workshop_settings where id = true",
+  );
+  const found = row.rows[0];
+  return {
+    enabled: found?.enabled === true,
+    castingNote: found?.casting_note ?? null,
+    platingNote: found?.plating_note ?? null,
+    turnaround: { pieceWeeks: found?.piece_weeks ?? null, platedExtraWeeks: found?.plated_extra_weeks ?? null, kitWorkingDays: found?.kit_working_days ?? null },
+  };
 }
 
 export function requireJobRole(tx: OrgTx, what: string, role: "bookkeeper" | "admin" = "bookkeeper") {
@@ -67,14 +77,31 @@ export async function requireJobs(tx: OrgTx): Promise<void> {
  * and plating batch's note. Turning it on makes jobs from the orders
  * already in. Admins.
  */
-export async function updateJobSettings(tx: OrgTx, input: { enabled?: unknown; castingNote?: unknown; platingNote?: unknown; wipAccountCode?: unknown; costAccountCode?: unknown }): Promise<WorkshopSettings & { jobsMade: number }> {
+export async function updateJobSettings(tx: OrgTx, input: { enabled?: unknown; castingNote?: unknown; platingNote?: unknown; wipAccountCode?: unknown; costAccountCode?: unknown; pieceWeeks?: unknown; platedExtraWeeks?: unknown; kitWorkingDays?: unknown }): Promise<WorkshopSettings & { jobsMade: number }> {
   requireJobRole(tx, "Changing the Workshop settings", "admin");
   const before = await getJobSettings(tx);
   if (input.enabled !== undefined && typeof input.enabled !== "boolean") throw new ValidationError("enabled must be true or false.");
   const enabled = input.enabled === undefined ? before.enabled : input.enabled;
   const castingNote = input.castingNote === undefined ? before.castingNote : optionalString(input.castingNote, "Casting note", { maxLength: 4000 });
   const platingNote = input.platingNote === undefined ? before.platingNote : optionalString(input.platingNote, "Plating note", { maxLength: 4000 });
-  await tx.query("update workshop_settings set enabled = $1, casting_note = $2, plating_note = $3, updated_by_email = $4, updated_at = now() where id = true", [enabled, castingNote, platingNote, tx.actor.email]);
+  // The usual turnaround (WKD1): a whole number, or null for "not said".
+  const count = (value: unknown, was: number | null, what: string, min: number, max: number): number | null => {
+    if (value === undefined) return was;
+    if (value === null || value === "") return null;
+    const number = typeof value === "string" && /^\d+$/.test(value.trim()) ? Number(value.trim()) : value;
+    if (typeof number !== "number" || !Number.isInteger(number) || number < min || number > max) throw new ValidationError(`${what} must be a whole number from ${min} to ${max}, or empty.`);
+    return number;
+  };
+  const pieceWeeks = count(input.pieceWeeks, before.turnaround.pieceWeeks, "Weeks to make a piece", 1, 52);
+  const platedExtraWeeks = count(input.platedExtraWeeks, before.turnaround.platedExtraWeeks, "Weeks more for a plated piece", 0, 52);
+  const kitWorkingDays = count(input.kitWorkingDays, before.turnaround.kitWorkingDays, "Working days to send a kit", 1, 30);
+  await tx.query(
+    "update workshop_settings set enabled = $1, casting_note = $2, plating_note = $3, updated_by_email = $4, updated_at = now(), piece_weeks = $5, plated_extra_weeks = $6, kit_working_days = $7 where id = true",
+    [enabled, castingNote, platingNote, tx.actor.email, pieceWeeks, platedExtraWeeks, kitWorkingDays],
+  );
+  if (pieceWeeks !== before.turnaround.pieceWeeks || platedExtraWeeks !== before.turnaround.platedExtraWeeks || kitWorkingDays !== before.turnaround.kitWorkingDays) {
+    await writeAuditEvent(tx, { eventType: "workshop.turnaround_changed", entityType: "organisation", entityId: tx.organisationId, details: { pieceWeeks, platedExtraWeeks, kitWorkingDays } });
+  }
   if (enabled !== before.enabled) await writeAuditEvent(tx, { eventType: enabled ? "workshop.turned_on" : "workshop.turned_off", entityType: "organisation", entityId: tx.organisationId, details: {} });
   if (input.wipAccountCode !== undefined || input.costAccountCode !== undefined) await setCostingAccounts(tx, { wipAccountCode: input.wipAccountCode, costAccountCode: input.costAccountCode });
   const jobsMade = enabled ? await makeJobsFromOrders(tx) : 0;
@@ -215,7 +242,14 @@ export type Job = {
   photos: number;
   /** Its newest picture, for a thumbnail: read from the record's own files address. */
   photoId: string | null;
-  /** Open, past its promised day. */
+  /** A person marked it a rush, or its order carries a tag that means one (WKD5). */
+  rush: boolean;
+  /** Marked a rush on the job itself (the tick a person can clear). */
+  rushMarked: boolean;
+  /** The day it's due (WKD1): the promised day, or worked out from the usual turnaround. Null when nothing says. */
+  dueOn: string | null;
+  dueFrom: "promised" | "turnaround" | null;
+  /** Open, past the day it's due. */
   late: boolean;
   /** Days since it reached the stage it's at. */
   daysAtStage: number | null;
@@ -240,6 +274,8 @@ type JobRow = {
   pieces_using_kit: number;
   photo_id: string | null;
   promised_on: string | null;
+  rush: boolean;
+  order_tags: string[] | null;
   note: string | null;
   status: "active" | "removed";
   removed_reason: string | null;
@@ -262,10 +298,11 @@ const BATCH_SQL = (kind: string) => `
 
 const WK_SQL = `
   select j.id::text, j.kind, j.source, j.order_name, inv.id::text as invoice_id, inv.invoice_number, j.contact_id::text, c.name as contact_name,
-         j.description, trim_scale(j.quantity)::text as quantity, j.metal, j.plated, j.kit_job_id::text, j.promised_on::text, j.note, j.status, j.removed_reason, j.created_at::text,
+         j.description, trim_scale(j.quantity)::text as quantity, j.metal, j.plated, j.kit_job_id::text, j.promised_on::text, j.rush, j.note, j.status, j.removed_reason, j.created_at::text,
          (select count(*)::int from workshop_jobs p where p.kit_job_id = j.id and p.status = 'active') as pieces_using_kit,
          (select count(*)::int from record_attachments a where a.record_type = 'workshop_job' and a.record_id = j.id and a.removed_at is null) as photos,
          (select a.id::text from record_attachments a where a.record_type = 'workshop_job' and a.record_id = j.id and a.removed_at is null and a.content_type like 'image/%' order by a.id desc limit 1) as photo_id,
+         (select od.order_tags from sales_platform_order_details od where j.source = 'order' and od.connection_id = j.connection_id and od.order_external_id = j.order_external_id) as order_tags,
          inv.invoice_date::text as invoiced_on,
          (select case when coalesce(sum(p.amount), 0) >= inv.total then max(p.payment_date)::text end from customer_payments p where p.invoice_id = inv.id and p.status = 'active') as paid_on,
          case when h.id is not null and h.sent_quantity > 0 and h.sent_quantity + h.refunded_quantity >= h.quantity then
@@ -303,8 +340,31 @@ function daysBetween(from: string, to: string): number {
   return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 }
 
-function toJob(row: JobRow, kits: ReadonlyMap<string, JobRow>, today: string): Job {
+/** What every job in a read is worked out against: today, the usual turnaround, and what the shop's tags mean. */
+type JobContext = { today: string; turnaround: Turnaround; tagStage: (tag: string) => StatusTagStage };
+
+async function jobContext(tx: OrgTx, today: string): Promise<JobContext> {
+  const chosen = new Map((await tx.query<{ tag_key: string; stage: StatusTagStage }>("select tag_key, stage from workshop_status_tags")).rows.map((row) => [row.tag_key, row.stage]));
+  return {
+    today,
+    turnaround: (await getJobSettings(tx)).turnaround,
+    tagStage: (tag) => {
+      const key = statusTagKey(tag);
+      return key === "" ? "none" : (chosen.get(key) ?? guessStatusTagStage(key));
+    },
+  };
+}
+
+function toJob(row: JobRow, kits: ReadonlyMap<string, JobRow>, context: JobContext): Job {
+  const { today } = context;
   const progress = jobProgress(factsOf(row, kits));
+  const open = progress.state === "open";
+  const rush = row.rush || (row.order_tags ?? []).some((tag) => context.tagStage(tag) === "rush");
+  const due = jobDue(
+    { kind: row.kind, plated: row.plated, promisedOn: row.promised_on, orderedOn: row.invoiced_on ?? row.created_at.slice(0, 10), kitSent: progress.stages.some((entry) => entry.stage === "kit_sent" && entry.on !== null), impressionOn: progress.stages.find((entry) => entry.stage === "impression_received")?.on ?? null },
+    context.turnaround,
+  );
+  const dueIn = due ? daysBetween(today, due.on) : null;
   const daysAtStage = progress.reachedOn ? Math.max(daysBetween(progress.reachedOn, today), 0) : null;
   const kitOut = progress.waitingOn === "impression_received" && (row.kind === "kit" ? progress.reached === "kit_sent" : progress.stages.some((entry) => entry.stage === "kit_sent" && entry.on !== null));
   return {
@@ -329,9 +389,13 @@ function toJob(row: JobRow, kits: ReadonlyMap<string, JobRow>, today: string): J
     createdAt: row.created_at,
     photos: row.photos,
     photoId: row.photo_id,
-    late: progress.state === "open" && row.promised_on !== null && row.promised_on < today,
+    rush,
+    rushMarked: row.rush,
+    dueOn: due?.on ?? null,
+    dueFrom: due?.from ?? null,
+    late: open && dueIn !== null && dueIn < 0,
     daysAtStage,
-    urgency: jobUrgency({ open: progress.state === "open", promisedOn: row.promised_on, dueIn: row.promised_on === null ? null : daysBetween(today, row.promised_on), redo: progress.redo, reached: progress.reached, waitingOn: progress.waitingOn, kitOut, daysAtStage }),
+    urgency: jobUrgency({ open, dueOn: due?.on ?? null, promised: due?.from !== "turnaround", dueIn, rush, redo: progress.redo, reached: progress.reached, waitingOn: progress.waitingOn, kitOut, daysAtStage }),
     ...progress,
   };
 }
@@ -343,7 +407,8 @@ async function hydrate(tx: OrgTx, rows: JobRow[], today: string): Promise<Job[]>
     const kits = await tx.query<JobRow>(`${WK_SQL} where j.id = any($1::bigint[])`, [missing]);
     for (const kit of kits.rows) byId.set(kit.id, kit);
   }
-  return rows.map((row) => toJob(row, byId, today));
+  const context = await jobContext(tx, today);
+  return rows.map((row) => toJob(row, byId, context));
 }
 
 /**
@@ -491,7 +556,7 @@ export async function addJob(tx: OrgTx, input: JobInput): Promise<{ created: boo
  * it uses, the day it's promised by, its note. Only what's given changes.
  * Bookkeepers and up.
  */
-export async function updateJob(tx: OrgTx, idInput: unknown, input: { metal?: unknown; plated?: unknown; kitJobId?: unknown; promisedOn?: unknown; note?: unknown }): Promise<Job> {
+export async function updateJob(tx: OrgTx, idInput: unknown, input: { metal?: unknown; plated?: unknown; kitJobId?: unknown; promisedOn?: unknown; note?: unknown; rush?: unknown }): Promise<Job> {
   requireJobRole(tx, "Changing a job");
   const job = await lockJob(tx, idInput);
   const changes: Array<[string, unknown]> = [];
@@ -506,6 +571,10 @@ export async function updateJob(tx: OrgTx, idInput: unknown, input: { metal?: un
     changes.push(["kit_job_id", await kitFor(tx, input.kitJobId, job.id)]);
   }
   if (input.promisedOn !== undefined) changes.push(["promised_on", parseOptionalIsoDate(input.promisedOn, "Promised by")]);
+  if (input.rush !== undefined) {
+    if (typeof input.rush !== "boolean") throw new ValidationError("rush must be true or false.");
+    changes.push(["rush", input.rush]);
+  }
   if (input.note !== undefined) changes.push(["note", optionalString(input.note, "Note", { maxLength: 1000 })]);
   if (changes.length === 0) throw new ValidationError("Give something to change.");
   await tx.query(`update workshop_jobs set ${changes.map(([column], index) => `${column} = $${index + 2}`).join(", ")} where id = $1`, [job.id, ...changes.map(([, value]) => value)]);

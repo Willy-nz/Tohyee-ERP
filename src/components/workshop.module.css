@@ -295,12 +295,17 @@
   border-color: var(--border-strong);
 }
 
-/* How pressing a job is (WKB9): red overdue, orange due soon or to redo,
+/* How pressing a job is (WKB9, WKD5): red overdue, purple a rush, orange due soon or to redo,
    yellow sitting too long. The words are always there too, so the colour
    is never the only sign. */
 .levelOverdue {
   --level: var(--danger-text);
   --level-soft: var(--danger-bg);
+}
+
+.levelRush {
+  --level: #6d4fc4;
+  --level-soft: color-mix(in srgb, #6d4fc4 10%, var(--surface));
 }
 
 .levelSoon {

@@ -707,7 +707,7 @@ export const SCREEN_COVERAGE: Record<string, ScreenCoverage> = {
   "POST /api/items/[itemId]/units": {"tool": "add_item_unit"},
   "POST /api/items": {"tool": "create_item"},
   "PATCH /api/items/units/[unitId]": {"next": "accounting"},
-  "PATCH /api/workshop/settings": {"person": "Turning a module on or off, and its standing notes, is an admin's choice."},
+  "PATCH /api/workshop/settings": {"person": "Turning a module on or off, its standing notes and the turnaround customers are told, is an admin's choice."},
   "POST /api/workshop/costs": {"tool": "split_workshop_bill_line"},
   "POST /api/workshop/costs/[splitId]/remove": {"tool": "remove_workshop_cost_split"},
   "POST /api/workshop/jobs": {"tool": "add_workshop_job"},
