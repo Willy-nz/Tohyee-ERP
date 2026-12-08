@@ -14,7 +14,7 @@ export const POST = route(async (request) => {
   const body = await readJson(request);
   const key = body.idempotencyKey === undefined || body.idempotencyKey === null || body.idempotencyKey === "" ? null : requireIdempotencyKey(body.idempotencyKey);
   const saved = await withOrganisation(request, body.organisationId, "bookkeeper", (tx) =>
-    sendBatch(tx, { kind: body.kind, jobIds: body.jobIds, sentOn: body.sentOn, contactId: body.contactId, note: body.note, source: "typed", operationKey: key ? `screen:${key}` : null }),
+    sendBatch(tx, { kind: body.kind, jobIds: body.jobIds, sentOn: body.sentOn, contactId: body.contactId, note: body.note, remakes: body.remakes, source: "typed", operationKey: key ? `screen:${key}` : null }),
   );
   return json(saved, { status: saved.created ? 201 : 200 });
 });

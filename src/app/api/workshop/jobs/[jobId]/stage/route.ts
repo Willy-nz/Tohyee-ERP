@@ -7,6 +7,6 @@ type Context = { params: Promise<{ jobId: string }> };
 export const POST = route<Context>(async (request, context) => {
   const { jobId } = await context.params;
   const body = await readJson(request);
-  const job = await withOrganisation(request, body.organisationId, "bookkeeper", (tx) => recordJobStage(tx, jobId, { stage: body.stage, on: body.on, note: body.note, source: "typed" }));
+  const job = await withOrganisation(request, body.organisationId, "bookkeeper", (tx) => recordJobStage(tx, jobId, { stage: body.stage, on: body.on, dateUnknown: body.dateUnknown, note: body.note, source: "typed" }));
   return json(job);
 });
