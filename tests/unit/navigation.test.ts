@@ -36,7 +36,11 @@ describe("top bar menus", () => {
   });
 
   it("uses the simplified accounting menus", () => {
-    expect(MENUS.map((menu) => menu.label)).toEqual(["Home", "Sales", "Purchases", "Banking", "Payroll", "Reports", "Accounting", "Tax", "Settings"]);
+    expect(MENUS.map((menu) => menu.label)).toEqual(["Home", "Sales", "Purchases", "Banking", "Workshop", "Payroll", "Reports", "Accounting", "Tax", "Settings"]);
+    // Workshop has its own menu only while its module is on.
+    const labels = (modules: Parameters<typeof visibleMenus>[1]["modules"]) => visibleMenus("accounting", { can: () => true, modules }).map((menu) => menu.label);
+    expect(labels({ accounting: true, workshop: true } as never)).toContain("Workshop");
+    expect(labels({ accounting: true, workshop: false } as never)).not.toContain("Workshop");
   });
 
 

@@ -26063,6 +26063,20 @@ dashboard, a board, a list and a panel for one job.
   every job on that order is a rush while the tag is on, and stops being
   one when the tag comes off or is said not to mean it. It isn't a stage
   and moves nothing.
+- **WKB10 Across the board from the top** (8 Dec 2026, after the owner
+  found she had to scroll to the foot of a 43-card column to reach the
+  bar that moves the board sideways). The stages run along the top of the
+  board with their counts: pressing one brings its column over, and a
+  card can be dropped on one. The board is as tall as the window, so its
+  sideways bar is always on screen and a long column scrolls by itself. A
+  stage with nothing in it folds to a narrow strip (still somewhere to
+  drop a card), so the stages with work fit across.
+- **WKB11 Its own menu.** While the module is on, Workshop is a menu in
+  the top bar beside Payroll (Dashboard, Board, Job list, Casting and
+  plating, Costs, Workshop set-up), each its own page. The usual
+  turnaround (WKD1) can also be set by an AI connection with full access
+  for an admin (`set_workshop_turnaround`), when the person has said the
+  numbers or they're published.
 - **WKB8 Nothing is estimated.** What the records can't give isn't
   shown: who is doing a job, hours, a schedule, missing materials,
   customer approvals. Those need their own records first.

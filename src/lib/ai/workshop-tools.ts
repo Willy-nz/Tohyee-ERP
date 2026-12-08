@@ -8,7 +8,7 @@ import { moveJob, workshopSummary } from "@/lib/workshop/board";
 import { SPLIT_METHODS } from "@/lib/workshop/cost-rules";
 import { getCostSplit, listCostLines, listCostSplits, removeCostSplit, splitBillLine, workInProgress } from "@/lib/workshop/costs";
 import { draftBatchNote, getBatch, listBatches, receiveBatch, removeBatch, sendBatch } from "@/lib/workshop/batches";
-import { addJob, getJob, listJobProducts, listJobs, recordJobStage, removeJob, setJobProductKind, undoJobStage, updateJob, listStatusTags, setStatusTag } from "@/lib/workshop/jobs";
+import { addJob, getJob, listJobProducts, listJobs, recordJobStage, removeJob, setJobProductKind, undoJobStage, updateJob, listStatusTags, setStatusTag, updateJobSettings } from "@/lib/workshop/jobs";
 import { BATCH_KINDS, JOB_KINDS, PRODUCT_KINDS, RECORDED_STAGES, STAGE_WORDS, WEIGHT_SOURCES, STAGES, STATUS_TAG_STAGES } from "@/lib/workshop/rules";
 
 /*
@@ -274,6 +274,15 @@ export const WORKSHOP_WRITE_TOOLS: AiTool[] = [
     level: "draft",
     inputSchema: schema({ tag: { type: "string", maxLength: 255 }, stage: { type: "string", enum: [...STATUS_TAG_STAGES] } }, ["tag", "stage"]),
     run: async (tx, args) => setStatusTag(tx, { tag: args.tag, stage: args.stage }),
+  },
+  {
+    name: "set_workshop_turnaround",
+    title: "Set a workshop's usual turnaround",
+    description:
+      "Sets the turnaround customers are told, which gives each job its due day (a day promised on a job is used instead): pieceWeeks, weeks to make a piece from the day its impression arrives; platedExtraWeeks, weeks more for a plated piece; kitWorkingDays, working days (Monday to Friday) to send a kit from its order. null clears one; one left out is unchanged. Only when the person has asked for it and said the numbers, or where they're published. Admins and owners.",
+    level: "full",
+    inputSchema: schema({ pieceWeeks: { type: ["integer", "null"], minimum: 1, maximum: 52 }, platedExtraWeeks: { type: ["integer", "null"], minimum: 0, maximum: 52 }, kitWorkingDays: { type: ["integer", "null"], minimum: 1, maximum: 30 } }, []),
+    run: async (tx, args) => ({ turnaround: (await updateJobSettings(tx, { pieceWeeks: args.pieceWeeks, platedExtraWeeks: args.platedExtraWeeks, kitWorkingDays: args.kitWorkingDays })).turnaround }),
   },
   {
     name: "split_workshop_bill_line",

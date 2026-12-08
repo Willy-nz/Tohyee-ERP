@@ -313,6 +313,7 @@ export const WORKSHOP_TOOLS: readonly string[] = [
   "list_workshop_status_tags",
   "move_workshop_job",
   "set_workshop_status_tag",
+  "set_workshop_turnaround",
 ];
 
 const GROUPS: readonly ToolGroup[] = [

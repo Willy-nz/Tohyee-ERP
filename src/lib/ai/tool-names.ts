@@ -299,6 +299,7 @@ export const AI_TOOL_PLAIN_WORDS: readonly { name: string; level: AiAccessLevel;
   { name: "reopen_dairy_finding", level: "full", words: "Open a dairy assessment finding again, after confirming" },
   { name: "undo_workshop_stage", level: "full", words: "Undo a recorded workshop stage, after confirming" },
   { name: "remove_workshop_job", level: "full", words: "Remove a workshop job, after confirming" },
+  { name: "set_workshop_turnaround", level: "full", words: "Set a workshop's usual turnaround" },
   { name: "remove_workshop_batch", level: "full", words: "Remove a casting or plating batch, after confirming" },
   { name: "remove_workshop_cost_split", level: "full", words: "Take a bill line's cost off workshop jobs, after confirming" },
   { name: "remove_dairy_visit", level: "full", words: "Remove a booked dairy visit, after confirming" },

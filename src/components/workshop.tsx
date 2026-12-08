@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AccountSelect, Money, useAccounts } from "@/components/books";
 import { PeriodBars } from "@/components/crm-period-bars";
 import { DateInput } from "@/components/date-input";
@@ -46,11 +46,14 @@ const matches = (job: Job, search: string) => {
   return words === "" || [job.orderName, job.contactName, job.description, job.metal].some((text) => text?.toLowerCase().includes(words));
 };
 
-export function Workshop({ organisationId }: { organisationId: string }) {
+export type WorkshopView = View;
+
+/** `view`: the tab it opens on; each has its own page so the Workshop menu can open it. */
+export function Workshop({ organisationId, view: firstView = "dashboard" }: { organisationId: string; view?: View }) {
   const { can } = useWorkspace();
   const canEdit = can("bookkeeper");
   const settings = useApiData<{ settings: WorkshopSettings }>("/api/workshop/settings", { organisationId });
-  const [view, setView] = useState<View>("dashboard");
+  const [view, setView] = useState<View>(firstView);
   const [filter, setFilter] = useState<ListFilter>(ALL_OPEN);
   const [openJob, setOpenJob] = useState<string | null>(null);
   // Bumped when a job changes in the panel, so the view behind it reads again.
@@ -212,6 +215,34 @@ function Board({ organisationId, canEdit, onOpen }: { organisationId: string; ca
   const shown = all.filter((job) => job.state === "open" || (job.state === "done" && (job.daysAtStage ?? 0) <= DONE_SHOWN_DAYS));
   const columnOf = (job: Job): Stage => job.reached ?? "invoiced";
   const columns = STAGES.filter((stage) => stage !== "paid" || shown.some((job) => columnOf(job) === "paid")).map((stage) => ({ stage, jobs: shown.filter((job) => columnOf(job) === stage).sort(byUrgency) }));
+  // The board reaches the foot of the window, wherever it starts, so its sideways scroll bar is always on screen.
+  const boardRef = useRef<HTMLDivElement | null>(null);
+  const [boardHeight, setBoardHeight] = useState<number | null>(null);
+  const hasJobs = shown.length > 0;
+  useEffect(() => {
+    const fit = () => {
+      const top = boardRef.current?.getBoundingClientRect().top;
+      if (top !== undefined) setBoardHeight(Math.max(Math.round(window.innerHeight - Math.max(top, 0) - 12), 320));
+    };
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, [hasJobs, error]);
+  const columnName = (stage: Stage) => (stage === "invoiced" ? "New" : STAGE_WORDS[stage]);
+  // A column and its name along the top both take a dropped card.
+  const dropOn = (stage: Stage) => ({
+    onDragOver: (event: React.DragEvent) => {
+      if (!canEdit) return;
+      event.preventDefault();
+      setOver(stage);
+    },
+    onDragLeave: () => setOver((current) => (current === stage ? null : current)),
+    onDrop: (event: React.DragEvent) => {
+      event.preventDefault();
+      setOver(null);
+      if (canEdit) void move(event.dataTransfer.getData("text/plain"), stage);
+    },
+  });
   const move = async (jobId: string, stage: Stage) => {
     const job = shown.find((entry) => entry.id === jobId);
     if (!job || columnOf(job) === stage) return;
@@ -248,29 +279,39 @@ function Board({ organisationId, canEdit, onOpen }: { organisationId: string; ca
       {jobs.error ? <Notice tone="error">{jobs.error}</Notice> : null}
       {jobs.data && shown.length === 0 ? <Empty picture="inspect">{search.trim() === "" ? "No open jobs." : "Nothing matches."}</Empty> : null}
       {shown.length > 0 ? (
-        <div className={styles.board}>
+        // The stages along the top are the way across the board (and somewhere to drop a card), so nobody
+        // scrolls to the foot of a long column to reach the next one. The board is as tall as the window:
+        // each column scrolls by itself.
+        <nav className={styles.stageStrip} aria-label="Stages">
+          {columns.map((column) => (
+            <button
+              key={column.stage}
+              type="button"
+              className={`${styles.stageChip} ${column.jobs.length === 0 ? styles.stageChipEmpty : ""} ${over === column.stage ? styles.stageChipOver : ""}`}
+              onClick={() => document.getElementById(`workshop-column-${column.stage}`)?.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "start" })}
+              {...dropOn(column.stage)}
+            >
+              {columnName(column.stage)}
+              <span className={styles.count}>{column.jobs.length}</span>
+            </button>
+          ))}
+        </nav>
+      ) : null}
+      {shown.length > 0 ? (
+        <div className={styles.board} ref={boardRef} style={boardHeight ? { height: boardHeight } : undefined}>
           {columns.map((column) => (
             <section
               key={column.stage}
-              className={`${styles.column} ${over === column.stage ? styles.columnOver : ""}`}
-              aria-label={STAGE_WORDS[column.stage]}
-              onDragOver={(event) => {
-                if (!canEdit) return;
-                event.preventDefault();
-                setOver(column.stage);
-              }}
-              onDragLeave={() => setOver((current) => (current === column.stage ? null : current))}
-              onDrop={(event) => {
-                event.preventDefault();
-                setOver(null);
-                if (canEdit) void move(event.dataTransfer.getData("text/plain"), column.stage);
-              }}
+              id={`workshop-column-${column.stage}`}
+              className={`${styles.column} ${column.jobs.length === 0 ? styles.columnSlim : ""} ${over === column.stage ? styles.columnOver : ""}`}
+              aria-label={`${columnName(column.stage)}, ${column.jobs.length}`}
+              title={column.jobs.length === 0 ? (column.stage === "sent_to_client" ? `None in the last ${DONE_SHOWN_DAYS} days` : "None") : undefined}
+              {...dropOn(column.stage)}
             >
               <header className={styles.columnHead}>
-                <span>{column.stage === "invoiced" ? "New" : STAGE_WORDS[column.stage]}</span>
+                <span>{columnName(column.stage)}</span>
                 <span className={styles.count}>{column.jobs.length}</span>
               </header>
-              {column.jobs.length === 0 ? <p className={styles.columnEmpty}>{column.stage === "sent_to_client" ? `None in the last ${DONE_SHOWN_DAYS} days` : "None"}</p> : null}
               {column.jobs.map((job) => (
                 <BoardCard key={job.id} organisationId={organisationId} job={job} canEdit={canEdit} moving={moving === job.id} onOpen={() => onOpen(job.id)} onMove={(stage) => void move(job.id, stage)} />
               ))}
