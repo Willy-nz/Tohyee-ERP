@@ -341,7 +341,7 @@ describeWithDatabase("workshop board, dashboard and shop status", () => {
     // Nothing recorded: a photo isn't a stage.
     expect((await run((tx) => getJob(tx, w.plain))).reached).toBe(before);
     await expect(run((tx) => add.run(tx, { jobId: w.plain, fileName: "casting.png", contentBase64: "not base64!", idempotencyKey: "5b0e7a52-7c1d-4a51-9d7e-2f0c8f1f6a12" }, context))).rejects.toThrow("contentBase64 must be the file's bytes");
-    await expect(run((tx) => add.run(tx, { jobId: w.plain, idempotencyKey: "5b0e7a52-7c1d-4a51-9d7e-2f0c8f1f6a13" }, context))).rejects.toThrow("Give one of uploadId, or fileName with contentBase64.");
+    await expect(run((tx) => add.run(tx, { jobId: w.plain, idempotencyKey: "5b0e7a52-7c1d-4a51-9d7e-2f0c8f1f6a13" }, context))).rejects.toThrow("Give one of uploadId, url, or fileName with contentBase64.");
     await expect(run((tx) => add.run(tx, { jobId: w.plain, fileName: "notes.exe", contentBase64: png, idempotencyKey: "5b0e7a52-7c1d-4a51-9d7e-2f0c8f1f6a14" }, context))).rejects.toThrow();
     await expect(run((tx) => add.run(tx, { jobId: "999999", fileName: "casting.png", contentBase64: png, idempotencyKey: "5b0e7a52-7c1d-4a51-9d7e-2f0c8f1f6a15" }, context))).rejects.toThrow();
   });
@@ -561,5 +561,72 @@ describeWithDatabase("workshop board, dashboard and shop status", () => {
     const viaTool = (await run((tx) => findAiTool("change_workshop_batch")!.run(tx, { batchId: sent.id, greeting: null }, context))) as { greeting: string | null };
     expect(viaTool.greeting).toBeNull();
     expect(((await run((tx) => findAiTool("workshop_still_to_pay")!.run(tx, {}, context))) as { suppliers: unknown[] }).suppliers.length).toBeGreaterThan(0);
+  });
+
+  it("issue 213: extras in the estimate, a settled batch, the note's photo, several photos, a shop 'sent' before a batch, and an order whose lines can't be read", async () => {
+    const day = (await run((tx) => workshopSummary(tx))).today;
+    const ago = (days: number) => new Date(Date.parse(`${day}T00:00:00Z`) - days * 86_400_000).toISOString().slice(0, 10);
+    const piece = (await run((tx) => addJob(tx, { description: "Stone-set heart", metal: "Sterling silver" }))).job.id;
+    await run((tx) => recordJobStage(tx, piece, { stage: "impression_received", on: ago(9) }));
+    // WKE4: a stone and two stamps on the piece.
+    expect(await run((tx) => updateJob(tx, piece, { stones: 1, stamps: "2" }))).toMatchObject({ stones: 1, stamps: 2, engravings: 0 });
+    await expect(run((tx) => updateJob(tx, piece, { stones: 100 }))).rejects.toThrow("Stones set must be a whole number from 0 to 99.");
+    await run((tx) => setRate(tx, { label: "Stone setting", batchKind: "casting", basis: "stone", amount: "25" }));
+    await run((tx) => setRate(tx, { label: "Hand stamp", batchKind: "casting", basis: "stamp", amount: "10" }));
+    const batch = (await run((tx) => sendBatch(tx, { kind: "casting", jobIds: [piece], sentOn: ago(4), finish: "hand_finish" }))).batch;
+    expect(batch.items[0].extras).toEqual({ stones: 1, stamps: 2, engravings: 0 });
+    expect(batch.money.estimate.lines).toEqual(expect.arrayContaining([{ label: "Stone setting", basis: "stone", measure: "1", amount: "25.00" }, { label: "Hand stamp", basis: "stamp", measure: "2", amount: "20.00" }]));
+    // WKE5: paid on the day by card, no bill to come: it leaves what's still to pay.
+    const before = await run((tx) => stillToPay(tx));
+    const settled = await run((tx) => updateBatch(tx, batch.id, { settledNote: "Paid by card when dropped off" }));
+    expect(settled.settledNote).toBe("Paid by card when dropped off");
+    const after = await run((tx) => stillToPay(tx));
+    expect(Number(before.estimated) - Number(after.estimated)).toBeCloseTo(Number(batch.money.estimate.total), 2);
+    expect((await run((tx) => updateBatch(tx, batch.id, { settledNote: null }))).settledNote).toBeNull();
+
+    // WKN6: the picture for the note is the one chosen, over the newest.
+    const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGBgAAAABQABh6FO1AAAAABJRU5ErkJggg==";
+    const add = findAiTool("add_workshop_job_photo")!;
+    const wax = (await run((tx) => add.run(tx, { jobId: piece, fileName: "front.png", contentBase64: png, forNote: true, idempotencyKey: "issue213-photo-0001" }, context))) as { file: { fileId: string }; forNote: boolean };
+    const finished = (await run((tx) => add.run(tx, { jobId: piece, fileName: "finished.png", contentBase64: png.replace("AAABCAYAAAAf", "AAABCAYAAAAf"), idempotencyKey: "issue213-photo-0002" }, context))) as { file: { fileId: string } };
+    expect(wax.forNote).toBe(true);
+    expect((await run((tx) => getJob(tx, piece))).notePhotoId).toBe(wax.file.fileId);
+    expect((await run((tx) => getBatch(tx, batch.id))).items[0].photoId).toBe(wax.file.fileId);
+    expect(Number(finished.file.fileId)).toBeGreaterThanOrEqual(Number(wax.file.fileId));
+    await expect(run((tx) => updateJob(tx, piece, { notePhotoId: "999999" }))).rejects.toThrow("That isn't one of this job's pictures.");
+    expect((await run((tx) => updateJob(tx, piece, { notePhotoId: null }))).notePhotoId).toBeNull();
+    // Several at once: each done or refused by itself.
+    const other = (await run((tx) => addJob(tx, { description: "Second piece" }))).job.id;
+    const many = (await run((tx) => findAiTool("add_workshop_job_photos")!.run(tx, { photos: [{ jobId: other, uploadId: "999999" }, { jobId: "999999", url: "https://example.com/x.png" }, { jobId: other }], idempotencyKey: "issue213-photos-0001" }, context))) as { attached: number; refused: number; photos: Array<{ ok: boolean; why?: string }> };
+    expect(many).toMatchObject({ attached: 0, refused: 3 });
+    expect(many.photos[2].why).toContain("Give one of uploadId, url, or fileName with contentBase64.");
+    // The job is still there and usable after the refusals.
+    expect((await run((tx) => getJob(tx, other))).status).toBe("active");
+
+    // WKL7: the shop marked the pendant sent, but it went to casting after that day: it's still being made.
+    state.orders.push({
+      ...order(7040, "#1040", [kit(8040), pendant(8041)]),
+      fulfilmentStatus: "PARTIALLY_FULFILLED",
+      fulfilments: [{ id: 9940, createdAt: "2026-11-13T22:00:00Z", lines: [{ lineId: 8041, quantity: 1 }] }],
+      updatedAt: "2026-11-15T01:00:00Z",
+    });
+    await sync("2026-11-15T02:00:00Z");
+    expect(await byOrder("#1040", "piece")).toMatchObject({ state: "done" });
+    // It had been added by hand and sent to casting on 18 Nov; tied to its order line, the batch wins over the shop's "sent" of 14 Nov.
+    const made = (await run((tx) => addJob(tx, { description: "1040 pendant", metal: "Sterling silver" }))).job.id;
+    await run((tx) => recordJobStage(tx, made, { stage: "impression_received", on: "2026-11-16" }));
+    await run((tx) => sendBatch(tx, { kind: "casting", jobIds: [made], sentOn: "2026-11-18" }));
+    const beingMade = await run((tx) => linkJobToOrder(tx, made, { orderName: "#1040" }));
+    expect(beingMade).toMatchObject({ orderName: "#1040", state: "open", reached: "sent_to_casting", check: null });
+
+    // WKL6: an order the shop won't give the lines of: asked about again later, and a hand job ties to the order itself.
+    await run((tx) => tx.query("delete from sales_platform_order_lines where order_external_id = '7002'"));
+    await run((tx) => tx.query("update sales_platform_order_details set lines_read = false, lines_tried_at = now() where order_external_id = '7002'"));
+    const hand = (await run((tx) => addJob(tx, { description: "1002 by hand" }))).job;
+    const tied = await run((tx) => linkJobToOrder(tx, hand.id, { orderName: "#1002" }));
+    expect(tied).toMatchObject({ source: "order", orderName: "#1002" });
+    expect(tied.invoiceNumber).not.toBeNull();
+    const old = (await run((tx) => addJob(tx, { description: "old" }))).job.id;
+    await expect(run((tx) => linkJobToOrder(tx, old, { orderName: "#0001" }))).rejects.toThrow("so an older one can't be tied to.");
   });
 });

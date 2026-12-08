@@ -51,8 +51,8 @@ before connecting an assistant.
 > organisation and review accounting outputs. Tohyee is provided as is, without
 > warranty; see the [licence](LICENSE).
 
-Latest release: [v0.62.0](https://github.com/Willy-nz/Tohyee-ERP/releases/tag/v0.62.0)
-([notes](docs/releases/0.62.0.md)). Get the installer and what each download
+Latest release: [v0.63.0](https://github.com/Willy-nz/Tohyee-ERP/releases/tag/v0.63.0)
+([notes](docs/releases/0.63.0.md)). Get the installer and what each download
 includes from the [latest release](https://github.com/Willy-nz/Tohyee-ERP/releases/latest).
 The [feature register](docs/FEATURES.md) records implemented features and limits;
 [release notes](docs/releases) describe packaged versions.
@@ -132,6 +132,7 @@ real phone or in a paddock yet.
 
 | Release | What's new |
 | --- | --- |
+| [**0.63.0**](docs/releases/0.63.0.md) | Workshop fixes from real use: tying jobs to older orders, extras in a batch's estimate, batches with nothing more to pay, and choosing the note's photo. |
 | [**0.62.0**](docs/releases/0.62.0.md) | Workshop: a printable casting note with photos and piece numbers, a due-back day, and an estimate of each batch from the usual rates. |
 | [**0.61.0**](docs/releases/0.61.0.md) | Workshop: a job for every line the shop has on an order, pieces with their kit in the one line, and a flag for a wrongly sent line. |
 | [**0.60.0**](docs/releases/0.60.0.md) | Workshop: remakes with their history kept, stages on a day nobody knows, and jobs that aren't orders. |

@@ -4,6 +4,9 @@ import { type AiTool, DATE, schema, ToolFileAnswer } from "@/lib/ai/tools";
 import { IDEMPOTENCY, idempotencyKey } from "@/lib/ai/write-tools";
 import { ValidationError } from "@/lib/errors";
 import { aiFileImage } from "@/lib/ai-workspace/files";
+import type { Role } from "@/lib/auth/roles";
+import type { OrgTx } from "@/lib/db/org-transaction";
+import { publicFetch } from "@/lib/net/public-fetch";
 import { addAttachment, getAttachmentContent, getRecordExtras } from "@/lib/records/extras";
 import { moveJob, workshopSummary } from "@/lib/workshop/board";
 import { BATCH_FINISHES, RATE_BASES, SPLIT_METHODS } from "@/lib/workshop/cost-rules";
@@ -26,6 +29,52 @@ const JOB_ID = { type: "string", description: "The job, from list_workshop_jobs.
 const BATCH_ID = { type: "string", description: "The batch, from list_workshop_batches." } as const;
 const JOB_IDS = { type: "array", minItems: 1, maxItems: 200, items: { type: "string" }, description: "Job ids, from list_workshop_jobs, in the order they should be listed." } as const;
 const MAX_PHOTO_BYTES = 5_000_000;
+
+/** One picture onto one job (WKB12): from a file left for the AI, a public address, or the bytes themselves. */
+async function attachJobPhoto(tx: OrgTx, context: { role: Role; source: string }, args: Record<string, unknown>, key: string) {
+  const job = await getJob(tx, args.jobId);
+  const given = [args.uploadId, args.url, args.contentBase64].filter((value) => value !== undefined && value !== null && value !== "").length;
+  if (given !== 1) throw new ValidationError("Give one of uploadId, url, or fileName with contentBase64. Nothing was attached.");
+  let file: { fileName: unknown; content: Uint8Array };
+  if (args.uploadId != null && args.uploadId !== "") {
+    file = await aiFileImage(tx, args.uploadId);
+  } else if (args.url != null && args.url !== "") {
+    file = await pictureAt(args.url, args.fileName);
+  } else {
+    const text = typeof args.contentBase64 === "string" ? args.contentBase64.replace(/\s/g, "") : "";
+    if (text === "" || !/^[A-Za-z0-9+/]*={0,2}$/.test(text)) throw new ValidationError("contentBase64 must be the file's bytes, base64 encoded. Nothing was attached.");
+    file = { fileName: args.fileName, content: new Uint8Array(Buffer.from(text, "base64")) };
+  }
+  const result = await addAttachment(tx, context.role, "workshop-job", job.id, { source: context.source, idempotencyKey: key, fileName: file.fileName, content: file.content });
+  if (args.forNote === true && result.attachment.contentType.startsWith("image/")) await updateJob(tx, job.id, { notePhotoId: result.attachment.id });
+  return {
+    attached: result.created,
+    job: { jobId: job.id, orderName: job.orderName, description: job.description },
+    file: { fileId: result.attachment.id, fileName: result.attachment.fileName, contentType: result.attachment.contentType, byteSize: result.attachment.byteSize },
+    forNote: args.forNote === true,
+  };
+}
+
+const PHOTO_MAX_BYTES = 10 * 1024 * 1024;
+
+/** A JPG or PNG at a public https address (never this server or its network), at most 10 MB. */
+async function pictureAt(urlInput: unknown, nameInput: unknown): Promise<{ fileName: string; content: Uint8Array }> {
+  if (typeof urlInput !== "string" || !/^https:\/\//i.test(urlInput.trim())) throw new ValidationError("url must be an https:// address.");
+  let response: Response;
+  try {
+    response = await publicFetch(urlInput.trim(), { maxBytes: PHOTO_MAX_BYTES, signal: AbortSignal.timeout(20_000) });
+  } catch (error) {
+    throw new ValidationError(`Couldn't fetch the picture: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  if (!response.ok) throw new ValidationError(`Couldn't fetch the picture: the address answered ${response.status}.`);
+  const content = new Uint8Array(await response.arrayBuffer());
+  const png = content.length > 8 && content[0] === 0x89 && content[1] === 0x50 && content[2] === 0x4e && content[3] === 0x47;
+  const jpg = content.length > 3 && content[0] === 0xff && content[1] === 0xd8 && content[2] === 0xff;
+  if (!png && !jpg) throw new ValidationError("That address isn't a JPG or PNG picture.");
+  const extension = png ? ".png" : ".jpg";
+  const named = typeof nameInput === "string" && nameInput.trim() !== "" ? nameInput.trim() : (new URL(urlInput.trim()).pathname.split("/").pop() ?? "").replace(/[^A-Za-z0-9._ -]/g, "") || "photo";
+  return { fileName: /\.(jpe?g|png)$/i.test(named) ? named : `${named.replace(/\.[A-Za-z0-9]+$/, "")}${extension}`, content };
+}
 
 export const WORKSHOP_READ_TOOLS: AiTool[] = [
   {
@@ -72,31 +121,56 @@ export const WORKSHOP_READ_TOOLS: AiTool[] = [
     name: "add_workshop_job_photo",
     title: "Put a photo on a workshop job",
     description:
-      "Attaches a photo or file to a job (the impression, the casting, a weight on the scales, the finished piece), where the job's panel and its card on the board show it. From one of: a picture a person left for the AI in Tohyee (uploadId, from list_ai_uploads: a JPG or PNG), or the file itself (fileName ending .jpg, .png, .heic or .pdf, with contentBase64: its bytes, base64 encoded, at most 10 MB; make a big photo smaller first). Only on a job you're sure it belongs to: by the order number or name in the picture, or the person's word. It records no stage: use move_workshop_job or record_workshop_stage for what the photo shows. The same idempotencyKey never attaches it twice.",
+      "Attaches a photo or file to a job (the wax, the impression, the casting, a weight on the scales, the finished piece), where the job's panel and its card on the board show it. From one of: a picture a person left for the AI in Tohyee (uploadId, from list_ai_uploads: a JPG or PNG), a picture at a public https address (url: a JPG or PNG, at most 10 MB), or the file itself (fileName ending .jpg, .png, .heic or .pdf, with contentBase64: its bytes, base64 encoded, at most 10 MB; make a big photo smaller first). forNote: true makes it the picture that prints on the job's casting note. Only on a job you're sure it belongs to: by the order number or name in the picture, or the person's word. It records no stage. The same idempotencyKey never attaches it twice. For several at once: add_workshop_job_photos.",
     level: "draft",
     inputSchema: schema(
       {
         jobId: JOB_ID,
         uploadId: { type: "string", description: "A JPG or PNG left for the AI (list_ai_uploads)." },
-        fileName: { type: "string", maxLength: 200, description: "With contentBase64: the file's name, ending .jpg, .png, .heic or .pdf." },
+        url: { type: "string", maxLength: 2000, description: "A public https address of a JPG or PNG." },
+        fileName: { type: "string", maxLength: 200, description: "With contentBase64: the file's name, ending .jpg, .png, .heic or .pdf. With url: a name to give it (optional)." },
         contentBase64: { type: "string", description: "The file's bytes, base64 encoded." },
+        forNote: { type: "boolean", description: "Make it the picture that prints on the casting note." },
         idempotencyKey: IDEMPOTENCY,
       },
       ["jobId"],
     ),
+    run: async (tx, args, context) => attachJobPhoto(tx, context, args, idempotencyKey(args.idempotencyKey)),
+  },
+  {
+    name: "add_workshop_job_photos",
+    title: "Put photos on several workshop jobs",
+    description:
+      "Attaches up to 20 pictures in one go, each to its job: photos: [{ jobId, uploadId or url, fileName (optional, with url), forNote }]. uploadId is a picture a person left for the AI in Tohyee (list_ai_uploads); url is a public https address of a JPG or PNG. Each one is done or refused by itself: the answer says which, with why. Only on jobs you're sure of. The same idempotencyKey never attaches any of them twice.",
+    level: "draft",
+    inputSchema: schema(
+      {
+        photos: {
+          type: "array",
+          minItems: 1,
+          maxItems: 20,
+          items: { type: "object", properties: { jobId: JOB_ID, uploadId: { type: "string" }, url: { type: "string", maxLength: 2000 }, fileName: { type: "string", maxLength: 200 }, forNote: { type: "boolean" } }, required: ["jobId"], additionalProperties: false },
+        },
+        idempotencyKey: IDEMPOTENCY,
+      },
+      ["photos"],
+    ),
     run: async (tx, args, context) => {
-      const job = await getJob(tx, args.jobId);
-      if ((args.uploadId != null) === (args.contentBase64 != null)) throw new ValidationError("Give one of uploadId, or fileName with contentBase64. Nothing was attached.");
-      let file: { fileName: unknown; content: Uint8Array };
-      if (args.uploadId != null) {
-        file = await aiFileImage(tx, args.uploadId);
-      } else {
-        const text = typeof args.contentBase64 === "string" ? args.contentBase64.replace(/\s/g, "") : "";
-        if (text === "" || !/^[A-Za-z0-9+/]*={0,2}$/.test(text)) throw new ValidationError("contentBase64 must be the file's bytes, base64 encoded. Nothing was attached.");
-        file = { fileName: args.fileName, content: new Uint8Array(Buffer.from(text, "base64")) };
+      const key = idempotencyKey(args.idempotencyKey);
+      const results: Array<Record<string, unknown>> = [];
+      for (const [index, raw] of (Array.isArray(args.photos) ? args.photos : []).slice(0, 20).entries()) {
+        const photo = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+        try {
+          // Each is its own piece of work, so one bad picture doesn't undo the others.
+          await tx.query("savepoint workshop_photo");
+          results.push({ ...(await attachJobPhoto(tx, context, photo, `${key}:${index + 1}`.slice(0, 120))), ok: true });
+          await tx.query("release savepoint workshop_photo");
+        } catch (error) {
+          await tx.query("rollback to savepoint workshop_photo");
+          results.push({ ok: false, jobId: photo.jobId ?? null, why: error instanceof Error ? error.message : String(error) });
+        }
       }
-      const result = await addAttachment(tx, context.role, "workshop-job", job.id, { source: context.source, idempotencyKey: idempotencyKey(args.idempotencyKey), fileName: file.fileName, content: file.content });
-      return { attached: result.created, job: { jobId: job.id, orderName: job.orderName, description: job.description }, file: { fileId: result.attachment.id, fileName: result.attachment.fileName, contentType: result.attachment.contentType, byteSize: result.attachment.byteSize } };
+      return { attached: results.filter((entry) => entry.ok && entry.attached).length, refused: results.filter((entry) => !entry.ok).length, photos: results };
     },
   },
   {
@@ -243,10 +317,10 @@ export const WORKSHOP_WRITE_TOOLS: AiTool[] = [
   {
     name: "change_workshop_job",
     title: "Change a workshop job",
-    description: "Changes a job's metal, whether it's plated, the kit job it uses (kitJobId; null to unlink), the day it's promised by, or its note. Only what you give changes. Bookkeepers and up.",
+    description: "Changes a job: its metal, whether it's plated, the kit job it uses (kitJobId; null to unlink), the day it's promised by, its note, whether it's a rush, what a job with no order is for (purpose), and what its batch's printed note says about it: sides, features, finishNote, the stones, stamps and engravings charged on top, and which picture prints (notePhotoId). Only what you give changes. Bookkeepers and up.",
     level: "draft",
-    inputSchema: schema({ jobId: JOB_ID, metal: { type: ["string", "null"], maxLength: 60 }, plated: { type: "boolean" }, rush: { type: "boolean", description: "Mark it a rush: it sorts first. A rush that comes from the order's tag is changed in the shop." }, purpose: { type: ["string", "null"], enum: [...JOB_PURPOSES, null], description: "What a job with no order is for; null to clear." }, sides: { type: ["string", "null"], enum: ["single", "double", null], description: "For the casting note: an impression on one side or both." }, features: { type: ["string", "null"], maxLength: 500, description: "For the casting note: what tells this wax from the others." }, finishNote: { type: ["string", "null"], maxLength: 500, description: "For the casting note: what's to be done to it (stones, stamps, sizes)." }, kitJobId: { type: ["string", "null"] }, promisedOn: { type: ["string", "null"], description: "YYYY-MM-DD, or null to clear." }, note: { type: ["string", "null"], maxLength: 1000 } }, ["jobId"]),
-    run: async (tx, args) => ({ job: await updateJob(tx, args.jobId, { metal: args.metal, plated: args.plated, kitJobId: args.kitJobId, promisedOn: args.promisedOn, note: args.note, rush: args.rush, purpose: args.purpose, sides: args.sides, features: args.features, finishNote: args.finishNote }) }),
+    inputSchema: schema({ jobId: JOB_ID, metal: { type: ["string", "null"], maxLength: 60 }, plated: { type: "boolean" }, rush: { type: "boolean", description: "Mark it a rush: it sorts first. A rush that comes from the order's tag is changed in the shop." }, purpose: { type: ["string", "null"], enum: [...JOB_PURPOSES, null], description: "What a job with no order is for; null to clear." }, sides: { type: ["string", "null"], enum: ["single", "double", null], description: "For the casting note: an impression on one side or both." }, features: { type: ["string", "null"], maxLength: 500, description: "For the casting note: what tells this wax from the others." }, finishNote: { type: ["string", "null"], maxLength: 500, description: "For the casting note: what's to be done to it (stones, stamps, sizes)." }, stones: { type: "integer", minimum: 0, maximum: 99, description: "Stones to be set in it: a usual rate charged a stone counts these." }, stamps: { type: "integer", minimum: 0, maximum: 99, description: "Stamps on it." }, engravings: { type: "integer", minimum: 0, maximum: 99, description: "Engravings on it." }, notePhotoId: { type: ["string", "null"], description: "Which of the job's pictures prints on the casting note (a fileId from get_workshop_job); null for the one named wax, else the newest." }, kitJobId: { type: ["string", "null"] }, promisedOn: { type: ["string", "null"], description: "YYYY-MM-DD, or null to clear." }, note: { type: ["string", "null"], maxLength: 1000 } }, ["jobId"]),
+    run: async (tx, args) => ({ job: await updateJob(tx, args.jobId, { metal: args.metal, plated: args.plated, kitJobId: args.kitJobId, promisedOn: args.promisedOn, note: args.note, rush: args.rush, purpose: args.purpose, sides: args.sides, features: args.features, finishNote: args.finishNote, stones: args.stones, stamps: args.stamps, engravings: args.engravings, notePhotoId: args.notePhotoId }) }),
   },
   {
     name: "record_workshop_stage",
@@ -331,13 +405,13 @@ export const WORKSHOP_WRITE_TOOLS: AiTool[] = [
   {
     name: "change_workshop_batch",
     title: "Change a batch's note details",
-    description: "Changes what's on a batch's printed note and when it's due back: etaOn (the day the caster or plater says; null to clear), finish (hand_finish or cast_only, casting only), greeting (the person's own line at the top), mixups (pieces to watch), note (the note's text), contactId (who it went to). Only what you give changes. Bookkeepers and up.",
+    description: "Changes what's on a batch's printed note and when it's due back: etaOn (the day the caster or plater says; null to clear), finish (hand_finish or cast_only, casting only), greeting (the person's own line at the top), mixups (pieces to watch), note (the note's text), contactId (who it went to), settledNote (why nothing more is owed on it though no bill is split across it, e.g. paid by card on the day; it then leaves what's still to pay; null to clear; only on the person's word). Only what you give changes. Bookkeepers and up.",
     level: "draft",
     inputSchema: schema(
-      { batchId: BATCH_ID, etaOn: { type: ["string", "null"], description: "YYYY-MM-DD, or null to clear." }, finish: { type: ["string", "null"], enum: [...BATCH_FINISHES, null] }, greeting: { type: ["string", "null"], maxLength: 1000 }, mixups: { type: ["string", "null"], maxLength: 2000 }, note: { type: ["string", "null"], maxLength: 4000 }, contactId: { type: ["string", "null"] } },
+      { batchId: BATCH_ID, etaOn: { type: ["string", "null"], description: "YYYY-MM-DD, or null to clear." }, finish: { type: ["string", "null"], enum: [...BATCH_FINISHES, null] }, greeting: { type: ["string", "null"], maxLength: 1000 }, mixups: { type: ["string", "null"], maxLength: 2000 }, note: { type: ["string", "null"], maxLength: 4000 }, contactId: { type: ["string", "null"] }, settledNote: { type: ["string", "null"], maxLength: 500 } },
       ["batchId"],
     ),
-    run: async (tx, args) => updateBatch(tx, args.batchId, { etaOn: args.etaOn, finish: args.finish, greeting: args.greeting, mixups: args.mixups, note: args.note, contactId: args.contactId }),
+    run: async (tx, args) => updateBatch(tx, args.batchId, { etaOn: args.etaOn, finish: args.finish, greeting: args.greeting, mixups: args.mixups, note: args.note, contactId: args.contactId, settledNote: args.settledNote }),
   },
   {
     name: "list_workshop_rates",

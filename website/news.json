@@ -3,6 +3,12 @@
   "items": [
     {
       "date": "2026-12-09",
+      "title": "Tohyee 0.63.0: Workshop fixes from real use",
+      "body": "Jobs can be tied to orders the shop no longer gives the lines of, stones and stamps count in a batch's estimate, and a batch with no bill to come can leave Still to pay.",
+      "link": "https://github.com/Willy-nz/Tohyee-ERP/releases/tag/v0.63.0"
+    },
+    {
+      "date": "2026-12-09",
       "title": "Tohyee 0.62.0: a printable casting note",
       "body": "Each Workshop batch prints an A4 note with a numbered row and photo for every piece, and shows what it will probably cost until the bill arrives.",
       "link": "https://github.com/Willy-nz/Tohyee-ERP/releases/tag/v0.62.0"

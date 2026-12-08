@@ -311,18 +311,19 @@ export async function saveOrderLines(tx: OrgTx, connectionId: string, orderId: s
 /** WKL2: orders whose lines haven't been read, the newest first (the ones most likely still being made). */
 export async function ordersWithoutLines(tx: OrgTx, connectionId: string, limit: number): Promise<string[]> {
   const found = await tx.query<{ id: string }>(
-    "select order_external_id as id from sales_platform_order_details where connection_id = $1 and not lines_read order by processed_at desc nulls last, order_external_id desc limit $2",
+    // WKL6: one the shop wouldn't give is asked about again a day later (it may since have been let to).
+    "select order_external_id as id from sales_platform_order_details where connection_id = $1 and not lines_read and (lines_tried_at is null or lines_tried_at < now() - interval '1 day') order by processed_at desc nulls last, order_external_id desc limit $2",
     [connectionId, limit],
   );
   return found.rows.map((row) => row.id);
 }
 
-/** WKL2: the lines read for older orders. Every order asked about is marked read, so one the shop no longer has isn't asked about again. */
+/** WKL2, WKL6: the lines read for older orders. One the shop gave no lines for (it's older than the app may read) is left unread and tried again a day later. */
 export async function saveOlderOrderLines(tx: OrgTx, connectionId: string, asked: readonly string[], lines: ReadonlyMap<string, readonly PlatformOrderLineState[]>): Promise<void> {
   for (const orderId of asked) {
     const found = lines.get(orderId);
     if (found) await saveOrderLines(tx, connectionId, orderId, found);
-    else await tx.query("update sales_platform_order_details set lines_read = true where connection_id = $1 and order_external_id = $2", [connectionId, orderId]);
+    else await tx.query("update sales_platform_order_details set lines_tried_at = now() where connection_id = $1 and order_external_id = $2", [connectionId, orderId]);
   }
 }
 
