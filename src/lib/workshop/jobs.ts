@@ -268,6 +268,10 @@ export type Job = {
   piecesUsingKit: number;
   /** What a job with no order is for (WKR6). */
   purpose: JobPurpose | null;
+  /** For the casting note (WKN3): one side or two, what tells it from the others, and what's to be done to it. */
+  sides: "single" | "double" | null;
+  features: string | null;
+  finishNote: string | null;
   /** Its kit is in the same order line (WKL3): the shop's "sent" on the line is the kit going. */
   kitInLine: boolean;
   /** Something in the shop that looks like a mistake, for a person to check (WKL4). */
@@ -317,6 +321,9 @@ type JobRow = {
   promised_on: string | null;
   purpose: JobPurpose | null;
   kit_in_line: boolean;
+  sides: "single" | "double" | null;
+  features: string | null;
+  finish_note: string | null;
   remade_on: string | null;
   remade_kind: BatchKind | null;
   recorded_unknown: Partial<Record<RecordedStage, boolean>> | null;
@@ -344,7 +351,7 @@ const BATCH_SQL = (kind: string) => `
 
 const WK_SQL = `
   select j.id::text, j.kind, j.source, j.order_name, inv.id::text as invoice_id, inv.invoice_number, j.contact_id::text, c.name as contact_name,
-         j.description, trim_scale(j.quantity)::text as quantity, j.metal, j.plated, j.kit_job_id::text, j.promised_on::text, j.purpose, j.kit_in_line, j.remade_on::text, j.remade_kind, j.rush, j.note, j.status, j.removed_reason, j.created_at::text,
+         j.description, trim_scale(j.quantity)::text as quantity, j.metal, j.plated, j.kit_job_id::text, j.promised_on::text, j.purpose, j.kit_in_line, j.sides, j.features, j.finish_note, j.remade_on::text, j.remade_kind, j.rush, j.note, j.status, j.removed_reason, j.created_at::text,
          (select count(*)::int from workshop_jobs p where p.kit_job_id = j.id and p.status = 'active') as pieces_using_kit,
          (select count(*)::int from record_attachments a where a.record_type = 'workshop_job' and a.record_id = j.id and a.removed_at is null) as photos,
          (select a.id::text from record_attachments a where a.record_type = 'workshop_job' and a.record_id = j.id and a.removed_at is null and a.content_type like 'image/%' order by a.id desc limit 1) as photo_id,
@@ -474,6 +481,9 @@ function toJob(row: JobRow, kits: ReadonlyMap<string, JobRow>, context: JobConte
     kitJobId: row.kit_job_id,
     piecesUsingKit: row.pieces_using_kit,
     purpose: row.purpose,
+    sides: row.sides,
+    features: row.features,
+    finishNote: row.finish_note,
     kitInLine: row.kit_in_line,
     check: shopCheck(row, kits, progress),
     remadeOn: row.remade_on,
@@ -656,7 +666,7 @@ export async function addJob(tx: OrgTx, input: JobInput): Promise<{ created: boo
  * it uses, the day it's promised by, its note. Only what's given changes.
  * Bookkeepers and up.
  */
-export async function updateJob(tx: OrgTx, idInput: unknown, input: { metal?: unknown; plated?: unknown; kitJobId?: unknown; promisedOn?: unknown; note?: unknown; rush?: unknown; purpose?: unknown }): Promise<Job> {
+export async function updateJob(tx: OrgTx, idInput: unknown, input: { metal?: unknown; plated?: unknown; kitJobId?: unknown; promisedOn?: unknown; note?: unknown; rush?: unknown; purpose?: unknown; sides?: unknown; features?: unknown; finishNote?: unknown }): Promise<Job> {
   requireJobRole(tx, "Changing a job");
   const job = await lockJob(tx, idInput);
   const changes: Array<[string, unknown]> = [];
@@ -676,6 +686,9 @@ export async function updateJob(tx: OrgTx, idInput: unknown, input: { metal?: un
     changes.push(["rush", input.rush]);
   }
   if (input.note !== undefined) changes.push(["note", optionalString(input.note, "Note", { maxLength: 1000 })]);
+  if (input.sides !== undefined) changes.push(["sides", input.sides === null || input.sides === "" ? null : requireOneOf(input.sides, "Sides", ["single", "double"] as const)]);
+  if (input.features !== undefined) changes.push(["features", optionalString(input.features, "Distinguishing features", { maxLength: 500 })]);
+  if (input.finishNote !== undefined) changes.push(["finish_note", optionalString(input.finishNote, "To finish", { maxLength: 500 })]);
   if (input.purpose !== undefined) {
     const purpose = input.purpose === null || input.purpose === "" ? null : requireOneOf(input.purpose, "What it's for", JOB_PURPOSES);
     if (purpose && (await tx.query("select 1 from workshop_jobs where id = $1 and (source = 'order' or invoice_id is not null)", [job.id])).rowCount) throw new ValidationError("That job is for an order, so it has no other purpose.");

@@ -10,7 +10,8 @@ import { Badge, Button, Card, Empty, Field, Notice, ui } from "@/components/ui";
 import { useWorkspace } from "@/components/workspace";
 import { api, errorMessage, newIdempotencyKey } from "@/lib/client/api";
 import { formatDate, todayInBrowser } from "@/lib/format";
-import type { Batch, BatchItem } from "@/lib/workshop/batches";
+import type { Batch, BatchItem, BatchMoney, StillToPay } from "@/lib/workshop/batches";
+import { BATCH_FINISH_WORDS, BATCH_FINISHES, RATE_BASES, RATE_BASIS_WORDS, type Rate } from "@/lib/workshop/cost-rules";
 import type { WorkshopSummary } from "@/lib/workshop/board";
 import { SPLIT_METHODS, SPLIT_WORDS, type SplitMethod } from "@/lib/workshop/cost-rules";
 import type { CostLine, CostSplit, JobCost, WorkInProgress } from "@/lib/workshop/costs";
@@ -27,7 +28,7 @@ import { BATCH_WORDS, type BatchKind, PRODUCT_KIND_WORDS, PRODUCT_KINDS, RECORDE
  */
 
 type JobDetail = Job & { events: JobEvent[]; batches: JobBatchLine[]; kit: Pick<Job, "id" | "orderName" | "description"> | null; costs: JobCost[]; costTotal: string; inWorkInProgress: string };
-type BatchDetail = Batch & { items: BatchItem[] };
+export type BatchDetail = Batch & { items: BatchItem[]; money: BatchMoney };
 type View = "dashboard" | "board" | "list" | "batches" | "costs" | "setup";
 type Costs = { setUp: false } | { setUp: true; workInProgress: WorkInProgress; lines: CostLine[]; splits: CostSplit[] };
 const VIEWS: View[] = ["dashboard", "board", "list", "batches", "costs", "setup"];
@@ -685,6 +686,23 @@ function JobCard({ organisationId, jobId, canEdit, onChanged }: { organisationId
           <Field label="Promised by" hint="Leave empty to use the usual turnaround.">
             <DateInput value={job.promisedOn ?? ""} onChange={(event) => act("", { promisedOn: event.target.value === "" ? null : event.target.value }, "PATCH")} />
           </Field>
+          {job.kind === "piece" ? (
+            <>
+              <Field label="Sides" hint="For the casting note.">
+                <select value={job.sides ?? ""} disabled={busy} onChange={(event) => act("", { sides: event.target.value === "" ? null : event.target.value }, "PATCH")}>
+                  <option value="">Not said</option>
+                  <option value="single">Single-sided</option>
+                  <option value="double">Double-sided</option>
+                </select>
+              </Field>
+              <Field label="Distinguishing features" hint="What tells this wax from the others.">
+                <input defaultValue={job.features ?? ""} maxLength={500} onBlur={(event) => (event.target.value.trim() !== (job.features ?? "") ? act("", { features: event.target.value.trim() === "" ? null : event.target.value.trim() }, "PATCH") : undefined)} />
+              </Field>
+              <Field label="To finish" hint="Stones, stamps, sizes.">
+                <input defaultValue={job.finishNote ?? ""} maxLength={500} onBlur={(event) => (event.target.value.trim() !== (job.finishNote ?? "") ? act("", { finishNote: event.target.value.trim() === "" ? null : event.target.value.trim() }, "PATCH") : undefined)} />
+              </Field>
+            </>
+          ) : null}
           <Field label="Rush" hint="Sorts first on the board.">
             <select value={job.rushMarked ? "yes" : "no"} disabled={busy} onChange={(event) => act("", { rush: event.target.value === "yes" }, "PATCH")}>
               <option value="no">No</option>
@@ -874,6 +892,8 @@ function AddJob({ organisationId, onDone }: { organisationId: string; onDone: (i
 
 function SendBatch({ organisationId, kind, jobs, onCancel, onSent }: { organisationId: string; kind: BatchKind; jobs: Job[]; onCancel: () => void; onSent: () => void }) {
   const [sentOn, setSentOn] = useState(todayInBrowser());
+  const [finish, setFinish] = useState("");
+  const [etaOn, setEtaOn] = useState("");
   const [note, setNote] = useState<string | null>(null);
   const [cantGo, setCantGo] = useState<string[]>([]);
   const [key] = useState(() => newIdempotencyKey("workshop-batch"));
@@ -899,7 +919,7 @@ function SendBatch({ organisationId, kind, jobs, onCancel, onSent }: { organisat
     });
   const send = () =>
     run(async () => {
-      await api("/api/workshop/batches", { method: "POST", body: { organisationId, kind, jobIds, sentOn, note: note ?? undefined, idempotencyKey: key } });
+      await api("/api/workshop/batches", { method: "POST", body: { organisationId, kind, jobIds, sentOn, note: note ?? undefined, finish: finish || undefined, etaOn: etaOn || undefined, idempotencyKey: key } });
       onSent();
     });
   return (
@@ -907,9 +927,26 @@ function SendBatch({ organisationId, kind, jobs, onCancel, onSent }: { organisat
       <div className={ui.stack}>
         {error ? <Notice tone="error">{error}</Notice> : null}
         {cantGo.length > 0 ? <Notice tone="info">{cantGo.join(" ")}</Notice> : null}
-        <Field label="Day sent">
-          <DateInput value={sentOn} onChange={(event) => setSentOn(event.target.value)} />
-        </Field>
+        <div className={ui.row}>
+          <Field label="Day sent">
+            <DateInput value={sentOn} onChange={(event) => setSentOn(event.target.value)} />
+          </Field>
+          {kind === "casting" ? (
+            <Field label="Finish">
+              <select value={finish} onChange={(event) => setFinish(event.target.value)}>
+                <option value="">Not said</option>
+                {BATCH_FINISHES.map((entry) => (
+                  <option key={entry} value={entry}>
+                    {BATCH_FINISH_WORDS[entry]}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          ) : null}
+          <Field label="Due back" hint="When they say it'll be ready.">
+            <DateInput value={etaOn} onChange={(event) => setEtaOn(event.target.value)} />
+          </Field>
+        </div>
         {note !== null ? (
           <Field label="Note to go with it">
             <textarea value={note} rows={Math.min(16, note.split("\n").length + 2)} maxLength={4000} onChange={(event) => setNote(event.target.value)} />
@@ -938,6 +975,7 @@ function Batches({ organisationId, canEdit }: { organisationId: string; canEdit:
   return (
     <Card title="Casting and plating batches" description="Pieces sent away together, the latest first. To send a batch, tick pieces on the Jobs list.">
       <div className={ui.stack}>
+        <ToPay organisationId={organisationId} />
         {batches.error ? <Notice tone="error">{batches.error}</Notice> : null}
         {batches.data && list.length === 0 ? <Empty picture="inspect">No batches yet.</Empty> : null}
         {list.map((batch) => (
@@ -947,13 +985,48 @@ function Batches({ organisationId, canEdit }: { organisationId: string; canEdit:
                 {`${BATCH_WORDS[batch.kind]}, sent ${formatDate(batch.sentOn)}`}
               </Button>
               {batch.contactName ? <span>{batch.contactName}</span> : null}
+              {batch.finish ? <span>{BATCH_FINISH_WORDS[batch.finish]}</span> : null}
               <Badge tone={batch.allBack ? "green" : "amber"}>{batch.allBack ? "All back" : `${batch.back} of ${batch.pieces} back`}</Badge>
+              {batch.etaOn && !batch.allBack ? <span>{`Due back ${formatDate(batch.etaOn)}`}</span> : null}
             </div>
             {open === batch.id ? <BatchCard organisationId={organisationId} batchId={batch.id} canEdit={canEdit} onChanged={batches.reload} /> : null}
           </div>
         ))}
       </div>
     </Card>
+  );
+}
+
+/** WKE3: what's owed on bills split across batches, and the estimate for batches with no bill yet. */
+function ToPay({ organisationId }: { organisationId: string }) {
+  const toPay = useApiData<StillToPay>("/api/workshop/to-pay", { organisationId });
+  const data = toPay.data;
+  if (!data || (Number(data.owing) === 0 && Number(data.estimated) === 0 && data.notes.length === 0)) return null;
+  return (
+    <div className={styles.panel}>
+      <div className={styles.panelHead}>
+        <h3>Still to pay</h3>
+        <span className={styles.muted}>Before GST for estimates; bills as billed</span>
+      </div>
+      <ul className={styles.rows}>
+        {data.suppliers.map((supplier) => (
+          <li key={supplier.contactId ?? "none"} className={styles.row}>
+            <span>{supplier.contactName ?? "No supplier named"}</span>
+            <span>
+              {Number(supplier.owing) > 0 ? <>Owed on bills <Money value={supplier.owing} /> </> : null}
+              {Number(supplier.estimated) > 0 ? <>Not billed yet, about <Money value={supplier.estimated} /></> : null}
+            </span>
+          </li>
+        ))}
+        {data.byRate.map((rate) => (
+          <li key={rate.label} className={styles.row}>
+            <span className={styles.muted}>{rate.label}</span>
+            <span className={styles.muted}>about <Money value={rate.amount} /></span>
+          </li>
+        ))}
+      </ul>
+      {data.notes.length > 0 ? <p className={styles.muted}>{data.notes.join(" ")}</p> : null}
+    </div>
   );
 }
 
@@ -1000,15 +1073,63 @@ function BatchCard({ organisationId, batchId, canEdit, onChanged }: { organisati
       setRows({});
     });
   const editable = canEdit && batch.status === "active";
+  const change = (body: Record<string, unknown>) => run(() => api(`/api/workshop/batches/${batchId}`, { method: "PATCH", body: { organisationId, ...body } }));
   return (
     <div className={ui.stack}>
       {error ? <Notice tone="error">{error}</Notice> : null}
       {batch.status === "removed" ? <Notice tone="info">{`Removed: ${batch.removedReason ?? ""}`}</Notice> : null}
+      <div className={ui.row}>
+        <Field label="Due back" hint="When they say it'll be ready.">
+          <DateInput value={batch.etaOn ?? ""} disabled={!editable || busy} onChange={(event) => change({ etaOn: event.target.value === "" ? null : event.target.value })} />
+        </Field>
+        {batch.kind === "casting" ? (
+          <Field label="Finish">
+            <select value={batch.finish ?? ""} disabled={!editable || busy} onChange={(event) => change({ finish: event.target.value === "" ? null : event.target.value })}>
+              <option value="">Not said</option>
+              {BATCH_FINISHES.map((entry) => (
+                <option key={entry} value={entry}>
+                  {BATCH_FINISH_WORDS[entry]}
+                </option>
+              ))}
+            </select>
+          </Field>
+        ) : null}
+        <div>
+          <a className={styles.printLink} href={`/operations/workshop/batches/${batchId}/note`} target="_blank" rel="noreferrer">
+            Print the note
+          </a>
+        </div>
+      </div>
+      {editable ? (
+        <div className={ui.row}>
+          <Field label="Your own line on the note" hint="Goes at the top.">
+            <input defaultValue={batch.greeting ?? ""} maxLength={1000} onBlur={(event) => (event.target.value.trim() !== (batch.greeting ?? "") ? change({ greeting: event.target.value.trim() === "" ? null : event.target.value.trim() }) : undefined)} />
+          </Field>
+          <Field label="Watch for mix-ups" hint="Pieces easily mistaken for each other.">
+            <input defaultValue={batch.mixups ?? ""} maxLength={2000} onBlur={(event) => (event.target.value.trim() !== (batch.mixups ?? "") ? change({ mixups: event.target.value.trim() === "" ? null : event.target.value.trim() }) : undefined)} />
+          </Field>
+        </div>
+      ) : null}
+      <p className={styles.muted}>
+        {batch.money.bills.length > 0 ? (
+          <>
+            Billed <Money value={batch.money.billed} /> before GST ({batch.money.bills.map((bill) => `${bill.supplierInvoiceNumber || "bill"}${bill.paid ? ", paid" : ", to pay"}`).join("; ")}).
+            {Number(batch.money.owing) > 0 ? <> Owed on those bills: <Money value={batch.money.owing} />.</> : null}
+          </>
+        ) : batch.money.estimate.total !== null ? (
+          <>
+            No bill yet. About <Money value={batch.money.estimate.total} /> before GST from the usual rates ({batch.money.estimate.lines.map((line) => `${line.label} ${line.amount}`).join("; ")}). {batch.money.estimate.missing.join(" ")}
+          </>
+        ) : (
+          "No bill yet, and no usual rate covers this batch (Workshop set-up)."
+        )}
+      </p>
       {batch.note ? <pre>{batch.note}</pre> : null}
       <div className={ui.tableWrap}>
       <table className={`${ui.table} ${ui.stackOnPhone}`}>
         <thead>
           <tr>
+            <th>#</th>
             <th>Piece</th>
             <th>Metal</th>
             <th>Back</th>
@@ -1019,6 +1140,7 @@ function BatchCard({ organisationId, batchId, canEdit, onChanged }: { organisati
         <tbody>
           {batch.items.map((item) => (
             <tr key={item.jobId}>
+              <td data-label="#">{item.position}</td>
               <td data-label="Piece">{`${jobTitle(item)}${item.contactName ? ` · ${item.contactName}` : ""}`}</td>
               <td data-label="Metal">{item.metal ?? "—"}</td>
               <td data-label="Back">{item.receivedOn ? `${formatDate(item.receivedOn)}${item.outcome === "redo" ? `, to redo${item.outcomeNote ? `: ${item.outcomeNote}` : ""}` : ""}` : "Away"}</td>
@@ -1068,6 +1190,126 @@ function BatchCard({ organisationId, batchId, canEdit, onChanged }: { organisati
         </div>
       ) : null}
     </div>
+  );
+}
+
+/** WKE1: what a caster or plater usually charges, for a batch's estimate before its bill arrives. */
+function RatesCard({ organisationId, canAdmin }: { organisationId: string; canAdmin: boolean }) {
+  const rates = useApiData<{ rates: Rate[] }>("/api/workshop/rates", { organisationId });
+  const blank = { label: "", batchKind: "casting", finish: "", metal: "", basis: "piece", amount: "" };
+  const [form, setForm] = useState(blank);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const run = async (work: () => Promise<unknown>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await work();
+      rates.reload();
+    } catch (failure) {
+      setError(errorMessage(failure));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const list = rates.data?.rates ?? [];
+  return (
+    <Card title="Usual rates" description="What your caster or plater usually charges, before GST. A batch shows an estimate from these until its bill arrives; nothing is posted from them.">
+      <div className={ui.stack}>
+        {error ? <Notice tone="error">{error}</Notice> : null}
+        {rates.error ? <Notice tone="error">{rates.error}</Notice> : null}
+        {list.length > 0 ? (
+          <div className={ui.tableWrap}>
+            <table className={`${ui.table} ${ui.stackOnPhone}`}>
+              <thead>
+                <tr>
+                  <th>For</th>
+                  <th>Batch</th>
+                  <th>Finish</th>
+                  <th>Metal</th>
+                  <th>Charged</th>
+                  {canAdmin ? <th /> : null}
+                </tr>
+              </thead>
+              <tbody>
+                {list.map((rate) => (
+                  <tr key={rate.id}>
+                    <td data-label="For">{rate.label}</td>
+                    <td data-label="Batch">{BATCH_WORDS[rate.batchKind]}</td>
+                    <td data-label="Finish">{rate.finish ? BATCH_FINISH_WORDS[rate.finish] : "Any"}</td>
+                    <td data-label="Metal">{rate.metal ?? "Any"}</td>
+                    <td data-label="Charged">
+                      <Money value={rate.amount} /> {RATE_BASIS_WORDS[rate.basis].toLowerCase()}
+                    </td>
+                    {canAdmin ? (
+                      <td data-label="">
+                        <Button size="small" variant="secondary" disabled={busy} onClick={() => run(() => api("/api/workshop/rates/remove", { method: "POST", body: { organisationId, rateId: rate.id } }))}>
+                          Take off
+                        </Button>
+                      </td>
+                    ) : null}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : null}
+        {canAdmin ? (
+          <div className={ui.row}>
+            <Field label="What it's for">
+              <input value={form.label} maxLength={100} placeholder="Sterling cast only" onChange={(event) => setForm({ ...form, label: event.target.value })} />
+            </Field>
+            <Field label="Batch">
+              <select value={form.batchKind} onChange={(event) => setForm({ ...form, batchKind: event.target.value, finish: event.target.value === "casting" ? form.finish : "" })}>
+                <option value="casting">Casting</option>
+                <option value="plating">Plating</option>
+              </select>
+            </Field>
+            {form.batchKind === "casting" ? (
+              <Field label="Finish">
+                <select value={form.finish} onChange={(event) => setForm({ ...form, finish: event.target.value })}>
+                  <option value="">Any</option>
+                  {BATCH_FINISHES.map((entry) => (
+                    <option key={entry} value={entry}>
+                      {BATCH_FINISH_WORDS[entry]}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            ) : null}
+            <Field label="Metal" hint="As the jobs have it; empty for any.">
+              <input value={form.metal} maxLength={60} placeholder="Sterling silver" onChange={(event) => setForm({ ...form, metal: event.target.value })} />
+            </Field>
+            <Field label="Charged">
+              <select value={form.basis} onChange={(event) => setForm({ ...form, basis: event.target.value })}>
+                {RATE_BASES.map((basis) => (
+                  <option key={basis} value={basis}>
+                    {RATE_BASIS_WORDS[basis]}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Amount, before GST">
+              <input inputMode="decimal" value={form.amount} size={8} onChange={(event) => setForm({ ...form, amount: event.target.value })} />
+            </Field>
+            <Button
+              size="small"
+              disabled={busy || form.label.trim() === "" || form.amount.trim() === ""}
+              onClick={() =>
+                run(async () => {
+                  await api("/api/workshop/rates", { method: "POST", body: { organisationId, label: form.label, batchKind: form.batchKind, finish: form.finish || null, metal: form.metal.trim() || null, basis: form.basis, amount: form.amount.trim() } });
+                  setForm(blank);
+                })
+              }
+            >
+              Add the rate
+            </Button>
+          </div>
+        ) : (
+          <p>An admin can change these.</p>
+        )}
+      </div>
+    </Card>
   );
 }
 
@@ -1184,6 +1426,7 @@ function SetUp({ organisationId, canEdit, canAdmin, settings, onChanged }: { org
           )}
         </div>
       </Card>
+      <RatesCard organisationId={organisationId} canAdmin={canAdmin} />
       <Card title="Products" description="Which of the shop's products are pieces to make, which are kits, and which aren't jobs at all (a chain, an add-on). Taken from the name until you choose.">
         <div className={ui.stack}>
           {products.error ? <Notice tone="error">{products.error}</Notice> : null}

@@ -306,6 +306,7 @@ import { migration as m0333 } from "@/lib/db/migrations/tenant/0333-workshop-due
 import { migration as m0334 } from "@/lib/db/migrations/tenant/0334-gst-evidence-supplier-registered";
 import { migration as m0335 } from "@/lib/db/migrations/tenant/0335-workshop-remakes";
 import { migration as m0336 } from "@/lib/db/migrations/tenant/0336-sales-platform-order-lines";
+import { migration as m0337 } from "@/lib/db/migrations/tenant/0337-workshop-casting-note";
 import { migration as m0315 } from "@/lib/db/migrations/tenant/0315-tax-decisions";
 import { migration as m0314 } from "@/lib/db/migrations/tenant/0314-sales-platform-cancelled-fulfilments";
 import { migration as m0310 } from "@/lib/db/migrations/tenant/0310-sales-platform-fixes";
@@ -685,4 +686,5 @@ export const tenantMigrations: readonly Migration[] = [
   m0334,
   m0335,
   m0336,
+  m0337,
 ];
