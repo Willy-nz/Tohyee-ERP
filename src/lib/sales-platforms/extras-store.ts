@@ -1,6 +1,6 @@
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { cmp, dec, sub, sum, toPlainString, ZERO_DECIMAL } from "@/lib/money/decimal";
-import type { ExtrasResult, PlatformOrder, PlatformShippingPlace } from "@/lib/sales-platforms/connector";
+import type { ExtrasResult, PlatformOrder, PlatformOrderLineState, PlatformShippingPlace } from "@/lib/sales-platforms/connector";
 
 /**
  * Saving Shopify's read-only extras and reading the stock difference view
@@ -154,6 +154,15 @@ export async function saveOrderExtras(tx: OrgTx, connectionId: string, order: Pl
       extras.tags ?? null,
     ],
   );
+  // WKL1: its lines as the shop now has them, when this read says what's left and what's still to send.
+  if (order.lines.some((line) => line.currentQuantity !== undefined)) {
+    await saveOrderLines(
+      tx,
+      connectionId,
+      order.externalId,
+      order.lines.map((line) => ({ externalId: line.externalId, name: line.name, quantity: line.quantity, currentQuantity: line.currentQuantity ?? null, unfulfilledQuantity: line.unfulfilledQuantity ?? null, requiresShipping: line.requiresShipping !== false })),
+    );
+  }
   if (extras.discountApplications) {
     await tx.query("delete from sales_platform_order_discounts where connection_id = $1 and order_external_id = $2", [connectionId, order.externalId]);
     await insertRows(
@@ -279,6 +288,44 @@ export function differs(row: StockDifference): boolean {
 }
 
 /** SHP3: orders saved before their place was read (brought in before SHP1), oldest first, at most `limit`. */
+/** WKL1: an order's lines as the shop has them now. A line no longer on the order is kept with nothing left, so its job is seen as cancelled. */
+export async function saveOrderLines(tx: OrgTx, connectionId: string, orderId: string, lines: readonly PlatformOrderLineState[]): Promise<void> {
+  await tx.query("update sales_platform_order_lines set current_quantity = 0, unfulfilled_quantity = 0, synced_at = now() where connection_id = $1 and order_external_id = $2 and not (line_external_id = any($3::text[]))", [
+    connectionId,
+    orderId,
+    lines.map((line) => line.externalId),
+  ]);
+  for (const [position, line] of lines.entries()) {
+    await tx.query(
+      `insert into sales_platform_order_lines (connection_id, order_external_id, line_external_id, name, quantity, current_quantity, unfulfilled_quantity, requires_shipping, position)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+       on conflict (connection_id, order_external_id, line_external_id) do update set
+         name = excluded.name, quantity = excluded.quantity, current_quantity = excluded.current_quantity, unfulfilled_quantity = excluded.unfulfilled_quantity,
+         requires_shipping = excluded.requires_shipping, position = excluded.position, synced_at = now()`,
+      [connectionId, orderId, line.externalId, (line.name.trim() || "Item").slice(0, 500), line.quantity, line.currentQuantity, line.unfulfilledQuantity, line.requiresShipping, position],
+    );
+  }
+  await tx.query("update sales_platform_order_details set lines_read = true where connection_id = $1 and order_external_id = $2", [connectionId, orderId]);
+}
+
+/** WKL2: orders whose lines haven't been read, the newest first (the ones most likely still being made). */
+export async function ordersWithoutLines(tx: OrgTx, connectionId: string, limit: number): Promise<string[]> {
+  const found = await tx.query<{ id: string }>(
+    "select order_external_id as id from sales_platform_order_details where connection_id = $1 and not lines_read order by processed_at desc nulls last, order_external_id desc limit $2",
+    [connectionId, limit],
+  );
+  return found.rows.map((row) => row.id);
+}
+
+/** WKL2: the lines read for older orders. Every order asked about is marked read, so one the shop no longer has isn't asked about again. */
+export async function saveOlderOrderLines(tx: OrgTx, connectionId: string, asked: readonly string[], lines: ReadonlyMap<string, readonly PlatformOrderLineState[]>): Promise<void> {
+  for (const orderId of asked) {
+    const found = lines.get(orderId);
+    if (found) await saveOrderLines(tx, connectionId, orderId, found);
+    else await tx.query("update sales_platform_order_details set lines_read = true where connection_id = $1 and order_external_id = $2", [connectionId, orderId]);
+  }
+}
+
 export async function ordersWithoutPlace(tx: OrgTx, connectionId: string, limit: number): Promise<string[]> {
   const found = await tx.query<{ id: string }>(
     `select order_external_id as id from sales_platform_order_details

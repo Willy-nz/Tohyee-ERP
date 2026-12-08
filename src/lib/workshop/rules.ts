@@ -7,9 +7,9 @@
 export const JOB_KINDS = ["piece", "kit"] as const;
 export type JobKind = (typeof JOB_KINDS)[number];
 
-export const PRODUCT_KINDS = ["piece", "kit", "not_a_job"] as const;
+export const PRODUCT_KINDS = ["piece", "kit", "piece_with_kit", "not_a_job"] as const;
 export type ProductKind = (typeof PRODUCT_KINDS)[number];
-export const PRODUCT_KIND_WORDS: Record<ProductKind, string> = { piece: "A piece to make", kit: "A kit", not_a_job: "Not a job" };
+export const PRODUCT_KIND_WORDS: Record<ProductKind, string> = { piece: "A piece to make", kit: "A kit", piece_with_kit: "A piece with its kit in the one line", not_a_job: "Not a job" };
 
 export const STAGES = [
   "invoiced",
@@ -69,8 +69,14 @@ export function productKey(description: string): string {
   return name.slice(0, 300) || description.trim().toLowerCase().slice(0, 300);
 }
 
-/** What a product is taken to be until someone says: a kit when its name says so, else a piece to make. */
+/**
+ * What a product is taken to be until someone says: a piece with its kit in
+ * the one line when its name says the kit is included (WKL3: "gold vermeil
+ * necklace (impression kit included)"), a kit when its name says kit, else a
+ * piece to make.
+ */
 export function guessProductKind(key: string): ProductKind {
+  if (/\bkit (is )?included\b|\b(includes|including|with) (an? |the )?(\w+ )?kit\b/.test(key) && !/\bkit only\b/.test(key)) return "piece_with_kit";
   return /\bkits?\b/.test(key) ? "kit" : "piece";
 }
 

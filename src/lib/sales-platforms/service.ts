@@ -26,12 +26,13 @@ import {
   type OrdersResult,
   type PayoutsResult,
   type PlatformCustomer,
+  type PlatformOrderLineState,
   type PlatformShippingPlace,
   type PlatformVariant,
   PlatformError,
   type SalesPlatformConnector,
 } from "@/lib/sales-platforms/connector";
-import { type StockView, ordersWithoutPlace, saveExtras, saveOrderExtras, saveShippingPlaces, stockDifferences } from "@/lib/sales-platforms/extras-store";
+import { type StockView, ordersWithoutLines, ordersWithoutPlace, saveExtras, saveOlderOrderLines, saveOrderExtras, saveShippingPlaces, stockDifferences } from "@/lib/sales-platforms/extras-store";
 import {
   forgetCustomerMatch,
   isWeakName,
@@ -93,6 +94,8 @@ const SOURCE = "sales-platform";
 const PAUSE_AFTER_FAILURES = 3;
 /** SHP3: older orders whose place is read at each sync (about 1 Shopify point each, 100 to a query). */
 const PLACES_PER_SYNC = 500;
+/** WKL2: older orders whose lines are read at each sync, while Workshop is on (four queries). */
+const ORDER_LINES_PER_SYNC = 60;
 const LOG_PAGE = 200;
 
 type ConnectionRow = {
@@ -1914,13 +1917,17 @@ export async function syncConnection(
   now: Date = new Date(),
 ): Promise<SyncResult> {
   requireSecrets();
-  const { row, retryIds, postedPayouts, hasStats, recheckFrom, placeIds } = await withOrganisationTransaction(organisation, actor, async (tx) => {
+  const { row, retryIds, postedPayouts, hasStats, recheckFrom, placeIds, lineIds } = await withOrganisationTransaction(organisation, actor, async (tx) => {
     const found = await readConnection(tx, connectionIdInput);
     assertConnected(found);
     // SHP3: orders brought in before their place was read, a batch at a time.
     const placeIds = connectorFor(found.platform).fetchShippingPlaces ? await ordersWithoutPlace(tx, found.id, PLACES_PER_SYNC) : [];
+    // WKL2: Workshop makes its jobs from the orders' lines, so the lines of orders read before they were kept are read too.
+    const wantsLines = connectorFor(found.platform).fetchOrderLines !== undefined && ((await tx.query("select 1 from workshop_settings where id = true and enabled")).rowCount ?? 0) > 0;
+    const lineIds = wantsLines ? await ordersWithoutLines(tx, found.id, ORDER_LINES_PER_SYNC) : [];
     const stats = await tx.query("select 1 from sales_platform_shop_stats where connection_id = $1 limit 1", [found.id]);
     return {
+      lineIds,
       row: found,
       hasStats: (stats.rowCount ?? 0) > 0,
       // SWS15: orders still on To send are read again too, as the changed-since search can miss them.
@@ -1974,6 +1981,16 @@ export async function syncConnection(
         places = await connector.fetchShippingPlaces(context, token, placeIds);
       } catch (error) {
         placesNote = `Couldn't read where older orders were sent, for the region map: ${error instanceof Error ? error.message : String(error)} It's tried again at the next sync.`;
+      }
+    }
+    // WKL2: like the places, lines that can't be read now are tried at the next sync.
+    let olderLines: Map<string, PlatformOrderLineState[]> | null = null;
+    let olderLinesNote: string | null = null;
+    if (lineIds.length && connector.fetchOrderLines) {
+      try {
+        olderLines = await connector.fetchOrderLines(context, token, lineIds);
+      } catch (error) {
+        olderLinesNote = `Couldn't read the lines of older orders, for Workshop's jobs: ${error instanceof Error ? error.message : String(error)} It's tried again at the next sync.`;
       }
     }
     return await withOrganisationTransaction(organisation, actor, async (tx) => {
@@ -2063,6 +2080,8 @@ export async function syncConnection(
       }
       if (places) await saveShippingPlaces(tx, current.id, placeIds, places);
       if (placesNote) await writeNote(tx, row.id, "sync", placesNote);
+      if (olderLines) await saveOlderOrderLines(tx, current.id, lineIds, olderLines);
+      if (olderLinesNote) await writeNote(tx, row.id, "sync", olderLinesNote);
       if (extras) {
         await saveExtras(tx, current.id, extras.result);
         for (const note of extras.result.notes) await writeNote(tx, row.id, "sync", note);

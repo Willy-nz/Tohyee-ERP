@@ -96,7 +96,13 @@ export type PlatformOrderLine = {
   isGiftCard: boolean;
   /** Whether it's sent (Shopify's requiresShipping); left out, it is (SWS4). */
   requiresShipping?: boolean;
+  /** What's left of it on the order after edits and refunds, and how much is still to send (WKL1). Left out when the shop didn't say. */
+  currentQuantity?: string | null;
+  unfulfilledQuantity?: string | null;
 };
+
+/** One order line as the shop now has it (WKL1): read for orders whose lines aren't known yet. */
+export type PlatformOrderLineState = { externalId: string; name: string; quantity: string; currentQuantity: string | null; unfulfilledQuantity: string | null; requiresShipping: boolean };
 
 /** A fulfilment's lines, for sales when sent (SWS2-SWS8): what was sent, when. */
 export type PlatformSent = {
@@ -426,6 +432,8 @@ export interface SalesPlatformConnector {
   fetchOrder(context: ConnectorContext, token: AccessToken, orderId: string, parts?: OrdersRequest["parts"]): Promise<PlatformOrder | null>;
   /** Where these orders are going (SHP3), by order ID; an order the platform doesn't have is left out. Network. */
   fetchShippingPlaces?(context: ConnectorContext, token: AccessToken, orderIds: readonly string[]): Promise<Map<string, PlatformShippingPlace>>;
+  /** WKL2: the lines of orders read before lines were kept, a few at a time. An order the shop no longer has is left out. */
+  fetchOrderLines?(context: ConnectorContext, token: AccessToken, orderIds: readonly string[]): Promise<Map<string, PlatformOrderLineState[]>>;
   /** Read-only extras: stock, shop stats, discounts, gift cards (Shopify only). Network. */
   fetchExtras?(context: ConnectorContext, token: AccessToken, request: ExtrasRequest): Promise<ExtrasResult>;
   /** Payouts issued since `issuedFrom` with their balance transactions (SPC15). Network. */

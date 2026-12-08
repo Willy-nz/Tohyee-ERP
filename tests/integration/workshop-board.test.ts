@@ -15,7 +15,7 @@ import { createTaxCode } from "@/lib/tax/codes";
 import { getBatch, listBatches, receiveBatch, sendBatch } from "@/lib/workshop/batches";
 import { moveJob, workshopSummary } from "@/lib/workshop/board";
 import { byUrgency } from "@/lib/workshop/rules";
-import { addJob, getJob, listJobs, listStatusTags, recordJobStage, setStatusTag, updateJob, updateJobSettings } from "@/lib/workshop/jobs";
+import { addJob, getJob, linkJobToOrder, listJobProducts, listJobs, listStatusTags, recordJobStage, setStatusTag, updateJob, updateJobSettings } from "@/lib/workshop/jobs";
 import { AROHA, CLIENT_ID, CLIENT_SECRET, fakeShopifyStore, type OrderFixture, storeState } from "../helpers/fake-shopify-orders";
 import { apiRequest, createTestOrganisation, createTestUser, describeWithDatabase, inOrganisation, key, sessionCookieFor, startTestServer, type TestServer } from "../helpers/test-server";
 
@@ -423,5 +423,75 @@ describeWithDatabase("workshop board, dashboard and shop status", () => {
     await expect(run((tx) => updateJob(tx, w.plain, { purpose: "personal" }))).rejects.toThrow("That job is for an order, so it has no other purpose.");
     const viaTool = (await run((tx) => findAiTool("add_workshop_job")!.run(tx, { description: "Gpa fingerprint", purpose: "personal", idempotencyKey: "5b0e7a52-7c1d-4a51-9d7e-2f0c8f1f6b02" }, context))) as { job: { purpose: string } };
     expect(viaTool.job.purpose).toBe("personal");
+  });
+
+  it("WKL1-WKL5 jobs come from every line the shop has: one added by an edit, a piece with its kit in the line, a wrong line sent, and a hand-added job tied back", async () => {
+    const later = (at: string) => ({ updatedAt: at });
+    // An order of a kit and a pendant; then the customer adds a 9ct pendant: the shop edits the order.
+    state.orders.push({ ...order(7030, "#1030", [kit(8030), pendant(8031)]), updatedAt: "2026-11-12T01:00:00Z" });
+    await sync("2026-11-12T02:00:00Z");
+    expect((await run((tx) => listJobs(tx, { state: "all", search: "#1030" }))).length).toBe(2);
+    const edited = state.orders.find((entry) => entry.name === "#1030")!;
+    edited.lines.push({ id: 8032, name: "9ct Solid Gold Impression Necklace - Round / No chain", sku: null, quantity: 1, variantId: 3009, originalTotal: "690.00", tax: GST("90.00") });
+    Object.assign(edited, later("2026-11-13T01:00:00Z"));
+    await sync("2026-11-13T02:00:00Z");
+    const added = (await run((tx) => listJobs(tx, { state: "all", search: "#1030" }))).find((job) => job.description.startsWith("9ct"))!;
+    expect(added).toMatchObject({ kind: "piece", metal: "9ct gold", orderName: "#1030", state: "open", kitInLine: false });
+    // It uses the order's kit like the other piece.
+    expect(added.kitJobId).toBe((await byOrder("#1030", "kit")).id);
+    // Reading again makes nothing twice.
+    Object.assign(edited, later("2026-11-13T03:00:00Z"));
+    await sync("2026-11-13T04:00:00Z");
+    expect((await run((tx) => listJobs(tx, { state: "all", search: "#1030" }))).length).toBe(3);
+
+    // WKL3: the older kind of product, a piece with its kit in the one line. The shop marks the line sent when the kit goes.
+    state.orders.push({
+      ...order(7031, "#1031", [{ id: 8033, name: "Gold vermeil necklace (impression kit included) - shape and chain length TBC", sku: null, quantity: 1, variantId: 3010, originalTotal: "230.00", tax: GST("30.00") }]),
+      fulfilmentStatus: "FULFILLED",
+      fulfilments: [{ id: 9931, createdAt: "2026-11-13T22:00:00Z", lines: [{ lineId: 8033, quantity: 1 }] }],
+      updatedAt: "2026-11-13T22:00:01Z",
+    });
+    await sync("2026-11-14T02:00:00Z");
+    const withKit = await byOrder("#1031", "piece");
+    expect(withKit).toMatchObject({ kitInLine: true, plated: true, metal: "Sterling silver", state: "open", reached: "kit_sent", waitingOn: "impression_received" });
+    expect(withKit.stages.map((entry) => entry.stage)).toEqual(["invoiced", "paid", "kit_sent", "impression_received", "sent_to_casting", "casting_received", "polished", "sent_to_plating", "plating_received", "sent_to_client"]);
+    // Its impression is recorded on itself, and it's sent when a person says.
+    expect(await run((tx) => recordJobStage(tx, withKit.id, { stage: "impression_received", on: "2026-11-20" }))).toMatchObject({ reached: "impression_received", state: "open" });
+    expect((await run((tx) => listJobProducts(tx))).find((product) => product.productKey.includes("kit included"))).toMatchObject({ kind: "piece_with_kit", chosen: false });
+
+    // WKL4: the shop marked the pendant sent, not its kit.
+    state.orders.push({
+      ...order(7032, "#1032", [kit(8034), pendant(8035)]),
+      fulfilmentStatus: "PARTIALLY_FULFILLED",
+      fulfilments: [{ id: 9932, createdAt: "2026-11-13T22:00:00Z", lines: [{ lineId: 8035, quantity: 1 }] }],
+      updatedAt: "2026-11-14T03:00:00Z",
+    });
+    await sync("2026-11-14T04:00:00Z");
+    const wrong = await byOrder("#1032", "piece");
+    expect(wrong).toMatchObject({ state: "done", check: "The shop has this piece as sent but its kit as not sent. If it was the kit that went, mark the kit sent in the shop instead." });
+    expect((await run((tx) => workshopSummary(tx))).attention[0]).toMatchObject({ jobId: wrong.id, level: "soon", why: wrong.check });
+    expect((await byOrder("#1030", "piece")).check).toBeNull();
+
+    // WKL5: a job added by hand for an order is tied back to its line; the blank job the sync made for it goes.
+    state.orders.push({ ...order(7033, "#1033", [pendant(8036)]), updatedAt: "2026-11-14T05:00:00Z" });
+    await sync("2026-11-14T06:00:00Z");
+    const made = await byOrder("#1033", "piece");
+    const byHand = (await run((tx) => addJob(tx, { description: "1033 round paw pendant", metal: "Sterling silver" }))).job;
+    await run((tx) => recordJobStage(tx, byHand.id, { stage: "impression_received", on: "2026-11-10" }));
+    await expect(run((tx) => linkJobToOrder(tx, byHand.id, { orderName: "#9999" }))).rejects.toThrow('No shop order "#9999" has been read.');
+    await expect(run((tx) => linkJobToOrder(tx, byHand.id, { orderName: "#1030" }))).rejects.toThrow("has more than one line this job could be: say which with lineExternalId.");
+    const linked = await run((tx) => linkJobToOrder(tx, byHand.id, { orderName: "1033" }));
+    expect(linked).toMatchObject({ id: byHand.id, source: "order", orderName: "#1033", reached: "impression_received", contactName: made.contactName });
+    expect(linked.invoiceNumber).toBe(made.invoiceNumber);
+    expect((await run((tx) => listJobs(tx, { state: "all", search: "#1033", includeRemoved: true }))).map((job) => [job.id, job.status])).toEqual(expect.arrayContaining([[made.id, "removed"], [byHand.id, "active"]]));
+    await expect(run((tx) => linkJobToOrder(tx, byHand.id, { orderName: "#1033" }))).rejects.toThrow("That job is on a shop order already.");
+    // The next sync doesn't make the line's job again.
+    Object.assign(state.orders.find((entry) => entry.name === "#1033")!, later("2026-11-14T07:00:00Z"));
+    await sync("2026-11-14T08:00:00Z");
+    expect((await run((tx) => listJobs(tx, { state: "all", search: "#1033" }))).length).toBe(1);
+    // A line whose job has work on it isn't taken over.
+    const other = (await run((tx) => addJob(tx, { description: "Another 1033 pendant" }))).job;
+    await expect(run((tx) => linkJobToOrder(tx, other.id, { orderName: "#1033" }))).rejects.toThrow("has no line free for this job");
+    expect(findAiTool("link_workshop_job_to_order")).toMatchObject({ level: "draft" });
   });
 });

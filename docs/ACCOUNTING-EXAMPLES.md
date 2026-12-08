@@ -26137,6 +26137,52 @@ names for itself, and revenue on the dashboard.
 Tests: `tests/integration/workshop-board.test.ts`,
 `tests/unit/workshop-rules.test.ts`. Tenant migration 0335.
 
+## Workshop: a job for every line the shop has (WKL1-WKL5; built by Claude 8 Dec 2026 from the owner's handover, checked against the real shop's orders, following common practice, not yet reviewed)
+
+Jobs used to be made only from the lines the books were holding until
+sent (SWS1). That missed a line added by editing an order, and any order
+from before sales were held.
+
+- **WKL1 The order's lines, as the shop has them.** Each time an order is
+  read, its lines are kept: the name, how many are left on it after
+  edits, and how many are still to send. Never posted; the held lines
+  stay the books' record. A job is made for each line that has none, by
+  its product (WK2). Order #1030 had a kit and a pendant; the customer
+  added a 9ct pendant and the shop edited the order: the new line gets
+  its job at the next sync, and uses the order's kit. A line taken off an
+  order is kept with nothing left, and its job is cancelled.
+- **WKL2 Older orders.** While Workshop is on, each sync also reads the
+  lines of up to 60 orders read before lines were kept, the newest first.
+  A line the books never held gets a job only while it's still being
+  made: some of it is still to send, or the order carries a status tag
+  that means it's in hand (WKS2). Years of finished orders don't become
+  jobs. Such a line is "sent" when the shop has none of it left to send,
+  on the order's last shipment day (else the day the shop closed the
+  order, else the day it was read).
+- **WKL3 A piece with its kit in the one line.** A product whose name
+  says the kit is included ("Gold vermeil necklace (impression kit
+  included)") is one line for both. Its job is a piece; the shop marking
+  the line sent means the **kit** went, so the job is at "kit sent",
+  waiting on the impression, which is recorded on the job itself. The
+  piece is sent when a person says so, or the shop's status does (WKS5).
+  It's a product kind like the others, set under Set-up.
+- **WKL4 The wrong line sent.** Order #1032's pendant is marked sent in
+  the shop while its kit, on the same order, isn't: most likely the kit
+  was what went. The piece says so ("Check in the shop") and is first in
+  "Needs a look". Nothing is changed: it's fixed in the shop.
+- **WKL5 Tying a hand-added job back.** A job added by hand because the
+  shop's line had no job is tied to that line, by the order's number (and
+  the line, when the order has more than one it could be). Everything
+  recorded on it is kept, and it then has the order's invoice, payment,
+  tags and shipment. A job the sync has since made for the line, with
+  nothing on it, is removed in its favour; one with work on it stops the
+  link.
+
+Tests: `tests/integration/workshop-board.test.ts`,
+`tests/unit/workshop-rules.test.ts`. Tenant migration 0336. The Shopify
+fields (`currentQuantity`, `unfulfilledQuantity`) were run against the
+real shop before this was written.
+
 ## Workshop costing and work in progress (WKC1-WKC12; built by Claude 5 Dec 2026 for issue #181: split by weight within a metal, freight and flat charges evenly per piece, and a work in progress account are the owner's; the rest follows common practice, not yet reviewed)
 
 What a made-to-order piece costs (its metal, the caster's fees, freight)

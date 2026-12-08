@@ -9,7 +9,7 @@ import { moveJob, workshopSummary } from "@/lib/workshop/board";
 import { SPLIT_METHODS } from "@/lib/workshop/cost-rules";
 import { getCostSplit, listCostLines, listCostSplits, removeCostSplit, splitBillLine, workInProgress } from "@/lib/workshop/costs";
 import { draftBatchNote, getBatch, listBatches, receiveBatch, removeBatch, sendBatch } from "@/lib/workshop/batches";
-import { addJob, getJob, listJobProducts, listJobs, recordJobStage, removeJob, setJobProductKind, undoJobStage, updateJob, listStatusTags, setStatusTag, updateJobSettings } from "@/lib/workshop/jobs";
+import { addJob, getJob, linkJobToOrder, listJobProducts, listJobs, recordJobStage, removeJob, setJobProductKind, undoJobStage, updateJob, listStatusTags, setStatusTag, updateJobSettings } from "@/lib/workshop/jobs";
 import { BATCH_KINDS, JOB_KINDS, PRODUCT_KINDS, RECORDED_STAGES, STAGE_WORDS, WEIGHT_SOURCES, STAGES, STATUS_TAG_STAGES, JOB_PURPOSES } from "@/lib/workshop/rules";
 
 /*
@@ -229,6 +229,15 @@ export const WORKSHOP_WRITE_TOOLS: AiTool[] = [
         source: "ai",
         operationKey: `ai:${context.source}:${idempotencyKey(args.idempotencyKey)}`,
       }),
+  },
+  {
+    name: "link_workshop_job_to_order",
+    title: "Tie a hand-added job to its shop order",
+    description:
+      "Ties a job added by hand to the shop order line it was really for (orderName: its number in the shop), so its invoice, payment, status tags and shipment are worked out like any order's job, with everything recorded on it kept. With lineExternalId left out it takes the order's one free line of its kind; when there's more than one the answer lists the lines to choose from. A job the sync has since made for that line, with nothing on it, is removed in this one's favour. Bookkeepers and up.",
+    level: "draft",
+    inputSchema: schema({ jobId: JOB_ID, orderName: { type: "string", maxLength: 100, description: "The order's number in the shop." }, lineExternalId: { type: "string", maxLength: 100, description: "The order line, when the order has more than one this job could be." } }, ["jobId", "orderName"]),
+    run: async (tx, args) => ({ job: await linkJobToOrder(tx, args.jobId, { orderName: args.orderName, lineExternalId: args.lineExternalId }) }),
   },
   {
     name: "change_workshop_job",

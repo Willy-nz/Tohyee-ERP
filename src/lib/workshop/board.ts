@@ -137,7 +137,9 @@ export async function workshopSummary(tx: OrgTx, input: { today?: string } = {})
   const isAway = (job: Job) => job.waitingOn === "casting_received" || job.waitingOn === "plating_received";
 
   // The same rule as the board's order and colours (WKB9).
-  const attention = open.filter((job) => job.urgency.why !== null).sort(byUrgency);
+  // WKL4: what looks like a mistake in the shop comes first, whatever state the job is in.
+  const toCheck = jobs.filter((job) => job.check !== null && job.status === "active");
+  const attention = open.filter((job) => job.urgency.why !== null && job.check === null).sort(byUrgency);
 
   const batches = await listBatches(tx, { away: true });
   const costing = await costingAccounts(tx);
@@ -152,7 +154,10 @@ export async function workshopSummary(tx: OrgTx, input: { today?: string } = {})
     away: open.filter(isAway).length,
     byStage: STAGES.map((stage) => ({ stage, jobs: open.filter((job) => job.waitingOn === stage).length })).filter((entry) => entry.jobs > 0),
     finishedByWeek,
-    attention: attention.slice(0, 12).map((job) => ({ jobId: job.id, orderName: job.orderName, description: job.description, contactName: job.contactName, why: job.urgency.why!, level: job.urgency.level })),
+    attention: [
+      ...toCheck.map((job) => ({ jobId: job.id, orderName: job.orderName, description: job.description, contactName: job.contactName, why: job.check!, level: "soon" as UrgencyLevel })),
+      ...attention.map((job) => ({ jobId: job.id, orderName: job.orderName, description: job.description, contactName: job.contactName, why: job.urgency.why!, level: job.urgency.level })),
+    ].slice(0, 12),
     batchesAway: batches
       .map((batch) => ({ batchId: batch.id, kind: batch.kind, sentOn: batch.sentOn, days: Math.max(daysBetween(batch.sentOn, today), 0), pieces: batch.pieces, back: batch.back }))
       .sort((a, b) => b.days - a.days),
