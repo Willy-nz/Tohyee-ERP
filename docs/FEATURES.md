@@ -3445,7 +3445,11 @@ that something happened.
   migration 0336). Each batch has a **printable note** with a numbered
   row and photo for each piece, a due-back day, and an **estimate** from
   the usual rates until its bill arrives, with what's still to pay
-  (WKN1-WKN5, WKE1-WKE3, tenant migration 0337).
+  (WKN1-WKN5, WKE1-WKE3, tenant migration 0337). Extras on a piece
+  (stones, stamps, engravings) are in the estimate, a batch can be marked
+  as having nothing more to pay, the note's photo can be chosen, and a
+  job can be tied to an order whose lines the shop won't give (WKL6-WKL7,
+  WKN6, WKE4-WKE5, tenant migration 0338).
   **Costing** (WKC1-WKC12, tenant
   migration 0330): once an admin chooses a work in progress account and a
   cost of sales account, bill lines coded to work in progress are put on

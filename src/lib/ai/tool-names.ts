@@ -263,6 +263,7 @@ export const AI_TOOL_PLAIN_WORDS: readonly { name: string; level: AiAccessLevel;
   { name: "close_dairy_finding", level: "draft", words: "Close a dairy assessment finding once you say it's done" },
   { name: "move_workshop_job", level: "draft", words: "Move a workshop job to a stage, as the board does" },
   { name: "add_workshop_job_photo", level: "draft", words: "Put a photo on a workshop job" },
+  { name: "add_workshop_job_photos", level: "draft", words: "Put photos on several workshop jobs" },
   { name: "change_workshop_batch", level: "draft", words: "Change a batch's note details and due-back day" },
   { name: "list_workshop_rates", level: "read", words: "List the usual casting and plating rates" },
   { name: "workshop_still_to_pay", level: "read", words: "See what's still to pay casters and platers" },

@@ -272,6 +272,12 @@ export type Job = {
   sides: "single" | "double" | null;
   features: string | null;
   finishNote: string | null;
+  /** What's done to it that's charged on top (WKE4). */
+  stones: number;
+  stamps: number;
+  engravings: number;
+  /** The photo chosen for the note (WKN6); null: the one named "wax", else the newest. */
+  notePhotoId: string | null;
   /** Its kit is in the same order line (WKL3): the shop's "sent" on the line is the kit going. */
   kitInLine: boolean;
   /** Something in the shop that looks like a mistake, for a person to check (WKL4). */
@@ -324,6 +330,10 @@ type JobRow = {
   sides: "single" | "double" | null;
   features: string | null;
   finish_note: string | null;
+  stones: number;
+  stamps: number;
+  engravings: number;
+  note_photo_id: string | null;
   remade_on: string | null;
   remade_kind: BatchKind | null;
   recorded_unknown: Partial<Record<RecordedStage, boolean>> | null;
@@ -351,7 +361,7 @@ const BATCH_SQL = (kind: string) => `
 
 const WK_SQL = `
   select j.id::text, j.kind, j.source, j.order_name, inv.id::text as invoice_id, inv.invoice_number, j.contact_id::text, c.name as contact_name,
-         j.description, trim_scale(j.quantity)::text as quantity, j.metal, j.plated, j.kit_job_id::text, j.promised_on::text, j.purpose, j.kit_in_line, j.sides, j.features, j.finish_note, j.remade_on::text, j.remade_kind, j.rush, j.note, j.status, j.removed_reason, j.created_at::text,
+         j.description, trim_scale(j.quantity)::text as quantity, j.metal, j.plated, j.kit_job_id::text, j.promised_on::text, j.purpose, j.kit_in_line, j.sides, j.features, j.finish_note, j.stones, j.stamps, j.engravings, j.note_photo_id::text, j.remade_on::text, j.remade_kind, j.rush, j.note, j.status, j.removed_reason, j.created_at::text,
          (select count(*)::int from workshop_jobs p where p.kit_job_id = j.id and p.status = 'active') as pieces_using_kit,
          (select count(*)::int from record_attachments a where a.record_type = 'workshop_job' and a.record_id = j.id and a.removed_at is null) as photos,
          (select a.id::text from record_attachments a where a.record_type = 'workshop_job' and a.record_id = j.id and a.removed_at is null and a.content_type like 'image/%' order by a.id desc limit 1) as photo_id,
@@ -405,12 +415,16 @@ function factsOf(row: JobRow, kits: ReadonlyMap<string, JobRow>): JobFacts {
       kit: { lineSentOn: row.line_sent_on, recorded, recordedUnknown: row.recorded_unknown ?? {} },
     };
   }
+  // WKL7: the shop says the line was sent, but the piece went to casting or plating on or after
+  // that day: the workshop still has it, so the shop's "sent" was for something else (its kit, most
+  // likely) and doesn't count.
+  const stillBeingMade = (sent: string | null) => sent !== null && [row.casting, plating].some((batch) => batch !== null && batch.sentOn >= sent);
   return {
     kind: row.kind,
     plated: row.plated,
     invoicedOn: row.invoiced_on,
     paidOn: row.paid_on,
-    lineSentOn: again(row.line_sent_on),
+    lineSentOn: stillBeingMade(row.line_sent_on) ? null : again(row.line_sent_on),
     refunded: row.refunded,
     recorded,
     recordedUnknown: row.recorded_unknown ?? {},
@@ -484,6 +498,10 @@ function toJob(row: JobRow, kits: ReadonlyMap<string, JobRow>, context: JobConte
     sides: row.sides,
     features: row.features,
     finishNote: row.finish_note,
+    stones: row.stones,
+    stamps: row.stamps,
+    engravings: row.engravings,
+    notePhotoId: row.note_photo_id,
     kitInLine: row.kit_in_line,
     check: shopCheck(row, kits, progress),
     remadeOn: row.remade_on,
@@ -666,7 +684,11 @@ export async function addJob(tx: OrgTx, input: JobInput): Promise<{ created: boo
  * it uses, the day it's promised by, its note. Only what's given changes.
  * Bookkeepers and up.
  */
-export async function updateJob(tx: OrgTx, idInput: unknown, input: { metal?: unknown; plated?: unknown; kitJobId?: unknown; promisedOn?: unknown; note?: unknown; rush?: unknown; purpose?: unknown; sides?: unknown; features?: unknown; finishNote?: unknown }): Promise<Job> {
+export async function updateJob(
+  tx: OrgTx,
+  idInput: unknown,
+  input: { metal?: unknown; plated?: unknown; kitJobId?: unknown; promisedOn?: unknown; note?: unknown; rush?: unknown; purpose?: unknown; sides?: unknown; features?: unknown; finishNote?: unknown; stones?: unknown; stamps?: unknown; engravings?: unknown; notePhotoId?: unknown },
+): Promise<Job> {
   requireJobRole(tx, "Changing a job");
   const job = await lockJob(tx, idInput);
   const changes: Array<[string, unknown]> = [];
@@ -689,6 +711,21 @@ export async function updateJob(tx: OrgTx, idInput: unknown, input: { metal?: un
   if (input.sides !== undefined) changes.push(["sides", input.sides === null || input.sides === "" ? null : requireOneOf(input.sides, "Sides", ["single", "double"] as const)]);
   if (input.features !== undefined) changes.push(["features", optionalString(input.features, "Distinguishing features", { maxLength: 500 })]);
   if (input.finishNote !== undefined) changes.push(["finish_note", optionalString(input.finishNote, "To finish", { maxLength: 500 })]);
+  for (const [field, column, what] of [["stones", "stones", "Stones set"], ["stamps", "stamps", "Stamps"], ["engravings", "engravings", "Engravings"]] as const) {
+    const value = input[field];
+    if (value === undefined) continue;
+    const count = typeof value === "string" && /^\d+$/.test(value.trim()) ? Number(value.trim()) : value;
+    if (typeof count !== "number" || !Number.isInteger(count) || count < 0 || count > 99) throw new ValidationError(`${what} must be a whole number from 0 to 99.`);
+    changes.push([column, count]);
+  }
+  if (input.notePhotoId !== undefined) {
+    // WKN6: one of the job's own pictures, or null to go back to the one worked out.
+    const photoId = optionalId(input.notePhotoId, "notePhotoId");
+    if (photoId && !(await tx.query("select 1 from record_attachments where id = $1 and record_type = 'workshop_job' and record_id = $2 and removed_at is null and content_type like 'image/%'", [photoId, job.id])).rowCount) {
+      throw new ValidationError("That isn't one of this job's pictures.");
+    }
+    changes.push(["note_photo_id", photoId]);
+  }
   if (input.purpose !== undefined) {
     const purpose = input.purpose === null || input.purpose === "" ? null : requireOneOf(input.purpose, "What it's for", JOB_PURPOSES);
     if (purpose && (await tx.query("select 1 from workshop_jobs where id = $1 and (source = 'order' or invoice_id is not null)", [job.id])).rowCount) throw new ValidationError("That job is for an order, so it has no other purpose.");
@@ -722,7 +759,13 @@ export async function linkJobToOrder(tx: OrgTx, idInput: unknown, input: { order
       where ltrim(od.order_name, '#') = $1 order by od.processed_at desc nulls last limit 2`,
     [wanted],
   );
-  if (order.rows.length === 0) throw new ValidationError(`No shop order "#${wanted}" has been read. Sync the shop and try again.`);
+  if (order.rows.length === 0) {
+    // WKL6: say why, when it's most likely too old for the shop to give.
+    const earliest = (await tx.query<{ day: string | null }>("select min(processed_at)::date::text as day from sales_platform_order_details")).rows[0]?.day;
+    throw new ValidationError(
+      `No shop order "#${wanted}" has been read.${earliest ? ` Tohyee has the shop's orders from ${earliest} on: a shop may only let an app read its last 60 days of orders unless the app is given more (for Shopify, the read_all_orders access scope), so an older one can't be tied to.` : " Sync the shop and try again."}`,
+    );
+  }
   const found = order.rows[0];
   const lines = await tx.query<{ line_external_id: string; name: string; job_id: string | null; busy: boolean }>(
     `select ol.line_external_id, ol.name, j.id::text as job_id,
@@ -737,7 +780,19 @@ export async function linkJobToOrder(tx: OrgTx, idInput: unknown, input: { order
       order by ol.position`,
     [found.connection_id, found.order_external_id, job.id],
   );
-  if (lines.rows.length === 0) throw new ValidationError(`The lines of ${found.order_name} haven't been read from the shop yet. Sync the shop and try again.`);
+  if (lines.rows.length === 0) {
+    // WKL6: the shop won't give this order's lines (it's older than the app may read). The job is
+    // tied to the order itself, so it has the order's number, customer, invoice, payment and
+    // status tags; when it was sent is recorded by a person, as the shop's shipment can't be read.
+    await tx.query(
+      `update workshop_jobs set source = 'order', connection_id = $2, order_external_id = $3, line_external_id = 'by-hand-' || id::text, order_name = $4, contact_id = coalesce(contact_id, $5), purpose = null where id = $1`,
+      [job.id, found.connection_id, found.order_external_id, found.order_name, found.contact_id],
+    );
+    await writeAuditEvent(tx, { eventType: "workshop.job_linked_to_order", entityType: "workshop_job", entityId: job.id, details: { order: found.order_name, line: null } });
+    await applyShopStatus(tx, found.connection_id);
+    await settleJobCosts(tx);
+    return getJob(tx, job.id);
+  }
   const chosen = await tx.query<{ product_key: string; kind: ProductKind }>("select product_key, kind from workshop_products");
   const kinds = new Map(chosen.rows.map((row) => [row.product_key, row.kind]));
   const kindOf = (name: string) => kinds.get(productKey(name)) ?? guessProductKind(productKey(name));

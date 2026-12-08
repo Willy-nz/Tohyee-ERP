@@ -10,12 +10,12 @@ export const GET = route<Context>(async (request, context) => {
   return json(batch);
 });
 
-/** PATCH: what's on the batch's note and when it's due back (`etaOn`, `finish`, `greeting`, `mixups`, `note`, `contactId`); only what's given changes (WKN1). Bookkeepers and up. */
+/** PATCH: what's on the batch's note and when it's due back (`etaOn`, `finish`, `greeting`, `mixups`, `note`, `contactId`, and `settledNote`: why nothing more is owed on it, WKE5); only what's given changes (WKN1). Bookkeepers and up. */
 export const PATCH = route<Context>(async (request, context) => {
   const { batchId } = await context.params;
   const body = await readJson(request);
   const batch = await withOrganisation(request, body.organisationId, "bookkeeper", (tx) =>
-    updateBatch(tx, batchId, { etaOn: body.etaOn, finish: body.finish, greeting: body.greeting, mixups: body.mixups, note: body.note, contactId: body.contactId }),
+    updateBatch(tx, batchId, { etaOn: body.etaOn, finish: body.finish, greeting: body.greeting, mixups: body.mixups, note: body.note, contactId: body.contactId, settledNote: body.settledNote }),
   );
   return json(batch);
 });

@@ -319,6 +319,7 @@ export const WORKSHOP_TOOLS: readonly string[] = [
   "workshop_still_to_pay",
   "link_workshop_job_to_order",
   "add_workshop_job_photo",
+  "add_workshop_job_photos",
   "set_workshop_status_tag",
   "set_workshop_turnaround",
 ];

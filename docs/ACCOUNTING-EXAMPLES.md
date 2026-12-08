@@ -26235,6 +26235,42 @@ pieces; not printed from a running Tohyee. Not built from the handover:
 reference photos on a batch, a per-job charge for a stone or a stamp, and
 typical weights for pieces not yet weighed.
 
+## Workshop: what the first month's real use turned up (WKL6-WKL7, WKN6, WKE4-WKE5; built by Claude 9 Dec 2026 for issue #213, following common practice, not yet reviewed)
+
+- **WKL6 An order the shop won't give.** A shop may only let an app read
+  its last 60 days of orders. Asked for the lines of an older order, it
+  gives nothing: that order was being marked "read" with no lines and
+  never asked about again, so a job could never be tied to it (#1159).
+  Now it's left unread and asked about again a day later, in case the
+  app has since been let to. Until then a hand-added job is tied to the
+  **order itself**: it has the order's number, customer, invoice,
+  payment and status tags, and when it was sent is recorded by a person.
+  An order from before anything was read (#1124) can't be tied to, and
+  the answer says why and from what day orders are held.
+- **WKL7 Sent in the shop, but still being made.** #1181's necklace is
+  marked sent in the shop on 14 Nov (it was the kit that went), and the
+  piece went to casting on 18 Nov. A piece that goes to casting or
+  plating on or after the day the shop says it was sent is still with the
+  workshop: the shop's "sent" doesn't count, and the job is open at
+  "sent to casting".
+- **WKN6 The photo for the note** can be chosen: one of the job's own
+  pictures, over the one named "wax" or the newest (WKN5). An AI
+  attaching a photo can say it's the one for the note, attach from a
+  public https address, and attach up to 20 at once, each done or
+  refused by itself.
+- **WKE4 Extras on a piece.** A job says how many stones are set in it,
+  stamps and engravings. A usual rate can be charged a stone, a stamp or
+  an engraving: a piece with one stone and two stamps, at $25 a stone and
+  $10 a stamp, adds $45 to its batch's estimate.
+- **WKE5 Nothing more to pay.** A batch paid some other way, with no bill
+  to come, can say so with why ("paid by card when dropped off"). It then
+  leaves "Still to pay". Clearing the reason puts it back. A batch a bill
+  is split across is never marked this way: the bill says what's owed.
+
+Tests: `tests/integration/workshop-board.test.ts`. Tenant migration 0338.
+Already there when the issue was written (its AI's tool list was a day
+old): the note fields, `purpose` and `remakes` on the AI's tools.
+
 ## Workshop costing and work in progress (WKC1-WKC12; built by Claude 5 Dec 2026 for issue #181: split by weight within a metal, freight and flat charges evenly per piece, and a work in progress account are the owner's; the rest follows common practice, not yet reviewed)
 
 What a made-to-order piece costs (its metal, the caster's fees, freight)

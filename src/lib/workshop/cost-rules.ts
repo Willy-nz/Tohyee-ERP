@@ -35,9 +35,13 @@ export function splitAmount(amount: string, parts: ReadonlyArray<{ jobId: string
 
 // What a batch will probably cost (WKE1-WKE3). Pure: no database.
 
-export const RATE_BASES = ["piece", "gram", "batch"] as const;
+export const RATE_BASES = ["piece", "gram", "batch", "stone", "stamp", "engraving"] as const;
 export type RateBasis = (typeof RATE_BASES)[number];
-export const RATE_BASIS_WORDS: Record<RateBasis, string> = { piece: "A piece", gram: "A gram", batch: "A batch" };
+export const RATE_BASIS_WORDS: Record<RateBasis, string> = { piece: "A piece", gram: "A gram", batch: "A batch", stone: "A stone set", stamp: "A stamp", engraving: "An engraving" };
+/** The extras a piece can have that a rate can be charged on (WKE4). */
+export const EXTRA_BASES = ["stone", "stamp", "engraving"] as const;
+export type PieceExtras = { stones: number; stamps: number; engravings: number };
+const EXTRA_OF: Record<(typeof EXTRA_BASES)[number], keyof PieceExtras> = { stone: "stones", stamp: "stamps", engraving: "engravings" };
 export const BATCH_FINISHES = ["hand_finish", "cast_only"] as const;
 export type BatchFinish = (typeof BATCH_FINISHES)[number];
 export const BATCH_FINISH_WORDS: Record<BatchFinish, string> = { hand_finish: "Hand finish", cast_only: "Cast only" };
@@ -58,7 +62,7 @@ export type BatchEstimate = {
  * pieces, their grams, or once for the batch. A per-gram rate counts only
  * the pieces whose weight is known, and says how many it left out.
  */
-export function estimateBatch(batch: { kind: "casting" | "plating"; finish: BatchFinish | null }, pieces: ReadonlyArray<{ metal: string | null; quantity: string; weightGrams: string | null }>, rates: readonly Rate[]): BatchEstimate {
+export function estimateBatch(batch: { kind: "casting" | "plating"; finish: BatchFinish | null }, pieces: ReadonlyArray<{ metal: string | null; quantity: string; weightGrams: string | null; extras?: PieceExtras }>, rates: readonly Rate[]): BatchEstimate {
   const lines: EstimateLine[] = [];
   const missing: string[] = [];
   let total = ZERO_DECIMAL;
@@ -69,7 +73,11 @@ export function estimateBatch(batch: { kind: "casting" | "plating"; finish: Batc
     let measure = ZERO_DECIMAL;
     if (rate.basis === "batch") measure = dec("1");
     else if (rate.basis === "piece") measure = mine.reduce<Decimal>((sum, piece) => add(sum, dec(piece.quantity)), ZERO_DECIMAL);
-    else {
+    else if (rate.basis !== "gram") {
+      // WKE4: charged on what's done to the piece, however many of it there are.
+      const extra = EXTRA_OF[rate.basis];
+      measure = mine.reduce<Decimal>((sum, piece) => add(sum, dec(String(piece.extras?.[extra] ?? 0))), ZERO_DECIMAL);
+    } else {
       const weighed = mine.filter((piece) => piece.weightGrams !== null);
       measure = weighed.reduce<Decimal>((sum, piece) => add(sum, dec(piece.weightGrams!)), ZERO_DECIMAL);
       if (weighed.length < mine.length) missing.push(`${rate.label}: ${mine.length - weighed.length} ${mine.length - weighed.length === 1 ? "piece has" : "pieces have"} no weight yet.`);

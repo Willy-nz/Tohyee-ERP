@@ -5,7 +5,7 @@ import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { settleJobCosts } from "@/lib/workshop/costs";
 import { getJobSettings, type Job, jobsById, requireJobRole, requireJobs } from "@/lib/workshop/jobs";
 import { add, dec, type Decimal, isPositive, sub, toFixedString, ZERO_DECIMAL } from "@/lib/money/decimal";
-import { BATCH_FINISHES, type BatchEstimate, type BatchFinish, estimateBatch } from "@/lib/workshop/cost-rules";
+import { BATCH_FINISHES, type BatchEstimate, type BatchFinish, estimateBatch, type PieceExtras } from "@/lib/workshop/cost-rules";
 import { listRates } from "@/lib/workshop/rates";
 import { BATCH_KINDS, BATCH_WORDS, type BatchKind, WEIGHT_SOURCES, type WeightSource } from "@/lib/workshop/rules";
 import { optionalId, optionalString, requireArray, requireId, requireOneOf, requireString } from "@/lib/validation";
@@ -39,8 +39,10 @@ export type BatchItem = {
   sides: "single" | "double" | null;
   features: string | null;
   finishNote: string | null;
-  /** The picture for the note: the job's image named "wax", else its newest. */
+  /** The picture for the note: the one chosen for it on the job, else the job's image named "wax", else its newest. */
   photoId: string | null;
+  /** What's done to it that's charged on top (WKE4). */
+  extras: PieceExtras;
 };
 
 /** What a batch costs (WKE2-WKE3): an estimate from the usual rates, what's been billed against it, and what's still owed on those bills. */
@@ -59,6 +61,8 @@ export type Batch = {
   greeting: string | null;
   /** Pieces easily mistaken for each other, for the note. */
   mixups: string | null;
+  /** Why nothing more is owed on it though no bill is split across it (WKE5); null when that isn't so. */
+  settledNote: string | null;
   note: string | null;
   source: "typed" | "ai";
   status: "active" | "removed";
@@ -81,6 +85,7 @@ type BatchRow = {
   finish: BatchFinish | null;
   greeting: string | null;
   mixups: string | null;
+  settled_note: string | null;
   note: string | null;
   source: "typed" | "ai";
   status: "active" | "removed";
@@ -92,7 +97,7 @@ type BatchRow = {
 };
 
 const BATCH_SQL = `
-  select b.id::text, b.kind, b.contact_id::text, c.name as contact_name, b.sent_on::text, b.eta_on::text, b.finish, b.greeting, b.mixups, b.note, b.source, b.status, b.removed_reason, b.created_by_email, b.created_at::text,
+  select b.id::text, b.kind, b.contact_id::text, c.name as contact_name, b.sent_on::text, b.eta_on::text, b.finish, b.greeting, b.mixups, b.settled_note, b.note, b.source, b.status, b.removed_reason, b.created_by_email, b.created_at::text,
          (select count(*)::int from workshop_batch_items i where i.batch_id = b.id) as pieces,
          (select count(*)::int from workshop_batch_items i where i.batch_id = b.id and i.received_on is not null) as back
     from workshop_batches b left join contacts c on c.id = b.contact_id`;
@@ -108,6 +113,7 @@ function toBatch(row: BatchRow): Batch {
     finish: row.finish,
     greeting: row.greeting,
     mixups: row.mixups,
+    settledNote: row.settled_note,
     note: row.note,
     source: row.source,
     status: row.status,
@@ -135,11 +141,11 @@ export async function getBatch(tx: OrgTx, idInput: unknown): Promise<Batch & { i
   const id = requireId(idInput, "batchId");
   const row = await tx.query<BatchRow>(`${BATCH_SQL} where b.id = $1`, [id]);
   if (!row.rows[0]) throw new NotFoundError("Batch not found.");
-  const items = await tx.query<{ job_id: string; order_name: string | null; contact_name: string | null; description: string; quantity: string; metal: string | null; received_on: string | null; outcome: "back" | "redo" | null; outcome_note: string | null; weight_grams: string | null; weight_source: WeightSource | null; position: number; plated: boolean; sides: "single" | "double" | null; features: string | null; finish_note: string | null; photo_id: string | null }>(
+  const items = await tx.query<{ job_id: string; order_name: string | null; contact_name: string | null; description: string; quantity: string; metal: string | null; received_on: string | null; outcome: "back" | "redo" | null; outcome_note: string | null; weight_grams: string | null; weight_source: WeightSource | null; position: number; plated: boolean; sides: "single" | "double" | null; features: string | null; finish_note: string | null; photo_id: string | null; stones: number; stamps: number; engravings: number }>(
     `select i.job_id::text, j.order_name, c.name as contact_name, j.description, trim_scale(j.quantity)::text as quantity, j.metal, i.received_on::text, i.outcome, i.outcome_note, i.weight_grams::text, i.weight_source,
-            i.position, j.plated, j.sides, j.features, j.finish_note,
+            i.position, j.plated, j.sides, j.features, j.finish_note, j.stones, j.stamps, j.engravings,
             (select a.id::text from record_attachments a where a.record_type = 'workshop_job' and a.record_id = j.id and a.removed_at is null and a.content_type like 'image/%'
-              order by (a.file_name ilike '%wax%') desc, a.id desc limit 1) as photo_id
+              order by (a.id = j.note_photo_id) desc, (a.file_name ilike '%wax%') desc, a.id desc limit 1) as photo_id
        from workshop_batch_items i join workshop_jobs j on j.id = i.job_id left join contacts c on c.id = j.contact_id where i.batch_id = $1 order by i.position, i.id`,
     [id],
   );
@@ -162,13 +168,14 @@ export async function getBatch(tx: OrgTx, idInput: unknown): Promise<Batch & { i
     features: item.features,
     finishNote: item.finish_note,
     photoId: item.photo_id,
+    extras: { stones: item.stones, stamps: item.stamps, engravings: item.engravings },
   }));
   return { ...batch, items: list, money: await batchMoney(tx, batch, list) };
 }
 
 /** WKE2-WKE3: the estimate from the usual rates, and the bills split across the batch with what's still owed on them. */
 async function batchMoney(tx: OrgTx, batch: Batch, items: readonly BatchItem[]): Promise<BatchMoney> {
-  const estimate = estimateBatch({ kind: batch.kind, finish: batch.finish }, items.map((item) => ({ metal: item.metal, quantity: item.quantity, weightGrams: item.weightGrams })), await listRates(tx));
+  const estimate = estimateBatch({ kind: batch.kind, finish: batch.finish }, items.map((item) => ({ metal: item.metal, quantity: item.quantity, weightGrams: item.weightGrams, extras: item.extras })), await listRates(tx));
   const bills = await tx.query<{ bill_id: string; supplier_invoice_number: string; billed: string; total: string; settled: string }>(
     `select b.id::text as bill_id, b.supplier_invoice_number, sum(s.amount)::text as billed, b.total::text,
             ((select coalesce(sum(p.amount), 0) from supplier_payments p where p.bill_id = b.id and p.status = 'active')
@@ -372,6 +379,8 @@ export async function stillToPay(tx: OrgTx): Promise<StillToPay> {
         entry.owing = add(entry.owing, dec(bill.left));
         counted = true;
       }
+    } else if (batch.settledNote !== null) {
+      // WKE5: a person has said nothing more is owed on it.
     } else if (full.money.estimate.total !== null) {
       entry.estimated = add(entry.estimated, dec(full.money.estimate.total));
       for (const line of full.money.estimate.lines) byRate.set(line.label, add(byRate.get(line.label) ?? ZERO_DECIMAL, dec(line.amount)));
@@ -417,7 +426,7 @@ function batchDetails(kind: BatchKind, sentOn: string, input: { etaOn?: unknown;
  * line, the pieces to watch for mix-ups, and the note's text. Only what's
  * given changes. Bookkeepers and up.
  */
-export async function updateBatch(tx: OrgTx, idInput: unknown, input: { etaOn?: unknown; finish?: unknown; greeting?: unknown; mixups?: unknown; note?: unknown; contactId?: unknown }): Promise<Batch & { items: BatchItem[]; money: BatchMoney }> {
+export async function updateBatch(tx: OrgTx, idInput: unknown, input: { etaOn?: unknown; finish?: unknown; greeting?: unknown; mixups?: unknown; note?: unknown; contactId?: unknown; settledNote?: unknown }): Promise<Batch & { items: BatchItem[]; money: BatchMoney }> {
   requireJobRole(tx, "Changing a batch");
   const batch = await lockBatch(tx, idInput);
   const details = batchDetails(batch.kind, batch.sentOn, input);
@@ -427,6 +436,7 @@ export async function updateBatch(tx: OrgTx, idInput: unknown, input: { etaOn?: 
   if (details.greeting !== undefined) changes.push(["greeting", details.greeting]);
   if (details.mixups !== undefined) changes.push(["mixups", details.mixups]);
   if (input.note !== undefined) changes.push(["note", optionalString(input.note, "Note", { maxLength: 4000 })]);
+  if (input.settledNote !== undefined) changes.push(["settled_note", optionalString(input.settledNote, "Why nothing more is owed", { maxLength: 500 })]);
   if (input.contactId !== undefined) {
     const contactId = optionalId(input.contactId, "contactId");
     if (contactId && !(await tx.query("select 1 from contacts where id = $1", [contactId])).rowCount) throw new ValidationError("That contact isn't there.");

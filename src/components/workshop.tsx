@@ -701,6 +701,22 @@ function JobCard({ organisationId, jobId, canEdit, onChanged }: { organisationId
               <Field label="To finish" hint="Stones, stamps, sizes.">
                 <input defaultValue={job.finishNote ?? ""} maxLength={500} onBlur={(event) => (event.target.value.trim() !== (job.finishNote ?? "") ? act("", { finishNote: event.target.value.trim() === "" ? null : event.target.value.trim() }, "PATCH") : undefined)} />
               </Field>
+              {(
+                [
+                  ["stones", "Stones set"],
+                  ["stamps", "Stamps"],
+                  ["engravings", "Engravings"],
+                ] as const
+              ).map(([field, label]) => (
+                <Field key={field} label={label} hint="Charged on top.">
+                  <input
+                    inputMode="numeric"
+                    size={4}
+                    defaultValue={String(job[field])}
+                    onBlur={(event) => (event.target.value.trim() !== String(job[field]) && /^\d{1,2}$/.test(event.target.value.trim()) ? act("", { [field]: Number(event.target.value.trim()) }, "PATCH") : undefined)}
+                  />
+                </Field>
+              ))}
             </>
           ) : null}
           <Field label="Rush" hint="Sorts first on the board.">
@@ -1105,6 +1121,9 @@ function BatchCard({ organisationId, batchId, canEdit, onChanged }: { organisati
           <Field label="Your own line on the note" hint="Goes at the top.">
             <input defaultValue={batch.greeting ?? ""} maxLength={1000} onBlur={(event) => (event.target.value.trim() !== (batch.greeting ?? "") ? change({ greeting: event.target.value.trim() === "" ? null : event.target.value.trim() }) : undefined)} />
           </Field>
+          <Field label="Nothing more to pay" hint="Why, when no bill is to come: it leaves Still to pay.">
+            <input defaultValue={batch.settledNote ?? ""} maxLength={500} onBlur={(event) => (event.target.value.trim() !== (batch.settledNote ?? "") ? change({ settledNote: event.target.value.trim() === "" ? null : event.target.value.trim() }) : undefined)} />
+          </Field>
           <Field label="Watch for mix-ups" hint="Pieces easily mistaken for each other.">
             <input defaultValue={batch.mixups ?? ""} maxLength={2000} onBlur={(event) => (event.target.value.trim() !== (batch.mixups ?? "") ? change({ mixups: event.target.value.trim() === "" ? null : event.target.value.trim() }) : undefined)} />
           </Field>
@@ -1116,6 +1135,8 @@ function BatchCard({ organisationId, batchId, canEdit, onChanged }: { organisati
             Billed <Money value={batch.money.billed} /> before GST ({batch.money.bills.map((bill) => `${bill.supplierInvoiceNumber || "bill"}${bill.paid ? ", paid" : ", to pay"}`).join("; ")}).
             {Number(batch.money.owing) > 0 ? <> Owed on those bills: <Money value={batch.money.owing} />.</> : null}
           </>
+        ) : batch.settledNote !== null ? (
+          `Nothing more to pay: ${batch.settledNote}`
         ) : batch.money.estimate.total !== null ? (
           <>
             No bill yet. About <Money value={batch.money.estimate.total} /> before GST from the usual rates ({batch.money.estimate.lines.map((line) => `${line.label} ${line.amount}`).join("; ")}). {batch.money.estimate.missing.join(" ")}
