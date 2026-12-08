@@ -21662,8 +21662,9 @@ project is approved every load is refused (GBP6). Nothing posts.
 
 ## Analytics: Google Ads (GADS1-GADS7; built by Claude 16 Nov 2026, following common practice, not yet reviewed)
 
-Built like Merchant Center. Google lets a Google Cloud project reach real ads
-accounts only once it has Basic access, so until then loads are refused.
+Built like Merchant Center. Google answers only requests that carry a
+developer token (GADS8), and a new token reaches real ads accounts only once
+Google gives it Basic access, so until then loads are refused.
 Nothing posts; spend is in Analytics to set beside Advertising (6000).
 
 - **GADS1 Signing in** for Google Ads through the shared Google address.
@@ -21683,6 +21684,15 @@ Nothing posts; spend is in Analytics to set beside Advertising (6000).
 - **GADS6 Not approved yet:** a refusal says the project may lack Basic
   access, or the account can't be seen; what was loaded stays.
 - **GADS7 Disconnecting** as GBP7.
+- **GADS8 Developer token** (added 8 Dec 2026, after the owner tried to
+  connect Glimmers: Google refuses every Google Ads request without one).
+  An admin pastes the token from a Google Ads manager account (Admin › API
+  Center) on the Google Ads card. It's kept encrypted, never shown again
+  (the card says only that it's saved, and by whom), never in the audit
+  log, and sent as `developer-token` with every Google Ads request. It can
+  be saved before signing in and stays after disconnecting. Without it,
+  listing accounts or loading says "Add the Google Ads developer token
+  first". A viewer can't see or change it.
 
 Tests: `tests/integration/analytics-google-business-ads.test.ts` and
 `tests/unit/analytics-google-business-ads.test.ts`.

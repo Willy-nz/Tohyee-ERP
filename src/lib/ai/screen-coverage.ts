@@ -115,6 +115,8 @@ export const SCREEN_COVERAGE: Record<string, ScreenCoverage> = {
   "POST /api/analytics/google/google-ads": {"next": "analytics"},
   "PATCH /api/analytics/google/google-ads": {"next": "analytics"},
   "DELETE /api/analytics/google/google-ads": {"next": "analytics"},
+  "PUT /api/analytics/google/google-ads/developer-token": {"person": "A Google Ads developer token is a secret a person saves, never an AI."},
+  "DELETE /api/analytics/google/google-ads/developer-token": {"person": "A Google Ads developer token is a secret a person saves, never an AI."},
   "DELETE /api/analytics/measures/[measureId]": {"next": "analytics"},
   "POST /api/analytics/measures": {"next": "analytics"},
   "PUT /api/analytics/meta/app": {"next": "analytics"},
