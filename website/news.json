@@ -3,6 +3,12 @@
   "items": [
     {
       "date": "2026-12-08",
+      "title": "Tohyee 0.59.2: Workshop gets its own menu",
+      "body": "Workshop sits beside Payroll in the top bar, and its board is crossed from a strip of stages along the top instead of a scroll bar at the foot.",
+      "link": "https://github.com/Willy-nz/Tohyee-ERP/releases/tag/v0.59.2"
+    },
+    {
+      "date": "2026-12-08",
       "title": "Tohyee 0.59.1: library updates",
       "body": "The libraries Tohyee is built on are brought up to date. Nothing on the screens or in the books changes.",
       "link": "https://github.com/Willy-nz/Tohyee-ERP/releases/tag/v0.59.1"

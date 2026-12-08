@@ -3433,7 +3433,9 @@ that something happened.
   sets (weeks from the impression arriving, more when plated; working
   days to send a kit) unless one is promised on the job, and a job can be
   a **rush**, marked on the job or by a tag on its order (WKD1-WKD6,
-  tenant migration 0333). **Costing** (WKC1-WKC12, tenant
+  tenant migration 0333). Workshop has its own top-bar menu, and the
+  board is crossed from a strip of stages along its top (WKB10, WKB11).
+  **Costing** (WKC1-WKC12, tenant
   migration 0330): once an admin chooses a work in progress account and a
   cost of sales account, bill lines coded to work in progress are put on
   a batch (by weight within a metal, or evenly per piece) or on one job;

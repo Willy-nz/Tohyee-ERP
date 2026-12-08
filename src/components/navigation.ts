@@ -24,7 +24,7 @@ export type Menu = {
 };
 
 /**
- * The accounting menus: Home, Sales, Purchases, Banking, Payroll,
+ * The accounting menus: Home, Sales, Purchases, Banking, Workshop, Payroll,
  * Reports, Accounting, Tax and Settings. Farm is its
  * own app now, beside Accounting: FARM_MENUS. Each opens to a panel of a few labelled groups.
  * Making something new lives in the "+ New" menu (NEW_ACTIONS), not here.
@@ -85,7 +85,6 @@ export const MENUS: Menu[] = [
             { href: "/operations/jobs", label: "Jobs" },
             { href: "/operations/jobs/calendar", label: "Job calendar" },
             { href: "/operations/jobs/my-visits", label: "My visits" },
-            { href: "/operations/workshop", label: "Workshop", module: "workshop" },
             { href: "/operations/projects/staff-rates", label: "Staff cost rates" },
           ]),
         ],
@@ -138,6 +137,33 @@ export const MENUS: Menu[] = [
         links: [
           { href: "/operations/fx-revaluation", label: "FX revaluation", minRole: "bookkeeper" },
         ],
+      },
+    ],
+  },
+  {
+    // Its own menu while the module is on, like Payroll: the people who use it work in it all day.
+    label: "Workshop",
+    module: "workshop",
+    art: "jobs",
+    groups: [
+      {
+        heading: "Jobs",
+        links: [
+          { href: "/operations/workshop", label: "Dashboard" },
+          { href: "/operations/workshop/board", label: "Board" },
+          { href: "/operations/workshop/jobs", label: "Job list" },
+        ],
+      },
+      {
+        heading: "Suppliers and costs",
+        links: [
+          { href: "/operations/workshop/batches", label: "Casting and plating" },
+          { href: "/operations/workshop/costs", label: "Costs" },
+        ],
+      },
+      {
+        heading: "Set-up",
+        links: [{ href: "/operations/workshop/set-up", label: "Workshop set-up" }],
       },
     ],
   },
@@ -570,6 +596,7 @@ export const AREAS: Record<string, string[]> = {
   ],
   Purchases: ["/operations/purchases", "/operations/bills", "/operations/purchase-orders", "/operations/repeating-bills", "/operations/supplier-credit-notes", "/operations/supplier-payments", "/operations/expense-claims"],
   Payroll: ["/operations/payroll"],
+  Workshop: ["/operations/workshop"],
   Banking: ["/operations/bank-accounts", "/operations/bank-rules", "/operations/exchange-rates", "/operations/fx-revaluation"],
   Reports: ["/operations/reports", "/operations/budgets", "/operations/project-reports"],
   Accounting: ["/operations/accounts", "/operations/ledger-journals", "/operations/inventory", "/operations/fixed-assets", "/operations/livestock", "/operations/period-close", "/operations/spreading"],
