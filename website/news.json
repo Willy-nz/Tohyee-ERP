@@ -3,6 +3,12 @@
   "items": [
     {
       "date": "2026-12-08",
+      "title": "Tohyee 0.61.0: no more missing Workshop jobs",
+      "body": "Workshop makes a job for every line the shop has on an order, including lines added by editing an order and orders from before sales were held until sent.",
+      "link": "https://github.com/Willy-nz/Tohyee-ERP/releases/tag/v0.61.0"
+    },
+    {
+      "date": "2026-12-08",
       "title": "Tohyee 0.60.0: remakes in Workshop",
       "body": "A piece can be sent to be made again from wherever it is, with every earlier go kept on the job. A stage can be recorded on a day nobody knows, and a job that isn't an order says what it's for.",
       "link": "https://github.com/Willy-nz/Tohyee-ERP/releases/tag/v0.60.0"

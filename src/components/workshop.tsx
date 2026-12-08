@@ -384,6 +384,7 @@ function BoardCard({ organisationId, job, canEdit, moving, onOpen, onMove }: { o
         {job.kind === "kit" ? <Badge tone="blue">Kit</Badge> : null}
         {job.metal ? <Badge tone="neutral">{job.plated ? `${job.metal}, plated` : job.metal}</Badge> : null}
         {job.rush && job.urgency.level !== "rush" ? <Badge tone="blue">Rush</Badge> : null}
+        {job.check ? <Badge tone="amber">Check in the shop</Badge> : null}
         {job.purpose ? <Badge tone="neutral">{JOB_PURPOSE_WORDS[job.purpose]}</Badge> : null}
         {job.remadeOn && job.state === "open" ? <Badge tone="amber">Remake</Badge> : null}
         {why ? <span className={styles.why}>{why}</span> : null}
@@ -625,6 +626,8 @@ function JobCard({ organisationId, jobId, canEdit, onChanged }: { organisationId
       {job.kit ? <p>{`Uses the kit on ${jobTitle(job.kit)}.`}</p> : null}
       {job.kind === "kit" && job.piecesUsingKit > 0 ? <p>{`${job.piecesUsingKit} piece${job.piecesUsingKit === 1 ? " uses" : "s use"} this kit.`}</p> : null}
       {job.invoiceNumber ? <p>{`Invoice ${job.invoiceNumber}`}</p> : null}
+      {job.check ? <Notice tone="info">{job.check}</Notice> : null}
+      {job.kitInLine ? <p>Its kit is in the same order line: the shop marking the line sent means the kit went.</p> : null}
       {job.purpose ? <p><Badge tone="neutral">{JOB_PURPOSE_WORDS[job.purpose]}</Badge> Not an order.</p> : null}
       {job.remadeOn ? <p>{`Being made again: sent for ${job.remadeKind === "plating" ? "replating" : "recasting"} on ${formatDate(job.remadeOn)}. Its earlier goes are under the batches below.`}</p> : null}
       {job.rush ? <p><Badge tone="blue">Rush</Badge>{job.rushMarked ? "" : " From the order's tag in the shop."}</p> : null}

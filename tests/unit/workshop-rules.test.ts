@@ -166,3 +166,13 @@ describe("WKD1-WKD4 when a job is due", () => {
     expect(furthestStatusStage(["rush"])).toBeNull();
   });
 });
+
+describe("WKL3 a piece with its kit in the one line", () => {
+  it("is told from a kit and from a piece by the product's name", () => {
+    expect(guessProductKind("gold vermeil necklace (impression kit included)")).toBe("piece_with_kit");
+    expect(guessProductKind("sterling silver necklace with impression kit")).toBe("piece_with_kit");
+    expect(guessProductKind("impression kit only (no jewellery included)")).toBe("kit");
+    expect(guessProductKind("impression kit")).toBe("kit");
+    expect(guessProductKind("sterling silver impression necklace")).toBe("piece");
+  });
+});

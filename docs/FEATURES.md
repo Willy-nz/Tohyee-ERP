@@ -3437,7 +3437,12 @@ that something happened.
   board is crossed from a strip of stages along its top (WKB10, WKB11).
   A piece can be **made again** from anywhere, with its earlier goes
   kept; a stage can be on a **day nobody knows**; and a job that isn't an
-  order says what it's for (WKR1-WKR6, tenant migration 0335).
+  order says what it's for (WKR1-WKR6, tenant migration 0335). Jobs are
+  made from **every line the shop has on an order** (a line added by an
+  edit, an order from before sales were held), a product can be a piece
+  with its kit in the one line, a wrongly sent line is flagged, and a
+  hand-added job can be tied back to its order (WKL1-WKL5, tenant
+  migration 0336).
   **Costing** (WKC1-WKC12, tenant
   migration 0330): once an admin chooses a work in progress account and a
   cost of sales account, bill lines coded to work in progress are put on

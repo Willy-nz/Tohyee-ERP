@@ -15,6 +15,7 @@ import {
   type PlatformSent,
   type PlatformPayout,
   type PlatformRefund,
+  type PlatformOrderLineState,
   type PlatformShippingPlace,
   type PlatformTaxLine,
   type PlatformTransaction,
@@ -439,6 +440,8 @@ export function shopifyOrderFromGraphql(node: unknown): PlatformOrder {
       taxLines: taxLines(line.taxLines),
       isGiftCard: line.isGiftCard === true,
       requiresShipping: line.requiresShipping !== false,
+      currentQuantity: typeof line.currentQuantity === "number" ? String(line.currentQuantity) : null,
+      unfulfilledQuantity: typeof line.unfulfilledQuantity === "number" ? String(line.unfulfilledQuantity) : null,
     })),
     shipping: nodesOf(shippingLines).map((line) => ({
       externalId: shopifyId(line.id, "shipping line"),
@@ -666,7 +669,7 @@ function orderQuery(parts: OrderParts): string {
     shippingAddress { firstName lastName name province city countryCodeV2 }
     lineItems(first: ${LINES_PER_ORDER}) {
       nodes {
-        id name sku quantity isGiftCard requiresShipping
+        id name sku quantity currentQuantity unfulfilledQuantity isGiftCard requiresShipping
         variant { id }
         originalTotalSet { ${MONEY} }
         discountAllocations { allocatedAmountSet { ${MONEY} } ${extra.allocation} }
@@ -713,6 +716,12 @@ const SHIPPING_PLACES_QUERY = `query TohyeeShippingPlaces($ids: [ID!]!) {
   nodes(ids: $ids) { ... on Order { id shippingAddress { province city countryCodeV2 } } }
 }`;
 export const SHIPPING_PLACES_PER_QUERY = 100;
+
+// WKL2: 15 orders of up to 50 lines asks for about 780 points, under Shopify's 1,000.
+const ORDER_LINES_QUERY = `query TohyeeOrderLines($ids: [ID!]!) {
+  nodes(ids: $ids) { ... on Order { id lineItems(first: ${LINES_PER_ORDER}) { nodes { id name quantity currentQuantity unfulfilledQuantity requiresShipping } } } }
+}`;
+export const ORDER_LINES_PER_QUERY = 15;
 
 const PAYOUTS_QUERY = `query TohyeePayouts($first: Int!, $after: String, $query: String) {
   shopifyPaymentsAccount {
@@ -1000,6 +1009,29 @@ export const shopifyConnector: SalesPlatformConnector = {
       }
     }
     return places;
+  },
+
+  async fetchOrderLines(context, token, orderIds) {
+    const found = new Map<string, PlatformOrderLineState[]>();
+    for (let at = 0; at < orderIds.length; at += ORDER_LINES_PER_QUERY) {
+      const ids = orderIds.slice(at, at + ORDER_LINES_PER_QUERY).map((id) => `gid://shopify/Order/${id}`);
+      const data = await graphql(context.storeDomain, token, ORDER_LINES_QUERY, { ids });
+      for (const node of Array.isArray(data.nodes) ? data.nodes.map(record) : []) {
+        if (typeof node.id !== "string") continue;
+        found.set(
+          shopifyId(node.id, "order"),
+          nodesOf(record(node.lineItems)).map((line) => ({
+            externalId: shopifyId(line.id, "order line"),
+            name: text(line.name) ?? "Item",
+            quantity: String(typeof line.quantity === "number" ? line.quantity : 0),
+            currentQuantity: typeof line.currentQuantity === "number" ? String(line.currentQuantity) : null,
+            unfulfilledQuantity: typeof line.unfulfilledQuantity === "number" ? String(line.unfulfilledQuantity) : null,
+            requiresShipping: line.requiresShipping !== false,
+          })),
+        );
+      }
+    }
+    return found;
   },
 
   fetchExtras(context, token, request) {

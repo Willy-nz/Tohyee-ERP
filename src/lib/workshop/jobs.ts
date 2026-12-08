@@ -142,7 +142,7 @@ export async function setJobProductKind(tx: OrgTx, input: { productKey: unknown;
   const key = productKey(requireString(input.productKey, "Product", { maxLength: 300 }));
   const kind = requireOneOf(input.kind, "Kind", PRODUCT_KINDS);
   await tx.query("insert into workshop_products (product_key, kind, set_by_email) values ($1, $2, $3) on conflict (product_key) do update set kind = excluded.kind, set_by_email = excluded.set_by_email, set_at = now()", [key, kind, tx.actor.email]);
-  const jobs = await tx.query<{ id: string; kind: JobKind; description: string }>("select id::text, kind, description from workshop_jobs where source = 'order' and status = 'active' for update");
+  const jobs = await tx.query<{ id: string; kind: JobKind; description: string; kit_in_line: boolean }>("select id::text, kind, description, kit_in_line from workshop_jobs where source = 'order' and status = 'active' for update");
   let jobsRemoved = 0;
   let jobsChanged = 0;
   for (const job of jobs.rows) {
@@ -151,10 +151,14 @@ export async function setJobProductKind(tx: OrgTx, input: { productKey: unknown;
       await tx.query("update workshop_jobs set kit_job_id = null where kit_job_id = $1", [job.id]);
       await tx.query("update workshop_jobs set status = 'removed', removed_reason = $2 where id = $1", [job.id, "Its product was marked as not a job."]);
       jobsRemoved += 1;
-    } else if (job.kind !== kind) {
-      if (kind === "kit") await tx.query("update workshop_jobs set kind = 'kit', kit_job_id = null, plated = false where id = $1", [job.id]);
-      else await tx.query("update workshop_jobs set kind = 'piece', plated = $2 where id = $1", [job.id, guessPlated(job.description)]);
-      if (kind === "piece") await tx.query("update workshop_jobs set kit_job_id = null where kit_job_id = $1", [job.id]);
+    } else if (job.kind !== (kind === "kit" ? "kit" : "piece")) {
+      if (kind === "kit") await tx.query("update workshop_jobs set kind = 'kit', kit_job_id = null, plated = false, kit_in_line = false where id = $1", [job.id]);
+      else await tx.query("update workshop_jobs set kind = 'piece', plated = $2, metal = coalesce(metal, $3), kit_in_line = $4, kit_job_id = case when $4 then null else kit_job_id end where id = $1", [job.id, guessPlated(job.description), guessMetal(job.description), kind === "piece_with_kit"]);
+      if (kind !== "kit") await tx.query("update workshop_jobs set kit_job_id = null where kit_job_id = $1", [job.id]);
+      jobsChanged += 1;
+    } else if (job.kind === "piece" && job.kit_in_line !== (kind === "piece_with_kit")) {
+      // WKL3: the same piece, with or without its kit in the line.
+      await tx.query("update workshop_jobs set kit_in_line = $2, kit_job_id = case when $2 then null else kit_job_id end where id = $1", [job.id, kind === "piece_with_kit"]);
       jobsChanged += 1;
     }
   }
@@ -176,28 +180,53 @@ export async function setJobProductKind(tx: OrgTx, input: { productKey: unknown;
  */
 export async function makeJobsFromOrders(tx: OrgTx, connectionId?: string): Promise<number> {
   if (!(await getJobSettings(tx)).enabled) return 0;
-  const lines = await tx.query<{ connection_id: string; order_external_id: string; line_external_id: string; description: string; quantity: string; order_name: string | null; contact_id: string | null }>(
-    `select h.connection_id::text, h.order_external_id, h.line_external_id, h.description, h.quantity::text, d.name as order_name, d.contact_id::text
-       from sales_platform_held_lines h
-       left join sales_platform_documents d on d.connection_id = h.connection_id and d.record_kind = 'order' and d.external_id = h.order_external_id
-      where h.line_kind = 'line' and h.refunded_quantity < h.quantity and ($1::bigint is null or h.connection_id = $1)
-        and not exists (select 1 from workshop_jobs j where j.source = 'order' and j.connection_id = h.connection_id and j.order_external_id = h.order_external_id and j.line_external_id = h.line_external_id)
-      order by h.id`,
+  // WKL1: every line the shop has on an order, held by the books or not (a line added by editing the
+  // order, or an order from before sales were held until sent). A held line whose order's lines
+  // haven't been read yet is still taken from the held lines, as before.
+  const lines = await tx.query<{ connection_id: string; order_external_id: string; line_external_id: string; description: string; quantity: string; order_name: string | null; contact_id: string | null; held: boolean; unfulfilled: string | null; order_tags: string[] | null }>(
+    `with lines as (
+       select ol.connection_id, ol.order_external_id, ol.line_external_id, coalesce(h.description, ol.name) as description, coalesce(h.quantity, ol.current_quantity, ol.quantity) as quantity,
+              (h.id is not null) as held, ol.unfulfilled_quantity as unfulfilled, ol.position, coalesce(h.id, 0) as held_id
+         from sales_platform_order_lines ol
+         left join sales_platform_held_lines h on h.connection_id = ol.connection_id and h.order_external_id = ol.order_external_id and h.line_kind = 'line' and h.line_external_id = ol.line_external_id
+        where coalesce(ol.current_quantity, ol.quantity) > 0 and ol.requires_shipping and (h.id is null or h.refunded_quantity < h.quantity)
+       union all
+       select h.connection_id, h.order_external_id, h.line_external_id, h.description, h.quantity, true, null, 0, h.id
+         from sales_platform_held_lines h
+        where h.line_kind = 'line' and h.refunded_quantity < h.quantity
+          and not exists (select 1 from sales_platform_order_lines ol where ol.connection_id = h.connection_id and ol.order_external_id = h.order_external_id and ol.line_external_id = h.line_external_id)
+     )
+     select l.connection_id::text, l.order_external_id, l.line_external_id, l.description, trim_scale(l.quantity)::text as quantity, coalesce(d.name, od.order_name) as order_name, d.contact_id::text,
+            l.held, l.unfulfilled::text, od.order_tags
+       from lines l
+       left join sales_platform_documents d on d.connection_id = l.connection_id and d.record_kind = 'order' and d.external_id = l.order_external_id
+       left join sales_platform_order_details od on od.connection_id = l.connection_id and od.order_external_id = l.order_external_id
+      where ($1::bigint is null or l.connection_id = $1)
+        and not exists (select 1 from workshop_jobs j where j.source = 'order' and j.connection_id = l.connection_id and j.order_external_id = l.order_external_id and j.line_external_id = l.line_external_id)
+      order by l.connection_id, l.order_external_id, l.held_id, l.position`,
     [connectionId ?? null],
   );
   if (lines.rows.length === 0) return 0;
   const chosen = await tx.query<{ product_key: string; kind: ProductKind }>("select product_key, kind from workshop_products");
   const kinds = new Map(chosen.rows.map((row) => [row.product_key, row.kind]));
+  const context = await jobContext(tx, todayIsoDate());
   const orders = new Set<string>();
   let made = 0;
   for (const line of lines.rows) {
     const key = productKey(line.description);
-    const kind = kinds.get(key) ?? guessProductKind(key);
-    if (kind === "not_a_job") continue;
+    const productKind = kinds.get(key) ?? guessProductKind(key);
+    if (productKind === "not_a_job") continue;
+    // WKL2: a line the books never held is a job only while it's still being made: it's still to be
+    // sent, or the shop's own status says the order is in hand. Years of finished orders aren't jobs.
+    if (!line.held) {
+      const inHand = (line.order_tags ?? []).some((tag) => ["kit_sent", "impression_received", "polished"].includes(context.tagStage(tag)));
+      if (!(Number(line.unfulfilled ?? "0") > 0) && !inHand) continue;
+    }
+    const kind: JobKind = productKind === "kit" ? "kit" : "piece";
     await tx.query(
-      `insert into workshop_jobs (kind, source, connection_id, order_external_id, line_external_id, order_name, contact_id, description, quantity, metal, plated, created_by_email)
-       values ($1, 'order', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
-      [kind, line.connection_id, line.order_external_id, line.line_external_id, line.order_name, line.contact_id, line.description.slice(0, 500), line.quantity, kind === "piece" ? guessMetal(line.description) : null, kind === "piece" && guessPlated(line.description), tx.actor.email],
+      `insert into workshop_jobs (kind, source, connection_id, order_external_id, line_external_id, order_name, contact_id, description, quantity, metal, plated, created_by_email, kit_in_line)
+       values ($1, 'order', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+      [kind, line.connection_id, line.order_external_id, line.line_external_id, line.order_name, line.contact_id, line.description.slice(0, 500), line.quantity, kind === "piece" ? guessMetal(line.description) : null, kind === "piece" && guessPlated(line.description), tx.actor.email, productKind === "piece_with_kit"],
     );
     orders.add(`${line.connection_id}\n${line.order_external_id}`);
     made += 1;
@@ -205,7 +234,7 @@ export async function makeJobsFromOrders(tx: OrgTx, connectionId?: string): Prom
   // Link each new piece to its kit: the one kit in its own order, else the customer's one kit job from another order.
   for (const order of orders) {
     const [connection, external] = order.split("\n");
-    const pieces = await tx.query<{ id: string; contact_id: string | null }>("select id::text, contact_id::text from workshop_jobs where source = 'order' and connection_id = $1 and order_external_id = $2 and kind = 'piece' and status = 'active' and kit_job_id is null", [connection, external]);
+    const pieces = await tx.query<{ id: string; contact_id: string | null }>("select id::text, contact_id::text from workshop_jobs where source = 'order' and connection_id = $1 and order_external_id = $2 and kind = 'piece' and not kit_in_line and status = 'active' and kit_job_id is null", [connection, external]);
     if (pieces.rows.length === 0) continue;
     const own = await tx.query<{ id: string }>("select id::text from workshop_jobs where source = 'order' and connection_id = $1 and order_external_id = $2 and kind = 'kit' and status = 'active'", [connection, external]);
     let kit: string | null = own.rows.length === 1 ? own.rows[0].id : null;
@@ -239,6 +268,10 @@ export type Job = {
   piecesUsingKit: number;
   /** What a job with no order is for (WKR6). */
   purpose: JobPurpose | null;
+  /** Its kit is in the same order line (WKL3): the shop's "sent" on the line is the kit going. */
+  kitInLine: boolean;
+  /** Something in the shop that looks like a mistake, for a person to check (WKL4). */
+  check: string | null;
   /** The day it was last sent to be made again, and whether that was its casting or its plating (WKR1). */
   remadeOn: string | null;
   remadeKind: BatchKind | null;
@@ -283,6 +316,7 @@ type JobRow = {
   photo_id: string | null;
   promised_on: string | null;
   purpose: JobPurpose | null;
+  kit_in_line: boolean;
   remade_on: string | null;
   remade_kind: BatchKind | null;
   recorded_unknown: Partial<Record<RecordedStage, boolean>> | null;
@@ -310,7 +344,7 @@ const BATCH_SQL = (kind: string) => `
 
 const WK_SQL = `
   select j.id::text, j.kind, j.source, j.order_name, inv.id::text as invoice_id, inv.invoice_number, j.contact_id::text, c.name as contact_name,
-         j.description, trim_scale(j.quantity)::text as quantity, j.metal, j.plated, j.kit_job_id::text, j.promised_on::text, j.purpose, j.remade_on::text, j.remade_kind, j.rush, j.note, j.status, j.removed_reason, j.created_at::text,
+         j.description, trim_scale(j.quantity)::text as quantity, j.metal, j.plated, j.kit_job_id::text, j.promised_on::text, j.purpose, j.kit_in_line, j.remade_on::text, j.remade_kind, j.rush, j.note, j.status, j.removed_reason, j.created_at::text,
          (select count(*)::int from workshop_jobs p where p.kit_job_id = j.id and p.status = 'active') as pieces_using_kit,
          (select count(*)::int from record_attachments a where a.record_type = 'workshop_job' and a.record_id = j.id and a.removed_at is null) as photos,
          (select a.id::text from record_attachments a where a.record_type = 'workshop_job' and a.record_id = j.id and a.removed_at is null and a.content_type like 'image/%' order by a.id desc limit 1) as photo_id,
@@ -320,8 +354,14 @@ const WK_SQL = `
          case when h.id is not null and h.sent_quantity > 0 and h.sent_quantity + h.refunded_quantity >= h.quantity then
            coalesce((select max(s.sent_on)::text from sales_platform_sent_lines sl join sales_platform_sent s on s.id = sl.sent_id where sl.held_line_id = h.id and s.reversed_at is null),
                     (select max(s.sent_on)::text from sales_platform_sent s where s.connection_id = h.connection_id and s.order_external_id = h.order_external_id and s.reversed_at is null))
+              -- WKL1: a line the books never held is sent when the shop has none of it left to send. The day
+              -- is the order's last shipment known, else the day the shop closed the order, else the day it was read.
+              when h.id is null and ol.line_external_id is not null and ol.unfulfilled_quantity = 0 and coalesce(ol.current_quantity, ol.quantity) > 0 then
+           coalesce((select max(s.sent_on)::text from sales_platform_sent s where s.connection_id = ol.connection_id and s.order_external_id = ol.order_external_id and s.reversed_at is null),
+                    (select od.closed_at::date::text from sales_platform_order_details od where od.connection_id = ol.connection_id and od.order_external_id = ol.order_external_id),
+                    ol.synced_at::date::text)
          end as line_sent_on,
-         coalesce(h.refunded_quantity >= h.quantity, false) as refunded,
+         coalesce(h.refunded_quantity >= h.quantity, h.id is null and ol.current_quantity = 0, false) as refunded,
          (select jsonb_object_agg(e.stage, e.happened_on::text) from workshop_job_events e where e.job_id = j.id and e.undone_at is null) as recorded,
          (select jsonb_object_agg(e.stage, true) from workshop_job_events e where e.job_id = j.id and e.undone_at is null and e.date_unknown) as recorded_unknown,
          ${BATCH_SQL("casting")} as casting,
@@ -330,7 +370,8 @@ const WK_SQL = `
     left join contacts c on c.id = j.contact_id
     left join sales_platform_documents d on j.source = 'order' and d.connection_id = j.connection_id and d.record_kind = 'order' and d.external_id = j.order_external_id
     left join sales_invoices inv on inv.id = coalesce(j.invoice_id, d.invoice_id) and inv.status = 'approved'
-    left join sales_platform_held_lines h on j.source = 'order' and h.connection_id = j.connection_id and h.order_external_id = j.order_external_id and h.line_kind = 'line' and h.line_external_id = j.line_external_id`;
+    left join sales_platform_held_lines h on j.source = 'order' and h.connection_id = j.connection_id and h.order_external_id = j.order_external_id and h.line_kind = 'line' and h.line_external_id = j.line_external_id
+    left join sales_platform_order_lines ol on j.source = 'order' and ol.connection_id = j.connection_id and ol.order_external_id = j.order_external_id and ol.line_external_id = j.line_external_id`;
 
 function factsOf(row: JobRow, kits: ReadonlyMap<string, JobRow>): JobFacts {
   const kit = row.kit_job_id ? kits.get(row.kit_job_id) : undefined;
@@ -340,6 +381,23 @@ function factsOf(row: JobRow, kits: ReadonlyMap<string, JobRow>): JobFacts {
   const recorded: Partial<Record<RecordedStage, string>> = row.recorded ?? {};
   // Its plating before a recast was of the piece that's been replaced.
   const plating = row.plating && row.remade_on && row.remade_kind === "casting" && row.plating.sentOn <= row.remade_on ? null : row.plating;
+  // WKL3: a piece with its kit in the one line: the shop marking the line sent means the kit went.
+  // The piece itself is sent when a person (or the shop's status) says so.
+  if (row.kit_in_line) {
+    return {
+      kind: row.kind,
+      plated: row.plated,
+      invoicedOn: row.invoiced_on,
+      paidOn: row.paid_on,
+      lineSentOn: null,
+      refunded: row.refunded,
+      recorded,
+      recordedUnknown: row.recorded_unknown ?? {},
+      casting: row.casting,
+      plating,
+      kit: { lineSentOn: row.line_sent_on, recorded, recordedUnknown: row.recorded_unknown ?? {} },
+    };
+  }
   return {
     kind: row.kind,
     plated: row.plated,
@@ -354,6 +412,19 @@ function factsOf(row: JobRow, kits: ReadonlyMap<string, JobRow>): JobFacts {
     kit: kit ? { lineSentOn: kit.line_sent_on, recorded: kit.recorded ?? {}, recordedUnknown: kit.recorded_unknown ?? {} } : null,
     kitUnused: row.kind === "kit" && row.pieces_using_kit === 0,
   };
+}
+
+/**
+ * WKL4: the shop has the piece as sent but its kit, on the same order, as
+ * not sent: most likely the wrong line was marked. Nothing is changed.
+ */
+function shopCheck(row: JobRow, kits: ReadonlyMap<string, JobRow>, progress: JobProgress): string | null {
+  if (row.kind !== "piece" || row.kit_in_line || !row.kit_job_id) return null;
+  const kit = kits.get(row.kit_job_id);
+  if (!kit || kit.order_name !== row.order_name || kit.order_name === null) return null;
+  const sent = progress.stages.find((entry) => entry.stage === "sent_to_client");
+  if (sent?.how !== "worked_out" || kit.line_sent_on || kit.recorded?.kit_sent) return null;
+  return "The shop has this piece as sent but its kit as not sent. If it was the kit that went, mark the kit sent in the shop instead.";
 }
 
 function daysBetween(from: string, to: string): number {
@@ -403,6 +474,8 @@ function toJob(row: JobRow, kits: ReadonlyMap<string, JobRow>, context: JobConte
     kitJobId: row.kit_job_id,
     piecesUsingKit: row.pieces_using_kit,
     purpose: row.purpose,
+    kitInLine: row.kit_in_line,
+    check: shopCheck(row, kits, progress),
     remadeOn: row.remade_on,
     remadeKind: row.remade_kind,
     promisedOn: row.promised_on,
@@ -496,13 +569,13 @@ export async function jobsById(tx: OrgTx, ids: string[], today = todayIsoDate())
 
 // Changing ------------------------------------------------------------------------------------
 
-async function lockJob(tx: OrgTx, idInput: unknown): Promise<{ id: string; kind: JobKind; status: string; kitJobId: string | null; createdOn: string }> {
+async function lockJob(tx: OrgTx, idInput: unknown): Promise<{ id: string; kind: JobKind; status: string; kitJobId: string | null; createdOn: string; kitInLine: boolean }> {
   await requireJobs(tx);
   const id = requireId(idInput, "jobId");
-  const row = await tx.query<{ kind: JobKind; status: string; kit_job_id: string | null; created_on: string }>("select kind, status, kit_job_id::text, created_at::date::text as created_on from workshop_jobs where id = $1 for update", [id]);
+  const row = await tx.query<{ kind: JobKind; status: string; kit_job_id: string | null; created_on: string; kit_in_line: boolean }>("select kind, status, kit_job_id::text, created_at::date::text as created_on, kit_in_line from workshop_jobs where id = $1 for update", [id]);
   if (!row.rows[0]) throw new NotFoundError("Job not found.");
   if (row.rows[0].status !== "active") throw new ValidationError("That job is removed.");
-  return { id, kind: row.rows[0].kind, status: row.rows[0].status, kitJobId: row.rows[0].kit_job_id, createdOn: row.rows[0].created_on };
+  return { id, kind: row.rows[0].kind, status: row.rows[0].status, kitJobId: row.rows[0].kit_job_id, createdOn: row.rows[0].created_on, kitInLine: row.rows[0].kit_in_line };
 }
 
 async function kitFor(tx: OrgTx, input: unknown, selfId: string | null): Promise<string | null> {
@@ -615,6 +688,80 @@ export async function updateJob(tx: OrgTx, idInput: unknown, input: { metal?: un
 }
 
 /**
+ * Ties a job added by hand to the shop order line it was really for (WKL5),
+ * so its invoice, payment, tags and shipment are worked out like any order's
+ * job. The line is the one named, or the order's only line that has no job
+ * with anything on it. A job the sync made for that line since, with
+ * nothing recorded on it, is removed in its favour; one with something on
+ * it stops the link. Bookkeepers and up.
+ */
+export async function linkJobToOrder(tx: OrgTx, idInput: unknown, input: { orderName: unknown; lineExternalId?: unknown }): Promise<Job> {
+  requireJobRole(tx, "Linking a job to an order");
+  const job = await lockJob(tx, idInput);
+  const mine = (await tx.query<{ source: string; invoice_id: string | null; kind: JobKind }>("select source, invoice_id::text, kind from workshop_jobs where id = $1", [job.id])).rows[0];
+  if (mine.source === "order") throw new ValidationError("That job is on a shop order already.");
+  if (mine.invoice_id) throw new ValidationError("That job names an invoice of its own, so it isn't linked to a shop order.");
+  const wanted = requireString(input.orderName, "Order", { maxLength: 100 }).trim().replace(/^#/, "");
+  const order = await tx.query<{ connection_id: string; order_external_id: string; order_name: string; contact_id: string | null }>(
+    `select od.connection_id::text, od.order_external_id, od.order_name, d.contact_id::text
+       from sales_platform_order_details od
+       left join sales_platform_documents d on d.connection_id = od.connection_id and d.record_kind = 'order' and d.external_id = od.order_external_id
+      where ltrim(od.order_name, '#') = $1 order by od.processed_at desc nulls last limit 2`,
+    [wanted],
+  );
+  if (order.rows.length === 0) throw new ValidationError(`No shop order "#${wanted}" has been read. Sync the shop and try again.`);
+  const found = order.rows[0];
+  const lines = await tx.query<{ line_external_id: string; name: string; job_id: string | null; busy: boolean }>(
+    `select ol.line_external_id, ol.name, j.id::text as job_id,
+            coalesce(exists (select 1 from workshop_job_events e where e.job_id = j.id)
+                  or exists (select 1 from workshop_batch_items i where i.job_id = j.id)
+                  or exists (select 1 from workshop_job_costs c where c.job_id = j.id)
+                  or exists (select 1 from workshop_jobs p where p.kit_job_id = j.id and p.status = 'active' and p.id <> $3)
+                  or exists (select 1 from record_attachments a where a.record_type = 'workshop_job' and a.record_id = j.id and a.removed_at is null), false) as busy
+       from sales_platform_order_lines ol
+       left join workshop_jobs j on j.source = 'order' and j.status = 'active' and j.connection_id = ol.connection_id and j.order_external_id = ol.order_external_id and j.line_external_id = ol.line_external_id
+      where ol.connection_id = $1 and ol.order_external_id = $2 and coalesce(ol.current_quantity, ol.quantity) > 0
+      order by ol.position`,
+    [found.connection_id, found.order_external_id, job.id],
+  );
+  if (lines.rows.length === 0) throw new ValidationError(`The lines of ${found.order_name} haven't been read from the shop yet. Sync the shop and try again.`);
+  const chosen = await tx.query<{ product_key: string; kind: ProductKind }>("select product_key, kind from workshop_products");
+  const kinds = new Map(chosen.rows.map((row) => [row.product_key, row.kind]));
+  const kindOf = (name: string) => kinds.get(productKey(name)) ?? guessProductKind(productKey(name));
+  const lineId = input.lineExternalId === undefined || input.lineExternalId === null || input.lineExternalId === "" ? null : requireString(input.lineExternalId, "lineExternalId", { maxLength: 100 });
+  const listed = lines.rows.map((line) => `${line.line_external_id}: ${line.name}${line.busy ? ` (job ${line.job_id} has work recorded on it)` : ""}`).join("; ");
+  let line = lineId ? lines.rows.find((entry) => entry.line_external_id === lineId) : undefined;
+  if (lineId && !line) throw new ValidationError(`${found.order_name} has no line ${lineId}. Its lines: ${listed}.`);
+  if (!line) {
+    // A piece goes on a piece's line, a kit on a kit's.
+    const free = lines.rows.filter((entry) => !entry.busy && (kindOf(entry.name) === "kit") === (mine.kind === "kit") && kindOf(entry.name) !== "not_a_job");
+    if (free.length !== 1) throw new ValidationError(`${found.order_name} has ${free.length === 0 ? "no line free for this job" : "more than one line this job could be"}: say which with lineExternalId. Its lines: ${listed}.`);
+    line = free[0];
+  }
+  if (line.busy) throw new ValidationError(`Job ${line.job_id} is on that line already and has work recorded on it. Remove or finish that one; nothing was linked.`);
+  if (line.job_id) {
+    // The job the sync made for the line, with nothing on it: this one takes its place.
+    await tx.query("update workshop_jobs set status = 'removed', removed_reason = $2, line_external_id = left(line_external_id, 70) || '~merged-' || id::text where id = $1", [line.job_id, `Merged into job ${job.id}, which was added by hand for the same line.`]);
+  }
+  const kitInLine = kindOf(line.name) === "piece_with_kit" && mine.kind === "piece";
+  await tx.query(
+    `update workshop_jobs set source = 'order', connection_id = $2, order_external_id = $3, line_external_id = $4, order_name = $5, contact_id = coalesce(contact_id, $6), purpose = null,
+            kit_in_line = $7, kit_job_id = case when $7 then null else kit_job_id end
+      where id = $1`,
+    [job.id, found.connection_id, found.order_external_id, line.line_external_id, found.order_name, found.contact_id, kitInLine],
+  );
+  // Its kit, when the order has just the one and it has none yet.
+  if (mine.kind === "piece" && !kitInLine) {
+    const kit = await tx.query<{ id: string }>("select id::text from workshop_jobs where source = 'order' and connection_id = $1 and order_external_id = $2 and kind = 'kit' and status = 'active'", [found.connection_id, found.order_external_id]);
+    if (kit.rows.length === 1) await tx.query("update workshop_jobs set kit_job_id = $2 where id = $1 and kit_job_id is null", [job.id, kit.rows[0].id]);
+  }
+  await writeAuditEvent(tx, { eventType: "workshop.job_linked_to_order", entityType: "workshop_job", entityId: job.id, details: { order: found.order_name, line: line.line_external_id, replaced: line.job_id } });
+  await applyShopStatus(tx, found.connection_id);
+  await settleJobCosts(tx);
+  return getJob(tx, job.id);
+}
+
+/**
  * Records a stage a person knows about (WK6-WK8): the impression arriving,
  * the piece polished and finished, or a kit or piece sent when the shop
  * hasn't said so. An impression for a piece that uses a kit is recorded on
@@ -627,7 +774,7 @@ export async function recordJobStage(tx: OrgTx, idInput: unknown, input: { stage
   // The kit's own stages belong to the kit job.
   if (job.kind === "piece" && job.kitJobId && (stage === "kit_sent" || stage === "impression_received")) job = await lockJob(tx, job.kitJobId);
   if (job.kind === "kit" && (stage === "polished" || stage === "sent_to_client")) throw new ValidationError(`A kit job has no "${STAGE_WORDS[stage]}" stage.`);
-  if (job.kind === "piece" && stage === "kit_sent") throw new ValidationError("This piece has no kit linked. Link its kit job first, or record the impression arriving.");
+  if (job.kind === "piece" && stage === "kit_sent" && !job.kitInLine) throw new ValidationError("This piece has no kit linked. Link its kit job first, or record the impression arriving.");
   const today = todayIsoDate();
   const on = parseOptionalIsoDate(input.on, "The date") ?? today;
   if (on > today) throw new ValidationError("The date is in the future.");

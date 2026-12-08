@@ -32,7 +32,18 @@ export type LineFixture = {
   giftCard?: boolean;
   /** Shopify's requiresShipping; left out, true. */
   requiresShipping?: boolean;
+  /** Still to send (LineItem.unfulfilledQuantity); left out, what the fulfilments haven't sent. */
+  unfulfilled?: number;
+  /** Left on the order after edits (LineItem.currentQuantity); left out, its quantity. */
+  current?: number;
 };
+/** What Shopify says is still to send of a line: what its fulfilments (not cancelled) haven't sent. */
+function unfulfilledOf(order: OrderFixture, line: LineFixture): number {
+  if (line.unfulfilled !== undefined) return line.unfulfilled;
+  const sent = (order.fulfilments ?? []).filter((f) => (f.status ?? "SUCCESS") !== "CANCELLED").flatMap((f) => f.lines).filter((entry) => entry.lineId === line.id).reduce((total, entry) => total + entry.quantity, 0);
+  return Math.max((line.current ?? line.quantity) - sent, 0);
+}
+
 /** A fulfilment and the lines it sent (Fulfillment.fulfillmentLineItems), for sales when sent (SWS2). */
 export type FulfilmentFixture = { id: number; createdAt: string; updatedAt?: string; status?: string; lines: Array<{ lineId: number; quantity: number }> };
 export type ShippingFixture = { id: number; title: string; amount: string; tax?: TaxFixture[]; removed?: boolean };
@@ -159,6 +170,8 @@ export function orderNode(o: OrderFixture) {
         name: line.name,
         sku: line.sku,
         quantity: line.quantity,
+        currentQuantity: line.current ?? line.quantity,
+        unfulfilledQuantity: unfulfilledOf(o, line),
         isGiftCard: line.giftCard === true,
         requiresShipping: line.requiresShipping !== false,
         variant: line.variantId === null ? null : { id: gid("ProductVariant", line.variantId) },
@@ -607,6 +620,21 @@ export function fakeShopifyStore(state: StoreState) {
       const rows = recent(state.orders).filter((o) => readable(o) && (!processed || Date.parse(o.processedAt) >= Date.parse(processed)));
       const result = page(rows);
       return json({ data: { orders: { nodes: result.nodes.map((o) => ({ id: gid("Order", o.id), updatedAt: o.updatedAt })), pageInfo: result.pageInfo } } });
+    }
+    if (query.includes("nodes(ids: $ids)") && query.includes("lineItems")) {
+      // WKL2: the lines of older orders, a few at a time.
+      const ids: number[] = (Array.isArray(variables.ids) ? (variables.ids as unknown[]) : []).map((id) => numeric(id));
+      state.calls.push(`lines:${ids.length}`);
+      return json({
+        data: {
+          nodes: ids.map((id: number) => {
+            const found = state.orders.find((o) => o.id === id);
+            return found
+              ? { id: gid("Order", found.id), lineItems: { nodes: found.lines.map((line) => ({ id: gid("LineItem", line.id), name: line.name, quantity: line.quantity, currentQuantity: line.current ?? line.quantity, unfulfilledQuantity: unfulfilledOf(found, line), requiresShipping: line.requiresShipping !== false })) } }
+              : null;
+          }),
+        },
+      });
     }
     if (query.includes("nodes(ids: $ids)")) {
       // SHP3: where orders are going, many at once.
