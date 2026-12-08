@@ -89,7 +89,12 @@ export function guessPlated(description: string): boolean {
 }
 
 export type StageHow = "worked_out" | "recorded";
-export type StageEntry = { stage: Stage; on: string | null; how: StageHow | null };
+/** `dateUnknown`: it happened, on a day nobody knows (WKR5); `on` is then the latest it can have been. */
+export type StageEntry = { stage: Stage; on: string | null; how: StageHow | null; dateUnknown?: boolean };
+
+export const JOB_PURPOSES = ["competition", "personal", "remake", "sample", "other"] as const;
+export type JobPurpose = (typeof JOB_PURPOSES)[number];
+export const JOB_PURPOSE_WORDS: Record<JobPurpose, string> = { competition: "Competition or giveaway", personal: "Family or personal", remake: "Remake or credit", sample: "Sample or stock", other: "Other, not an order" };
 
 /** What's known about one job, from the order, the books, the batches and what's been recorded. */
 export type JobFacts = {
@@ -102,10 +107,12 @@ export type JobFacts = {
   /** The whole line was refunded. */
   refunded: boolean;
   recorded: Partial<Record<RecordedStage, string>>;
+  /** The recorded stages whose day isn't known (WKR5). */
+  recordedUnknown?: Partial<Record<RecordedStage, boolean>>;
   casting: BatchFacts | null;
   plating: BatchFacts | null;
   /** The kit job this piece uses, when it has one. */
-  kit: Pick<JobFacts, "lineSentOn" | "recorded"> | null;
+  kit: Pick<JobFacts, "lineSentOn" | "recorded" | "recordedUnknown"> | null;
   /** A kit job no piece uses (WKS6): a kit sold on its own, finished once it's sent. */
   kitUnused?: boolean;
 };
@@ -123,9 +130,9 @@ export type JobProgress = {
   redo: "casting" | "plating" | null;
 };
 
-function entry(stage: Stage, worked: string | null, recorded: string | null | undefined): StageEntry {
+function entry(stage: Stage, worked: string | null, recorded: string | null | undefined, unknown?: boolean): StageEntry {
   // What a person recorded stands over what was worked out, e.g. when the shop has the wrong day.
-  if (recorded) return { stage, on: recorded, how: "recorded" };
+  if (recorded) return unknown ? { stage, on: recorded, how: "recorded", dateUnknown: true } : { stage, on: recorded, how: "recorded" };
   return worked ? { stage, on: worked, how: "worked_out" } : { stage, on: null, how: null };
 }
 
@@ -146,14 +153,22 @@ function away(stage: Stage, batch: BatchFacts | null, part: "sent" | "received")
 export function jobProgress(facts: JobFacts): JobProgress {
   const stages: StageEntry[] = [entry("invoiced", facts.invoicedOn, null), entry("paid", facts.paidOn, null)];
   if (facts.kind === "kit") {
-    stages.push(entry("kit_sent", facts.lineSentOn, facts.recorded.kit_sent), entry("impression_received", null, facts.recorded.impression_received));
+    stages.push(entry("kit_sent", facts.lineSentOn, facts.recorded.kit_sent, facts.recordedUnknown?.kit_sent), entry("impression_received", null, facts.recorded.impression_received, facts.recordedUnknown?.impression_received));
   } else {
-    if (facts.kit) stages.push(entry("kit_sent", facts.kit.lineSentOn, facts.kit.recorded.kit_sent));
-    stages.push(entry("impression_received", null, facts.kit ? facts.kit.recorded.impression_received : facts.recorded.impression_received));
+    if (facts.kit) stages.push(entry("kit_sent", facts.kit.lineSentOn, facts.kit.recorded.kit_sent, facts.kit.recordedUnknown?.kit_sent));
+    stages.push(entry("impression_received", null, facts.kit ? facts.kit.recorded.impression_received : facts.recorded.impression_received, facts.kit ? facts.kit.recordedUnknown?.impression_received : facts.recordedUnknown?.impression_received));
     stages.push(away("sent_to_casting", facts.casting, "sent"), away("casting_received", facts.casting, "received"));
-    stages.push(entry("polished", null, facts.recorded.polished));
+    stages.push(entry("polished", null, facts.recorded.polished, facts.recordedUnknown?.polished));
     if (facts.plated) stages.push(away("sent_to_plating", facts.plating, "sent"), away("plating_received", facts.plating, "received"));
-    stages.push(entry("sent_to_client", facts.lineSentOn, facts.recorded.sent_to_client));
+    stages.push(entry("sent_to_client", facts.lineSentOn, facts.recorded.sent_to_client, facts.recordedUnknown?.sent_to_client));
+  }
+  // WKR5: a stage whose day isn't known can't have happened after the stage that followed it.
+  let earliestLater: string | null = null;
+  for (let index = stages.length - 1; index >= 0; index -= 1) {
+    const stage = stages[index];
+    if (!stage.on) continue;
+    if (stage.dateUnknown && earliestLater !== null && earliestLater < stage.on) stage.on = earliestLater;
+    if (earliestLater === null || stage.on < earliestLater) earliestLater = stage.on;
   }
   let reachedIndex = -1;
   stages.forEach((stage, index) => {

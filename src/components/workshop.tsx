@@ -16,7 +16,7 @@ import { SPLIT_METHODS, SPLIT_WORDS, type SplitMethod } from "@/lib/workshop/cos
 import type { CostLine, CostSplit, JobCost, WorkInProgress } from "@/lib/workshop/costs";
 import type { Job, JobBatchLine, JobEvent, JobProduct, StatusTag, WorkshopSettings } from "@/lib/workshop/jobs";
 import styles from "./workshop.module.css";
-import { BATCH_WORDS, type BatchKind, PRODUCT_KIND_WORDS, PRODUCT_KINDS, RECORDED_STAGES, type RecordedStage, type Stage, STAGE_WORDS, STAGES, WAITING_WORDS, STATUS_TAG_STAGES, STATUS_TAG_WORDS, byUrgency, type JobUrgency, type UrgencyLevel, URGENCY_LEVELS, URGENCY_WORDS } from "@/lib/workshop/rules";
+import { BATCH_WORDS, type BatchKind, PRODUCT_KIND_WORDS, PRODUCT_KINDS, RECORDED_STAGES, type RecordedStage, type Stage, STAGE_WORDS, STAGES, WAITING_WORDS, STATUS_TAG_STAGES, STATUS_TAG_WORDS, byUrgency, JOB_PURPOSES, JOB_PURPOSE_WORDS, type JobUrgency, type UrgencyLevel, URGENCY_LEVELS, URGENCY_WORDS } from "@/lib/workshop/rules";
 
 /*
  * Workshop (WK1-WK16): each made-to-order job under what it's waiting on,
@@ -384,6 +384,8 @@ function BoardCard({ organisationId, job, canEdit, moving, onOpen, onMove }: { o
         {job.kind === "kit" ? <Badge tone="blue">Kit</Badge> : null}
         {job.metal ? <Badge tone="neutral">{job.plated ? `${job.metal}, plated` : job.metal}</Badge> : null}
         {job.rush && job.urgency.level !== "rush" ? <Badge tone="blue">Rush</Badge> : null}
+        {job.purpose ? <Badge tone="neutral">{JOB_PURPOSE_WORDS[job.purpose]}</Badge> : null}
+        {job.remadeOn && job.state === "open" ? <Badge tone="amber">Remake</Badge> : null}
         {why ? <span className={styles.why}>{why}</span> : null}
         {canEdit ? (
           // The same move as dragging, for a keyboard or a phone.
@@ -577,10 +579,28 @@ function JobDrawer({ organisationId, jobId, canEdit, onClose, onChanged }: { org
 function JobCard({ organisationId, jobId, canEdit, onChanged }: { organisationId: string; jobId: string; canEdit: boolean; onChanged: () => void }) {
   const detail = useApiData<JobDetail>(`/api/workshop/jobs/${jobId}`, { organisationId });
   const [on, setOn] = useState(todayInBrowser());
+  const [unknownDay, setUnknownDay] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reason, setReason] = useState<string | null>(null);
+  const [again, setAgain] = useState<{ kind: BatchKind; why: string } | null>(null);
   const job = detail.data;
+  // WKR1: a piece that has been to casting (or plating) goes again from here, as a batch of one sent today.
+  const makeAgain = async () => {
+    if (!again) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await api("/api/workshop/batches", { method: "POST", body: { organisationId, kind: again.kind, jobIds: [jobId], remakes: [{ jobId, reason: again.why.trim() }], idempotencyKey: newIdempotencyKey() } });
+      setAgain(null);
+      detail.reload();
+      onChanged();
+    } catch (failure) {
+      setError(errorMessage(failure));
+    } finally {
+      setBusy(false);
+    }
+  };
   const act = async (path: string, body: Record<string, unknown>, method: "POST" | "PATCH" = "POST") => {
     setBusy(true);
     setError(null);
@@ -605,6 +625,8 @@ function JobCard({ organisationId, jobId, canEdit, onChanged }: { organisationId
       {job.kit ? <p>{`Uses the kit on ${jobTitle(job.kit)}.`}</p> : null}
       {job.kind === "kit" && job.piecesUsingKit > 0 ? <p>{`${job.piecesUsingKit} piece${job.piecesUsingKit === 1 ? " uses" : "s use"} this kit.`}</p> : null}
       {job.invoiceNumber ? <p>{`Invoice ${job.invoiceNumber}`}</p> : null}
+      {job.purpose ? <p><Badge tone="neutral">{JOB_PURPOSE_WORDS[job.purpose]}</Badge> Not an order.</p> : null}
+      {job.remadeOn ? <p>{`Being made again: sent for ${job.remadeKind === "plating" ? "replating" : "recasting"} on ${formatDate(job.remadeOn)}. Its earlier goes are under the batches below.`}</p> : null}
       {job.rush ? <p><Badge tone="blue">Rush</Badge>{job.rushMarked ? "" : " From the order's tag in the shop."}</p> : null}
       {job.dueOn ? <p>{job.dueFrom === "promised" ? `Promised by ${formatDate(job.dueOn)}` : `Due by ${formatDate(job.dueOn)}, from the usual turnaround`}</p> : null}
       {job.note ? <p>{job.note}</p> : null}
@@ -615,7 +637,7 @@ function JobCard({ organisationId, jobId, canEdit, onChanged }: { organisationId
             <span className={`${styles.dot} ${entry.on ? styles.dotDone : entry.stage === job.waitingOn ? styles.dotNext : ""}`} aria-hidden="true" />
             <span>
               <span className={styles.stepName}>{STAGE_WORDS[entry.stage]}</span>{" "}
-              <span className={styles.stepWhen}>{entry.on ? `${formatDate(entry.on)}${entry.how === "recorded" ? ", recorded" : ""}` : entry.stage === job.waitingOn && job.state === "open" ? "next" : ""}</span>
+              <span className={styles.stepWhen}>{entry.on ? (entry.dateUnknown ? `date unknown (by ${formatDate(entry.on)})` : `${formatDate(entry.on)}${entry.how === "recorded" ? ", recorded" : ""}`) : entry.stage === job.waitingOn && job.state === "open" ? "next" : ""}</span>
             </span>
             {canEdit && job.status === "active" && recordable(entry.stage) && !onKit(entry.stage) ? (
               entry.how === "recorded" ? (
@@ -623,7 +645,7 @@ function JobCard({ organisationId, jobId, canEdit, onChanged }: { organisationId
                   Undo
                 </Button>
               ) : entry.stage === job.waitingOn || entry.on ? (
-                <Button size="small" variant={entry.stage === job.waitingOn ? "primary" : "secondary"} disabled={busy} onClick={() => act("/stage", { stage: entry.stage, on })}>
+                <Button size="small" variant={entry.stage === job.waitingOn ? "primary" : "secondary"} disabled={busy} onClick={() => act("/stage", unknownDay ? { stage: entry.stage, dateUnknown: true } : { stage: entry.stage, on })}>
                   {entry.on ? "Correct the day" : "Record"}
                 </Button>
               ) : (
@@ -638,7 +660,13 @@ function JobCard({ organisationId, jobId, canEdit, onChanged }: { organisationId
       {canEdit && job.status === "active" ? (
         <div className={ui.row}>
           <Field label="Day for a stage you record">
-            <DateInput value={on} onChange={(event) => setOn(event.target.value)} />
+            <DateInput value={on} disabled={unknownDay} onChange={(event) => setOn(event.target.value)} />
+          </Field>
+          <Field label="Day not known" hint="It happened; nobody knows when.">
+            <select value={unknownDay ? "yes" : "no"} onChange={(event) => setUnknownDay(event.target.value === "yes")}>
+              <option value="no">No</option>
+              <option value="yes">Yes</option>
+            </select>
           </Field>
           <Field label="Metal">
             <input defaultValue={job.metal ?? ""} maxLength={60} onBlur={(event) => (event.target.value.trim() !== (job.metal ?? "") ? act("", { metal: event.target.value.trim() === "" ? null : event.target.value.trim() }, "PATCH") : undefined)} />
@@ -661,6 +689,33 @@ function JobCard({ organisationId, jobId, canEdit, onChanged }: { organisationId
             </select>
           </Field>
         </div>
+      ) : null}
+      {canEdit && job.status === "active" && job.kind === "piece" && job.state !== "cancelled" && job.stages.some((entry) => entry.stage === "sent_to_casting" && entry.on) ? (
+        again ? (
+          <div className={ui.row}>
+            <Field label="Make again">
+              <select value={again.kind} onChange={(event) => setAgain({ ...again, kind: event.target.value as BatchKind })}>
+                <option value="casting">Recast</option>
+                {job.plated ? <option value="plating">Replate</option> : null}
+              </select>
+            </Field>
+            <Field label="Why" hint="Goes on its last batch, so the history is kept.">
+              <input value={again.why} maxLength={500} onChange={(event) => setAgain({ ...again, why: event.target.value })} />
+            </Field>
+            <Button size="small" disabled={busy || again.why.trim() === ""} onClick={makeAgain}>
+              Send it again today
+            </Button>
+            <Button size="small" variant="secondary" onClick={() => setAgain(null)}>
+              Cancel
+            </Button>
+          </div>
+        ) : (
+          <div>
+            <Button size="small" variant="secondary" onClick={() => setAgain({ kind: "casting", why: "" })}>
+              Make again (recast or replate)
+            </Button>
+          </div>
+        )
       ) : null}
       {job.batches.length > 0 ? (
         <div className={ui.tableWrap}>
@@ -747,7 +802,7 @@ function JobCard({ organisationId, jobId, canEdit, onChanged }: { organisationId
 }
 
 function AddJob({ organisationId, onDone }: { organisationId: string; onDone: (id: string | null) => void }) {
-  const [form, setForm] = useState({ description: "", metal: "", kind: "piece", plated: "no", promisedOn: "" });
+  const [form, setForm] = useState({ description: "", metal: "", kind: "piece", plated: "no", promisedOn: "", purpose: "" });
   const [key] = useState(() => newIdempotencyKey("workshop-job"));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -757,7 +812,7 @@ function AddJob({ organisationId, onDone }: { organisationId: string; onDone: (i
     try {
       const saved = await api<{ job: Job }>("/api/workshop/jobs", {
         method: "POST",
-        body: { organisationId, kind: form.kind, description: form.description.trim(), metal: form.metal.trim() || undefined, plated: form.plated === "yes", promisedOn: form.promisedOn || undefined, idempotencyKey: key },
+        body: { organisationId, kind: form.kind, description: form.description.trim(), metal: form.metal.trim() || undefined, plated: form.plated === "yes", promisedOn: form.promisedOn || undefined, purpose: form.purpose || undefined, idempotencyKey: key },
       });
       onDone(saved.job.id);
     } catch (failure) {
@@ -790,6 +845,16 @@ function AddJob({ organisationId, onDone }: { organisationId: string; onDone: (i
         </Field>
         <Field label="Promised by">
           <DateInput value={form.promisedOn} onChange={(event) => setForm({ ...form, promisedOn: event.target.value })} />
+        </Field>
+        <Field label="What it's for" hint="When it isn't an order.">
+          <select value={form.purpose} onChange={(event) => setForm({ ...form, purpose: event.target.value })}>
+            <option value="">An order</option>
+            {JOB_PURPOSES.map((purpose) => (
+              <option key={purpose} value={purpose}>
+                {JOB_PURPOSE_WORDS[purpose]}
+              </option>
+            ))}
+          </select>
         </Field>
       </div>
       <div className={ui.row}>

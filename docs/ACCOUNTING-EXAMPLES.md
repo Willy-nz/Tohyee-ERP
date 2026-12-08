@@ -26095,6 +26095,48 @@ and a phone width; not in a running Tohyee. Not built from issue #201:
 assigning jobs to people, a schedule and workload, stages an organisation
 names for itself, and revenue on the dashboard.
 
+## Workshop: remakes, days nobody knows, and jobs that aren't orders (WKR1-WKR6; built by Claude 8 Dec 2026 from the owner's handover after recording eight real casting batches, following common practice, not yet reviewed)
+
+- **WKR1 A piece is made again.** A piece goes in a new casting (or
+  plating) batch as a remake, with why. It can go from wherever it is:
+  still away, back, finished, even sent to the client. Without "remake"
+  the old refusals stand ("is at casting already", "is already sent to
+  the client"), and now say how.
+- **WKR2 Still away.** #1159 went to casting on 18 Nov; the sprue was put
+  on the nose, so it went again on 24 Nov before the first came back. Its
+  18 Nov go is marked to redo, "Sprue on the nose", back on 24 Nov (the
+  day the new one went). The job is at "sent to casting" 24 Nov.
+- **WKR3 After it came back, or was sent.** #1183 came back, was polished
+  and sent to the client on 14 Nov; the casting had a hole and it was
+  recast on 24 Nov. Its first go is changed to redo, on the day it came
+  back, with "Came back and was taken as right; made again: hole in the
+  casting". The "polished" and "sent to the client" recorded for the
+  first go are undone (kept, as any undone stage is), and a day the shop
+  marked it sent before 24 Nov no longer counts: the job is open again
+  at "sent to casting" 24 Nov, and its stages are recorded afresh as the
+  new piece goes through. A recast piece's earlier plating doesn't count
+  either. A replate only undoes "sent to the client".
+- **WKR4 Its history and its cost.** The job lists every batch it's been
+  in, the first to redo with why. A remake can't go before the batch
+  it's remaking went, and a piece that has never been to casting isn't a
+  remake. A job sent to the client and reopened is work in progress
+  again: its cost moves back (WKC8), and out again when it's sent.
+- **WKR5 A day nobody knows.** A stage can be recorded as having
+  happened on a day nobody knows; a stage taken from the shop's status
+  (WKS3) always is. It's shown as "date unknown (by 7 Dec)": the latest
+  it can have been. That's the day it was recorded, or the day of the
+  stage after it when that's earlier: an impression recorded on 7 Dec,
+  for a piece that went to casting on 18 Nov, was in by 18 Nov. A due day
+  (WKD2) counts from that day.
+- **WKR6 A job that isn't an order** (added by hand, with no invoice)
+  can say what it's for: a competition or giveaway, family or personal,
+  a remake or credit, a sample or stock, or other. It's in batches, on
+  their notes and in the costs like any piece, and was never a sale. A
+  job for a shop order or an invoice has no other purpose.
+
+Tests: `tests/integration/workshop-board.test.ts`,
+`tests/unit/workshop-rules.test.ts`. Tenant migration 0335.
+
 ## Workshop costing and work in progress (WKC1-WKC12; built by Claude 5 Dec 2026 for issue #181: split by weight within a metal, freight and flat charges evenly per piece, and a work in progress account are the owner's; the rest follows common practice, not yet reviewed)
 
 What a made-to-order piece costs (its metal, the caster's fees, freight)

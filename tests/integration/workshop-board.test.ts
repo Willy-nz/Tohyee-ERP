@@ -12,7 +12,7 @@ import { updateOrganisationSettings } from "@/lib/organisations/settings";
 import { connectStore, syncConnection, updateConnectionSettings } from "@/lib/sales-platforms/service";
 import { setSalesPlatformFetchForTests } from "@/lib/sales-platforms/shopify";
 import { createTaxCode } from "@/lib/tax/codes";
-import { getBatch, receiveBatch } from "@/lib/workshop/batches";
+import { getBatch, listBatches, receiveBatch, sendBatch } from "@/lib/workshop/batches";
 import { moveJob, workshopSummary } from "@/lib/workshop/board";
 import { byUrgency } from "@/lib/workshop/rules";
 import { addJob, getJob, listJobs, listStatusTags, recordJobStage, setStatusTag, updateJob, updateJobSettings } from "@/lib/workshop/jobs";
@@ -343,5 +343,85 @@ describeWithDatabase("workshop board, dashboard and shop status", () => {
     await expect(run((tx) => add.run(tx, { jobId: w.plain, idempotencyKey: "5b0e7a52-7c1d-4a51-9d7e-2f0c8f1f6a13" }, context))).rejects.toThrow("Give one of uploadId, or fileName with contentBase64.");
     await expect(run((tx) => add.run(tx, { jobId: w.plain, fileName: "notes.exe", contentBase64: png, idempotencyKey: "5b0e7a52-7c1d-4a51-9d7e-2f0c8f1f6a14" }, context))).rejects.toThrow();
     await expect(run((tx) => add.run(tx, { jobId: "999999", fileName: "casting.png", contentBase64: png, idempotencyKey: "5b0e7a52-7c1d-4a51-9d7e-2f0c8f1f6a15" }, context))).rejects.toThrow();
+  });
+
+  it("WKR1-WKR4 a piece is made again: from still away, from back, and after it was sent, with its history kept", async () => {
+    const day = (await run((tx) => workshopSummary(tx))).today;
+    const ago = (days: number) => new Date(Date.parse(`${day}T00:00:00Z`) - days * 86_400_000).toISOString().slice(0, 10);
+    const make = async (description: string) => {
+      const job = (await run((tx) => addJob(tx, { description, metal: "Sterling silver" }))).job;
+      await run((tx) => recordJobStage(tx, job.id, { stage: "impression_received", on: ago(30) }));
+      return job.id;
+    };
+    // Still away: the sprue was put on the nose, so it's recast before the first one is back.
+    const away = await make("Nose pendant");
+    const first = (await run((tx) => sendBatch(tx, { kind: "casting", jobIds: [away], sentOn: ago(20) }))).batch;
+    await expect(run((tx) => sendBatch(tx, { kind: "casting", jobIds: [away], sentOn: ago(14) }))).rejects.toThrow("is at casting already. To make it again, send it as a remake, with why.");
+    await expect(run((tx) => sendBatch(tx, { kind: "casting", jobIds: [away], sentOn: ago(14), remakes: [{ jobId: away }] }))).rejects.toThrow("Remake 1: why");
+    await expect(run((tx) => sendBatch(tx, { kind: "casting", jobIds: [away], sentOn: ago(14), remakes: [{ jobId: w.plain, reason: "x" }] }))).rejects.toThrow("isn't one of the jobs in this batch");
+    await expect(run((tx) => sendBatch(tx, { kind: "casting", jobIds: [away], sentOn: ago(25), remakes: [{ jobId: away, reason: "Sprue on the nose" }] }))).rejects.toThrow("a remake can't go before the batch it's remaking went");
+    const second = (await run((tx) => sendBatch(tx, { kind: "casting", jobIds: [away], sentOn: ago(14), remakes: [{ jobId: away, reason: "Sprue on the nose" }] }))).batch;
+    expect((await run((tx) => getBatch(tx, first.id))).items[0]).toMatchObject({ outcome: "redo", outcomeNote: "Sprue on the nose", receivedOn: ago(14) });
+    expect(await run((tx) => getJob(tx, away))).toMatchObject({ reached: "sent_to_casting", reachedOn: ago(14), waitingOn: "casting_received", redo: null, remadeOn: ago(14), remadeKind: "casting", state: "open" });
+    // The history: both goes, the first to redo with why.
+    expect((await run((tx) => getJob(tx, away))).batches.map((entry) => [entry.batchId, entry.outcome])).toEqual([[first.id, "redo"], [second.id, null]]);
+
+    // Sent to the client, then found to have a hole: recast after it was finished.
+    const sent = await make("Heart pendant");
+    const one = (await run((tx) => sendBatch(tx, { kind: "casting", jobIds: [sent], sentOn: ago(20) }))).batch;
+    await run((tx) => receiveBatch(tx, one.id, { receivedOn: ago(16), items: [{ jobId: sent, outcome: "back" }] }));
+    await run((tx) => recordJobStage(tx, sent, { stage: "polished", on: ago(15) }));
+    expect(await run((tx) => recordJobStage(tx, sent, { stage: "sent_to_client", on: ago(14) }))).toMatchObject({ state: "done" });
+    await expect(run((tx) => sendBatch(tx, { kind: "casting", jobIds: [sent], sentOn: ago(10) }))).rejects.toThrow("is already sent to the client. To make it again, send it as a remake, with why.");
+    await run((tx) => sendBatch(tx, { kind: "casting", jobIds: [sent], sentOn: ago(10), remakes: [{ jobId: sent, reason: "Hole in the first casting; credited" }] }));
+    const reopened = await run((tx) => getJob(tx, sent));
+    expect(reopened).toMatchObject({ state: "open", reached: "sent_to_casting", reachedOn: ago(10), waitingOn: "casting_received", remadeOn: ago(10) });
+    expect(reopened.stages.filter((entry) => entry.stage === "polished" || entry.stage === "sent_to_client").map((entry) => entry.on)).toEqual([null, null]);
+    expect((await run((tx) => getBatch(tx, one.id))).items[0]).toMatchObject({ outcome: "redo", receivedOn: ago(16), outcomeNote: "Came back and was taken as right; made again: Hole in the first casting; credited" });
+    // The new go runs its course, and the stages are recorded afresh.
+    const two = (await run((tx) => listBatches(tx, { kind: "casting" }))).find((batch) => batch.sentOn === ago(10))!;
+    await run((tx) => receiveBatch(tx, two.id, { receivedOn: ago(5), items: [{ jobId: sent, outcome: "back" }] }));
+    await run((tx) => recordJobStage(tx, sent, { stage: "polished", on: ago(4) }));
+    expect(await run((tx) => recordJobStage(tx, sent, { stage: "sent_to_client", on: ago(3) }))).toMatchObject({ state: "done", reachedOn: ago(3) });
+    // A piece that has never been cast isn't a remake.
+    const fresh = await make("New ring");
+    await expect(run((tx) => sendBatch(tx, { kind: "casting", jobIds: [fresh], remakes: [{ jobId: fresh, reason: "x" }] }))).rejects.toThrow("hasn't been to casting yet, so it isn't a remake");
+    // The AI's tool takes remakes too.
+    const viaTool = (await run((tx) => findAiTool("send_workshop_batch")!.run(tx, { kind: "casting", jobIds: [away], sentOn: ago(2), remakes: [{ jobId: away, reason: "Second go was porous" }], idempotencyKey: "5b0e7a52-7c1d-4a51-9d7e-2f0c8f1f6b01" }, context))) as { created: boolean };
+    expect(viaTool.created).toBe(true);
+    expect(await run((tx) => getJob(tx, away))).toMatchObject({ reachedOn: ago(2), remadeOn: ago(2) });
+  });
+
+  it("WKR5 a stage on a day nobody knows is never later than the stage after it", async () => {
+    const day = (await run((tx) => workshopSummary(tx))).today;
+    const ago = (days: number) => new Date(Date.parse(`${day}T00:00:00Z`) - days * 86_400_000).toISOString().slice(0, 10);
+    const job = (await run((tx) => addJob(tx, { description: "Paw pendant" }))).job;
+    await expect(run((tx) => recordJobStage(tx, job.id, { stage: "impression_received", dateUnknown: "yes" }))).rejects.toThrow("dateUnknown must be true or false.");
+    const recorded = await run((tx) => recordJobStage(tx, job.id, { stage: "impression_received", dateUnknown: true }));
+    expect(recorded.stages.find((entry) => entry.stage === "impression_received")).toEqual({ stage: "impression_received", on: day, how: "recorded", dateUnknown: true });
+    // It went to casting 12 days ago, so the impression was in by then.
+    await run((tx) => sendBatch(tx, { kind: "casting", jobIds: [job.id], sentOn: ago(12) }));
+    const sentAway = await run((tx) => getJob(tx, job.id));
+    expect(sentAway.stages.find((entry) => entry.stage === "impression_received")).toEqual({ stage: "impression_received", on: ago(12), how: "recorded", dateUnknown: true });
+    expect(sentAway).toMatchObject({ reached: "sent_to_casting", reachedOn: ago(12) });
+    // A stage taken from the shop's status has no known day either.
+    const tagged = await byOrder("#1001", "piece");
+    expect(tagged.stages.find((entry) => entry.stage === "impression_received")).toMatchObject({ dateUnknown: true });
+    // The AI says so instead of giving today.
+    const toolJob = (await run((tx) => addJob(tx, { description: "Tool pendant" }))).job.id;
+    const viaTool = (await run((tx) => findAiTool("record_workshop_stage")!.run(tx, { jobId: toolJob, stage: "impression_received", dateUnknown: true }, context))) as { job: { stages: Array<{ stage: string; dateUnknown?: boolean }> } };
+    expect(viaTool.job.stages.find((entry) => entry.stage === "impression_received")?.dateUnknown).toBe(true);
+  });
+
+  it("WKR6 a job that isn't an order says what it's for", async () => {
+    const prize = (await run((tx) => addJob(tx, { description: "Kiko competition pendant", purpose: "competition" }))).job;
+    expect(prize).toMatchObject({ purpose: "competition", orderName: null, invoiceNumber: null });
+    await expect(run((tx) => addJob(tx, { description: "x", purpose: "gift" }))).rejects.toThrow("What it's for");
+    expect(await run((tx) => updateJob(tx, prize.id, { purpose: "personal" }))).toMatchObject({ purpose: "personal" });
+    expect(await run((tx) => updateJob(tx, prize.id, { purpose: null }))).toMatchObject({ purpose: null });
+    // A shop order's job is an order.
+    await expect(run((tx) => updateJob(tx, w.plain, { purpose: "personal" }))).rejects.toThrow("That job is for an order, so it has no other purpose.");
+    const viaTool = (await run((tx) => findAiTool("add_workshop_job")!.run(tx, { description: "Gpa fingerprint", purpose: "personal", idempotencyKey: "5b0e7a52-7c1d-4a51-9d7e-2f0c8f1f6b02" }, context))) as { job: { purpose: string } };
+    expect(viaTool.job.purpose).toBe("personal");
   });
 });

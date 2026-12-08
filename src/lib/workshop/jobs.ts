@@ -24,6 +24,9 @@ import {
   STATUS_TAG_STAGES,
   type StatusTagStage,
   statusTagKey,
+  type BatchKind,
+  JOB_PURPOSES,
+  type JobPurpose,
   type JobUrgency,
   jobDue,
   jobUrgency,
@@ -234,6 +237,11 @@ export type Job = {
   kitJobId: string | null;
   /** For a kit: how many pieces use it. */
   piecesUsingKit: number;
+  /** What a job with no order is for (WKR6). */
+  purpose: JobPurpose | null;
+  /** The day it was last sent to be made again, and whether that was its casting or its plating (WKR1). */
+  remadeOn: string | null;
+  remadeKind: BatchKind | null;
   promisedOn: string | null;
   note: string | null;
   status: "active" | "removed";
@@ -274,6 +282,10 @@ type JobRow = {
   pieces_using_kit: number;
   photo_id: string | null;
   promised_on: string | null;
+  purpose: JobPurpose | null;
+  remade_on: string | null;
+  remade_kind: BatchKind | null;
+  recorded_unknown: Partial<Record<RecordedStage, boolean>> | null;
   rush: boolean;
   order_tags: string[] | null;
   note: string | null;
@@ -298,7 +310,7 @@ const BATCH_SQL = (kind: string) => `
 
 const WK_SQL = `
   select j.id::text, j.kind, j.source, j.order_name, inv.id::text as invoice_id, inv.invoice_number, j.contact_id::text, c.name as contact_name,
-         j.description, trim_scale(j.quantity)::text as quantity, j.metal, j.plated, j.kit_job_id::text, j.promised_on::text, j.rush, j.note, j.status, j.removed_reason, j.created_at::text,
+         j.description, trim_scale(j.quantity)::text as quantity, j.metal, j.plated, j.kit_job_id::text, j.promised_on::text, j.purpose, j.remade_on::text, j.remade_kind, j.rush, j.note, j.status, j.removed_reason, j.created_at::text,
          (select count(*)::int from workshop_jobs p where p.kit_job_id = j.id and p.status = 'active') as pieces_using_kit,
          (select count(*)::int from record_attachments a where a.record_type = 'workshop_job' and a.record_id = j.id and a.removed_at is null) as photos,
          (select a.id::text from record_attachments a where a.record_type = 'workshop_job' and a.record_id = j.id and a.removed_at is null and a.content_type like 'image/%' order by a.id desc limit 1) as photo_id,
@@ -311,6 +323,7 @@ const WK_SQL = `
          end as line_sent_on,
          coalesce(h.refunded_quantity >= h.quantity, false) as refunded,
          (select jsonb_object_agg(e.stage, e.happened_on::text) from workshop_job_events e where e.job_id = j.id and e.undone_at is null) as recorded,
+         (select jsonb_object_agg(e.stage, true) from workshop_job_events e where e.job_id = j.id and e.undone_at is null and e.date_unknown) as recorded_unknown,
          ${BATCH_SQL("casting")} as casting,
          ${BATCH_SQL("plating")} as plating
     from workshop_jobs j
@@ -321,17 +334,24 @@ const WK_SQL = `
 
 function factsOf(row: JobRow, kits: ReadonlyMap<string, JobRow>): JobFacts {
   const kit = row.kit_job_id ? kits.get(row.kit_job_id) : undefined;
+  // WKR2: a piece made again starts over from its casting (or its plating). What was recorded for
+  // the first go, up to the day it went again, is history: it no longer says where the piece is.
+  const again = (day: string | null | undefined): string | null => (day && (!row.remade_on || day > row.remade_on) ? day : null);
+  const recorded: Partial<Record<RecordedStage, string>> = row.recorded ?? {};
+  // Its plating before a recast was of the piece that's been replaced.
+  const plating = row.plating && row.remade_on && row.remade_kind === "casting" && row.plating.sentOn <= row.remade_on ? null : row.plating;
   return {
     kind: row.kind,
     plated: row.plated,
     invoicedOn: row.invoiced_on,
     paidOn: row.paid_on,
-    lineSentOn: row.line_sent_on,
+    lineSentOn: again(row.line_sent_on),
     refunded: row.refunded,
-    recorded: row.recorded ?? {},
+    recorded,
+    recordedUnknown: row.recorded_unknown ?? {},
     casting: row.casting,
-    plating: row.plating,
-    kit: kit ? { lineSentOn: kit.line_sent_on, recorded: kit.recorded ?? {} } : null,
+    plating,
+    kit: kit ? { lineSentOn: kit.line_sent_on, recorded: kit.recorded ?? {}, recordedUnknown: kit.recorded_unknown ?? {} } : null,
     kitUnused: row.kind === "kit" && row.pieces_using_kit === 0,
   };
 }
@@ -382,6 +402,9 @@ function toJob(row: JobRow, kits: ReadonlyMap<string, JobRow>, context: JobConte
     plated: row.plated,
     kitJobId: row.kit_job_id,
     piecesUsingKit: row.pieces_using_kit,
+    purpose: row.purpose,
+    remadeOn: row.remade_on,
+    remadeKind: row.remade_kind,
     promisedOn: row.promised_on,
     note: row.note,
     status: row.status,
@@ -503,6 +526,8 @@ export type JobInput = {
   kitJobId?: unknown;
   promisedOn?: unknown;
   note?: unknown;
+  /** What a job with no order is for (WKR6). */
+  purpose?: unknown;
   source?: unknown;
   operationKey?: string | null;
 };
@@ -542,10 +567,12 @@ export async function addJob(tx: OrgTx, input: JobInput): Promise<{ created: boo
   const metal = kind === "piece" ? (optionalString(input.metal, "Metal", { maxLength: 60 }) ?? guessMetal(description)) : null;
   const kitJobId = kind === "piece" ? await kitFor(tx, input.kitJobId, null) : null;
   const source = input.source === "ai" ? "ai" : "typed";
+  const purpose = input.purpose === undefined || input.purpose === null || input.purpose === "" ? null : requireOneOf(input.purpose, "What it's for", JOB_PURPOSES);
+  if (purpose && invoiceId) throw new ValidationError("A job for an invoice is an order: leave out what it's for.");
   const inserted = await tx.query<{ id: string }>(
-    `insert into workshop_jobs (kind, source, invoice_id, contact_id, description, quantity, metal, plated, kit_job_id, promised_on, note, operation_key, created_by_email)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) returning id::text`,
-    [kind, source, invoiceId, contactId ?? invoiceContact, description, quantityOf(input.quantity), metal, plated, kitJobId, parseOptionalIsoDate(input.promisedOn, "Promised by"), optionalString(input.note, "Note", { maxLength: 1000 }), input.operationKey ?? null, tx.actor.email],
+    `insert into workshop_jobs (kind, source, invoice_id, contact_id, description, quantity, metal, plated, kit_job_id, promised_on, note, operation_key, created_by_email, purpose)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) returning id::text`,
+    [kind, source, invoiceId, contactId ?? invoiceContact, description, quantityOf(input.quantity), metal, plated, kitJobId, parseOptionalIsoDate(input.promisedOn, "Promised by"), optionalString(input.note, "Note", { maxLength: 1000 }), input.operationKey ?? null, tx.actor.email, purpose],
   );
   await writeAuditEvent(tx, { eventType: "workshop.job_added", entityType: "workshop_job", entityId: inserted.rows[0].id, details: { kind, description, source } });
   return { created: true, job: await getJob(tx, inserted.rows[0].id) };
@@ -556,7 +583,7 @@ export async function addJob(tx: OrgTx, input: JobInput): Promise<{ created: boo
  * it uses, the day it's promised by, its note. Only what's given changes.
  * Bookkeepers and up.
  */
-export async function updateJob(tx: OrgTx, idInput: unknown, input: { metal?: unknown; plated?: unknown; kitJobId?: unknown; promisedOn?: unknown; note?: unknown; rush?: unknown }): Promise<Job> {
+export async function updateJob(tx: OrgTx, idInput: unknown, input: { metal?: unknown; plated?: unknown; kitJobId?: unknown; promisedOn?: unknown; note?: unknown; rush?: unknown; purpose?: unknown }): Promise<Job> {
   requireJobRole(tx, "Changing a job");
   const job = await lockJob(tx, idInput);
   const changes: Array<[string, unknown]> = [];
@@ -576,6 +603,11 @@ export async function updateJob(tx: OrgTx, idInput: unknown, input: { metal?: un
     changes.push(["rush", input.rush]);
   }
   if (input.note !== undefined) changes.push(["note", optionalString(input.note, "Note", { maxLength: 1000 })]);
+  if (input.purpose !== undefined) {
+    const purpose = input.purpose === null || input.purpose === "" ? null : requireOneOf(input.purpose, "What it's for", JOB_PURPOSES);
+    if (purpose && (await tx.query("select 1 from workshop_jobs where id = $1 and (source = 'order' or invoice_id is not null)", [job.id])).rowCount) throw new ValidationError("That job is for an order, so it has no other purpose.");
+    changes.push(["purpose", purpose]);
+  }
   if (changes.length === 0) throw new ValidationError("Give something to change.");
   await tx.query(`update workshop_jobs set ${changes.map(([column], index) => `${column} = $${index + 2}`).join(", ")} where id = $1`, [job.id, ...changes.map(([, value]) => value)]);
   await writeAuditEvent(tx, { eventType: "workshop.job_changed", entityType: "workshop_job", entityId: job.id, details: Object.fromEntries(changes) });
@@ -588,7 +620,7 @@ export async function updateJob(tx: OrgTx, idInput: unknown, input: { metal?: un
  * hasn't said so. An impression for a piece that uses a kit is recorded on
  * the kit, so every piece using it follows. Bookkeepers and up.
  */
-export async function recordJobStage(tx: OrgTx, idInput: unknown, input: { stage: unknown; on?: unknown; note?: unknown; source?: unknown }): Promise<Job> {
+export async function recordJobStage(tx: OrgTx, idInput: unknown, input: { stage: unknown; on?: unknown; dateUnknown?: unknown; note?: unknown; source?: unknown }): Promise<Job> {
   requireJobRole(tx, "Recording a stage");
   const stage = requireOneOf(input.stage, "Stage", RECORDED_STAGES);
   let job = await lockJob(tx, idInput);
@@ -599,6 +631,9 @@ export async function recordJobStage(tx: OrgTx, idInput: unknown, input: { stage
   const today = todayIsoDate();
   const on = parseOptionalIsoDate(input.on, "The date") ?? today;
   if (on > today) throw new ValidationError("The date is in the future.");
+  if (input.dateUnknown !== undefined && input.dateUnknown !== null && typeof input.dateUnknown !== "boolean") throw new ValidationError("dateUnknown must be true or false.");
+  // WKR5: it happened, nobody knows when. The day kept is the latest it can have been (today, or the day given).
+  const dateUnknown = input.dateUnknown === true;
   const existing = await tx.query("select 1 from workshop_job_events where job_id = $1 and stage = $2 and undone_at is null", [job.id, stage]);
   if (existing.rowCount) throw new ConflictError(`"${STAGE_WORDS[stage]}" is recorded on that job already. Undo it first to change the day.`);
   if (stage === "kit_sent" || stage === "sent_to_client") {
@@ -607,13 +642,14 @@ export async function recordJobStage(tx: OrgTx, idInput: unknown, input: { stage
     const worked = current.stages.find((entry) => entry.stage === stage);
     if (worked?.how === "worked_out" && worked.on === on) throw new ValidationError(`The shop already says that was sent on ${on}.`);
   }
-  const inserted = await tx.query<{ id: string }>("insert into workshop_job_events (job_id, stage, happened_on, note, source, created_by_email) values ($1, $2, $3, $4, $5, $6) returning id::text", [
+  const inserted = await tx.query<{ id: string }>("insert into workshop_job_events (job_id, stage, happened_on, note, source, created_by_email, date_unknown) values ($1, $2, $3, $4, $5, $6, $7) returning id::text", [
     job.id,
     stage,
     on,
     optionalString(input.note, "Note", { maxLength: 500 }),
     input.source === "ai" ? "ai" : "typed",
     tx.actor.email,
+    dateUnknown,
   ]);
   await writeAuditEvent(tx, { eventType: "workshop.stage_recorded", entityType: "workshop_job", entityId: job.id, details: { stage, on, eventId: inserted.rows[0].id } });
   await settleJobCosts(tx);
@@ -730,8 +766,8 @@ export async function applyShopStatus(tx: OrgTx, connectionId?: string): Promise
     const onJob = job.kind === "piece" && job.kitJobId && (stage === "kit_sent" || stage === "impression_received") ? job.kitJobId : job.id;
     const tag = meanings.find((entry) => entry.stage === stage)!.tag;
     const inserted = await tx.query(
-      `insert into workshop_job_events (job_id, stage, happened_on, note, source, created_by_email)
-       select $1, $2, $3, $4, 'shop', 'the shop''s status'
+      `insert into workshop_job_events (job_id, stage, happened_on, note, source, created_by_email, date_unknown)
+       select $1, $2, $3, $4, 'shop', 'the shop''s status', true
         where not exists (select 1 from workshop_job_events e where e.job_id = $1 and e.stage = $2 and e.undone_at is null)`,
       [onJob, stage, today, `From the shop's status "${tag}".`.slice(0, 500)],
     );

@@ -10,7 +10,7 @@ import { SPLIT_METHODS } from "@/lib/workshop/cost-rules";
 import { getCostSplit, listCostLines, listCostSplits, removeCostSplit, splitBillLine, workInProgress } from "@/lib/workshop/costs";
 import { draftBatchNote, getBatch, listBatches, receiveBatch, removeBatch, sendBatch } from "@/lib/workshop/batches";
 import { addJob, getJob, listJobProducts, listJobs, recordJobStage, removeJob, setJobProductKind, undoJobStage, updateJob, listStatusTags, setStatusTag, updateJobSettings } from "@/lib/workshop/jobs";
-import { BATCH_KINDS, JOB_KINDS, PRODUCT_KINDS, RECORDED_STAGES, STAGE_WORDS, WEIGHT_SOURCES, STAGES, STATUS_TAG_STAGES } from "@/lib/workshop/rules";
+import { BATCH_KINDS, JOB_KINDS, PRODUCT_KINDS, RECORDED_STAGES, STAGE_WORDS, WEIGHT_SOURCES, STAGES, STATUS_TAG_STAGES, JOB_PURPOSES } from "@/lib/workshop/rules";
 
 /*
  * Workshop for a person's own AI (WK1-WK16): made-to-order jobs and their
@@ -208,6 +208,7 @@ export const WORKSHOP_WRITE_TOOLS: AiTool[] = [
         kitJobId: { type: "string", description: "The kit job whose kit and impression this piece uses." },
         promisedOn: DATE,
         note: { type: "string", maxLength: 1000 },
+        purpose: { type: "string", enum: [...JOB_PURPOSES], description: "For a job that isn't an order: competition (a prize or giveaway), personal (family or the owner's own), remake (a remake or a piece under credit), sample (a sample or stock), other. It's on batches, notes and costs, and was never a sale." },
         idempotencyKey: IDEMPOTENCY,
       },
       ["description"],
@@ -224,6 +225,7 @@ export const WORKSHOP_WRITE_TOOLS: AiTool[] = [
         kitJobId: args.kitJobId,
         promisedOn: args.promisedOn,
         note: args.note,
+        purpose: args.purpose,
         source: "ai",
         operationKey: `ai:${context.source}:${idempotencyKey(args.idempotencyKey)}`,
       }),
@@ -233,16 +235,16 @@ export const WORKSHOP_WRITE_TOOLS: AiTool[] = [
     title: "Change a workshop job",
     description: "Changes a job's metal, whether it's plated, the kit job it uses (kitJobId; null to unlink), the day it's promised by, or its note. Only what you give changes. Bookkeepers and up.",
     level: "draft",
-    inputSchema: schema({ jobId: JOB_ID, metal: { type: ["string", "null"], maxLength: 60 }, plated: { type: "boolean" }, rush: { type: "boolean", description: "Mark it a rush: it sorts first. A rush that comes from the order's tag is changed in the shop." }, kitJobId: { type: ["string", "null"] }, promisedOn: { type: ["string", "null"], description: "YYYY-MM-DD, or null to clear." }, note: { type: ["string", "null"], maxLength: 1000 } }, ["jobId"]),
-    run: async (tx, args) => ({ job: await updateJob(tx, args.jobId, { metal: args.metal, plated: args.plated, kitJobId: args.kitJobId, promisedOn: args.promisedOn, note: args.note, rush: args.rush }) }),
+    inputSchema: schema({ jobId: JOB_ID, metal: { type: ["string", "null"], maxLength: 60 }, plated: { type: "boolean" }, rush: { type: "boolean", description: "Mark it a rush: it sorts first. A rush that comes from the order's tag is changed in the shop." }, purpose: { type: ["string", "null"], enum: [...JOB_PURPOSES, null], description: "What a job with no order is for; null to clear." }, kitJobId: { type: ["string", "null"] }, promisedOn: { type: ["string", "null"], description: "YYYY-MM-DD, or null to clear." }, note: { type: ["string", "null"], maxLength: 1000 } }, ["jobId"]),
+    run: async (tx, args) => ({ job: await updateJob(tx, args.jobId, { metal: args.metal, plated: args.plated, kitJobId: args.kitJobId, promisedOn: args.promisedOn, note: args.note, rush: args.rush, purpose: args.purpose }) }),
   },
   {
     name: "record_workshop_stage",
     title: "Record a workshop stage",
     description: `Records a stage only a person can know, on their word: ${RECORDED_STAGES.map((stage) => `${stage} (${STAGE_WORDS[stage]})`).join(", ")}. kit_sent and sent_to_client are for when the shop hasn't marked it sent or has the wrong day; otherwise they're worked out. An impression for a piece that uses a kit is recorded on its kit, so every piece using it follows. On a day (today when not given). Casting and plating stages come from batches, not from here. Bookkeepers and up.`,
     level: "draft",
-    inputSchema: schema({ jobId: JOB_ID, stage: { type: "string", enum: [...RECORDED_STAGES] }, on: DATE, note: { type: "string", maxLength: 500 } }, ["jobId", "stage"]),
-    run: async (tx, args) => ({ job: await recordJobStage(tx, args.jobId, { stage: args.stage, on: args.on, note: args.note, source: "ai" }) }),
+    inputSchema: schema({ jobId: JOB_ID, stage: { type: "string", enum: [...RECORDED_STAGES] }, on: DATE, dateUnknown: { type: "boolean", description: "true when it happened but nobody knows the day: it's shown as \"date unknown\", never later than the stage after it. Don't give today's date as if it were the day." }, note: { type: "string", maxLength: 500 } }, ["jobId", "stage"]),
+    run: async (tx, args) => ({ job: await recordJobStage(tx, args.jobId, { stage: args.stage, on: args.on, dateUnknown: args.dateUnknown, note: args.note, source: "ai" }) }),
   },
   {
     name: "set_workshop_product_kind",
@@ -255,10 +257,10 @@ export const WORKSHOP_WRITE_TOOLS: AiTool[] = [
   {
     name: "send_workshop_batch",
     title: "Send a casting or plating batch",
-    description: "Records pieces sent away together: a casting batch for pieces whose impression is back, a plating batch for plated pieces back from casting. The note is the drafted one (draft_workshop_batch_note) unless you give another. Check with the person which pieces are going before saving. Sending the same idempotencyKey again does nothing. Bookkeepers and up.",
+    description: "Records pieces sent away together: a casting batch for pieces whose impression is back, a plating batch for plated pieces back from casting. A piece being made again (a recast or a replate) goes in with remakes: [{ jobId, reason }]: its last go is marked to redo with the reason, whether it's still away, came back or was even sent to the client, and the job starts again from this batch with its history kept. The note is the drafted one (draft_workshop_batch_note) unless you give another. Check with the person which pieces are going before saving. Sending the same idempotencyKey again does nothing. Bookkeepers and up.",
     level: "draft",
-    inputSchema: schema({ kind: { type: "string", enum: [...BATCH_KINDS] }, jobIds: JOB_IDS, sentOn: DATE, contactId: { type: "string", description: "Who it went to, from list_contacts." }, note: { type: "string", maxLength: 4000 }, idempotencyKey: IDEMPOTENCY }, ["kind", "jobIds"]),
-    run: async (tx, args, context) => sendBatch(tx, { kind: args.kind, jobIds: args.jobIds, sentOn: args.sentOn, contactId: args.contactId, note: args.note, source: "ai", operationKey: `ai:${context.source}:${idempotencyKey(args.idempotencyKey)}` }),
+    inputSchema: schema({ kind: { type: "string", enum: [...BATCH_KINDS] }, jobIds: JOB_IDS, sentOn: DATE, contactId: { type: "string", description: "Who it went to, from list_contacts." }, note: { type: "string", maxLength: 4000 }, remakes: { type: "array", maxItems: 200, description: "The jobs in jobIds that are being made again, each with why.", items: { type: "object", properties: { jobId: JOB_ID, reason: { type: "string", maxLength: 500 } }, required: ["jobId", "reason"], additionalProperties: false } }, idempotencyKey: IDEMPOTENCY }, ["kind", "jobIds"]),
+    run: async (tx, args, context) => sendBatch(tx, { kind: args.kind, jobIds: args.jobIds, sentOn: args.sentOn, contactId: args.contactId, note: args.note, remakes: args.remakes, source: "ai", operationKey: `ai:${context.source}:${idempotencyKey(args.idempotencyKey)}` }),
   },
   {
     name: "receive_workshop_batch",

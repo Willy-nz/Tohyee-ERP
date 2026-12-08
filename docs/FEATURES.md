@@ -3435,6 +3435,9 @@ that something happened.
   a **rush**, marked on the job or by a tag on its order (WKD1-WKD6,
   tenant migration 0333). Workshop has its own top-bar menu, and the
   board is crossed from a strip of stages along its top (WKB10, WKB11).
+  A piece can be **made again** from anywhere, with its earlier goes
+  kept; a stage can be on a **day nobody knows**; and a job that isn't an
+  order says what it's for (WKR1-WKR6, tenant migration 0335).
   **Costing** (WKC1-WKC12, tenant
   migration 0330): once an admin chooses a work in progress account and a
   cost of sales account, bill lines coded to work in progress are put on

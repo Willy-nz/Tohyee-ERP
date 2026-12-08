@@ -25,6 +25,7 @@ export const POST = route(async (request) => {
       kitJobId: body.kitJobId,
       promisedOn: body.promisedOn,
       note: body.note,
+      purpose: body.purpose,
       source: "typed",
       operationKey: key ? `screen:${key}` : null,
     }),

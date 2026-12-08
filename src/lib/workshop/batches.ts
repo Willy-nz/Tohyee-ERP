@@ -2,6 +2,7 @@ import { writeAuditEvent } from "@/lib/audit";
 import { parseOptionalIsoDate, todayIsoDate } from "@/lib/dates";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
+import { settleJobCosts } from "@/lib/workshop/costs";
 import { getJobSettings, type Job, jobsById, requireJobRole, requireJobs } from "@/lib/workshop/jobs";
 import { BATCH_KINDS, BATCH_WORDS, type BatchKind, WEIGHT_SOURCES, type WeightSource } from "@/lib/workshop/rules";
 import { optionalId, optionalString, requireArray, requireId, requireOneOf, requireString } from "@/lib/validation";
@@ -136,14 +137,26 @@ function jobIds(input: unknown): string[] {
   return ids;
 }
 
-/** Why a job can't go in a batch of this kind today, or null when it can (WK14). */
-function cantGo(kind: BatchKind, job: Job | undefined, id: string): string | null {
+/**
+ * Why a job can't go in a batch of this kind today, or null when it can
+ * (WK14). `remake`: it's going to be made again (WKR1), so it can go from
+ * wherever it is: still away, back, finished, even sent to the client.
+ */
+function cantGo(kind: BatchKind, job: Job | undefined, id: string, remake = false): string | null {
   if (!job || job.status !== "active") return `Job ${id} isn't there.`;
   const what = job.orderName ? `${job.orderName} (${job.description})` : job.description;
   if (job.kind !== "piece") return `${what} is a kit, not a piece.`;
-  if (job.state !== "open") return `${what} is ${job.state === "done" ? "already sent to the client" : "cancelled"}.`;
+  if (remake) {
+    if (job.state === "cancelled") return `${what} is cancelled.`;
+    if (kind === "plating" && !job.plated) return `${what} isn't a plated piece.`;
+    const first = job.stages.find((stage) => stage.stage === (kind === "casting" ? "sent_to_casting" : "sent_to_plating"));
+    if (!first?.on && job.redo !== kind) return `${what} hasn't been to ${kind} yet, so it isn't a remake: send it without one.`;
+    return null;
+  }
+  const again = ` To make it again, send it as a remake, with why.`;
+  if (job.state !== "open") return `${what} is ${job.state === "done" ? "already sent to the client" : "cancelled"}.${job.state === "done" ? again : ""}`;
   if (kind === "casting") {
-    if (job.waitingOn === "casting_received") return `${what} is at casting already.`;
+    if (job.waitingOn === "casting_received") return `${what} is at casting already.${again}`;
     if (!job.stages.find((stage) => stage.stage === "impression_received")?.on) return `${what} has no impression received yet.`;
     return null;
   }
@@ -213,7 +226,10 @@ export async function draftBatchNote(tx: OrgTx, input: { kind: unknown; jobIds: 
  * A piece already away can't go again until it's back. The note is the
  * drafted one unless another is given. Bookkeepers and up.
  */
-export async function sendBatch(tx: OrgTx, input: { kind: unknown; jobIds: unknown; sentOn?: unknown; contactId?: unknown; note?: unknown; source?: unknown; operationKey?: string | null }): Promise<{ created: boolean; batch: Batch & { items: BatchItem[] } }> {
+export async function sendBatch(
+  tx: OrgTx,
+  input: { kind: unknown; jobIds: unknown; sentOn?: unknown; contactId?: unknown; note?: unknown; source?: unknown; operationKey?: string | null; remakes?: unknown },
+): Promise<{ created: boolean; batch: Batch & { items: BatchItem[] } }> {
   await requireJobs(tx);
   requireJobRole(tx, "Sending a batch");
   if (input.operationKey) {
@@ -228,9 +244,12 @@ export async function sendBatch(tx: OrgTx, input: { kind: unknown; jobIds: unkno
   const contactId = optionalId(input.contactId, "contactId");
   if (contactId && !(await tx.query("select 1 from contacts where id = $1", [contactId])).rowCount) throw new ValidationError("That contact isn't there.");
   await tx.query("select 1 from workshop_jobs where id = any($1::bigint[]) for update", [ids]);
-  const jobs = await jobsById(tx, ids);
-  const problems = ids.map((id) => cantGo(kind, jobs.get(id), id)).filter((reason): reason is string => reason !== null);
+  const remakes = remakeReasons(input.remakes, ids);
+  let jobs = await jobsById(tx, ids);
+  const problems = ids.map((id) => cantGo(kind, jobs.get(id), id, remakes.has(id))).filter((reason): reason is string => reason !== null);
   if (problems.length) throw new ValidationError(problems.join(" "));
+  for (const [jobId, reason] of remakes) await startRemake(tx, kind, jobs.get(jobId)!, sentOn, reason);
+  if (remakes.size > 0) jobs = await jobsById(tx, ids);
   const note = input.note === undefined || input.note === null || input.note === "" ? (await draftBatchNote(tx, { kind, jobIds: ids })).note : requireString(input.note, "Note", { maxLength: 4000 });
   const source = input.source === "ai" ? "ai" : "typed";
   const inserted = await tx.query<{ id: string }>("insert into workshop_batches (kind, contact_id, sent_on, note, source, operation_key, created_by_email) values ($1, $2, $3, $4, $5, $6, $7) returning id::text", [
@@ -244,8 +263,50 @@ export async function sendBatch(tx: OrgTx, input: { kind: unknown; jobIds: unkno
   ]);
   const id = inserted.rows[0].id;
   for (const jobId of ids) await tx.query("insert into workshop_batch_items (batch_id, job_id) values ($1, $2)", [id, jobId]);
-  await writeAuditEvent(tx, { eventType: "workshop.batch_sent", entityType: "workshop_batch", entityId: id, details: { kind, sentOn, jobs: ids.length, source } });
+  await writeAuditEvent(tx, { eventType: "workshop.batch_sent", entityType: "workshop_batch", entityId: id, details: { kind, sentOn, jobs: ids.length, source, remakes: remakes.size } });
+  // A piece sent to the client and now being made again is work in progress again (WKR4).
+  if (remakes.size > 0) await settleJobCosts(tx);
   return { created: true, batch: await getBatch(tx, id) };
+}
+
+/** The pieces in a batch that are going to be made again, each with why (WKR1). */
+function remakeReasons(input: unknown, ids: readonly string[]): Map<string, string> {
+  const reasons = new Map<string, string>();
+  if (input === undefined || input === null) return reasons;
+  for (const [index, raw] of requireArray(input, "remakes", MAX_WKS).entries()) {
+    const entry = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+    const jobId = requireId(entry.jobId, "jobId");
+    if (!ids.includes(jobId)) throw new ValidationError(`Remake ${index + 1}: job ${jobId} isn't one of the jobs in this batch.`);
+    if (reasons.has(jobId)) throw new ValidationError(`Remake ${index + 1}: job ${jobId} is listed twice.`);
+    reasons.set(jobId, requireString(entry.reason, `Remake ${index + 1}: why`, { maxLength: 500 }));
+  }
+  return reasons;
+}
+
+/**
+ * Sets a piece up to be made again (WKR1-WKR3). Its last go at this kind
+ * of batch is marked "redo" with the reason: one still away counts as back
+ * the day the new one goes; one that came back right is changed to redo,
+ * on the day it came back. From the day it goes again, what was recorded
+ * after that go (polished, plating, sent to the client) is history.
+ */
+async function startRemake(tx: OrgTx, kind: BatchKind, job: Job, sentOn: string, reason: string): Promise<void> {
+  const last = await tx.query<{ batch_id: string; sent_on: string; received_on: string | null; outcome: string | null; outcome_note: string | null }>(
+    `select i.batch_id::text, b.sent_on::text, i.received_on::text, i.outcome, i.outcome_note
+       from workshop_batch_items i join workshop_batches b on b.id = i.batch_id
+      where i.job_id = $1 and b.kind = $2 and b.status = 'active' order by b.sent_on desc, b.id desc limit 1 for update of i`,
+    [job.id, kind],
+  );
+  const item = last.rows[0];
+  if (item && sentOn < item.sent_on) throw new ValidationError(`${job.orderName ?? job.description}: a remake can't go before the batch it's remaking went (${item.sent_on}).`);
+  if (item && item.outcome !== "redo") {
+    const note = (item.outcome === "back" ? `Came back and was taken as right; made again: ${reason}` : reason).slice(0, 500);
+    await tx.query("update workshop_batch_items set received_on = coalesce(received_on, $3), outcome = 'redo', outcome_note = $4, received_by_email = coalesce(received_by_email, $5) where batch_id = $1 and job_id = $2", [item.batch_id, job.id, sentOn, note, tx.actor.email]);
+  }
+  // What was recorded after that go is undone (kept, as any undone stage is), so it can be recorded again for the new one.
+  await tx.query("update workshop_job_events set undone_at = now(), undone_by_email = $3 where job_id = $1 and stage = any($2::text[]) and undone_at is null", [job.id, kind === "casting" ? ["polished", "sent_to_client"] : ["sent_to_client"], tx.actor.email]);
+  await tx.query("update workshop_jobs set remade_on = $2, remade_kind = $3 where id = $1", [job.id, sentOn, kind]);
+  await writeAuditEvent(tx, { eventType: "workshop.remake_started", entityType: "workshop_job", entityId: job.id, details: { kind, sentOn, reason, was: job.reached } });
 }
 
 async function lockBatch(tx: OrgTx, idInput: unknown): Promise<{ id: string; kind: BatchKind; sentOn: string }> {
