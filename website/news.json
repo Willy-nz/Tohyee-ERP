@@ -3,6 +3,12 @@
   "items": [
     {
       "date": "2026-12-08",
+      "title": "Tohyee 0.60.0: remakes in Workshop",
+      "body": "A piece can be sent to be made again from wherever it is, with every earlier go kept on the job. A stage can be recorded on a day nobody knows, and a job that isn't an order says what it's for.",
+      "link": "https://github.com/Willy-nz/Tohyee-ERP/releases/tag/v0.60.0"
+    },
+    {
+      "date": "2026-12-08",
       "title": "Tohyee 0.59.2: Workshop gets its own menu",
       "body": "Workshop sits beside Payroll in the top bar, and its board is crossed from a strip of stages along the top instead of a scroll bar at the foot.",
       "link": "https://github.com/Willy-nz/Tohyee-ERP/releases/tag/v0.59.2"

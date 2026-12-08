@@ -51,8 +51,8 @@ before connecting an assistant.
 > organisation and review accounting outputs. Tohyee is provided as is, without
 > warranty; see the [licence](LICENSE).
 
-Latest release: [v0.59.2](https://github.com/Willy-nz/Tohyee-ERP/releases/tag/v0.59.2)
-([notes](docs/releases/0.59.2.md)). Get the installer and what each download
+Latest release: [v0.60.0](https://github.com/Willy-nz/Tohyee-ERP/releases/tag/v0.60.0)
+([notes](docs/releases/0.60.0.md)). Get the installer and what each download
 includes from the [latest release](https://github.com/Willy-nz/Tohyee-ERP/releases/latest).
 The [feature register](docs/FEATURES.md) records implemented features and limits;
 [release notes](docs/releases) describe packaged versions.
@@ -132,6 +132,7 @@ real phone or in a paddock yet.
 
 | Release | What's new |
 | --- | --- |
+| [**0.60.0**](docs/releases/0.60.0.md) | Workshop: remakes with their history kept, stages on a day nobody knows, and jobs that aren't orders. |
 | [**0.59.2**](docs/releases/0.59.2.md) | Workshop has its own menu, and its board is crossed from a strip of stages along the top. |
 | [**0.59.1**](docs/releases/0.59.1.md) | Library updates only, including Next.js 16.5.0. |
 | [**0.59.0**](docs/releases/0.59.0.md) | Workshop: due days from your usual turnaround, and rush jobs marked on the job or by a tag on the order. |
