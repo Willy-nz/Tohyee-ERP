@@ -262,6 +262,7 @@ export const AI_TOOL_PLAIN_WORDS: readonly { name: string; level: AiAccessLevel;
   { name: "add_dairy_finding", level: "draft", words: "Add a finding to a farm dairy assessment" },
   { name: "close_dairy_finding", level: "draft", words: "Close a dairy assessment finding once you say it's done" },
   { name: "move_workshop_job", level: "draft", words: "Move a workshop job to a stage, as the board does" },
+  { name: "add_workshop_job_photo", level: "draft", words: "Put a photo on a workshop job" },
   { name: "set_workshop_status_tag", level: "draft", words: "Say which stage a shop's order tag means" },
   { name: "add_workshop_job", level: "draft", words: "Add a workshop job for an order taken outside the shop" },
   { name: "change_workshop_job", level: "draft", words: "Change a workshop job's metal, plating, kit, promised day or note" },

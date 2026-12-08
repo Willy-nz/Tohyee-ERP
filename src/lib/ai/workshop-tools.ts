@@ -3,7 +3,8 @@ import { boundedLimit, CURSOR, limitInput, pageByPosition } from "@/lib/ai/limit
 import { type AiTool, DATE, schema, ToolFileAnswer } from "@/lib/ai/tools";
 import { IDEMPOTENCY, idempotencyKey } from "@/lib/ai/write-tools";
 import { ValidationError } from "@/lib/errors";
-import { getAttachmentContent, getRecordExtras } from "@/lib/records/extras";
+import { aiFileImage } from "@/lib/ai-workspace/files";
+import { addAttachment, getAttachmentContent, getRecordExtras } from "@/lib/records/extras";
 import { moveJob, workshopSummary } from "@/lib/workshop/board";
 import { SPLIT_METHODS } from "@/lib/workshop/cost-rules";
 import { getCostSplit, listCostLines, listCostSplits, removeCostSplit, splitBillLine, workInProgress } from "@/lib/workshop/costs";
@@ -64,6 +65,37 @@ export const WORKSHOP_READ_TOOLS: AiTool[] = [
         { job: String(args.jobId), file: { fileId: String(args.fileId), fileName: file.fileName, contentType: file.contentType, size: file.content.length } },
         { uri: `tohyee://workshop/jobs/${String(args.jobId)}/files/${String(args.fileId)}/${encodeURIComponent(file.fileName)}`, fileName: file.fileName, contentType: file.contentType, content: file.content },
       );
+    },
+  },
+  {
+    name: "add_workshop_job_photo",
+    title: "Put a photo on a workshop job",
+    description:
+      "Attaches a photo or file to a job (the impression, the casting, a weight on the scales, the finished piece), where the job's panel and its card on the board show it. From one of: a picture a person left for the AI in Tohyee (uploadId, from list_ai_uploads: a JPG or PNG), or the file itself (fileName ending .jpg, .png, .heic or .pdf, with contentBase64: its bytes, base64 encoded, at most 10 MB; make a big photo smaller first). Only on a job you're sure it belongs to: by the order number or name in the picture, or the person's word. It records no stage: use move_workshop_job or record_workshop_stage for what the photo shows. The same idempotencyKey never attaches it twice.",
+    level: "draft",
+    inputSchema: schema(
+      {
+        jobId: JOB_ID,
+        uploadId: { type: "string", description: "A JPG or PNG left for the AI (list_ai_uploads)." },
+        fileName: { type: "string", maxLength: 200, description: "With contentBase64: the file's name, ending .jpg, .png, .heic or .pdf." },
+        contentBase64: { type: "string", description: "The file's bytes, base64 encoded." },
+        idempotencyKey: IDEMPOTENCY,
+      },
+      ["jobId"],
+    ),
+    run: async (tx, args, context) => {
+      const job = await getJob(tx, args.jobId);
+      if ((args.uploadId != null) === (args.contentBase64 != null)) throw new ValidationError("Give one of uploadId, or fileName with contentBase64. Nothing was attached.");
+      let file: { fileName: unknown; content: Uint8Array };
+      if (args.uploadId != null) {
+        file = await aiFileImage(tx, args.uploadId);
+      } else {
+        const text = typeof args.contentBase64 === "string" ? args.contentBase64.replace(/\s/g, "") : "";
+        if (text === "" || !/^[A-Za-z0-9+/]*={0,2}$/.test(text)) throw new ValidationError("contentBase64 must be the file's bytes, base64 encoded. Nothing was attached.");
+        file = { fileName: args.fileName, content: new Uint8Array(Buffer.from(text, "base64")) };
+      }
+      const result = await addAttachment(tx, context.role, "workshop-job", job.id, { source: context.source, idempotencyKey: idempotencyKey(args.idempotencyKey), fileName: file.fileName, content: file.content });
+      return { attached: result.created, job: { jobId: job.id, orderName: job.orderName, description: job.description }, file: { fileId: result.attachment.id, fileName: result.attachment.fileName, contentType: result.attachment.contentType, byteSize: result.attachment.byteSize } };
     },
   },
   {

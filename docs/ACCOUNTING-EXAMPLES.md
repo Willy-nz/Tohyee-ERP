@@ -26077,6 +26077,13 @@ dashboard, a board, a list and a panel for one job.
   turnaround (WKD1) can also be set by an AI connection with full access
   for an admin (`set_workshop_turnaround`), when the person has said the
   numbers or they're published.
+- **WKB12 A photo from the AI** (8 Dec 2026, asked for by the owner,
+  whose photos are in her AI chats). An AI connection that can make
+  drafts can put a photo on a job (`add_workshop_job_photo`): the file
+  itself, or a picture a person left for the AI in Tohyee. Same types and
+  10 MB limit as attaching by hand; the same key never attaches twice. It
+  records no stage: the AI moves the job separately, on what the photo
+  shows, and only puts a photo on a job it's sure of.
 - **WKB8 Nothing is estimated.** What the records can't give isn't
   shown: who is doing a job, hours, a schedule, missing materials,
   customer approvals. Those need their own records first.

@@ -53,7 +53,7 @@ describeWithDatabase("workshop board, dashboard and shop status", () => {
   let sync: (at: string) => Promise<unknown>;
   const as = (user: SessionUser) => <T>(work: (tx: OrgTx) => Promise<T>) => inOrganisation(ORG, { userId: user.id, email: user.email }, work);
   const run = <T>(work: (tx: OrgTx) => Promise<T>) => as(owner)(work);
-  const context = { source: "ai:test", role: "owner" } as never;
+  const context = { source: "ai-test", role: "owner" } as never;
   const byOrder = async (name: string, kind: "piece" | "kit") => (await run((tx) => listJobs(tx, { state: "all" }))).find((job) => job.orderName === name && job.kind === kind)!;
 
   beforeAll(async () => {
@@ -324,5 +324,24 @@ describeWithDatabase("workshop board, dashboard and shop status", () => {
     expect(open.findIndex((job) => job.id === quick.id)).toBe(open.filter((job) => job.urgency.level === "overdue").length);
     // The AI's tool marks a rush too.
     expect(((await run((tx) => findAiTool("change_workshop_job")!.run(tx, { jobId: quick.id, rush: false }, context))) as { job: { rush: boolean } }).job.rush).toBe(false);
+  });
+
+  it("WKB12 the AI puts a photo on a job, once, and it's the job's picture", async () => {
+    // A 1x1 PNG.
+    const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGBgAAAABQABh6FO1AAAAABJRU5ErkJggg==";
+    const add = findAiTool("add_workshop_job_photo")!;
+    expect(add).toMatchObject({ level: "draft" });
+    const key = "5b0e7a52-7c1d-4a51-9d7e-2f0c8f1f6a11";
+    const before = (await run((tx) => getJob(tx, w.plain))).reached;
+    const first = (await run((tx) => add.run(tx, { jobId: w.plain, fileName: "casting.png", contentBase64: png, idempotencyKey: key }, context))) as { attached: boolean; file: { fileId: string; contentType: string } };
+    expect(first).toMatchObject({ attached: true, file: { contentType: "image/png" } });
+    expect(await run((tx) => add.run(tx, { jobId: w.plain, fileName: "casting.png", contentBase64: png, idempotencyKey: key }, context))).toMatchObject({ attached: false, file: { fileId: first.file.fileId } });
+    expect(await run((tx) => getJob(tx, w.plain))).toMatchObject({ photos: 1, photoId: first.file.fileId });
+    // Nothing recorded: a photo isn't a stage.
+    expect((await run((tx) => getJob(tx, w.plain))).reached).toBe(before);
+    await expect(run((tx) => add.run(tx, { jobId: w.plain, fileName: "casting.png", contentBase64: "not base64!", idempotencyKey: "5b0e7a52-7c1d-4a51-9d7e-2f0c8f1f6a12" }, context))).rejects.toThrow("contentBase64 must be the file's bytes");
+    await expect(run((tx) => add.run(tx, { jobId: w.plain, idempotencyKey: "5b0e7a52-7c1d-4a51-9d7e-2f0c8f1f6a13" }, context))).rejects.toThrow("Give one of uploadId, or fileName with contentBase64.");
+    await expect(run((tx) => add.run(tx, { jobId: w.plain, fileName: "notes.exe", contentBase64: png, idempotencyKey: "5b0e7a52-7c1d-4a51-9d7e-2f0c8f1f6a14" }, context))).rejects.toThrow();
+    await expect(run((tx) => add.run(tx, { jobId: "999999", fileName: "casting.png", contentBase64: png, idempotencyKey: "5b0e7a52-7c1d-4a51-9d7e-2f0c8f1f6a15" }, context))).rejects.toThrow();
   });
 });
