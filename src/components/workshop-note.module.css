@@ -1,0 +1,184 @@
+/* The casting note: an A4 sheet on screen, and exactly that when printed. */
+.sheet {
+  max-width: 210mm;
+  margin: 0 auto;
+  padding: 12mm 12mm 16mm;
+  background: #fff;
+  color: #111;
+  font-size: 11pt;
+  line-height: 1.35;
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8mm;
+  padding: 8px 10px;
+  border: 1px solid #d5dae1;
+  border-radius: 8px;
+  background: #f4f6f9;
+  color: #445;
+  font-size: 10pt;
+}
+
+.head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8mm;
+  align-items: flex-start;
+  border-bottom: 2px solid #111;
+  padding-bottom: 3mm;
+}
+
+.head h1 {
+  margin: 0;
+  font-size: 20pt;
+}
+
+.head p {
+  margin: 0;
+}
+
+.from {
+  font-size: 12pt;
+}
+
+.headRight {
+  text-align: right;
+}
+
+.date {
+  font-weight: 700;
+}
+
+.finish {
+  margin-top: 1mm;
+  font-size: 13pt;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.greeting {
+  margin: 4mm 0 0;
+  white-space: pre-wrap;
+}
+
+.summary {
+  margin: 4mm 0;
+  font-weight: 600;
+}
+
+/* The standing instructions (where the sprue goes): red, so it's read first. */
+.box {
+  margin: 0 0 5mm;
+  padding: 3mm 4mm;
+  border: 2px solid #c1121f;
+  border-radius: 2mm;
+  color: #c1121f;
+  font-weight: 600;
+  white-space: pre-wrap;
+}
+
+/* On paper the table is never cut off or scrolled. */
+.tableWrap {
+  border: 0;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 10pt;
+}
+
+.table th,
+.table td {
+  padding: 2mm;
+  border: 1px solid #555;
+  text-align: left;
+  vertical-align: top;
+}
+
+.table th {
+  background: #eee;
+  font-size: 9pt;
+}
+
+.table tr {
+  break-inside: avoid;
+}
+
+.number {
+  width: 9mm;
+  font-size: 14pt;
+  font-weight: 800;
+  text-align: center;
+}
+
+.photoCell {
+  width: 28mm;
+}
+
+.photo {
+  display: block;
+  width: 26mm;
+  height: 26mm;
+  object-fit: cover;
+}
+
+.noPhoto {
+  color: #888;
+  font-size: 9pt;
+}
+
+.section {
+  margin-top: 5mm;
+  break-inside: avoid;
+}
+
+.section h2 {
+  margin: 0 0 1mm;
+  font-size: 12pt;
+}
+
+.section p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.foot {
+  margin-top: 6mm;
+  font-weight: 600;
+}
+
+.foot p {
+  margin: 0 0 1mm;
+}
+
+@page {
+  size: A4;
+  margin: 10mm;
+}
+
+@media print {
+  .bar {
+    display: none;
+  }
+
+  .tableWrap {
+    overflow: visible;
+  }
+
+  .sheet {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .box,
+  .table th {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}

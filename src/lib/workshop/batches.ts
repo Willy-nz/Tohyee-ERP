@@ -4,6 +4,9 @@ import type { OrgTx } from "@/lib/db/org-transaction";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { settleJobCosts } from "@/lib/workshop/costs";
 import { getJobSettings, type Job, jobsById, requireJobRole, requireJobs } from "@/lib/workshop/jobs";
+import { add, dec, type Decimal, isPositive, sub, toFixedString, ZERO_DECIMAL } from "@/lib/money/decimal";
+import { BATCH_FINISHES, type BatchEstimate, type BatchFinish, estimateBatch } from "@/lib/workshop/cost-rules";
+import { listRates } from "@/lib/workshop/rates";
 import { BATCH_KINDS, BATCH_WORDS, type BatchKind, WEIGHT_SOURCES, type WeightSource } from "@/lib/workshop/rules";
 import { optionalId, optionalString, requireArray, requireId, requireOneOf, requireString } from "@/lib/validation";
 
@@ -30,7 +33,18 @@ export type BatchItem = {
   outcomeNote: string | null;
   weightGrams: string | null;
   weightSource: WeightSource | null;
+  /** Its number on the batch's note (WKN2). */
+  position: number;
+  plated: boolean;
+  sides: "single" | "double" | null;
+  features: string | null;
+  finishNote: string | null;
+  /** The picture for the note: the job's image named "wax", else its newest. */
+  photoId: string | null;
 };
+
+/** What a batch costs (WKE2-WKE3): an estimate from the usual rates, what's been billed against it, and what's still owed on those bills. */
+export type BatchMoney = { estimate: BatchEstimate; billed: string; owing: string; bills: Array<{ billId: string; supplierInvoiceNumber: string; paid: boolean }> };
 
 export type Batch = {
   id: string;
@@ -38,6 +52,13 @@ export type Batch = {
   contactId: string | null;
   contactName: string | null;
   sentOn: string;
+  /** The day the caster or plater says it'll be back. */
+  etaOn: string | null;
+  finish: BatchFinish | null;
+  /** A line of the person's own at the top of the note. */
+  greeting: string | null;
+  /** Pieces easily mistaken for each other, for the note. */
+  mixups: string | null;
   note: string | null;
   source: "typed" | "ai";
   status: "active" | "removed";
@@ -56,6 +77,10 @@ type BatchRow = {
   contact_id: string | null;
   contact_name: string | null;
   sent_on: string;
+  eta_on: string | null;
+  finish: BatchFinish | null;
+  greeting: string | null;
+  mixups: string | null;
   note: string | null;
   source: "typed" | "ai";
   status: "active" | "removed";
@@ -67,7 +92,7 @@ type BatchRow = {
 };
 
 const BATCH_SQL = `
-  select b.id::text, b.kind, b.contact_id::text, c.name as contact_name, b.sent_on::text, b.note, b.source, b.status, b.removed_reason, b.created_by_email, b.created_at::text,
+  select b.id::text, b.kind, b.contact_id::text, c.name as contact_name, b.sent_on::text, b.eta_on::text, b.finish, b.greeting, b.mixups, b.note, b.source, b.status, b.removed_reason, b.created_by_email, b.created_at::text,
          (select count(*)::int from workshop_batch_items i where i.batch_id = b.id) as pieces,
          (select count(*)::int from workshop_batch_items i where i.batch_id = b.id and i.received_on is not null) as back
     from workshop_batches b left join contacts c on c.id = b.contact_id`;
@@ -79,6 +104,10 @@ function toBatch(row: BatchRow): Batch {
     contactId: row.contact_id,
     contactName: row.contact_name,
     sentOn: row.sent_on,
+    etaOn: row.eta_on,
+    finish: row.finish,
+    greeting: row.greeting,
+    mixups: row.mixups,
     note: row.note,
     source: row.source,
     status: row.status,
@@ -101,31 +130,66 @@ export async function listBatches(tx: OrgTx, input: { kind?: unknown; away?: unk
 }
 
 /** One batch with its pieces (WK14). */
-export async function getBatch(tx: OrgTx, idInput: unknown): Promise<Batch & { items: BatchItem[] }> {
+export async function getBatch(tx: OrgTx, idInput: unknown): Promise<Batch & { items: BatchItem[]; money: BatchMoney }> {
   await requireJobs(tx);
   const id = requireId(idInput, "batchId");
   const row = await tx.query<BatchRow>(`${BATCH_SQL} where b.id = $1`, [id]);
   if (!row.rows[0]) throw new NotFoundError("Batch not found.");
-  const items = await tx.query<{ job_id: string; order_name: string | null; contact_name: string | null; description: string; quantity: string; metal: string | null; received_on: string | null; outcome: "back" | "redo" | null; outcome_note: string | null; weight_grams: string | null; weight_source: WeightSource | null }>(
-    `select i.job_id::text, j.order_name, c.name as contact_name, j.description, trim_scale(j.quantity)::text as quantity, j.metal, i.received_on::text, i.outcome, i.outcome_note, i.weight_grams::text, i.weight_source
-       from workshop_batch_items i join workshop_jobs j on j.id = i.job_id left join contacts c on c.id = j.contact_id where i.batch_id = $1 order by i.id`,
+  const items = await tx.query<{ job_id: string; order_name: string | null; contact_name: string | null; description: string; quantity: string; metal: string | null; received_on: string | null; outcome: "back" | "redo" | null; outcome_note: string | null; weight_grams: string | null; weight_source: WeightSource | null; position: number; plated: boolean; sides: "single" | "double" | null; features: string | null; finish_note: string | null; photo_id: string | null }>(
+    `select i.job_id::text, j.order_name, c.name as contact_name, j.description, trim_scale(j.quantity)::text as quantity, j.metal, i.received_on::text, i.outcome, i.outcome_note, i.weight_grams::text, i.weight_source,
+            i.position, j.plated, j.sides, j.features, j.finish_note,
+            (select a.id::text from record_attachments a where a.record_type = 'workshop_job' and a.record_id = j.id and a.removed_at is null and a.content_type like 'image/%'
+              order by (a.file_name ilike '%wax%') desc, a.id desc limit 1) as photo_id
+       from workshop_batch_items i join workshop_jobs j on j.id = i.job_id left join contacts c on c.id = j.contact_id where i.batch_id = $1 order by i.position, i.id`,
     [id],
   );
+  const batch = toBatch(row.rows[0]);
+  const list: BatchItem[] = items.rows.map((item) => ({
+    jobId: item.job_id,
+    orderName: item.order_name,
+    contactName: item.contact_name,
+    description: item.description,
+    quantity: item.quantity,
+    metal: item.metal,
+    receivedOn: item.received_on,
+    outcome: item.outcome,
+    outcomeNote: item.outcome_note,
+    weightGrams: item.weight_grams,
+    weightSource: item.weight_source,
+    position: item.position,
+    plated: item.plated,
+    sides: item.sides,
+    features: item.features,
+    finishNote: item.finish_note,
+    photoId: item.photo_id,
+  }));
+  return { ...batch, items: list, money: await batchMoney(tx, batch, list) };
+}
+
+/** WKE2-WKE3: the estimate from the usual rates, and the bills split across the batch with what's still owed on them. */
+async function batchMoney(tx: OrgTx, batch: Batch, items: readonly BatchItem[]): Promise<BatchMoney> {
+  const estimate = estimateBatch({ kind: batch.kind, finish: batch.finish }, items.map((item) => ({ metal: item.metal, quantity: item.quantity, weightGrams: item.weightGrams })), await listRates(tx));
+  const bills = await tx.query<{ bill_id: string; supplier_invoice_number: string; billed: string; total: string; settled: string }>(
+    `select b.id::text as bill_id, b.supplier_invoice_number, sum(s.amount)::text as billed, b.total::text,
+            ((select coalesce(sum(p.amount), 0) from supplier_payments p where p.bill_id = b.id and p.status = 'active')
+           + (select coalesce(sum(a.amount), 0) from supplier_credit_note_applications a where a.bill_id = b.id and a.status = 'active'))::text as settled
+       from workshop_cost_splits s join bill_lines l on l.id = s.bill_line_id join bills b on b.id = l.bill_id
+      where s.batch_id = $1 and s.status = 'active' and b.status = 'approved'
+      group by b.id order by b.id`,
+    [batch.id],
+  );
+  let billed = ZERO_DECIMAL;
+  let owing = ZERO_DECIMAL;
+  for (const bill of bills.rows) {
+    billed = add(billed, dec(bill.billed));
+    const left = sub(dec(bill.total), dec(bill.settled));
+    if (isPositive(left)) owing = add(owing, left);
+  }
   return {
-    ...toBatch(row.rows[0]),
-    items: items.rows.map((item) => ({
-      jobId: item.job_id,
-      orderName: item.order_name,
-      contactName: item.contact_name,
-      description: item.description,
-      quantity: item.quantity,
-      metal: item.metal,
-      receivedOn: item.received_on,
-      outcome: item.outcome,
-      outcomeNote: item.outcome_note,
-      weightGrams: item.weight_grams,
-      weightSource: item.weight_source,
-    })),
+    estimate,
+    billed: toFixedString(billed, 2),
+    owing: toFixedString(owing, 2),
+    bills: bills.rows.map((bill) => ({ billId: bill.bill_id, supplierInvoiceNumber: bill.supplier_invoice_number, paid: !isPositive(sub(dec(bill.total), dec(bill.settled))) })),
   };
 }
 
@@ -172,7 +236,7 @@ function cantGo(kind: BatchKind, job: Job | undefined, id: string, remake = fals
  * back yet, or starts one (WKB3): how the board sends a piece away, so
  * pieces dragged over on the same day travel together and can share a bill.
  */
-export async function sendPieceToday(tx: OrgTx, input: { kind: BatchKind; jobId: string; source?: unknown }): Promise<Batch & { items: BatchItem[] }> {
+export async function sendPieceToday(tx: OrgTx, input: { kind: BatchKind; jobId: string; source?: unknown }): Promise<Batch & { items: BatchItem[]; money: BatchMoney }> {
   await requireJobs(tx);
   requireJobRole(tx, "Sending a batch");
   const today = todayIsoDate();
@@ -190,7 +254,7 @@ export async function sendPieceToday(tx: OrgTx, input: { kind: BatchKind; jobId:
   const problem = cantGo(input.kind, job, input.jobId);
   if (problem) throw new ValidationError(problem);
   const batchId = open.rows[0].id;
-  await tx.query("insert into workshop_batch_items (batch_id, job_id) values ($1, $2)", [batchId, input.jobId]);
+  await tx.query("insert into workshop_batch_items (batch_id, job_id, position) values ($1, $2, (select coalesce(max(position), 0) + 1 from workshop_batch_items where batch_id = $1))", [batchId, input.jobId]);
   // The note lists every piece in it, so it's drafted again with this one added.
   const ids = (await tx.query<{ job_id: string }>("select job_id::text from workshop_batch_items where batch_id = $1 order by id", [batchId])).rows.map((row) => row.job_id);
   await tx.query("update workshop_batches set note = $2 where id = $1", [batchId, (await draftBatchNote(tx, { kind: input.kind, jobIds: ids })).note.slice(0, 4000)]);
@@ -228,8 +292,8 @@ export async function draftBatchNote(tx: OrgTx, input: { kind: unknown; jobIds: 
  */
 export async function sendBatch(
   tx: OrgTx,
-  input: { kind: unknown; jobIds: unknown; sentOn?: unknown; contactId?: unknown; note?: unknown; source?: unknown; operationKey?: string | null; remakes?: unknown },
-): Promise<{ created: boolean; batch: Batch & { items: BatchItem[] } }> {
+  input: { kind: unknown; jobIds: unknown; sentOn?: unknown; contactId?: unknown; note?: unknown; source?: unknown; operationKey?: string | null; remakes?: unknown; etaOn?: unknown; finish?: unknown; greeting?: unknown; mixups?: unknown },
+): Promise<{ created: boolean; batch: Batch & { items: BatchItem[]; money: BatchMoney } }> {
   await requireJobs(tx);
   requireJobRole(tx, "Sending a batch");
   if (input.operationKey) {
@@ -252,21 +316,126 @@ export async function sendBatch(
   if (remakes.size > 0) jobs = await jobsById(tx, ids);
   const note = input.note === undefined || input.note === null || input.note === "" ? (await draftBatchNote(tx, { kind, jobIds: ids })).note : requireString(input.note, "Note", { maxLength: 4000 });
   const source = input.source === "ai" ? "ai" : "typed";
-  const inserted = await tx.query<{ id: string }>("insert into workshop_batches (kind, contact_id, sent_on, note, source, operation_key, created_by_email) values ($1, $2, $3, $4, $5, $6, $7) returning id::text", [
-    kind,
-    contactId,
-    sentOn,
-    note.slice(0, 4000),
-    source,
-    input.operationKey ?? null,
-    tx.actor.email,
-  ]);
+  const details = batchDetails(kind, sentOn, input);
+  const inserted = await tx.query<{ id: string }>(
+    "insert into workshop_batches (kind, contact_id, sent_on, note, source, operation_key, created_by_email, eta_on, finish, greeting, mixups) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) returning id::text",
+    [kind, contactId, sentOn, note.slice(0, 4000), source, input.operationKey ?? null, tx.actor.email, details.etaOn ?? null, details.finish ?? null, details.greeting ?? null, details.mixups ?? null],
+  );
   const id = inserted.rows[0].id;
-  for (const jobId of ids) await tx.query("insert into workshop_batch_items (batch_id, job_id) values ($1, $2)", [id, jobId]);
+  // WKN2: each piece's number on the note is its place in the list, kept.
+  for (const [index, jobId] of ids.entries()) await tx.query("insert into workshop_batch_items (batch_id, job_id, position) values ($1, $2, $3)", [id, jobId, index + 1]);
   await writeAuditEvent(tx, { eventType: "workshop.batch_sent", entityType: "workshop_batch", entityId: id, details: { kind, sentOn, jobs: ids.length, source, remakes: remakes.size } });
   // A piece sent to the client and now being made again is work in progress again (WKR4).
   if (remakes.size > 0) await settleJobCosts(tx);
   return { created: true, batch: await getBatch(tx, id) };
+}
+
+export type StillToPay = {
+  /** Owed on approved bills split across batches. */
+  owing: string;
+  /** Estimated for batches no bill has been split across yet. */
+  estimated: string;
+  suppliers: Array<{ contactId: string | null; contactName: string | null; owing: string; estimated: string; batches: number }>;
+  /** The estimate by what it's for (the rate), across the batches not billed yet. */
+  byRate: Array<{ label: string; amount: string }>;
+  /** Batches not billed yet that no rate covers, or that an estimate leaves pieces out of. */
+  notes: string[];
+};
+
+/**
+ * WKE3: what's still to pay casters and platers. For a batch a bill has
+ * been split across, what's owed on those bills (each bill counted once).
+ * For a batch with no bill yet, its estimate from the usual rates.
+ */
+export async function stillToPay(tx: OrgTx): Promise<StillToPay> {
+  await requireJobs(tx);
+  const batches = await listBatches(tx);
+  const suppliers = new Map<string, { contactId: string | null; contactName: string | null; owing: Decimal; estimated: Decimal; batches: number }>();
+  const byRate = new Map<string, Decimal>();
+  const notes: string[] = [];
+  const billsSeen = new Set<string>();
+  for (const batch of batches) {
+    const full = await getBatch(tx, batch.id);
+    const key = batch.contactId ?? "";
+    const entry = suppliers.get(key) ?? { contactId: batch.contactId, contactName: batch.contactName, owing: ZERO_DECIMAL, estimated: ZERO_DECIMAL, batches: 0 };
+    let counted = false;
+    if (full.money.bills.length > 0) {
+      const owed = await tx.query<{ bill_id: string; left: string }>(
+        `select b.id::text as bill_id, (b.total - (select coalesce(sum(p.amount), 0) from supplier_payments p where p.bill_id = b.id and p.status = 'active')
+                                              - (select coalesce(sum(a.amount), 0) from supplier_credit_note_applications a where a.bill_id = b.id and a.status = 'active'))::text as left
+           from bills b where b.id = any($1::bigint[])`,
+        [full.money.bills.map((bill) => bill.billId)],
+      );
+      for (const bill of owed.rows) {
+        if (billsSeen.has(bill.bill_id) || !isPositive(dec(bill.left))) continue;
+        billsSeen.add(bill.bill_id);
+        entry.owing = add(entry.owing, dec(bill.left));
+        counted = true;
+      }
+    } else if (full.money.estimate.total !== null) {
+      entry.estimated = add(entry.estimated, dec(full.money.estimate.total));
+      for (const line of full.money.estimate.lines) byRate.set(line.label, add(byRate.get(line.label) ?? ZERO_DECIMAL, dec(line.amount)));
+      for (const missing of full.money.estimate.missing) notes.push(`${BATCH_WORDS[batch.kind]} batch sent ${batch.sentOn}: ${missing}`);
+      counted = true;
+    } else {
+      notes.push(`${BATCH_WORDS[batch.kind]} batch sent ${batch.sentOn}: no bill yet and no usual rate covers it.`);
+    }
+    if (counted) {
+      entry.batches += 1;
+      suppliers.set(key, entry);
+    }
+  }
+  const list = [...suppliers.values()];
+  return {
+    owing: toFixedString(list.reduce<Decimal>((sum, entry) => add(sum, entry.owing), ZERO_DECIMAL), 2),
+    estimated: toFixedString(list.reduce<Decimal>((sum, entry) => add(sum, entry.estimated), ZERO_DECIMAL), 2),
+    suppliers: list.map((entry) => ({ contactId: entry.contactId, contactName: entry.contactName, owing: toFixedString(entry.owing, 2), estimated: toFixedString(entry.estimated, 2), batches: entry.batches })),
+    byRate: [...byRate.entries()].map(([label, amount]) => ({ label, amount: toFixedString(amount, 2) })),
+    notes: notes.slice(0, 20),
+  };
+}
+
+/** What's on a batch's note besides its pieces (WKN1), each only when given. */
+function batchDetails(kind: BatchKind, sentOn: string, input: { etaOn?: unknown; finish?: unknown; greeting?: unknown; mixups?: unknown }): { etaOn?: string | null; finish?: BatchFinish | null; greeting?: string | null; mixups?: string | null } {
+  const out: { etaOn?: string | null; finish?: BatchFinish | null; greeting?: string | null; mixups?: string | null } = {};
+  if (input.etaOn !== undefined) {
+    out.etaOn = parseOptionalIsoDate(input.etaOn, "The day it's due back");
+    if (out.etaOn && out.etaOn < sentOn) throw new ValidationError("The day it's due back is before the day it was sent.");
+  }
+  if (input.finish !== undefined) {
+    out.finish = input.finish === null || input.finish === "" ? null : requireOneOf(input.finish, "Finish", BATCH_FINISHES);
+    if (out.finish && kind !== "casting") throw new ValidationError("Only a casting batch is hand finish or cast only.");
+  }
+  if (input.greeting !== undefined) out.greeting = optionalString(input.greeting, "Your own line", { maxLength: 1000 });
+  if (input.mixups !== undefined) out.mixups = optionalString(input.mixups, "Watch for mix-ups", { maxLength: 2000 });
+  return out;
+}
+
+/**
+ * Changes what's on a batch's note and when it's due back (WKN1): the day
+ * the caster or plater says, hand finish or cast only, the person's own
+ * line, the pieces to watch for mix-ups, and the note's text. Only what's
+ * given changes. Bookkeepers and up.
+ */
+export async function updateBatch(tx: OrgTx, idInput: unknown, input: { etaOn?: unknown; finish?: unknown; greeting?: unknown; mixups?: unknown; note?: unknown; contactId?: unknown }): Promise<Batch & { items: BatchItem[]; money: BatchMoney }> {
+  requireJobRole(tx, "Changing a batch");
+  const batch = await lockBatch(tx, idInput);
+  const details = batchDetails(batch.kind, batch.sentOn, input);
+  const changes: Array<[string, unknown]> = [];
+  if (details.etaOn !== undefined) changes.push(["eta_on", details.etaOn]);
+  if (details.finish !== undefined) changes.push(["finish", details.finish]);
+  if (details.greeting !== undefined) changes.push(["greeting", details.greeting]);
+  if (details.mixups !== undefined) changes.push(["mixups", details.mixups]);
+  if (input.note !== undefined) changes.push(["note", optionalString(input.note, "Note", { maxLength: 4000 })]);
+  if (input.contactId !== undefined) {
+    const contactId = optionalId(input.contactId, "contactId");
+    if (contactId && !(await tx.query("select 1 from contacts where id = $1", [contactId])).rowCount) throw new ValidationError("That contact isn't there.");
+    changes.push(["contact_id", contactId]);
+  }
+  if (changes.length === 0) throw new ValidationError("Give something to change.");
+  await tx.query(`update workshop_batches set ${changes.map(([column], index) => `${column} = $${index + 2}`).join(", ")} where id = $1`, [batch.id, ...changes.map(([, value]) => value)]);
+  await writeAuditEvent(tx, { eventType: "workshop.batch_changed", entityType: "workshop_batch", entityId: batch.id, details: Object.fromEntries(changes) });
+  return getBatch(tx, batch.id);
 }
 
 /** The pieces in a batch that are going to be made again, each with why (WKR1). */
@@ -335,7 +504,7 @@ function weightOf(entry: Record<string, unknown>, label: string): { grams: strin
  * can be given or corrected later with the same call and no outcome.
  * Bookkeepers and up.
  */
-export async function receiveBatch(tx: OrgTx, idInput: unknown, input: { receivedOn?: unknown; items: unknown }): Promise<Batch & { items: BatchItem[] }> {
+export async function receiveBatch(tx: OrgTx, idInput: unknown, input: { receivedOn?: unknown; items: unknown }): Promise<Batch & { items: BatchItem[]; money: BatchMoney }> {
   requireJobRole(tx, "Recording a batch coming back");
   const batch = await lockBatch(tx, idInput);
   const today = todayIsoDate();

@@ -6,9 +6,10 @@ import { ValidationError } from "@/lib/errors";
 import { aiFileImage } from "@/lib/ai-workspace/files";
 import { addAttachment, getAttachmentContent, getRecordExtras } from "@/lib/records/extras";
 import { moveJob, workshopSummary } from "@/lib/workshop/board";
-import { SPLIT_METHODS } from "@/lib/workshop/cost-rules";
+import { BATCH_FINISHES, RATE_BASES, SPLIT_METHODS } from "@/lib/workshop/cost-rules";
 import { getCostSplit, listCostLines, listCostSplits, removeCostSplit, splitBillLine, workInProgress } from "@/lib/workshop/costs";
-import { draftBatchNote, getBatch, listBatches, receiveBatch, removeBatch, sendBatch } from "@/lib/workshop/batches";
+import { draftBatchNote, getBatch, listBatches, receiveBatch, removeBatch, sendBatch, stillToPay, updateBatch } from "@/lib/workshop/batches";
+import { listRates, removeRate, setRate } from "@/lib/workshop/rates";
 import { addJob, getJob, linkJobToOrder, listJobProducts, listJobs, recordJobStage, removeJob, setJobProductKind, undoJobStage, updateJob, listStatusTags, setStatusTag, updateJobSettings } from "@/lib/workshop/jobs";
 import { BATCH_KINDS, JOB_KINDS, PRODUCT_KINDS, RECORDED_STAGES, STAGE_WORDS, WEIGHT_SOURCES, STAGES, STATUS_TAG_STAGES, JOB_PURPOSES } from "@/lib/workshop/rules";
 
@@ -244,8 +245,8 @@ export const WORKSHOP_WRITE_TOOLS: AiTool[] = [
     title: "Change a workshop job",
     description: "Changes a job's metal, whether it's plated, the kit job it uses (kitJobId; null to unlink), the day it's promised by, or its note. Only what you give changes. Bookkeepers and up.",
     level: "draft",
-    inputSchema: schema({ jobId: JOB_ID, metal: { type: ["string", "null"], maxLength: 60 }, plated: { type: "boolean" }, rush: { type: "boolean", description: "Mark it a rush: it sorts first. A rush that comes from the order's tag is changed in the shop." }, purpose: { type: ["string", "null"], enum: [...JOB_PURPOSES, null], description: "What a job with no order is for; null to clear." }, kitJobId: { type: ["string", "null"] }, promisedOn: { type: ["string", "null"], description: "YYYY-MM-DD, or null to clear." }, note: { type: ["string", "null"], maxLength: 1000 } }, ["jobId"]),
-    run: async (tx, args) => ({ job: await updateJob(tx, args.jobId, { metal: args.metal, plated: args.plated, kitJobId: args.kitJobId, promisedOn: args.promisedOn, note: args.note, rush: args.rush, purpose: args.purpose }) }),
+    inputSchema: schema({ jobId: JOB_ID, metal: { type: ["string", "null"], maxLength: 60 }, plated: { type: "boolean" }, rush: { type: "boolean", description: "Mark it a rush: it sorts first. A rush that comes from the order's tag is changed in the shop." }, purpose: { type: ["string", "null"], enum: [...JOB_PURPOSES, null], description: "What a job with no order is for; null to clear." }, sides: { type: ["string", "null"], enum: ["single", "double", null], description: "For the casting note: an impression on one side or both." }, features: { type: ["string", "null"], maxLength: 500, description: "For the casting note: what tells this wax from the others." }, finishNote: { type: ["string", "null"], maxLength: 500, description: "For the casting note: what's to be done to it (stones, stamps, sizes)." }, kitJobId: { type: ["string", "null"] }, promisedOn: { type: ["string", "null"], description: "YYYY-MM-DD, or null to clear." }, note: { type: ["string", "null"], maxLength: 1000 } }, ["jobId"]),
+    run: async (tx, args) => ({ job: await updateJob(tx, args.jobId, { metal: args.metal, plated: args.plated, kitJobId: args.kitJobId, promisedOn: args.promisedOn, note: args.note, rush: args.rush, purpose: args.purpose, sides: args.sides, features: args.features, finishNote: args.finishNote }) }),
   },
   {
     name: "record_workshop_stage",
@@ -268,8 +269,8 @@ export const WORKSHOP_WRITE_TOOLS: AiTool[] = [
     title: "Send a casting or plating batch",
     description: "Records pieces sent away together: a casting batch for pieces whose impression is back, a plating batch for plated pieces back from casting. A piece being made again (a recast or a replate) goes in with remakes: [{ jobId, reason }]: its last go is marked to redo with the reason, whether it's still away, came back or was even sent to the client, and the job starts again from this batch with its history kept. The note is the drafted one (draft_workshop_batch_note) unless you give another. Check with the person which pieces are going before saving. Sending the same idempotencyKey again does nothing. Bookkeepers and up.",
     level: "draft",
-    inputSchema: schema({ kind: { type: "string", enum: [...BATCH_KINDS] }, jobIds: JOB_IDS, sentOn: DATE, contactId: { type: "string", description: "Who it went to, from list_contacts." }, note: { type: "string", maxLength: 4000 }, remakes: { type: "array", maxItems: 200, description: "The jobs in jobIds that are being made again, each with why.", items: { type: "object", properties: { jobId: JOB_ID, reason: { type: "string", maxLength: 500 } }, required: ["jobId", "reason"], additionalProperties: false } }, idempotencyKey: IDEMPOTENCY }, ["kind", "jobIds"]),
-    run: async (tx, args, context) => sendBatch(tx, { kind: args.kind, jobIds: args.jobIds, sentOn: args.sentOn, contactId: args.contactId, note: args.note, remakes: args.remakes, source: "ai", operationKey: `ai:${context.source}:${idempotencyKey(args.idempotencyKey)}` }),
+    inputSchema: schema({ kind: { type: "string", enum: [...BATCH_KINDS] }, jobIds: JOB_IDS, sentOn: DATE, contactId: { type: "string", description: "Who it went to, from list_contacts." }, note: { type: "string", maxLength: 4000 }, etaOn: { type: "string", format: "date", description: "The day the caster or plater says it'll be back." }, finish: { type: "string", enum: [...BATCH_FINISHES], description: "A casting batch: hand_finish or cast_only." }, greeting: { type: "string", maxLength: 1000, description: "The person's own line at the top of the note." }, mixups: { type: "string", maxLength: 2000, description: "Pieces easily mistaken for each other, for the note." }, remakes: { type: "array", maxItems: 200, description: "The jobs in jobIds that are being made again, each with why.", items: { type: "object", properties: { jobId: JOB_ID, reason: { type: "string", maxLength: 500 } }, required: ["jobId", "reason"], additionalProperties: false } }, idempotencyKey: IDEMPOTENCY }, ["kind", "jobIds"]),
+    run: async (tx, args, context) => sendBatch(tx, { kind: args.kind, jobIds: args.jobIds, sentOn: args.sentOn, contactId: args.contactId, note: args.note, remakes: args.remakes, etaOn: args.etaOn, finish: args.finish, greeting: args.greeting, mixups: args.mixups, source: "ai", operationKey: `ai:${context.source}:${idempotencyKey(args.idempotencyKey)}` }),
   },
   {
     name: "receive_workshop_batch",
@@ -326,6 +327,61 @@ export const WORKSHOP_WRITE_TOOLS: AiTool[] = [
     level: "full",
     inputSchema: schema({ pieceWeeks: { type: ["integer", "null"], minimum: 1, maximum: 52 }, platedExtraWeeks: { type: ["integer", "null"], minimum: 0, maximum: 52 }, kitWorkingDays: { type: ["integer", "null"], minimum: 1, maximum: 30 } }, []),
     run: async (tx, args) => ({ turnaround: (await updateJobSettings(tx, { pieceWeeks: args.pieceWeeks, platedExtraWeeks: args.platedExtraWeeks, kitWorkingDays: args.kitWorkingDays })).turnaround }),
+  },
+  {
+    name: "change_workshop_batch",
+    title: "Change a batch's note details",
+    description: "Changes what's on a batch's printed note and when it's due back: etaOn (the day the caster or plater says; null to clear), finish (hand_finish or cast_only, casting only), greeting (the person's own line at the top), mixups (pieces to watch), note (the note's text), contactId (who it went to). Only what you give changes. Bookkeepers and up.",
+    level: "draft",
+    inputSchema: schema(
+      { batchId: BATCH_ID, etaOn: { type: ["string", "null"], description: "YYYY-MM-DD, or null to clear." }, finish: { type: ["string", "null"], enum: [...BATCH_FINISHES, null] }, greeting: { type: ["string", "null"], maxLength: 1000 }, mixups: { type: ["string", "null"], maxLength: 2000 }, note: { type: ["string", "null"], maxLength: 4000 }, contactId: { type: ["string", "null"] } },
+      ["batchId"],
+    ),
+    run: async (tx, args) => updateBatch(tx, args.batchId, { etaOn: args.etaOn, finish: args.finish, greeting: args.greeting, mixups: args.mixups, note: args.note, contactId: args.contactId }),
+  },
+  {
+    name: "list_workshop_rates",
+    title: "List the usual casting and plating rates",
+    description: "What a caster or plater usually charges, before GST: each rate's label, the kind of batch, the finish and metal it's for (null: any), whether it's charged a piece, a gram or a batch, and the amount. A batch's estimate (get_workshop_batch: money.estimate) is worked out from these until its bill arrives.",
+    level: "read",
+    inputSchema: schema({ limit: limitInput(200, 500), cursor: CURSOR }, []),
+    run: async (tx, args) => {
+      const page = pageByPosition(await listRates(tx), args.cursor, boundedLimit(args.limit, 200, 500));
+      return { rates: page.rows, more: page.more, nextCursor: page.nextCursor };
+    },
+  },
+  {
+    name: "set_workshop_rate",
+    title: "Set a usual casting or plating rate",
+    description: "Adds a usual rate, or changes one (rateId): label (what it's for, e.g. Sterling cast only), batchKind, finish and metal it applies to (leave out for any; metal as the jobs have it), basis (piece, gram or batch) and amount in dollars before GST. Only from what the person has said the caster or plater charges. Admins.",
+    level: "full",
+    inputSchema: schema(
+      { rateId: { type: "string" }, label: { type: "string", maxLength: 100 }, batchKind: { type: "string", enum: [...BATCH_KINDS] }, finish: { type: ["string", "null"], enum: [...BATCH_FINISHES, null] }, metal: { type: ["string", "null"], maxLength: 60 }, basis: { type: "string", enum: [...RATE_BASES] }, amount: { type: "string", description: "Dollars before GST, e.g. 15.50." } },
+      ["label", "batchKind", "basis", "amount"],
+    ),
+    run: async (tx, args) => ({ rate: await setRate(tx, { rateId: args.rateId, label: args.label, batchKind: args.batchKind, finish: args.finish, metal: args.metal, basis: args.basis, amount: args.amount }) }),
+  },
+  tool({
+    name: "remove_workshop_rate",
+    title: "Take a usual rate off",
+    description: "Takes a usual casting or plating rate off (rateId from list_workshop_rates). Estimates stop using it; nothing in the books changes. Admins.",
+    level: "full",
+    input: { rateId: { type: "string" } },
+    required: ["rateId"],
+    shows: async (tx, args) => {
+      const rate = (await listRates(tx)).find((entry) => entry.id === String(args.rateId));
+      if (!rate) throw new ValidationError("That rate isn't there.");
+      return { id: rate.id, status: "active", reference: rate.label, contactName: null };
+    },
+    act: async (tx, args) => removeRate(tx, args.rateId),
+  }),
+  {
+    name: "workshop_still_to_pay",
+    title: "What's still to pay casters and platers",
+    description: "What's owed on approved bills split across batches, and the estimate (from the usual rates) for batches no bill has been split across yet: totals, by supplier, the estimate by rate, and notes on batches the estimate can't cover.",
+    level: "read",
+    inputSchema: schema({}, []),
+    run: async (tx) => stillToPay(tx),
   },
   {
     name: "split_workshop_bill_line",

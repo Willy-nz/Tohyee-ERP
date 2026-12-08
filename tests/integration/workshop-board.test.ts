@@ -12,7 +12,8 @@ import { updateOrganisationSettings } from "@/lib/organisations/settings";
 import { connectStore, syncConnection, updateConnectionSettings } from "@/lib/sales-platforms/service";
 import { setSalesPlatformFetchForTests } from "@/lib/sales-platforms/shopify";
 import { createTaxCode } from "@/lib/tax/codes";
-import { getBatch, listBatches, receiveBatch, sendBatch } from "@/lib/workshop/batches";
+import { getBatch, listBatches, receiveBatch, sendBatch, stillToPay, updateBatch } from "@/lib/workshop/batches";
+import { listRates, removeRate, setRate } from "@/lib/workshop/rates";
 import { moveJob, workshopSummary } from "@/lib/workshop/board";
 import { byUrgency } from "@/lib/workshop/rules";
 import { addJob, getJob, linkJobToOrder, listJobProducts, listJobs, listStatusTags, recordJobStage, setStatusTag, updateJob, updateJobSettings } from "@/lib/workshop/jobs";
@@ -493,5 +494,72 @@ describeWithDatabase("workshop board, dashboard and shop status", () => {
     const other = (await run((tx) => addJob(tx, { description: "Another 1033 pendant" }))).job;
     await expect(run((tx) => linkJobToOrder(tx, other.id, { orderName: "#1033" }))).rejects.toThrow("has no line free for this job");
     expect(findAiTool("link_workshop_job_to_order")).toMatchObject({ level: "draft" });
+  });
+
+  it("WKN1-WKN3, WKE1-WKE3 a batch's note details, piece numbers, usual rates, estimate and what's still to pay", async () => {
+    const day = (await run((tx) => workshopSummary(tx))).today;
+    const ago = (days: number) => new Date(Date.parse(`${day}T00:00:00Z`) - days * 86_400_000).toISOString().slice(0, 10);
+    const make = async (description: string, metal: string) => {
+      const job = (await run((tx) => addJob(tx, { description, metal }))).job;
+      await run((tx) => recordJobStage(tx, job.id, { stage: "impression_received", on: ago(9) }));
+      return job.id;
+    };
+    const a = await make("Round nose pendant", "Sterling silver");
+    const b = await make("Heart paw pendant", "Sterling silver");
+    const c = await make("Round paw pendant", "9ct gold");
+    // What tells the waxes apart goes on the job.
+    expect(await run((tx) => updateJob(tx, a, { sides: "double", features: "Nose one side, paw the other", finishNote: "Stamp KOBE on the back" }))).toMatchObject({ sides: "double", features: "Nose one side, paw the other", finishNote: "Stamp KOBE on the back" });
+    await expect(run((tx) => updateJob(tx, a, { sides: "triple" }))).rejects.toThrow("Sides");
+    await expect(run((tx) => sendBatch(tx, { kind: "plating", jobIds: [a], finish: "cast_only" }))).rejects.toThrow();
+    await expect(run((tx) => sendBatch(tx, { kind: "casting", jobIds: [c, a, b], sentOn: ago(5), etaOn: ago(6) }))).rejects.toThrow("The day it's due back is before the day it was sent.");
+    const sent = (await run((tx) => sendBatch(tx, { kind: "casting", jobIds: [c, a, b], sentOn: ago(5), finish: "cast_only", etaOn: ago(-3), greeting: "Hi Deena, thanks for these." }))).batch;
+    expect(sent).toMatchObject({ finish: "cast_only", etaOn: ago(-3), greeting: "Hi Deena, thanks for these.", mixups: null });
+    // WKN2: each piece's number is its place in the list, and stays.
+    expect(sent.items.map((item) => [item.position, item.jobId, item.sides, item.features])).toEqual([[1, c, null, null], [2, a, "double", "Nose one side, paw the other"], [3, b, null, null]]);
+    const changed = await run((tx) => updateBatch(tx, sent.id, { mixups: "#2 and #3 are both round with a paw", etaOn: ago(-5) }));
+    expect(changed).toMatchObject({ mixups: "#2 and #3 are both round with a paw", etaOn: ago(-5), finish: "cast_only" });
+    await expect(as(viewer)((tx) => updateBatch(tx, sent.id, { etaOn: null }))).rejects.toThrow();
+    await expect(run((tx) => updateBatch(tx, sent.id, {}))).rejects.toThrow("Give something to change.");
+    // WKE1: no rates yet, no estimate.
+    expect(changed.money).toEqual({ estimate: { total: null, lines: [], missing: [] }, billed: "0.00", owing: "0.00", bills: [] });
+    await expect(as(viewer)((tx) => setRate(tx, { label: "x", batchKind: "casting", basis: "piece", amount: "1" }))).rejects.toThrow();
+    await expect(run((tx) => setRate(tx, { label: "Bad", batchKind: "casting", basis: "piece", amount: "0" }))).rejects.toThrow("The amount is in dollars, above zero, before GST.");
+    await expect(run((tx) => setRate(tx, { label: "Bad", batchKind: "plating", finish: "cast_only", basis: "piece", amount: "5" }))).rejects.toThrow("Only a casting batch is hand finish or cast only.");
+    const silver = await run((tx) => setRate(tx, { label: "Sterling cast only", batchKind: "casting", finish: "cast_only", metal: "Sterling silver", basis: "piece", amount: "25" }));
+    await run((tx) => setRate(tx, { label: "9ct cast only", batchKind: "casting", finish: "cast_only", metal: "9ct gold", basis: "gram", amount: "98.26" }));
+    await run((tx) => setRate(tx, { label: "Courier, both ways", batchKind: "casting", basis: "batch", amount: "14.00" }));
+    expect((await run((tx) => listRates(tx))).map((rate) => rate.label).sort()).toEqual(["9ct cast only", "Courier, both ways", "Sterling cast only"]);
+    // WKE2: two silver pieces and the courier; the 9ct piece has no weight yet.
+    expect((await run((tx) => getBatch(tx, sent.id))).money.estimate).toEqual({
+      total: "64.00",
+      lines: expect.arrayContaining([{ label: "Sterling cast only", basis: "piece", measure: "2", amount: "50.00" }, { label: "Courier, both ways", basis: "batch", measure: "1", amount: "14.00" }]),
+      missing: ["9ct cast only: 1 piece has no weight yet."],
+    });
+    await run((tx) => receiveBatch(tx, sent.id, { receivedOn: ago(1), items: [{ jobId: c, outcome: "back", weightGrams: "2.5" }] }));
+    expect((await run((tx) => getBatch(tx, sent.id))).money.estimate).toMatchObject({ total: "309.65", missing: [] });
+    // A rate is changed, and taken off.
+    expect(await run((tx) => setRate(tx, { rateId: silver.id, label: "Sterling cast only", batchKind: "casting", finish: "cast_only", metal: "Sterling silver", basis: "piece", amount: "26.00" }))).toMatchObject({ id: silver.id, amount: "26.00" });
+    expect((await run((tx) => getBatch(tx, sent.id))).money.estimate.total).toBe("311.65");
+    // WKE3: nothing billed for it yet, so it's in what's still to pay as an estimate.
+    const toPay = await run((tx) => stillToPay(tx));
+    expect(Number(toPay.estimated)).toBeGreaterThanOrEqual(311.65);
+    expect(toPay.byRate.find((rate) => rate.label === "9ct cast only")).toEqual({ label: "9ct cast only", amount: "245.65" });
+    expect(await run((tx) => removeRate(tx, silver.id))).toEqual({ removed: true });
+    expect((await run((tx) => getBatch(tx, sent.id))).money.estimate.total).toBe("259.65");
+    // A piece moved over on the board takes the next number in today's batch.
+    const d = await make("Second heart", "Sterling silver");
+    const e = await make("Third heart", "Sterling silver");
+    await run((tx) => moveJob(tx, d, { stage: "sent_to_casting" }));
+    await run((tx) => moveJob(tx, e, { stage: "sent_to_casting" }));
+    const today = (await run((tx) => listBatches(tx, { kind: "casting" }))).find((batch) => batch.sentOn === day)!;
+    expect((await run((tx) => getBatch(tx, today.id))).items.filter((item) => item.jobId === d || item.jobId === e).map((item) => item.position).sort()).toHaveLength(2);
+    expect(new Set((await run((tx) => getBatch(tx, today.id))).items.map((item) => item.position)).size).toBe((await run((tx) => getBatch(tx, today.id))).items.length);
+    // The AI's tools.
+    expect(findAiTool("change_workshop_batch")).toMatchObject({ level: "draft" });
+    expect(findAiTool("set_workshop_rate")).toMatchObject({ level: "full" });
+    expect(findAiTool("remove_workshop_rate")).toMatchObject({ level: "full" });
+    const viaTool = (await run((tx) => findAiTool("change_workshop_batch")!.run(tx, { batchId: sent.id, greeting: null }, context))) as { greeting: string | null };
+    expect(viaTool.greeting).toBeNull();
+    expect(((await run((tx) => findAiTool("workshop_still_to_pay")!.run(tx, {}, context))) as { suppliers: unknown[] }).suppliers.length).toBeGreaterThan(0);
   });
 });

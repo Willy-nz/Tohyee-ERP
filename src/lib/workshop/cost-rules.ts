@@ -32,3 +32,52 @@ export function splitAmount(amount: string, parts: ReadonlyArray<{ jobId: string
   shares[biggest] = add(shares[biggest], left);
   return parts.map((part, index) => ({ jobId: part.jobId, amount: toFixedString(shares[index], 2) }));
 }
+
+// What a batch will probably cost (WKE1-WKE3). Pure: no database.
+
+export const RATE_BASES = ["piece", "gram", "batch"] as const;
+export type RateBasis = (typeof RATE_BASES)[number];
+export const RATE_BASIS_WORDS: Record<RateBasis, string> = { piece: "A piece", gram: "A gram", batch: "A batch" };
+export const BATCH_FINISHES = ["hand_finish", "cast_only"] as const;
+export type BatchFinish = (typeof BATCH_FINISHES)[number];
+export const BATCH_FINISH_WORDS: Record<BatchFinish, string> = { hand_finish: "Hand finish", cast_only: "Cast only" };
+
+export type Rate = { id: string; label: string; batchKind: "casting" | "plating"; finish: BatchFinish | null; metal: string | null; basis: RateBasis; amount: string };
+export type EstimateLine = { label: string; basis: RateBasis; measure: string; amount: string };
+export type BatchEstimate = {
+  /** Null when no rate applies to this batch. */
+  total: string | null;
+  lines: EstimateLine[];
+  /** What the estimate leaves out and why, e.g. pieces a per-gram rate needs a weight for. */
+  missing: string[];
+};
+
+/**
+ * An estimate of a batch from the usual rates (WKE2), before GST: each
+ * rate for this kind of batch, its finish and a piece's metal, times the
+ * pieces, their grams, or once for the batch. A per-gram rate counts only
+ * the pieces whose weight is known, and says how many it left out.
+ */
+export function estimateBatch(batch: { kind: "casting" | "plating"; finish: BatchFinish | null }, pieces: ReadonlyArray<{ metal: string | null; quantity: string; weightGrams: string | null }>, rates: readonly Rate[]): BatchEstimate {
+  const lines: EstimateLine[] = [];
+  const missing: string[] = [];
+  let total = ZERO_DECIMAL;
+  for (const rate of rates) {
+    if (rate.batchKind !== batch.kind) continue;
+    if (rate.finish !== null && rate.finish !== batch.finish) continue;
+    const mine = pieces.filter((piece) => rate.metal === null || (piece.metal ?? "").trim().toLowerCase() === rate.metal.trim().toLowerCase());
+    let measure = ZERO_DECIMAL;
+    if (rate.basis === "batch") measure = dec("1");
+    else if (rate.basis === "piece") measure = mine.reduce<Decimal>((sum, piece) => add(sum, dec(piece.quantity)), ZERO_DECIMAL);
+    else {
+      const weighed = mine.filter((piece) => piece.weightGrams !== null);
+      measure = weighed.reduce<Decimal>((sum, piece) => add(sum, dec(piece.weightGrams!)), ZERO_DECIMAL);
+      if (weighed.length < mine.length) missing.push(`${rate.label}: ${mine.length - weighed.length} ${mine.length - weighed.length === 1 ? "piece has" : "pieces have"} no weight yet.`);
+    }
+    if (!isPositive(measure)) continue;
+    const amount = truncate(add(mulDiv(dec(rate.amount), measure, dec("1"), 6), dec("0.005")), 2);
+    total = add(total, amount);
+    lines.push({ label: rate.label, basis: rate.basis, measure: toFixedString(measure, rate.basis === "gram" ? 3 : 0).replace(/\.?0+$/, "") || "0", amount: toFixedString(amount, 2) });
+  }
+  return { total: lines.length ? toFixedString(total, 2) : null, lines, missing };
+}

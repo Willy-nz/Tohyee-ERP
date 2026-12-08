@@ -26183,6 +26183,58 @@ Tests: `tests/integration/workshop-board.test.ts`,
 fields (`currentQuantity`, `unfulfilledQuantity`) were run against the
 real shop before this was written.
 
+## Workshop: the casting note, and what a batch will cost (WKN1-WKN5, WKE1-WKE3; built by Claude 8 Dec 2026 from the owner's handover, following common practice, not yet reviewed)
+
+- **WKN1 What's on a batch.** Besides its pieces and the day it went: the
+  day the caster or plater says it'll be back, whether a casting batch is
+  hand finish or cast only, a line of the person's own for the top of the
+  note, and the pieces to watch for mix-ups. Given when it's sent or
+  changed after; a due-back day can't be before the day sent, and only a
+  casting batch has a finish.
+- **WKN2 Each piece's number.** A piece's number on the note is its place
+  in the batch when it was sent, and it's kept: three pieces sent as
+  #1203, #1159, #1216 are 1, 2 and 3 for good, so a casting that comes
+  back marked "2" is #1159's. A piece added to the day's batch from the
+  board takes the next number.
+- **WKN3 What tells the waxes apart** is on the job: one side or two, its
+  distinguishing features ("nose one side, paw the other"), and what's to
+  be done to it (stones, stamps, sizes).
+- **WKN4 The printed note** is a page of its own, laid out for A4 and
+  printed or saved as a PDF with the browser's own Print: who it's from
+  and the day, who it's to, HAND FINISH or CAST ONLY, the person's line,
+  how many pieces of each metal and which numbers are double-sided, the
+  organisation's standing note for casting (or plating) in a red box (the
+  sprue instructions), then a row for each piece: its number, order,
+  photo, metal (and "to be plated"), what it is, its sides, its features
+  and what's to finish. Then "Watch for mix-ups", and at the foot "Please
+  return all containers along with the finished jewellery" (cast only:
+  "the cast pieces", after "Could you please confirm the ETA").
+- **WKN5 The photo** is the job's own: its image whose name has "wax" in
+  it, else its newest, shown square. No photo says "No photo".
+- **WKE1 Usual rates.** An admin lists what the caster or plater usually
+  charges, before GST: what it's for, casting or plating, the finish and
+  metal it applies to (or any), and whether it's a piece, a gram or a
+  batch. Sterling cast only $25 a piece; 9ct cast only $98.26 a gram;
+  courier both ways $14 a batch. Never posted.
+- **WKE2 A batch's estimate.** Until a bill is split across it (WKC2), a
+  batch shows an estimate: each rate that applies, times its pieces,
+  their grams, or once. A cast-only batch of two sterling pieces and a
+  9ct piece of 2.5 g: 2 × $25 + 2.5 × $98.26 + $14 = $309.65. A per-gram
+  rate counts only the pieces weighed and says how many it left out; a
+  batch no rate covers says so. Once a bill is split across it, the batch
+  shows what was billed instead, and whether those bills are paid.
+- **WKE3 Still to pay.** One list, by supplier: what's owed on the bills
+  split across batches (each bill once, after payments and credits), and
+  the estimate for batches not billed yet, with that estimate by rate.
+  "Paid" is the bill's payment in the books: nothing is ticked by hand.
+
+Tests: `tests/unit/workshop-cost-rules.test.ts`,
+`tests/integration/workshop-board.test.ts`. Tenant migration 0337. The
+note was checked as a picture made from its real stylesheet with made-up
+pieces; not printed from a running Tohyee. Not built from the handover:
+reference photos on a batch, a per-job charge for a stone or a stamp, and
+typical weights for pieces not yet weighed.
+
 ## Workshop costing and work in progress (WKC1-WKC12; built by Claude 5 Dec 2026 for issue #181: split by weight within a metal, freight and flat charges evenly per piece, and a work in progress account are the owner's; the rest follows common practice, not yet reviewed)
 
 What a made-to-order piece costs (its metal, the caster's fees, freight)
