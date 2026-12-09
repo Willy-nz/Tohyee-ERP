@@ -20,7 +20,7 @@ export const READ_CHUNK = 100_000;
 
 const TEXT_TYPES = /\.(csv|tsv|txt|json|md|xml|tab)$/i;
 const EXCEL_TYPES = /\.xlsx$/i;
-/** Photos left for the AI to put on an Analytics report (PIC5): kept, never read as text. */
+/** Photos left for the AI to look at and put where they belong (PIC5, AIW20): kept, never read as text. */
 const IMAGE_TYPES = /\.(jpe?g|png)$/i;
 const IMAGE_CONTENT_TYPES = new Set(["image/jpeg", "image/png"]);
 
@@ -106,7 +106,7 @@ export async function aiFileText(tx: OrgTx, idInput: unknown): Promise<{ file: A
   const row = (await tx.query<Row & { content: Buffer }>(`select ${COLUMNS}, content from ai_files where id = $1 and archived_at is null`, [id])).rows[0];
   if (!row) throw new NotFoundError("File not found.");
   const file = toFile(row);
-  if (IMAGE_CONTENT_TYPES.has(file.contentType)) throw new ValidationError(`${file.fileName} is a picture, not words: put it on an Analytics report with add_analytics_image (uploadId ${file.id}).`);
+  if (IMAGE_CONTENT_TYPES.has(file.contentType)) throw new ValidationError(`${file.fileName} is a picture, not words: look at it with read_ai_upload.`);
   return { file, text: await fileText(file.fileName, row.content) };
 }
 
@@ -128,7 +128,26 @@ export async function fileText(fileName: string, content: Buffer): Promise<strin
   return parts.join("\n");
 }
 
-/** A JPG or PNG left for the AI, to put on an Analytics report (PIC5). */
+/** The most a picture can weigh for the AI to look at it; a bigger one can still be attached by its uploadId. */
+export const MAX_LOOK_BYTES = 5_000_000;
+
+/**
+ * A picture left for the AI, to look at (AIW20): null when the file isn't a
+ * picture, so the caller reads it as words instead.
+ */
+export async function aiFilePicture(tx: OrgTx, idInput: unknown): Promise<{ file: AiFile; content: Buffer } | null> {
+  const id = requireId(idInput, "fileId");
+  const row = (await tx.query<Row & { content: Buffer }>(`select ${COLUMNS}, case when content_type in ('image/jpeg', 'image/png') then content end as content from ai_files where id = $1 and archived_at is null`, [id])).rows[0];
+  if (!row) throw new NotFoundError("File not found.");
+  if (!IMAGE_CONTENT_TYPES.has(row.content_type)) return null;
+  const file = toFile(row);
+  if (file.sizeBytes > MAX_LOOK_BYTES) {
+    throw new ValidationError(`${file.fileName} is ${(file.sizeBytes / 1_000_000).toFixed(1)} MB: pictures over 5 MB can't be looked at here. It can still be attached by its uploadId (${file.id}), or a person can add a smaller copy.`);
+  }
+  return { file, content: row.content };
+}
+
+/** A JPG or PNG left for the AI, to put on an Analytics report or a workshop job (PIC5). */
 export async function aiFileImage(tx: OrgTx, idInput: unknown): Promise<{ fileName: string; content: Uint8Array }> {
   const id = requireId(idInput, "uploadId");
   const row = (await tx.query<{ file_name: string; content_type: string; content: Buffer }>("select file_name, content_type, content from ai_files where id = $1 and archived_at is null", [id])).rows[0];

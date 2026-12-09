@@ -46,7 +46,7 @@ export const AI_TOOL_PLAIN_WORDS: readonly { name: string; level: AiAccessLevel;
   { name: "get_bank_coding_proposal", level: "read", words: "One bank coding proposal: each row's state, problems, and totals by account and GST" },
   { name: "farm_notebook", level: "read", words: "The farm notebook: its history, goals, people and how it's farmed" },
   { name: "list_ai_uploads", level: "read", words: "Files left for the AI to read and organise" },
-  { name: "read_ai_upload", level: "read", words: "Read a file left for the AI (text, CSV or Excel)" },
+  { name: "read_ai_upload", level: "read", words: "Read a file left for the AI (text, CSV or Excel), or look at a photo" },
   { name: "list_datasets", level: "read", words: "The AI's own tables in its workspace" },
   { name: "query_dataset", level: "read", words: "Rows and totals from the AI's own tables" },
   { name: "list_ai_dashboards", level: "read", words: "Dashboards over the AI's tables" },
