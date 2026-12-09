@@ -29,6 +29,8 @@ type Spec<C> = {
   current: (connection: C) => string | null;
   cloud: (origin: string, callbackPath: string) => ReactNode;
   notConnected: ReactNode;
+  /** Something an admin saves for this source besides the sign-in (Google Ads' developer token). */
+  setup?: (organisationId: string) => ReactNode;
 };
 
 function rows(value: string | null): string {
@@ -106,12 +108,76 @@ export const GOOGLE_ADS: Spec<GadsChoice> = {
     "Google Ads API",
     "https://www.googleapis.com/auth/adwords",
     <>
-      Google lets a Google Cloud project reach real ads accounts only once it has <strong>Basic access</strong>: apply on the Google Ads API page of the project in Google Cloud.
-      Until then, loading is refused.
+      Google answers only requests with a <strong>developer token</strong>. Get one from a Google Ads manager account (Admin › API Center), then save it below. A new token reaches only
+      test accounts: apply for <strong>Basic access</strong> in the same API Center. Until Google approves it, loading is refused.
     </>,
   ),
-  notConnected: <>Not connected. An admin signs in with a Google account that can see the ads account.</>,
+  notConnected: <>Not connected. An admin saves the developer token, then signs in with a Google account that can see the ads account.</>,
+  setup: (organisationId) => <GadsDeveloperToken organisationId={organisationId} />,
 };
+
+/** The Google Ads developer token (GADS8): saved encrypted, never shown again. Admins only. */
+function GadsDeveloperToken({ organisationId }: { organisationId: string }) {
+  const saved = useApiData<{ saved: boolean; savedByEmail: string | null; updatedAt: string | null }>("/api/analytics/google/google-ads/developer-token", { organisationId });
+  const [value, setValue] = useState("");
+  const [editing, setEditing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (saved.error) return <Notice tone="error">{saved.error}</Notice>;
+  if (!saved.data) return null;
+
+  async function save(token: string | null) {
+    setBusy(true);
+    setError(null);
+    try {
+      if (token === null) await api("/api/analytics/google/google-ads/developer-token", { method: "DELETE", query: { organisationId } });
+      else await api("/api/analytics/google/google-ads/developer-token", { method: "PUT", body: { organisationId, developerToken: token } });
+      setValue("");
+      setEditing(false);
+      saved.reload();
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (saved.data.saved && !editing) {
+    return (
+      <p className={ui.muted}>
+        Developer token saved{saved.data.savedByEmail ? ` by ${saved.data.savedByEmail}` : ""}.{" "}
+        <Button size="small" variant="secondary" onClick={() => setEditing(true)} disabled={busy}>
+          Change
+        </Button>{" "}
+        <Button size="small" variant="secondary" onClick={() => void save(null)} disabled={busy}>
+          Remove
+        </Button>
+      </p>
+    );
+  }
+  return (
+    <form
+      className={ui.inlineForm}
+      onSubmit={(event) => {
+        event.preventDefault();
+        void save(value);
+      }}
+    >
+      {error ? <Notice tone="error">{error}</Notice> : null}
+      <Field label="Developer token" hint="From your Google Ads manager account: Admin › API Center.">
+        <input type="password" autoComplete="off" value={value} onChange={(event) => setValue(event.target.value)} />
+      </Field>
+      <Button type="submit" disabled={busy || value.trim() === ""}>
+        Save
+      </Button>
+      {editing ? (
+        <Button variant="secondary" onClick={() => setEditing(false)} disabled={busy}>
+          Cancel
+        </Button>
+      ) : null}
+    </form>
+  );
+}
 
 export function GoogleSourceCard<C>({
   spec,
@@ -206,6 +272,7 @@ export function GoogleSourceCard<C>({
     >
       {returned ? <Notice tone={returned.ok ? "success" : "error"}>{returned.message}</Notice> : null}
       {message ? <Notice tone={message.tone}>{message.text}</Notice> : null}
+      {canManage && spec.setup ? spec.setup(organisationId) : null}
       {!connection ? (
         <>
           <p className={ui.muted}>

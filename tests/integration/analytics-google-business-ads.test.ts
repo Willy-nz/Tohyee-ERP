@@ -9,6 +9,7 @@ import * as gbpLoadRoute from "@/app/api/analytics/google/business-profile/load/
 import * as adsRoute from "@/app/api/analytics/google/google-ads/route";
 import * as adsListRoute from "@/app/api/analytics/google/google-ads/accounts/route";
 import * as adsLoadRoute from "@/app/api/analytics/google/google-ads/load/route";
+import * as adsTokenRoute from "@/app/api/analytics/google/google-ads/developer-token/route";
 import { closeAnalytics, listTables, queryAnalytics } from "@/lib/analytics/engine";
 import { setGoogleSourceRetryDelaysForTests } from "@/lib/analytics/google-source";
 import type { SessionUser } from "@/lib/auth/sessions";
@@ -146,11 +147,24 @@ describeWithDatabase("analytics: Google Business Profile and Google Ads", () => 
   it("GADS1-GADS5: connects, lists ads accounts (through a manager too), loads spend by campaign with the manager's header", async () => {
     scope = `${BASIC} https://www.googleapis.com/auth/adwords`;
     await connect(adsRoute, "/api/analytics/google/google-ads", "googleAds");
+    // GADS8: nothing goes to Google Ads without the developer token.
+    const noToken = await adsListRoute.GET(apiRequest(`/api/analytics/google/google-ads/accounts?organisationId=${ORG}`, { cookie: ownerCookie }), noContext);
+    expect(noToken.status).toBe(409);
+    expect(((await noToken.json()) as { error: string }).error).toContain("developer token");
+    const tokenPath = "/api/analytics/google/google-ads/developer-token";
+    expect((await adsTokenRoute.PUT(apiRequest(tokenPath, { method: "PUT", cookie: viewerCookie, body: { organisationId: ORG, developerToken: "dev-TOKEN_abc123" } }), noContext)).status).toBe(403);
+    expect((await adsTokenRoute.PUT(apiRequest(tokenPath, { method: "PUT", cookie: ownerCookie, body: { organisationId: ORG, developerToken: "has spaces in it" } }), noContext)).status).toBe(400);
+    expect((await adsTokenRoute.PUT(apiRequest(tokenPath, { method: "PUT", cookie: ownerCookie, body: { organisationId: ORG, developerToken: " dev-TOKEN_abc123 " } }), noContext)).status).toBe(200);
+    const shown = (await (await adsTokenRoute.GET(apiRequest(`${tokenPath}?organisationId=${ORG}`, { cookie: ownerCookie }), noContext)).json()) as Json;
+    expect(shown).toMatchObject({ saved: true, savedByEmail: "gbp-owner@example.com" });
+    expect(JSON.stringify(shown)).not.toContain("dev-TOKEN");
+    calls = [];
     const listed = await adsListRoute.GET(apiRequest(`/api/analytics/google/google-ads/accounts?organisationId=${ORG}`, { cookie: ownerCookie }), noContext);
     expect(((await listed.json()) as { accounts: unknown }).accounts).toEqual([
       { customerId: "5550001111", name: "Glenmore ads", currency: "NZD", loginCustomerId: "9990001111" },
       { customerId: "1234567890", name: "Old test account", currency: "AUD", loginCustomerId: null },
     ]);
+    expect(calls.filter((call) => call.url.includes("googleads.googleapis.com")).every((call) => call.headers["developer-token"] === "dev-TOKEN_abc123")).toBe(true);
     await adsRoute.PATCH(apiRequest("/api/analytics/google/google-ads", { method: "PATCH", cookie: ownerCookie, body: { organisationId: ORG, customerId: "5550001111" } }), noContext);
     calls = [];
     const { run } = (await (await adsLoadRoute.POST(apiRequest("/api/analytics/google/google-ads/load", { method: "POST", cookie: ownerCookie, body: { organisationId: ORG } }), noContext)).json()) as { run: Json };
@@ -158,6 +172,7 @@ describeWithDatabase("analytics: Google Business Profile and Google Ads", () => 
     const searches = calls.filter((call) => call.url.endsWith("/customers/5550001111/googleAds:search"));
     expect(searches).toHaveLength(3);
     expect(searches.every((call) => call.headers["login-customer-id"] === "9990001111" && call.url.includes("/v26/"))).toBe(true);
+    expect(searches.every((call) => call.headers["developer-token"] === "dev-TOKEN_abc123")).toBe(true);
     expect(await queryAnalytics(ORG, "select campaign, cost::varchar as cost, clicks::int as clicks, conversion_value::varchar as value, currency from google_ads_campaign_days")).toEqual([
       { campaign: "Pendants NZ", cost: "12.34", clicks: 9, value: "89.00", currency: "NZD" },
     ]);

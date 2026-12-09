@@ -51,8 +51,8 @@ before connecting an assistant.
 > organisation and review accounting outputs. Tohyee is provided as is, without
 > warranty; see the [licence](LICENSE).
 
-Latest release: [v0.64.1](https://github.com/Willy-nz/Tohyee-ERP/releases/tag/v0.64.1)
-([notes](docs/releases/0.64.1.md)). Get the installer and what each download
+Latest release: [v0.65.0](https://github.com/Willy-nz/Tohyee-ERP/releases/tag/v0.65.0)
+([notes](docs/releases/0.65.0.md)). Get the installer and what each download
 includes from the [latest release](https://github.com/Willy-nz/Tohyee-ERP/releases/latest).
 The [feature register](docs/FEATURES.md) records implemented features and limits;
 [release notes](docs/releases) describe packaged versions.
@@ -132,7 +132,8 @@ real phone or in a paddock yet.
 
 | Release | What's new |
 | --- | --- |
-| [**0.64.1**](docs/releases/0.64.1.md) | The Journals list sorts by any column. |
+| [**0.65.0**](docs/releases/0.65.0.md) | Google Ads can connect: Tohyee now sends the developer token Google asks for. |
+| [0.64.1](docs/releases/0.64.1.md) | The Journals list sorts by any column. |
 | [**0.64.0**](docs/releases/0.64.0.md) | Your AI can look at photos left for it and put each on the right Workshop job or report; camera photos go up as a smaller copy. |
 | [**0.63.0**](docs/releases/0.63.0.md) | Workshop fixes from real use: tying jobs to older orders, extras in a batch's estimate, batches with nothing more to pay, and choosing the note's photo. |
 | [**0.62.0**](docs/releases/0.62.0.md) | Workshop: a printable casting note with photos and piece numbers, a due-back day, and an estimate of each batch from the usual rates. |

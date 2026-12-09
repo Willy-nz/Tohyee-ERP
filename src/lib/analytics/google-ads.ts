@@ -16,7 +16,8 @@ import { allPages, googleProblem, googleRequest, googleSource, type SourceRow } 
 import { requireAnalytics } from "@/lib/analytics/sources";
 import { businessTimeZone, isoDateAt } from "@/lib/dates";
 import type { Actor, OrgTx } from "@/lib/db/org-transaction";
-import { NotFoundError, ValidationError } from "@/lib/errors";
+import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
+import { decryptSecret, encryptSecret, secretsAvailable } from "@/lib/secrets";
 import type { OrganisationRecord } from "@/lib/organisations/registry";
 
 /*
@@ -25,8 +26,9 @@ import type { OrganisationRecord } from "@/lib/organisations/registry";
  * a manager account), and Tohyee loads spend, clicks, impressions and
  * conversions by campaign, ad group and keyword each day for about 13
  * months, replacing the tables at each load. Tohyee only reads. Google
- * lets a Google Cloud project reach real ads accounts only once it has
- * Basic access: until then Google refuses and the load says so.
+ * answers only requests carrying a developer token (GADS8), applied for in
+ * a Google Ads manager account's API Center; a new token reaches only test
+ * accounts until Google gives it Basic access, and Google refuses until then.
  */
 
 export const GADS_SCOPE = "https://www.googleapis.com/auth/adwords";
@@ -36,17 +38,30 @@ const API = `https://googleads.googleapis.com/${GADS_API_VERSION}`;
 const problem = googleProblem(
   NAME,
   "Google Ads API",
-  "Google refused. Either this Google Cloud project doesn't have Google Ads API Basic access yet (Google reviews each application), or this Google account can't see that ads account.",
+  "Google refused. Either the developer token doesn't have Basic access yet (Google reviews each application; a new token only reaches test accounts), or this Google account can't see that ads account.",
 );
 
-function search(token: string, customer: string, query: string, login: string | null): Promise<GadsRow[]> {
+/** SQL for the saved developer token, read with the connection (GADS8). */
+const DEVELOPER_TOKEN_COLUMN = "(select developer_token_ciphertext from analytics_google_ads_settings where id = true) as developer_token_ciphertext";
+
+/** Google Ads developer tokens are letters, numbers, dashes and underscores. */
+const DEVELOPER_TOKEN = /^[A-Za-z0-9_-]{10,100}$/;
+
+/** The developer token for a connection's row, or a plain refusal when none is saved (GADS8). */
+function developerTokenOf(row: SourceRow): string {
+  const stored = row.developer_token_ciphertext as string | null | undefined;
+  if (!stored) throw new ConflictError("Add the Google Ads developer token first (Analytics › Data sources › Google Ads). Google answers nothing without it.");
+  return decryptSecret(stored);
+}
+
+function search(token: string, developerToken: string, customer: string, query: string, login: string | null): Promise<GadsRow[]> {
   return allPages(
     NAME,
     GADS_MAX_PAGES,
     (pageToken) =>
       googleRequest<{ results?: GadsRow[]; nextPageToken?: string }>(NAME, `${API}/customers/${customer}/googleAds:search`, token, problem, {
         body: { query, ...(pageToken ? { pageToken } : {}) },
-        headers: login ? { "login-customer-id": login } : {},
+        headers: { "developer-token": developerToken, ...(login ? { "login-customer-id": login } : {}) },
       }),
     (page) => page.results,
   );
@@ -59,10 +74,11 @@ async function load(token: string, row: SourceRow, now: Date) {
   const customer = String(row.customer_id);
   const login = (row.login_customer_id as string | null) ?? null;
   const currency = (row.currency as string | null) ?? null;
+  const developerToken = developerTokenOf(row);
   const window = gadsWindow(isoDateAt(now, businessTimeZone()));
   const tables = [];
   for (const table of GADS_TABLES) {
-    const rows = await search(token, customer, gadsQuery(table, window.from, window.to), login);
+    const rows = await search(token, developerToken, customer, gadsQuery(table, window.from, window.to), login);
     tables.push({ name: table.table, columns: gadsTableColumns(table), rows: gadsRows(table, rows, currency) });
   }
   return tables;
@@ -72,7 +88,7 @@ export const googleAds = googleSource<GadsChoice>({
   product: "google_ads",
   table: "analytics_google_ads_connections",
   name: NAME,
-  columns: ["customer_id", "customer_name", "login_customer_id", "currency"],
+  columns: ["customer_id", "customer_name", "login_customer_id", "currency", DEVELOPER_TOKEN_COLUMN],
   scope: GADS_SCOPE,
   scopeRefused: "The sign-in didn't allow Google Ads. Connect again and tick the box for your Google Ads data.",
   prefix: GADS_TABLE_PREFIX,
@@ -96,17 +112,19 @@ type ClientAnswer = { customerClient?: { id?: string; descriptiveName?: string; 
 
 /** The ads accounts the Google account can see: its own, and those under each manager account (reached through it). Manager accounts themselves have no ads, so aren't listed. */
 export async function listGadsAccounts(organisation: OrganisationRecord, actor: Actor): Promise<GadsAccount[]> {
-  const { token: fresh } = await googleAds.connection(organisation, actor);
+  const { row, token: fresh } = await googleAds.connection(organisation, actor);
+  const developerToken = developerTokenOf(row);
   const token = await fresh();
-  const answer = await googleRequest<{ resourceNames?: string[] }>(NAME, `${API}/customers:listAccessibleCustomers`, token, problem);
+  const answer = await googleRequest<{ resourceNames?: string[] }>(NAME, `${API}/customers:listAccessibleCustomers`, token, problem, { headers: { "developer-token": developerToken } });
   const accounts = new Map<string, GadsAccount>();
   for (const resource of answer.resourceNames ?? []) {
     const id = customerId(resource);
     if (!id) continue;
-    const [info] = (await search(token, id, "SELECT customer.id, customer.descriptive_name, customer.currency_code, customer.manager FROM customer", id)) as CustomerAnswer[];
+    const [info] = (await search(token, developerToken, id, "SELECT customer.id, customer.descriptive_name, customer.currency_code, customer.manager FROM customer", id)) as CustomerAnswer[];
     if (info?.customer?.manager) {
       const clients = (await search(
         token,
+        developerToken,
         id,
         "SELECT customer_client.id, customer_client.descriptive_name, customer_client.currency_code, customer_client.manager, customer_client.level FROM customer_client WHERE customer_client.level = 1",
         id,
@@ -146,4 +164,33 @@ export async function saveGadsSettings(tx: OrgTx, input: { customerId?: unknown;
   }
   await writeAuditEvent(tx, { eventType: "analytics.google_ads_settings_saved", entityType: "analytics_google_ads_connection", entityId: "google_ads", details: { customerId: chosen?.customerId ?? row.customer_id, reloadDaily } });
   return { connection: googleAds.connectionOf((await googleAds.read(tx))!, true), startAgain: Boolean(chosen) && Boolean(row.customer_id) };
+}
+
+/** Whether a developer token is saved (never the token itself) (GADS8). */
+export async function gadsDeveloperTokenSaved(tx: OrgTx): Promise<{ saved: boolean; savedByEmail: string | null; updatedAt: string | null }> {
+  await requireAnalytics(tx);
+  const found = await tx.query<{ saved_by_email: string; updated_at: Date }>("select saved_by_email, updated_at from analytics_google_ads_settings where id = true");
+  const row = found.rows[0];
+  return { saved: Boolean(row), savedByEmail: row?.saved_by_email ?? null, updatedAt: row ? new Date(row.updated_at).toISOString() : null };
+}
+
+/** Saves (or, with null, removes) the organisation's Google Ads developer token, encrypted (GADS8). Admins and owners; the route checks the role. */
+export async function saveGadsDeveloperToken(tx: OrgTx, input: unknown) {
+  await requireAnalytics(tx);
+  if (input === null) {
+    await tx.query("delete from analytics_google_ads_settings where id = true");
+    await writeAuditEvent(tx, { eventType: "analytics.google_ads_developer_token_removed", entityType: "analytics_google_ads_settings", entityId: "google_ads", details: {} });
+    return gadsDeveloperTokenSaved(tx);
+  }
+  const value = typeof input === "string" ? input.trim() : "";
+  if (!DEVELOPER_TOKEN.test(value)) throw new ValidationError("Paste the developer token from the API Center of your Google Ads manager account (letters, numbers, dashes and underscores).");
+  if (!secretsAvailable()) throw new ConflictError("The server has no TOHYEE_SECRET_KEY, so it can't store the developer token.");
+  await tx.query(
+    `insert into analytics_google_ads_settings (id, developer_token_ciphertext, saved_by_email) values (true, $1, $2)
+     on conflict (id) do update set developer_token_ciphertext = excluded.developer_token_ciphertext, saved_by_email = excluded.saved_by_email, updated_at = now()`,
+    [encryptSecret(value), tx.actor.email],
+  );
+  // The token's never written to the audit log.
+  await writeAuditEvent(tx, { eventType: "analytics.google_ads_developer_token_saved", entityType: "analytics_google_ads_settings", entityId: "google_ads", details: {} });
+  return gadsDeveloperTokenSaved(tx);
 }
