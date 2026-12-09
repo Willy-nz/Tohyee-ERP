@@ -26290,6 +26290,15 @@ typical weights for pieces not yet weighed.
   plating on or after the day the shop says it was sent is still with the
   workshop: the shop's "sent" doesn't count, and the job is open at
   "sent to casting".
+- **WKL8 A stage from the shop's status isn't work on a job (by Claude on
+  10 Dec 2026; following common practice, not yet reviewed).** #1034's
+  pendant has a job the sync made, at "impression received" only because
+  the shop's status tag says so. The job Jess added by hand for it, with
+  its casting on, is tied to #1034: the sync's job is removed in its
+  favour and the hand-added one reads the same status. A stage a person or
+  an AI recorded, a batch, a cost or a photo still stops the link. A job a
+  person removed from a line no longer holds the line, so another can be
+  tied to it.
 - **WKN6 The photo for the note** can be chosen: one of the job's own
   pictures, over the one named "wax" or the newest (WKN5). An AI
   attaching a photo can say it's the one for the note, attach from a

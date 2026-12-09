@@ -494,6 +494,23 @@ describeWithDatabase("workshop board, dashboard and shop status", () => {
     const other = (await run((tx) => addJob(tx, { description: "Another 1033 pendant" }))).job;
     await expect(run((tx) => linkJobToOrder(tx, other.id, { orderName: "#1033" }))).rejects.toThrow("has no line free for this job");
     expect(findAiTool("link_workshop_job_to_order")).toMatchObject({ level: "draft" });
+
+    // WKL8: the sync's job has only a stage read from the shop's status: that isn't work on it, so the hand-added job takes the line.
+    state.orders.push({ ...order(7034, "#1034", [pendant(8037)], ["⋮⋮ Status ➡ Impressions received"]), updatedAt: "2026-11-14T09:00:00Z" });
+    await sync("2026-11-14T10:00:00Z");
+    const fromShop = await byOrder("#1034", "piece");
+    expect(fromShop.reached).toBe("impression_received");
+    const cast = (await run((tx) => addJob(tx, { description: "1034 pendant, cast 12 Nov" }))).job;
+    const took = await run((tx) => linkJobToOrder(tx, cast.id, { orderName: "#1034" }));
+    expect(took).toMatchObject({ id: cast.id, orderName: "#1034", reached: "impression_received" });
+    expect((await run((tx) => listJobs(tx, { state: "all", search: "#1034", includeRemoved: true }))).map((job) => [job.id, job.status])).toEqual(expect.arrayContaining([[fromShop.id, "removed"], [cast.id, "active"]]));
+    // A job a person removed from a line doesn't stop another being tied to it.
+    state.orders.push({ ...order(7035, "#1035", [pendant(8038)]), updatedAt: "2026-11-14T11:00:00Z" });
+    await sync("2026-11-14T12:00:00Z");
+    const gone = await byOrder("#1035", "piece");
+    await run((tx) => tx.query("update workshop_jobs set status = 'removed', removed_reason = 'A duplicate.' where id = $1", [gone.id]));
+    const after = (await run((tx) => addJob(tx, { description: "1035 pendant" }))).job;
+    expect(await run((tx) => linkJobToOrder(tx, after.id, { orderName: "#1035", lineExternalId: "8038" }))).toMatchObject({ id: after.id, orderName: "#1035" });
   });
 
   it("WKN1-WKN3, WKE1-WKE3 a batch's note details, piece numbers, usual rates, estimate and what's still to pay", async () => {
