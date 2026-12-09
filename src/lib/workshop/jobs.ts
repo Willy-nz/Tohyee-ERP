@@ -743,7 +743,9 @@ export async function updateJob(
  * job. The line is the one named, or the order's only line that has no job
  * with anything on it. A job the sync made for that line since, with
  * nothing recorded on it, is removed in its favour; one with something on
- * it stops the link. Bookkeepers and up.
+ * it stops the link. A stage read from the shop's own status isn't
+ * something recorded on it (WKL8): the job tied in reads the same status.
+ * Bookkeepers and up.
  */
 export async function linkJobToOrder(tx: OrgTx, idInput: unknown, input: { orderName: unknown; lineExternalId?: unknown }): Promise<Job> {
   requireJobRole(tx, "Linking a job to an order");
@@ -769,7 +771,7 @@ export async function linkJobToOrder(tx: OrgTx, idInput: unknown, input: { order
   const found = order.rows[0];
   const lines = await tx.query<{ line_external_id: string; name: string; job_id: string | null; busy: boolean }>(
     `select ol.line_external_id, ol.name, j.id::text as job_id,
-            coalesce(exists (select 1 from workshop_job_events e where e.job_id = j.id)
+            coalesce(exists (select 1 from workshop_job_events e where e.job_id = j.id and e.undone_at is null and e.source <> 'shop')
                   or exists (select 1 from workshop_batch_items i where i.job_id = j.id)
                   or exists (select 1 from workshop_job_costs c where c.job_id = j.id)
                   or exists (select 1 from workshop_jobs p where p.kit_job_id = j.id and p.status = 'active' and p.id <> $3)
@@ -811,6 +813,12 @@ export async function linkJobToOrder(tx: OrgTx, idInput: unknown, input: { order
     // The job the sync made for the line, with nothing on it: this one takes its place.
     await tx.query("update workshop_jobs set status = 'removed', removed_reason = $2, line_external_id = left(line_external_id, 70) || '~merged-' || id::text where id = $1", [line.job_id, `Merged into job ${job.id}, which was added by hand for the same line.`]);
   }
+  // WKL8: a job a person removed from this line no longer holds it.
+  await tx.query(
+    `update workshop_jobs set line_external_id = left(line_external_id, 70) || '~removed-' || id::text
+      where source = 'order' and status = 'removed' and connection_id = $1 and order_external_id = $2 and line_external_id = $3`,
+    [found.connection_id, found.order_external_id, line.line_external_id],
+  );
   const kitInLine = kindOf(line.name) === "piece_with_kit" && mine.kind === "piece";
   await tx.query(
     `update workshop_jobs set source = 'order', connection_id = $2, order_external_id = $3, line_external_id = $4, order_name = $5, contact_id = coalesce(contact_id, $6), purpose = null,

@@ -3,6 +3,12 @@
   "items": [
     {
       "date": "2026-12-10",
+      "title": "Tohyee 0.65.1: tying Workshop jobs to orders",
+      "body": "A job added by hand can be tied to its shop order even when the shop's status tag had already moved the order's own job on.",
+      "link": "https://github.com/Willy-nz/Tohyee-ERP/releases/tag/v0.65.1"
+    },
+    {
+      "date": "2026-12-10",
       "title": "Tohyee 0.65.0: Google Ads connects",
       "body": "Google answers no Google Ads request without a developer token, and Tohyee now sends one. Save your token on the Google Ads card in Analytics, sign in, and ad spend loads by campaign.",
       "link": "https://github.com/Willy-nz/Tohyee-ERP/releases/tag/v0.65.0"
