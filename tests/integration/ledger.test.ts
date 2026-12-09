@@ -3,7 +3,7 @@ import type { SessionUser } from "@/lib/auth/sessions";
 import type { Actor } from "@/lib/db/org-transaction";
 import { correctJournal, getJournalDetails, listJournals, postJournal } from "@/lib/ledger/journals";
 import { updatePeriodControls } from "@/lib/ledger/period-controls";
-import { add, dec, sub, toFixedString } from "@/lib/money/decimal";
+import { add, cmp, dec, sub, toFixedString } from "@/lib/money/decimal";
 import { updateOrganisationSettings } from "@/lib/organisations/settings";
 import { balanceSheet, profitAndLoss, trialBalance } from "@/lib/reports/financial";
 import {
@@ -337,6 +337,24 @@ describeWithDatabase("ledger", () => {
     expect(page.nextBeforeId).not.toBeNull();
     const next = await inOrg((tx) => listJournals(tx, { limit: 2, beforeId: page.nextBeforeId }));
     expect(Number(next.journals[0].id)).toBeLessThan(Number(page.journals[1].id));
+  });
+
+  it("JL1: the paged list sorts by a clicked column, the journal's number breaking ties", async () => {
+    const newest = await inOrg((tx) => listJournals(tx, { page: 1, pageSize: 200 }));
+    const all = newest.journals;
+    expect(all.length).toBeGreaterThan(2);
+    const byAmount = await inOrg((tx) => listJournals(tx, { page: 1, pageSize: 200, sort: "amount", direction: "desc" }));
+    expect(byAmount.total).toBe(newest.total);
+    expect(byAmount.journals.map((journal) => journal.id)).toEqual(
+      [...all].sort((a, b) => cmp(dec(b.totalDebit), dec(a.totalDebit)) || Number(b.id) - Number(a.id)).map((journal) => journal.id),
+    );
+    const byDate = await inOrg((tx) => listJournals(tx, { page: 1, pageSize: 200, sort: "date" }));
+    expect(byDate.journals.map((journal) => journal.id)).toEqual(
+      [...all].sort((a, b) => a.postingDate.localeCompare(b.postingDate) || Number(b.id) - Number(a.id)).map((journal) => journal.id),
+    );
+    const oldestNumber = await inOrg((tx) => listJournals(tx, { page: 1, pageSize: 1, sort: "number", direction: "asc" }));
+    expect(oldestNumber.journals[0].id).toBe(all[all.length - 1].id);
+    await expect(inOrg((tx) => listJournals(tx, { page: 1, sort: "created_by; drop table" }))).rejects.toThrow(/sort must be one of: number, date, reference, description, kind, amount/);
   });
 
   it("P1-P3: reports balance, and earnings split at the start of the financial year", async () => {
