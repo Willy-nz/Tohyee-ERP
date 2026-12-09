@@ -3,6 +3,12 @@
   "items": [
     {
       "date": "2026-12-09",
+      "title": "Tohyee 0.64.0: your AI can look at your photos",
+      "body": "Leave photos in Files for the AI, and your AI looks at each one and puts it on the right Workshop job or report. Camera photos go up as a smaller copy.",
+      "link": "https://github.com/Willy-nz/Tohyee-ERP/releases/tag/v0.64.0"
+    },
+    {
+      "date": "2026-12-09",
       "title": "Tohyee 0.63.0: Workshop fixes from real use",
       "body": "Jobs can be tied to orders the shop no longer gives the lines of, stones and stamps count in a batch's estimate, and a batch with no bill to come can leave Still to pay.",
       "link": "https://github.com/Willy-nz/Tohyee-ERP/releases/tag/v0.63.0"

@@ -121,7 +121,7 @@ export const WORKSHOP_READ_TOOLS: AiTool[] = [
     name: "add_workshop_job_photo",
     title: "Put a photo on a workshop job",
     description:
-      "Attaches a photo or file to a job (the wax, the impression, the casting, a weight on the scales, the finished piece), where the job's panel and its card on the board show it. From one of: a picture a person left for the AI in Tohyee (uploadId, from list_ai_uploads: a JPG or PNG), a picture at a public https address (url: a JPG or PNG, at most 10 MB), or the file itself (fileName ending .jpg, .png, .heic or .pdf, with contentBase64: its bytes, base64 encoded, at most 10 MB; make a big photo smaller first). forNote: true makes it the picture that prints on the job's casting note. Only on a job you're sure it belongs to: by the order number or name in the picture, or the person's word. It records no stage. The same idempotencyKey never attaches it twice. For several at once: add_workshop_job_photos.",
+      "Attaches a photo or file to a job (the wax, the impression, the casting, a weight on the scales, the finished piece), where the job's panel and its card on the board show it. From one of: a picture a person left for the AI in Tohyee (uploadId, from list_ai_uploads: a JPG or PNG; look at it first with read_ai_upload), a picture at a public https address (url: a JPG or PNG, at most 10 MB), or the file itself (fileName ending .jpg, .png, .heic or .pdf, with contentBase64: its bytes, base64 encoded, at most 10 MB; make a big photo smaller first). forNote: true makes it the picture that prints on the job's casting note. Only on a job you're sure it belongs to: by the order number or name in the picture, or the person's word. It records no stage. The same idempotencyKey never attaches it twice. For several at once: add_workshop_job_photos.",
     level: "draft",
     inputSchema: schema(
       {
@@ -141,7 +141,7 @@ export const WORKSHOP_READ_TOOLS: AiTool[] = [
     name: "add_workshop_job_photos",
     title: "Put photos on several workshop jobs",
     description:
-      "Attaches up to 20 pictures in one go, each to its job: photos: [{ jobId, uploadId or url, fileName (optional, with url), forNote }]. uploadId is a picture a person left for the AI in Tohyee (list_ai_uploads); url is a public https address of a JPG or PNG. Each one is done or refused by itself: the answer says which, with why. Only on jobs you're sure of. The same idempotencyKey never attaches any of them twice.",
+      "Attaches up to 20 pictures in one go, each to its job: photos: [{ jobId, uploadId or url, fileName (optional, with url), forNote }]. uploadId is a picture a person left for the AI in Tohyee (list_ai_uploads; look at each with read_ai_upload to see whose it is); url is a public https address of a JPG or PNG. Each one is done or refused by itself: the answer says which, with why. Only on jobs you're sure of. The same idempotencyKey never attaches any of them twice.",
     level: "draft",
     inputSchema: schema(
       {

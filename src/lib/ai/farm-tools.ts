@@ -1,7 +1,7 @@
 import { boundedLimit, CURSOR, limitInput, pageByPosition } from "@/lib/ai/limits";
-import { type AiTool, DATE, type JsonSchema, schema } from "@/lib/ai/tools";
+import { type AiTool, DATE, type JsonSchema, schema, ToolFileAnswer } from "@/lib/ai/tools";
 import { addNotebookEntry, listNotebook, NOTEBOOK_CATEGORIES, updateNotebookEntry } from "@/lib/ai-workspace/notebook";
-import { aiFileText, listAiFiles, READ_CHUNK } from "@/lib/ai-workspace/files";
+import { aiFilePicture, aiFileText, listAiFiles, READ_CHUNK } from "@/lib/ai-workspace/files";
 import { addDatasetRows, AGGREGATES, COLUMN_TYPES, GRAINS, listDatasets, OPERATORS, queryDataset, saveDataset } from "@/lib/ai-workspace/datasets";
 import { getAiDashboard, listAiDashboards } from "@/lib/ai-workspace/dashboards";
 import { roleAtLeast } from "@/lib/auth/roles";
@@ -194,7 +194,7 @@ export const FARM_READ_TOOLS: AiTool[] = [
   {
     name: "list_ai_uploads",
     title: "List files left for the AI",
-    description: "Files people have dropped in for you to read and organise (spreadsheets, exports, notes), however they're laid out.",
+    description: "Files people have dropped in for you to read and organise (spreadsheets, exports, notes), however they're laid out, and photos for you to look at and put where they belong. Each has the note its person typed, if any.",
     level: "read",
     inputSchema: schema(PAGE),
     run: async (tx, args) => paged("files", await listAiFiles(tx), args),
@@ -202,10 +202,17 @@ export const FARM_READ_TOOLS: AiTool[] = [
   {
     name: "read_ai_upload",
     title: "Read a file left for the AI",
-    description: `A file's content as text; Excel workbooks come as "## Sheet: name" then CSV. Long files come in parts of ${READ_CHUNK.toLocaleString("en-NZ")} characters: pass offset to read on.`,
+    description: `A file's content as text; Excel workbooks come as "## Sheet: name" then CSV. Long files come in parts of ${READ_CHUNK.toLocaleString("en-NZ")} characters: pass offset to read on. A photo (JPG or PNG, up to 5 MB) comes as the picture itself, so you can look at it and work out where it belongs: then put it there by its uploadId (the same id), e.g. add_workshop_job_photos or add_analytics_image.`,
     level: "read",
     inputSchema: schema({ fileId: { type: "string" }, offset: { type: "integer", minimum: 0 } }, ["fileId"]),
     run: async (tx, args) => {
+      const picture = await aiFilePicture(tx, args.fileId);
+      if (picture) {
+        return new ToolFileAnswer(
+          { file: picture.file, picture: true },
+          { uri: `tohyee://ai-uploads/${picture.file.id}/${encodeURIComponent(picture.file.fileName)}`, fileName: picture.file.fileName, contentType: picture.file.contentType, content: picture.content },
+        );
+      }
       const { file, text } = await aiFileText(tx, args.fileId);
       const offset = Math.max(Number(args.offset ?? 0) || 0, 0);
       const part = text.slice(offset, offset + READ_CHUNK);

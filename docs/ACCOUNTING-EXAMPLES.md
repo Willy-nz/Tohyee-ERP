@@ -19722,6 +19722,26 @@ books. The figures are made up.
   nearest reading of each method; on a tie, the one on or before the photo,
   then the latest recorded.
 
+### Photos left for the AI (AIW20-AIW21, by Claude on 9 Dec 2026; following common practice, not yet reviewed)
+
+An AI app's own workspace often can't reach the Tohyee server, so it can't
+send a photo it holds. A person leaves the photos in Files for the AI
+instead, and the AI looks at each one there.
+
+- **AIW20 Looking at a photo.** Jess leaves dog.png in Files for the AI.
+  read_ai_upload answers with the file's details and the picture itself, so
+  a Look only AI can see it. The AI works out where it belongs (an order
+  number in the shot, the note typed with it, or the person's word) and puts
+  it there by the same id: add_workshop_job_photos' uploadId for a workshop
+  job, add_analytics_image's for a report. big.png, a little over 5 MB, is
+  refused: "big.png is 5.0 MB: pictures over 5 MB can't be looked at here.
+  It can still be attached by its uploadId". Looking changes nothing: the
+  file stays in the list until a person removes it.
+- **AIW21 A camera photo goes up smaller.** Picking wax.jpg (4.2 MB,
+  4032 × 3024) on the Files for the AI screen sends a JPG copy 1600 × 1200,
+  as farm photos are sent. A JPG of 1 MB or less, and any PNG, goes up as it
+  is. Picking 40 at once shows "Adding 3 of 40…" as they go.
+
 ## The AI's Analytics reports (AIA1-AIA9, by Claude on 5 Nov 2026 when the owner said "Yes buddy you can do it. You are ai and you know what you need."; not yet reviewed)
 
 Tested in `tests/integration/ai-analytics-dashboards.test.ts` and
@@ -19845,8 +19865,8 @@ report" has two pages, Cover (no tiles) and Money (one Orders tile).
   ones only History uses.
 - **PIC5 A photo left for the AI.** Files for your AI now take JPG and PNG
   photos, checked from their contents as any attachment is. The AI puts
-  one on a report with add_analytics_image's uploadId. Reading it as text
-  is refused: "dog.png is a picture, not words".
+  one on a report with add_analytics_image's uploadId. Reading it shows
+  the AI the picture itself (AIW20).
 - **PIC6 A picture already on a report.** add_analytics_image's fromReport
   copies a picture from this report or another one the person can open (the
   report's picture is copied, so each report keeps its own).

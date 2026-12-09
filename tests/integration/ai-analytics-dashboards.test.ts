@@ -538,13 +538,22 @@ describeWithDatabase("the AI's Analytics reports", () => {
       return report;
     };
 
-    // PIC5: a photo left for the AI; text-reading it says what to do instead.
+    // PIC5, AIW20: a photo left for the AI; reading it shows the AI the picture itself.
     const upload = await inOrganisation(ORG, { userId: owner.id, email: owner.email }, async (tx) => {
       const { addAiFile } = await import("@/lib/ai-workspace/files");
       return addAiFile(tx, { fileName: "dog.png", contentBase64: png });
     });
     expect(upload.contentType).toBe("image/png");
-    await expect(call(tokens["owner-drafts"], "read_ai_upload", { fileId: upload.id })).rejects.toThrow(/is a picture, not words/);
+    const looked = (await rpc(tokens["owner-drafts"], "tools/call", { name: "read_ai_upload", arguments: { fileId: upload.id } })).result as { content: Array<{ type: string; text?: string; data?: string; mimeType?: string }>; isError?: boolean };
+    expect(looked.isError).toBeUndefined();
+    expect(JSON.parse(looked.content[0].text!)).toMatchObject({ picture: true, file: { id: upload.id, fileName: "dog.png", contentType: "image/png" } });
+    expect(looked.content[1]).toEqual({ type: "image", data: png, mimeType: "image/png" });
+    // AIW20: over 5 MB it can't be looked at, and the answer says what still works.
+    const big = await inOrganisation(ORG, { userId: owner.id, email: owner.email }, async (tx) => {
+      const { addAiFile } = await import("@/lib/ai-workspace/files");
+      return addAiFile(tx, { fileName: "big.png", contentBase64: Buffer.concat([Buffer.from(png, "base64"), Buffer.alloc(5_000_001)]).toString("base64") });
+    });
+    await expect(call(tokens["owner-drafts"], "read_ai_upload", { fileId: big.id })).rejects.toThrow(/big\.png is 5\.0 MB: pictures over 5 MB can't be looked at here\. It can still be attached by its uploadId/);
     await expect(call(tokens["owner-drafts"], "add_analytics_image", { dashboardId: id, expectedVersion: version, uploadId: upload.id, base64: png })).rejects.toThrow(/Give one of uploadId/);
     await call(tokens["owner-drafts"], "add_analytics_image", { dashboardId: id, expectedVersion: version, uploadId: upload.id, place: "background", page: "cover", dim: 50 });
 

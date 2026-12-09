@@ -12,6 +12,7 @@ import type { AiFile } from "@/lib/ai-workspace/files";
 import type { ChartKind } from "@/lib/analytics/chart-spec";
 import { api, errorMessage } from "@/lib/client/api";
 import { formatDateTime } from "@/lib/format";
+import { compressPhoto } from "@/lib/offline/photos";
 
 const TABS = [
   { key: "dashboards", label: "Dashboards" },
@@ -20,7 +21,10 @@ const TABS = [
 ] as const;
 type Tab = (typeof TABS)[number]["key"];
 
-function readBase64(file: File): Promise<string> {
+/** A JPG over 1 MB is taken to be a camera photo; logos, screenshots and PNGs go up as they are. */
+const isCameraPhoto = (file: File) => /\.jpe?g$/i.test(file.name) && file.size > 1_000_000;
+
+function readBase64(file: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result).replace(/^data:[^,]*,/, ""));
@@ -69,10 +73,16 @@ function Files({ organisationId }: { organisationId: string }) {
     setError(null);
     setMessage(null);
     try {
-      for (const file of Array.from(list)) {
-        await api("/api/ai-workspace/files", { method: "POST", body: { organisationId, fileName: file.name, contentBase64: await readBase64(file), note: note || null } });
+      const all = Array.from(list);
+      for (const [index, file] of all.entries()) {
+        if (all.length > 1) setMessage(`Adding ${index + 1} of ${all.length}…`);
+        // A camera photo goes up as a smaller copy (AIW21): quicker from a phone, and small enough for the AI to look at.
+        const content = isCameraPhoto(file) ? await compressPhoto(file) : file;
+        await api("/api/ai-workspace/files", { method: "POST", body: { organisationId, fileName: file.name, contentBase64: await readBase64(content), note: note || null } });
       }
-      setMessage(`Added. Ask your AI to read ${list.length === 1 ? "it" : "them"} and organise what's in ${list.length === 1 ? "it" : "them"}.`);
+      const photos = all.every((file) => /\.(jpe?g|png)$/i.test(file.name));
+      const them = all.length === 1 ? "it" : "them";
+      setMessage(photos ? `Added. Ask your AI to look at ${them} and put ${them} where ${all.length === 1 ? "it belongs" : "they belong"}.` : `Added. Ask your AI to read ${them} and organise what's in ${them}.`);
       setNote("");
       files.reload();
     } catch (caught) {
@@ -92,7 +102,7 @@ function Files({ organisationId }: { organisationId: string }) {
   return (
     <Card
       title="Files for the AI"
-      description={<>Drop in spreadsheets, exports, notes and photos for your AI.{" "}<InfoTip label="Files for your AI">However they come: CSV, text, JSON or Excel, up to 10 MB. Your AI reads them and organises what it finds into its own tables. JPG and PNG photos (up to 5 MB to go on a report) are for your AI to put on Analytics reports. Livestock it finds comes to you as suggestions to accept.</InfoTip></>}
+      description={<>Drop in spreadsheets, exports, notes and photos for your AI.{" "}<InfoTip label="Files for your AI">However they come: CSV, text, JSON or Excel, up to 10 MB. Your AI reads them and organises what it finds into its own tables. Your AI looks at JPG and PNG photos and puts them where they belong, such as a Workshop job or an Analytics report. Big camera photos go up as a smaller copy. Livestock it finds comes to you as suggestions to accept.</InfoTip></>}
     >
       {error ? <Notice tone="error">{error}</Notice> : null}
       {message ? <Notice tone="success">{message}</Notice> : null}
