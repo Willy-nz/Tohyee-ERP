@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { Money, RequireOrganisation, useAccounts } from "@/components/books";
 import { useApiData } from "@/components/hooks";
+import { type ListSortState, SortableHeading, sortQuery } from "@/components/list-sort";
 import { JournalDrafts } from "@/components/journals/journal-drafts";
 import { JournalEditor } from "@/components/journals/journal-editor";
 import { CustomValuesText, useCustomFields } from "@/components/custom-fields";
@@ -477,6 +478,12 @@ function Journals({ organisationId, initialJournalId }: { organisationId: string
   const [showVoided, setShowVoided] = useState(false);
   const [applied, setApplied] = useState<Filters>(filters);
   const [page, setPage] = useState(1);
+  // JL1: click a heading to sort; a third click goes back to newest first.
+  const [sort, setSort] = useState<ListSortState>(null);
+  const sortBy = (next: ListSortState) => {
+    setSort(next);
+    setPage(1);
+  };
   const list = useApiData<{ journals: Array<Journal & { voided?: "voided" | "corrected" }>; page: number; pages: number; total: number }>("/api/ledger/journals", {
     organisationId,
     postingDateFrom: applied.from,
@@ -486,6 +493,7 @@ function Journals({ organisationId, initialJournalId }: { organisationId: string
     page: String(page),
     pageSize: "100",
     hideVoided: showVoided ? null : "1",
+    ...sortQuery(sort),
   });
   const [selected, setSelected] = useState<string | null>(initialJournalId);
   // Void (VJ1-VJ5): ticked journals, and the ones being voided.
@@ -712,12 +720,12 @@ function Journals({ organisationId, initialJournalId }: { organisationId: string
                       <span className={ui.srOnly}>Select</span>
                     </th>
                   ) : null}
-                  <th>#</th>
-                  <th>Date</th>
-                  <th>Reference</th>
-                  <th>Description</th>
-                  <th>Kind</th>
-                  <th className={ui.num}>Amount</th>
+                  <SortableHeading column="number" label="#" sort={sort} onSort={sortBy} />
+                  <SortableHeading column="date" label="Date" sort={sort} onSort={sortBy} />
+                  <SortableHeading column="reference" label="Reference" sort={sort} onSort={sortBy} />
+                  <SortableHeading column="description" label="Description" sort={sort} onSort={sortBy} />
+                  <SortableHeading column="kind" label="Kind" sort={sort} onSort={sortBy} />
+                  <SortableHeading column="amount" label="Amount" sort={sort} onSort={sortBy} numeric />
                 </tr>
               </thead>
               <tbody>

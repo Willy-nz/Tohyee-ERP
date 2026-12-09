@@ -2543,6 +2543,13 @@ Tested in `tests/integration/void-journals.test.ts`. In October 2026: A
   D stays because its void is outside the dates, so the period's figures
   don't change. Balances are the same either way. The API, the accountant
   pack and exports from other places keep everything unless asked.
+- **JL1 Sorting the Journals list (by Claude on 9 Dec 2026; following
+  common practice, not yet reviewed).** Clicking a heading (#, Date,
+  Reference, Description, Kind, Amount) sorts the whole filtered list by it,
+  not just the page showing: once for A to Z, oldest or smallest first,
+  again for the other way, a third time back to newest first. Journals that
+  tie (the same date, say) keep the newest number first. Sorting goes back
+  to page 1 and changes no journal.
 
 ### The AI voiding journals it posted (AJV1-AJV7; the details are Claude's, not yet reviewed)
 

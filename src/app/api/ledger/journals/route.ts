@@ -8,6 +8,7 @@ import { listJournals, postJournal } from "@/lib/ledger/journals";
  * (default 100, max 200), which also give page, pages and total.
  * kind=journals is manual journals and their replacements, without reversals.
  * hideVoided=1 leaves out voided or corrected journals and their reversals (VP1).
+ * With page: sort (number|date|reference|description|kind|amount) and direction (asc|desc).
  */
 export const GET = route(async (request) => {
   const params = searchParams(request);
@@ -22,6 +23,8 @@ export const GET = route(async (request) => {
       page: params.get("page") ?? undefined,
       pageSize: params.get("pageSize") ?? undefined,
       hideVoided: params.get("hideVoided") ?? undefined,
+      sort: params.get("sort"),
+      direction: params.get("direction"),
     }),
   );
   return json(result);

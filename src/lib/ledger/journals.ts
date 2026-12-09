@@ -7,6 +7,7 @@ import type { OrgTx } from "@/lib/db/org-transaction";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { assertSameRequest, requestHash } from "@/lib/idempotency";
 import { assertPostingDateAllowed } from "@/lib/ledger/period-controls";
+import { listSort } from "@/lib/lists/sort";
 import { assertRequiredTags, checkNewTags, keptValues, loadTrackingContext, parseTrackingInput, sortedTags, type TrackingTags } from "@/lib/tracking/service";
 import { currencyMinorUnits, parseCurrencyCode } from "@/lib/money/currency";
 import {
@@ -733,6 +734,19 @@ export type JournalListFilters = {
   pageSize?: unknown;
   /** VP1: leave out journals that have been voided or corrected, and their reversals. */
   hideVoided?: unknown;
+  /** With `page`: the column to sort by (number, date, reference, description, kind, amount) and asc or desc. */
+  sort?: unknown;
+  direction?: unknown;
+};
+
+/** The columns the Journals list can be sorted by (JL1); the journal's number breaks ties, newest first. */
+const JOURNAL_SORT_COLUMNS: Record<string, string> = {
+  number: "id",
+  date: "posting_date",
+  reference: "lower(reference)",
+  description: "lower(description)",
+  kind: "coalesce(correction_kind, origin)",
+  amount: "total_debit",
 };
 
 /** With `page`: which page this is, how many there are, and how many journals match. */
@@ -822,7 +836,11 @@ export async function listJournals(tx: OrgTx, filters: JournalListFilters = {}):
     const where = conditions.length ? `where ${conditions.join(" and ")}` : "";
     const counted = await tx.query<{ total: string }>(`select count(*)::text as total from ledger_journals ${where}`, values);
     const total = Number(counted.rows[0].total);
-    const rows = await tx.query<JournalRow>(`select ${JOURNAL_COLUMNS} from ledger_journals ${where} order by id desc limit ${sizeRaw} offset ${(page - 1) * sizeRaw}`, values);
+    const sort = listSort(filters, JOURNAL_SORT_COLUMNS);
+    const rows = await tx.query<JournalRow>(
+      `select ${JOURNAL_COLUMNS} from ledger_journals ${where} order by ${sort ? `${sort.orderBy}, ` : ""}ledger_journals.id desc limit ${sizeRaw} offset ${(page - 1) * sizeRaw}`,
+      values,
+    );
     return { journals: await marked(rows.rows.map(toJournal)), nextBeforeId: null, page, pages: Math.max(1, Math.ceil(total / sizeRaw)), total };
   }
   if (beforeId) conditions.push(`id < ${param(beforeId)}`);
