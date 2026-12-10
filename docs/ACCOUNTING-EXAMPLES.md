@@ -2550,6 +2550,16 @@ Tested in `tests/integration/void-journals.test.ts`. In October 2026: A
   again for the other way, a third time back to newest first. Journals that
   tie (the same date, say) keep the newest number first. Sorting goes back
   to page 1 and changes no journal.
+- **MSL1 Send setup link from People and roles (by Claude on 10 Dec 2026;
+  following common practice, not yet reviewed).** Tama was added to the
+  organisation with a login a server admin had made, and never finished
+  setting it up (no two-step sign-in). He shows as "Login not set up", and
+  an owner or admin can press Send setup link: a fresh link is emailed to
+  Tama's own address and any earlier one stops. The link is never shown to
+  whoever pressed it, because the login may be used in other organisations
+  too. If the email can't be sent, no usable link is left and the message
+  says to ask a server admin. It isn't offered for a login that's set up,
+  a Google-only login, a server admin, or an invitation (which has Resend).
 
 ### The AI voiding journals it posted (AJV1-AJV7; the details are Claude's, not yet reviewed)
 
@@ -7236,6 +7246,17 @@ approve. The 60 days are counted back from the day the orders are read.
   when overseas sales are on (SPC16); when they're off, GST is taken and
   the log says so, for a person to check. Before the organisation's
   registration date nothing has GST, whatever the setting.
+
+- **SPC53 A setting fixed tries its refused orders again** (by Claude on
+  10 Dec 2026, from a store whose orders stayed out after its tax code was
+  chosen; following common practice, not yet reviewed). #1202, a guest
+  checkout, is refused while no contact is chosen for guest checkouts.
+  Nothing changes on it in the shop, so syncs alone leave it out. Saving the
+  connection's posting settings marks every order last refused for a
+  missing setting (no tax code for untaxed sales, a tax rate not matched, no
+  guest contact) to be tried at the next sync: #1202 is invoiced then. One
+  still refused gives up its place again. Saving a second time with nothing
+  to retry changes nothing.
 
 Built. Tests: `tests/integration/shopify-order-history.test.ts` (SPC47-SPC51)
 and `tests/unit/sales-platform-order-history.test.ts`.

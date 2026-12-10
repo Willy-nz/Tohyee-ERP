@@ -1123,6 +1123,22 @@ export async function updateConnectionSettings(tx: OrgTx, connectionIdInput: unk
       }
     }
   }
+  {
+    // SPC53: orders refused for a setting that was missing (no tax code for untaxed sales, a tax rate not
+    // matched, no contact for guest checkouts) are tried again at the next sync whenever the settings are
+    // saved. One that's still refused gives its retry place up again, so nothing loops.
+    const retried = await tx.query(
+      `insert into sales_platform_documents (platform, store_domain, record_kind, external_id, connection_id, state, retry)
+       select $2, $3, 'order', l.external_id, $1, 'open', true
+         from (select distinct on (external_id) external_id, action, message from sales_platform_sync_log
+                where connection_id = $1 and record_kind = 'order' and external_id is not null order by external_id, id desc) l
+        where l.action = 'failed' and l.message ilike '%connection''s settings%'
+       on conflict (platform, store_domain, record_kind, external_id) do update set retry = true, updated_at = now()
+        where sales_platform_documents.state = 'open'`,
+      [row.id, row.platform, row.store_domain],
+    );
+    if ((retried.rowCount ?? 0) > 0) changes.push(`${retried.rowCount} order${retried.rowCount === 1 ? "" : "s"} refused for a missing setting tried again at the next sync`);
+  }
   if (changes.length === 0) return toConnection(row);
   await tx.query(
     `update sales_platform_connections

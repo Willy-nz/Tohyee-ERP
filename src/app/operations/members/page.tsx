@@ -141,6 +141,20 @@ function Members({ organisationId }: { organisationId: string }) {
     }
   }
 
+  async function sendSetupLink(member: Member) {
+    setShownLink(null);
+    try {
+      const result = await api<{ sent: { emailed: boolean } }>(`/api/organisations/${organisationId}/members/${member.userId}/setup-link`, { method: "POST" });
+      setStatus(
+        result.sent.emailed
+          ? { tone: "success", text: `Emailed ${member.email} a new link to set up their login. Any earlier link no longer works.` }
+          : { tone: "warning", text: `The email to ${member.email} couldn't be sent, so no link was made. Ask a server admin to set up email sending, or to send them a setup link from Users.` },
+      );
+    } catch (caught) {
+      setStatus({ tone: "error", text: errorMessage(caught) });
+    }
+  }
+
   if (!can("admin")) {
     return <Notice tone="warning">Only organisation admins and owners can manage people.</Notice>;
   }
@@ -273,7 +287,7 @@ function Members({ organisationId }: { organisationId: string }) {
                   <tr key={member.userId} style={ended ? { opacity: 0.6 } : undefined}>
                     <td data-label="Name">
                       {member.displayName} {member.userId === user.id ? <Badge tone="blue">You</Badge> : null}{" "}
-                      {member.invited ? <Badge tone="amber">Invited</Badge> : null}{" "}
+                      {member.invited ? <Badge tone="amber">Invited</Badge> : member.setupUnfinished ? <Badge tone="amber">Login not set up</Badge> : null}{" "}
                       {!member.isActive ? <Badge tone="red">Login disabled</Badge> : null}
                       {member.invited && member.invitationSentAt ? (
                         <div className={ui.muted}>Sent {formatDateTime(member.invitationSentAt)}</div>
@@ -344,6 +358,12 @@ function Members({ organisationId }: { organisationId: string }) {
                           </Button>
                         </span>
                       ) : (
+                      <span style={{ display: "inline-flex", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
+                      {member.setupUnfinished ? (
+                        <Button variant="secondary" size="small" disabled={locked} onClick={() => void sendSetupLink(member)} aria-label={`Send setup link to ${member.email}`}>
+                          Send setup link
+                        </Button>
+                      ) : null}
                       <Button
                         variant="danger"
                         size="small"
@@ -359,6 +379,7 @@ function Members({ organisationId }: { organisationId: string }) {
                       >
                         Remove
                       </Button>
+                      </span>
                       )}
                     </td>
                   </tr>
