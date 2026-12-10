@@ -51,8 +51,8 @@ before connecting an assistant.
 > organisation and review accounting outputs. Tohyee is provided as is, without
 > warranty; see the [licence](LICENSE).
 
-Latest release: [v0.65.1](https://github.com/Willy-nz/Tohyee-ERP/releases/tag/v0.65.1)
-([notes](docs/releases/0.65.1.md)). Get the installer and what each download
+Latest release: [v0.66.0](https://github.com/Willy-nz/Tohyee-ERP/releases/tag/v0.66.0)
+([notes](docs/releases/0.66.0.md)). Get the installer and what each download
 includes from the [latest release](https://github.com/Willy-nz/Tohyee-ERP/releases/latest).
 The [feature register](docs/FEATURES.md) records implemented features and limits;
 [release notes](docs/releases) describe packaged versions.
@@ -132,6 +132,7 @@ real phone or in a paddock yet.
 
 | Release | What's new |
 | --- | --- |
+| [**0.66.0**](docs/releases/0.66.0.md) | Send a setup link from People and roles; shop orders refused for a missing setting are tried again once the settings are saved. |
 | [**0.65.1**](docs/releases/0.65.1.md) | Workshop: a hand-added job can be tied to its shop order when the sync's job only has a stage from the shop's status. |
 | [**0.65.0**](docs/releases/0.65.0.md) | Google Ads can connect: Tohyee now sends the developer token Google asks for. |
 | [0.64.1](docs/releases/0.64.1.md) | The Journals list sorts by any column. |

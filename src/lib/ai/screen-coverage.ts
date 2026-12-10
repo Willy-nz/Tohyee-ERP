@@ -807,6 +807,7 @@ export const SCREEN_COVERAGE: Record<string, ScreenCoverage> = {
   "POST /api/organisations/[organisationId]/members/[userId]/access": {"person": "Who can use the organisation is for a person to decide."},
   "POST /api/organisations/[organisationId]/members/[userId]/invitation": {"person": "Who can use the organisation is for a person to decide."},
   "DELETE /api/organisations/[organisationId]/members/[userId]/invitation": {"person": "Who can use the organisation is for a person to decide."},
+  "POST /api/organisations/[organisationId]/members/[userId]/setup-link": {"person": "Who can use the organisation is for a person to decide."},
   "PATCH /api/organisations/[organisationId]/members/[userId]": {"person": "Who can use the organisation is for a person to decide."},
   "DELETE /api/organisations/[organisationId]/members/[userId]": {"person": "Who can use the organisation is for a person to decide."},
   "POST /api/organisations/[organisationId]/members": {"person": "Who can use the organisation is for a person to decide."},

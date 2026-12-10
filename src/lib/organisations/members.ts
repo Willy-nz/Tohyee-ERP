@@ -4,7 +4,7 @@ import type { AuthContext } from "@/lib/auth/guard";
 import { hashPassword } from "@/lib/auth/password";
 import { isRole, type Role, roleAtLeast } from "@/lib/auth/roles";
 import { normaliseEmail, parseDisplayName } from "@/lib/auth/service";
-import { createSetupLink, emailConfirmationInvite, emailInvitation, markSetupLinkEmailed } from "@/lib/auth/setup-links";
+import { createSetupLink, emailConfirmationInvite, emailInvitation, emailSetupLink, markSetupLinkEmailed } from "@/lib/auth/setup-links";
 import { coreQuery, type DbClient, withCoreTransaction } from "@/lib/db/transactions";
 import { withOrganisationTransaction } from "@/lib/db/org-transaction";
 import { ForbiddenError, NotFoundError, TooManyRequestsError, ValidationError } from "@/lib/errors";
@@ -38,6 +38,12 @@ export type Member = {
   invited: boolean;
   /** When the invitation was last sent (null unless invited). */
   invitationSentAt: string | null;
+  /**
+   * Their login was never finished (no two-step sign-in set up) and isn't an
+   * invitation of this organisation's: People and roles offers Send setup
+   * link, which only ever goes to their own email address (MSL1).
+   */
+  setupUnfinished: boolean;
   /** Time-limited access: instants, null for no limit. */
   accessStartsAt: string | null;
   accessEndsAt: string | null;
@@ -56,6 +62,7 @@ type MemberRow = {
   created_at: string;
   invited: boolean;
   invitation_sent_at: string | null;
+  setup_unfinished: boolean;
   access_starts_at: string | null;
   access_ends_at: string | null;
 };
@@ -83,13 +90,15 @@ function toMember(row: MemberRow): Member {
     addedAt: row.created_at,
     invited: row.invited,
     invitationSentAt: row.invited && row.invitation_sent_at ? new Date(row.invitation_sent_at).toISOString() : null,
+    setupUnfinished: row.setup_unfinished && !row.invited,
     ...accessFields(row.access_starts_at, row.access_ends_at),
   };
 }
 
 const MEMBER_SELECT = `
   select m.user_id, u.email, u.display_name, m.role, u.is_active, m.created_at, m.access_starts_at, m.access_ends_at,
-         (i.user_id is not null and u.last_login_at is null) as invited, i.last_sent_at as invitation_sent_at
+         (i.user_id is not null and u.last_login_at is null) as invited, i.last_sent_at as invitation_sent_at,
+         (u.totp_enabled_at is null and u.is_active and not u.is_server_admin and not u.google_only) as setup_unfinished
     from organisation_members m
     join users u on u.id = m.user_id
     left join organisation_invitations i on i.organisation_id = m.organisation_id and i.user_id = m.user_id`;
@@ -168,7 +177,7 @@ async function assertInviteRate(client: DbClient, organisationId: string) {
   const recent = await client.query<{ count: string }>(
     `select count(*)::text as count from admin_audit_events
       where entity_type = 'organisation' and entity_id = $1
-        and event_type in ('organisation.member_added', 'organisation.member_invited', 'organisation.invitation_resent', 'organisation.member_waiting')
+        and event_type in ('organisation.member_added', 'organisation.member_invited', 'organisation.invitation_resent', 'organisation.member_waiting', 'organisation.setup_link_sent')
         and created_at > now() - interval '1 hour'`,
     [organisationId],
   );
@@ -355,6 +364,54 @@ export async function resendInvitation(auth: AuthContext, actorRole: Role, organ
   });
   // Once another organisation has them too, the link only goes by email.
   return sendInvitation(auth, organisationId, { email: done.invitation.email, displayName: done.invitation.display_name }, done.link, done.invitation.other_memberships === 0);
+}
+
+/** What Send setup link did: the link itself is never given back. */
+export type SetupLinkSent = { emailed: boolean; expiresAt: string | null };
+
+/**
+ * Send setup link (MSL1): for a member whose login was never finished (no
+ * two-step sign-in set up), a fresh setup link goes to their own email
+ * address. Unlike an invitation's link it is never shown to whoever asked:
+ * the login may be used in other organisations too, so only the mailbox's
+ * owner gets it. If the email can't be sent the link is stopped at once.
+ */
+export async function sendMemberSetupLink(auth: AuthContext, actorRole: Role, organisationId: string, userId: string): Promise<SetupLinkSent> {
+  const done = await withCoreTransaction(async (client) => {
+    await client.query("select pg_advisory_xact_lock(hashtext($1))", [`members:${organisationId}`]);
+    if (!/^[0-9a-f-]{36}$/i.test(userId)) throw new NotFoundError("That person isn't in this organisation.");
+    const found = await client.query<{ email: string; display_name: string; role: Role; is_active: boolean; unfinished: boolean; server_admin: boolean; google_only: boolean }>(
+      `select u.email, u.display_name, m.role, u.is_active, u.totp_enabled_at is null as unfinished, u.is_server_admin as server_admin, u.google_only
+         from organisation_members m join users u on u.id = m.user_id
+        where m.organisation_id = $1 and m.user_id = $2
+        for update of u`,
+      [organisationId, userId],
+    );
+    const row = found.rows[0];
+    if (!row) throw new NotFoundError("That person isn't in this organisation.");
+    assertCanManage(actorRole, row.role, null);
+    if (!row.is_active) throw new ValidationError(`${row.email}'s login has been turned off by a server admin.`);
+    if (row.server_admin) throw new ValidationError(`${row.email} is a server admin: another server admin sends their setup link from Users.`);
+    if (row.google_only) throw new ValidationError(`${row.email} signs in with Google, so there's no login to set up.`);
+    if (!row.unfinished) throw new ValidationError(`${row.email} has already set up their login. If they can't sign in, a server admin can reset their two-step sign-in from Users.`);
+    await assertInviteRate(client, organisationId);
+    const link = await createSetupLink(client, userId, auth.user);
+    await writeAdminAuditEvent(client, { userId: auth.user.id, email: auth.user.email }, {
+      eventType: "organisation.setup_link_sent",
+      entityType: "organisation",
+      entityId: organisationId,
+      details: { email: row.email, userId },
+    });
+    return { person: { email: row.email, displayName: row.display_name }, link };
+  });
+  const emailed = await emailSetupLink(done.person, done.link, auth.user.email);
+  if (emailed) {
+    await markSetupLinkEmailed(done.link.token);
+    return { emailed: true, expiresAt: done.link.expiresAt };
+  }
+  // Nobody got it, so nobody may use it.
+  await coreQuery("update user_setup_links set used_at = now() where user_id = $1 and used_at is null", [userId]);
+  return { emailed: false, expiresAt: null };
 }
 
 /**

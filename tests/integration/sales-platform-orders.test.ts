@@ -913,6 +913,18 @@ describeWithDatabase("Shopify orders into the accounts (stage 2)", () => {
     expect((await logFor(w, "5202")).at(-1)!.message).toBe(
       "#1202 has no Shopify customer (a guest checkout). Choose a contact for guest checkouts in the connection's settings to bring it in.",
     );
+    // SPC53: nothing changes on #1202 in the shop, so a sync alone doesn't try it again.
+    await w.sync("2026-10-02T04:00:00Z");
+    expect(await doc(w, "order", "5202")).toBeFalsy();
+    // Saving the setting it was waiting on does: it comes in at the next sync, with no change in the shop.
+    await w.as((tx) => updateConnectionSettings(tx, w.connectionId, { guestContactId: guests.id }));
+    await w.sync("2026-10-02T05:00:00Z");
+    expect((await doc(w, "order", "5202"))!.invoice_id).not.toBeNull();
+    // Saving again with nothing left to retry changes nothing.
+    const invoices = await count(w, "sales_invoices");
+    await w.as((tx) => updateConnectionSettings(tx, w.connectionId, { guestContactId: guests.id }));
+    await w.sync("2026-10-02T06:00:00Z");
+    expect(await count(w, "sales_invoices")).toBe(invoices);
   });
 
   it("SPC23: refused rather than guessed, logged, nothing posted", async () => {

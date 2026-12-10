@@ -3,6 +3,12 @@
   "items": [
     {
       "date": "2026-12-10",
+      "title": "Tohyee 0.66.0: send a setup link",
+      "body": "People and roles can email a fresh setup link to someone whose login was never finished, and shop orders refused for a missing setting come in once the settings are saved.",
+      "link": "https://github.com/Willy-nz/Tohyee-ERP/releases/tag/v0.66.0"
+    },
+    {
+      "date": "2026-12-10",
       "title": "Tohyee 0.65.1: tying Workshop jobs to orders",
       "body": "A job added by hand can be tied to its shop order even when the shop's status tag had already moved the order's own job on.",
       "link": "https://github.com/Willy-nz/Tohyee-ERP/releases/tag/v0.65.1"

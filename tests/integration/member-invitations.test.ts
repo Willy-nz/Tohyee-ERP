@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
 import * as setupAccountRoute from "@/app/api/auth/setup-account/route";
 import * as invitationRoute from "@/app/api/organisations/[organisationId]/members/[userId]/invitation/route";
+import * as setupLinkRoute from "@/app/api/organisations/[organisationId]/members/[userId]/setup-link/route";
 import * as memberRoute from "@/app/api/organisations/[organisationId]/members/[userId]/route";
 import * as membersRoute from "@/app/api/organisations/[organisationId]/members/route";
 import type { SessionUser } from "@/lib/auth/sessions";
@@ -67,6 +68,8 @@ describeWithDatabase("inviting people from People and roles", () => {
     membersRoute.POST(apiRequest(`/api/organisations/${organisationId}/members`, { method: "POST", cookie: await cookie(as), body }), params({ organisationId }));
   const resend = async (as: SessionUser, userId: string, organisationId = ORG) =>
     invitationRoute.POST(apiRequest(`/api/organisations/${organisationId}/members/${userId}/invitation`, { method: "POST", cookie: await cookie(as) }), params({ organisationId, userId }));
+  const sendSetup = async (as: SessionUser, userId: string, organisationId = ORG) =>
+    setupLinkRoute.POST(apiRequest(`/api/organisations/${organisationId}/members/${userId}/setup-link`, { method: "POST", cookie: await cookie(as) }), params({ organisationId, userId }));
   const cancel = async (as: SessionUser, userId: string, organisationId = ORG) =>
     invitationRoute.DELETE(apiRequest(`/api/organisations/${organisationId}/members/${userId}/invitation`, { method: "DELETE", cookie: await cookie(as) }), params({ organisationId, userId }));
   const members = async (organisationId = ORG) =>
@@ -115,6 +118,36 @@ describeWithDatabase("inviting people from People and roles", () => {
     // Resend and Cancel are only for invitations: they never reach an existing login.
     expect((await resend(admin, existing.id)).status).toBe(404);
     expect((await cancel(admin, existing.id)).status).toBe(404);
+
+    // MSL1: their login was never finished, so People and roles offers Send setup link. It goes to their own address and is never given back.
+    expect(await memberFor("inv-existing@example.com")).toMatchObject({ invited: false, setupUnfinished: false });
+    await coreQuery("update users set totp_enabled_at = null, totp_secret_ciphertext = null where id = $1", [existing.id]);
+    expect(await memberFor("inv-existing@example.com")).toMatchObject({ invited: false, setupUnfinished: true });
+    const setup = await sendSetup(admin, existing.id);
+    expect(setup.status).toBe(200);
+    const setupBody = await json(setup);
+    expect(setupBody.sent).toMatchObject({ emailed: true });
+    expect(JSON.stringify(setupBody)).not.toMatch(/token=/);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ to: "inv-existing@example.com" });
+    const setupState = await json(await setupAccountRoute.GET(apiRequest(`/api/auth/setup-account?token=${encodeURIComponent(tokenIn(sent[0].text))}`), undefined as never));
+    expect(setupState).toMatchObject({ valid: true, email: "inv-existing@example.com" });
+    expect((await auditFor("organisation.setup_link_sent", ORG)).details).toMatchObject({ email: "inv-existing@example.com" });
+    // A bookkeeper can't, and it isn't for someone outside the organisation.
+    expect((await sendSetup(bookkeeper, existing.id)).status).toBe(403);
+    expect((await sendSetup(admin, "00000000-0000-4000-8000-000000000000")).status).toBe(404);
+    // When the email can't be sent, no link is left that could be used.
+    emailWorks = false;
+    expect((await json(await sendSetup(admin, existing.id))).sent).toEqual({ emailed: false, expiresAt: null });
+    expect((await coreQuery("select 1 from user_setup_links where user_id = $1 and used_at is null", [existing.id])).rowCount).toBe(0);
+    emailWorks = true;
+    // Once their login is set up, there's nothing to send.
+    await coreQuery("update users set totp_enabled_at = now(), totp_secret_ciphertext = 'test-placeholder' where id = $1", [existing.id]);
+    const finished = await sendSetup(admin, existing.id);
+    expect(finished.status).toBe(400);
+    expect((await json(finished)).error).toMatch(/has already set up their login/);
+    expect(await memberFor("inv-existing@example.com")).toMatchObject({ setupUnfinished: false });
+    sent.length = 0;
     const again = await invite(admin, { email: "inv-existing@example.com", displayName: "Tama", role: "viewer" });
     expect(again.status).toBe(400);
     expect((await json(again)).error).toMatch(/already a member/);
