@@ -1,6 +1,6 @@
 # Tohyee
 
-> Tohyee is free, open-source accounting software from New Zealand that an organisation runs on its own server. It covers invoices, bills, bank reconciliation, GST, payroll, fixed assets, multi-currency, consolidation, CRM, analytics, workshop management and farm records. Each organisation has its own PostgreSQL database. It is written in TypeScript on Next.js and licensed AGPL-3.0.
+> Tohyee is free, open-source accounting software from New Zealand that an organisation runs on its own server. It covers invoices, bills, bank reconciliation, GST, payroll, fixed assets, multi-currency, consolidation, CRM, analytics, and workshop management. Each organisation has its own PostgreSQL database. It is written in TypeScript on Next.js and licensed AGPL-3.0.
 
 Tohyee is in early development. What makes it useful to read: every accounting behaviour is written down first as a worked example with real numbers (which accounts are debited and credited, and why), and each example has a test. The examples follow New Zealand law, Inland Revenue guidance and accounting standards.
 
@@ -34,7 +34,6 @@ Source: https://github.com/Willy-nz/Tohyee-ERP
 ## Optional
 
 - [Analytics](https://raw.githubusercontent.com/Willy-nz/Tohyee-ERP/main/docs/ANALYTICS-STUDIO.md): reports and dashboards over the books and other sources.
-- [Farm apps](https://raw.githubusercontent.com/Willy-nz/Tohyee-ERP/main/docs/FARM-APPS.md): paddocks, safety, effluent and other farm records.
 - [Choosing and setting up a server](https://raw.githubusercontent.com/Willy-nz/Tohyee-ERP/main/docs/SERVER-BUYING-GUIDE.md)
 - [Releases](https://github.com/Willy-nz/Tohyee-ERP/releases): downloads and notes for each version.
 
