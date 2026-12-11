@@ -14,13 +14,17 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  checks:
-    name: Checks (Node ${{ matrix.node }})
+  # The tests take most of the time, so they run as several parts side by
+  # side. Vitest decides which files go in which part (--shard), and every
+  # file is in exactly one.
+  tests:
+    name: Tests (Node ${{ matrix.node }}, part ${{ matrix.part }} of 5)
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         node: [22, 24]
+        part: [1, 2, 3, 4, 5]
     services:
       postgres:
         image: postgres:17
@@ -74,6 +78,29 @@ jobs:
           /usr/lib/postgresql/17/bin/psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -c "select pg_reload_conf()"
           /usr/lib/postgresql/17/bin/psql "$TEST_DATABASE_URL" -At -c "show fsync"
 
+      - name: Tests (unit and PostgreSQL), part ${{ matrix.part }} of 5
+        run: npx vitest run --shard=${{ matrix.part }}/5
+
+  static:
+    name: Lint, types and build (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
       - name: Check foundation docs
         run: npm run validate:foundation
 
@@ -83,11 +110,29 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
-      - name: Tests (unit and PostgreSQL)
-        run: npm test
-
       - name: Production build
         run: npm run build
+
+  # The two checks main requires before a merge. Each passes only when every
+  # test part, and lint, types and the build, passed on both Node versions.
+  checks:
+    name: Checks (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    needs: [tests, static]
+    if: ${{ always() }}
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24]
+    steps:
+      - name: Every part passed
+        env:
+          TESTS: ${{ needs.tests.result }}
+          STATIC: ${{ needs.static.result }}
+        run: |
+          echo "tests: $TESTS, lint/types/build: $STATIC"
+          test "$TESTS" = success
+          test "$STATIC" = success
 
   relay:
     name: Relay (Tohyee address Worker)
