@@ -6,7 +6,7 @@
     <title>Tohyee – Free Open-Source Accounting &amp; ERP Software NZ</title>
     <meta
       name="description"
-      content="Free, self-hosted accounting and ERP software from New Zealand: GST, payroll, CRM, analytics, workshop and farm management."
+      content="Free, self-hosted accounting and ERP software from New Zealand: GST, payroll, CRM, analytics, workshop management."
     />
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fbfcfe" />
@@ -14,7 +14,7 @@
     <meta property="og:title" content="Tohyee – Free Open-Source Accounting &amp; ERP Software NZ" />
     <meta
       property="og:description"
-      content="Accounting, payroll, CRM, analytics, workshop and farm records. Open source, on a computer you own."
+      content="Accounting, payroll, CRM, analytics, workshop management. Open source, on a computer you own."
     />
     <meta property="og:type" content="website" />
     <meta property="og:image" content="https://willy-nz.github.io/Tohyee-ERP/img/og-home.png" />
@@ -47,7 +47,7 @@
           <a href="#features">Features</a>
           <a href="demo.html">Interactive demo</a>
           <a href="#workshop">Workshop</a>
-          <a href="#farm">Farms</a>
+          <a href="farm-software.html">Farming</a>
           <a href="#server">Your server</a>
           <a href="server-guide.html">Setup guide</a>
           <a href="https://github.com/Willy-nz/Tohyee-ERP">GitHub</a>
@@ -61,24 +61,13 @@
         <p class="eyebrow">Open source · Made in New Zealand</p>
         <h1>Free, open-source accounting and ERP.</h1>
         <p class="lede">
-          Made in New Zealand for your business. GST, payroll, CRM, analytics, workshop and farm records on a computer you own.
+          Made in New Zealand for your business. GST, payroll, CRM, analytics, workshop management on a computer you own.
         </p>
         <div class="actions">
           <a class="button" href="demo.html">Try the interactive demo <span aria-hidden="true">›</span></a>
           <a class="link" href="#start">Download for Windows</a>
         </div>
-        <figure class="hero-shot shot">
-          <picture>
-            <source srcset="img/desk-home-dark.webp" media="(prefers-color-scheme: dark)" />
-            <img
-              src="img/desk-home.webp"
-              width="1600"
-              height="1000"
-              fetchpriority="high"
-              alt="Tohyee's Home page for a fictional demo dairy farm"
-            />
-          </picture>
-        </figure>
+        <figure class="hero-shot shot"><picture><source srcset="img/desk-reconcile-dark.webp" media="(prefers-color-scheme: dark)" /><img src="img/desk-reconcile.webp" width="1600" height="1000" fetchpriority="high" alt="Tohyee bank reconciliation with fictional transactions" /></picture></figure>
       </section>
 
       <section id="features" class="section">
@@ -108,11 +97,7 @@
               <h3>Analytics</h3>
               <p>Report pages from your books, spreadsheets and databases. Present them in PowerPoint.</p>
             </article>
-            <article class="card">
-              <span class="icon-tile"><img src="img/icons/farm.svg" alt="" width="34" height="34" /></span>
-              <h3>Farming</h3>
-              <p>Maps, pasture, livestock, effluent and health and safety records.</p>
-            </article>
+
             <article class="card">
               <span class="icon-tile"><img src="img/icons/ai.svg" alt="" width="34" height="34" /></span>
               <h3>Your AI</h3>
@@ -122,21 +107,18 @@
         </div>
       </section>
 
-      <section class="section" aria-labelledby="feature-guides"><div class="wrap"><h2 id="feature-guides">Explore Tohyee by business need</h2><div class="actions left"><a class="link" href="accounting.html">Accounting software</a> · <a class="link" href="payroll.html">NZ payroll</a> · <a class="link" href="farm-software.html">Farm management</a> · <a class="link" href="workshop.html">Workshop management</a> · <a class="link" href="ai-accounting.html">AI accounting and MCP</a></div></div></section>
+      <section class="section" aria-labelledby="feature-guides"><div class="wrap"><h2 id="feature-guides">Explore Tohyee by business need</h2><div class="actions left"><a class="link" href="accounting.html">Accounting software</a> · <a class="link" href="payroll.html">NZ payroll</a> · <a class="link" href="workshop.html">Workshop management</a> · <a class="link" href="ai-accounting.html">AI accounting and MCP</a></div></div></section>
       <section class="section alt" id="interactive-demo">
         <div class="wrap" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:2rem;align-items:center">
           <div>
             <p class="eyebrow">Interactive demo · No sign-up</p>
             <h2>Try it before you install.</h2>
-            <p style="margin-top:1rem">Click through real Tohyee screens with fictional business data. See how banking becomes a report, explore analytics, or follow a farm job from your phone.</p>
+            <p style="margin-top:1rem">Click through real Tohyee screens with fictional business data. See how banking becomes a report, explore analytics.</p>
             <div class="actions left"><a class="button" href="demo.html">Explore Tohyee <span aria-hidden="true">›</span></a></div>
-            <p class="fine after">Or jump straight to <a class="link inline" href="demo.html?tour=accounting">Accounting</a>, <a class="link inline" href="demo.html?tour=analytics">Analytics</a> or <a class="link inline" href="demo.html?tour=farming">Farming</a>.</p>
+            <p class="fine after">Or jump straight to <a class="link inline" href="demo.html?tour=accounting">Accounting</a>, <a class="link inline" href="demo.html?tour=analytics">Analytics</a>.</p>
             <p class="fine after">A guided screenshot walkthrough, not a live software environment.</p>
           </div>
-          <a href="demo.html" class="shot" style="display:block;position:relative;text-decoration:none" aria-label="Start the interactive Tohyee demo">
-            <img src="img/desk-analytics.webp" alt="Tohyee analytics dashboard for a fictional demo business" width="1600" height="1000" loading="lazy" />
-            <span style="position:absolute;right:1rem;bottom:1rem;border-radius:999px;background:#1f5fae;color:white;padding:.6rem 1rem;font-weight:650;font-size:.9rem">Click to explore ↗</span>
-          </a>
+          <a href="demo.html" class="shot" style="display:block"><img src="img/desk-gst.webp" alt="Tohyee GST return walkthrough" width="1600" height="1000" loading="lazy" /></a>
         </div>
       </section>
 
@@ -150,7 +132,7 @@
               <span class="thumb" aria-hidden="true"></span>
               <button id="tab-bank" role="tab" aria-controls="panel-bank" aria-selected="true">Banking</button>
               <button id="tab-reports" role="tab" aria-controls="panel-reports" aria-selected="false">Reports</button>
-              <button id="tab-analytics" role="tab" aria-controls="panel-analytics" aria-selected="false">Analytics</button>
+              
               <button id="tab-gst" role="tab" aria-controls="panel-gst" aria-selected="false">GST</button>
             </div>
           </div>
@@ -175,22 +157,11 @@
               <figure class="shot">
                 <picture>
                   <source srcset="img/desk-report-dark.webp" media="(prefers-color-scheme: dark)" />
-                  <img src="img/desk-report.webp" width="1600" height="1000" loading="lazy" alt="Profit and loss report for the fictional demo farm" />
+                  <img src="img/desk-report.webp" width="1600" height="1000" loading="lazy" alt="Profit and loss report for the fictional demo business" />
                 </picture>
               </figure>
             </section>
-            <section class="panel" id="panel-analytics" role="tabpanel" aria-labelledby="tab-analytics">
-              <div class="panel-text">
-                <h3>Analytics</h3>
-                <p>Report pages with charts and pictures. Share them with your team or a client.</p>
-              </div>
-              <figure class="shot">
-                <picture>
-                  <source srcset="img/desk-analytics-dark.webp" media="(prefers-color-scheme: dark)" />
-                  <img src="img/desk-analytics.webp" width="1600" height="1000" loading="lazy" alt="Analytics report with charts from fictional farm data" />
-                </picture>
-              </figure>
-            </section>
+            
             <section class="panel" id="panel-gst" role="tabpanel" aria-labelledby="tab-gst">
               <div class="panel-text">
                 <h3>GST</h3>
@@ -199,7 +170,7 @@
               <figure class="shot">
                 <picture>
                   <source srcset="img/desk-gst-dark.webp" media="(prefers-color-scheme: dark)" />
-                  <img src="img/desk-gst.webp" width="1600" height="1000" loading="lazy" alt="GST return for the fictional demo farm" />
+                  <img src="img/desk-gst.webp" width="1600" height="1000" loading="lazy" alt="GST return for the fictional demo business" />
                 </picture>
               </figure>
             </section>
@@ -241,83 +212,7 @@
         </div>
       </section>
 
-      <section id="farm" class="section">
-        <div class="wrap">
-          <div class="section-head center">
-            <p class="eyebrow">Farming</p>
-            <h2>Records from the paddock.</h2>
-            <p>Maps, jobs and field records on your phone. Staff see only the farms they work on.</p>
-          </div>
-        </div>
-        <ul class="phones" aria-label="Farm screens on a phone">
-          <li>
-            <figure>
-              <picture class="phone">
-                <source srcset="img/phone-today-dark.webp" media="(prefers-color-scheme: dark)" />
-                <img src="img/phone-today.webp" width="440" height="952" loading="lazy" alt="Today screen with the day's farm jobs" />
-              </picture>
-              <figcaption>Today</figcaption>
-            </figure>
-          </li>
-          <li>
-            <figure>
-              <picture class="phone">
-                <source srcset="img/phone-map-dark.webp" media="(prefers-color-scheme: dark)" />
-                <img src="img/phone-map.webp" width="440" height="952" loading="lazy" alt="Farm map with paddocks coloured by days since grazed" />
-              </picture>
-              <figcaption>Paddock map</figcaption>
-            </figure>
-          </li>
-          <li>
-            <figure>
-              <picture class="phone">
-                <source srcset="img/phone-tractor-dark.webp" media="(prefers-color-scheme: dark)" />
-                <img src="img/phone-tractor.webp" width="440" height="952" loading="lazy" alt="Tractor mode with large buttons for field work" />
-              </picture>
-              <figcaption>Tractor mode</figcaption>
-            </figure>
-          </li>
-          <li>
-            <figure>
-              <picture class="phone">
-                <source srcset="img/phone-effluent-dark.webp" media="(prefers-color-scheme: dark)" />
-                <img src="img/phone-effluent.webp" width="440" height="952" loading="lazy" alt="Effluent log screen" />
-              </picture>
-              <figcaption>Effluent</figcaption>
-            </figure>
-          </li>
-          <li>
-            <figure>
-              <picture class="phone">
-                <source srcset="img/phone-safety-dark.webp" media="(prefers-color-scheme: dark)" />
-                <img src="img/phone-safety.webp" width="440" height="952" loading="lazy" alt="Health and safety screen with hazards and checks" />
-              </picture>
-              <figcaption>Health and safety</figcaption>
-            </figure>
-          </li>
-        </ul>
-        <div class="wrap">
-          <div class="points">
-            <div>
-              <h3>Works out of signal</h3>
-              <p>Some farm records can be made offline and sync when you're back in range.</p>
-            </div>
-            <div>
-              <h3>Farm chat</h3>
-              <p>A chat for each farm, with photos and voice notes.</p>
-            </div>
-            <div>
-              <h3>Cameras</h3>
-              <p>Photos from security cameras, including 4G cameras, through a post box.</p>
-            </div>
-          </div>
-          <p class="note fine">
-            Phone features still need testing on real devices. There's an optional Android app; there's no
-            iPhone app. Safety records don't certify compliance. See the
-            <a href="https://github.com/Willy-nz/Tohyee-ERP/blob/main/docs/MOBILE-APP.md">phone guide</a>.
-          </p>
-        </div>
-      </section>
+
 
       <section id="server" class="section alt">
         <div class="wrap">
@@ -522,36 +417,9 @@
                 <span class="arrow" aria-hidden="true">›</span>
               </a>
             </li>
-            <li>
-              <a href="https://github.com/Willy-nz/Tohyee-ERP/blob/main/docs/releases/0.55.0.md">
-                <span class="version">0.55</span>
-                <div>
-                  <h3>Farm dairy assessments</h3>
-                  <p>Keep each yearly farm dairy visit as its report gives it, see what's still to put right, and get ready for the next one with a list that carries over each year.</p>
-                </div>
-                <span class="arrow" aria-hidden="true">›</span>
-              </a>
-            </li>
-            <li>
-              <a href="https://github.com/Willy-nz/Tohyee-ERP/blob/main/docs/releases/0.54.0.md">
-                <span class="version">0.54</span>
-                <div>
-                  <h3>An AI that fills your farm in from its papers</h3>
-                  <p>Your AI can record soil test results, add the mobs and animals already on the farm, and read big PDFs in your farm mail a part at a time.</p>
-                </div>
-                <span class="arrow" aria-hidden="true">›</span>
-              </a>
-            </li>
-            <li>
-              <a href="https://github.com/Willy-nz/Tohyee-ERP/blob/main/docs/releases/0.53.0.md">
-                <span class="version">0.53</span>
-                <div>
-                  <h3>An AI that maps your farm</h3>
-                  <p>Your AI can add paddocks, look up land parcels and aerial photos with your own LINZ keys, and read the attachments in your farm mail.</p>
-                </div>
-                <span class="arrow" aria-hidden="true">›</span>
-              </a>
-            </li>
+            
+            
+            
             <li>
               <a href="https://github.com/Willy-nz/Tohyee-ERP/blob/main/docs/releases/0.52.0.md">
                 <span class="version">0.52</span>
@@ -562,26 +430,8 @@
                 <span class="arrow" aria-hidden="true">›</span>
               </a>
             </li>
-            <li>
-              <a href="https://github.com/Willy-nz/Tohyee-ERP/blob/main/docs/releases/0.51.0.md">
-                <span class="version">0.51</span>
-                <div>
-                  <h3>Herd tests from your email</h3>
-                  <p>Keep every cow's herd test figures, let your AI add them from the testing company's emails, and copy years of farm mail into My mail.</p>
-                </div>
-                <span class="arrow" aria-hidden="true">›</span>
-              </a>
-            </li>
-            <li>
-              <a href="https://github.com/Willy-nz/Tohyee-ERP/blob/main/docs/releases/0.49.0.md">
-                <span class="version">0.49</span>
-                <div>
-                  <h3>A new look for the farm</h3>
-                  <p>New illustrated pictures on every menu, Farm › More as a grid of apps, and ten farm pages that open with their figures and tiles to tap.</p>
-                </div>
-                <span class="arrow" aria-hidden="true">›</span>
-              </a>
-            </li>
+            
+            
             <li>
               <a href="https://github.com/Willy-nz/Tohyee-ERP/blob/main/docs/releases/0.48.1.md">
                 <span class="version">0.48.1</span>
@@ -612,16 +462,7 @@
                 <span class="arrow" aria-hidden="true">›</span>
               </a>
             </li>
-            <li>
-              <a href="https://github.com/Willy-nz/Tohyee-ERP/blob/main/docs/releases/0.46.0.md">
-                <span class="version">0.46</span>
-                <div>
-                  <h3>Farm water and review fixes</h3>
-                  <p>Size a water pipe, work out what stock drink and match a pump. Move stock between farms. Fixes from six reviews of the books, tax, sales platforms and security.</p>
-                </div>
-                <span class="arrow" aria-hidden="true">›</span>
-              </a>
-            </li>
+            
             <li>
               <a href="https://github.com/Willy-nz/Tohyee-ERP/blob/main/docs/releases/0.45.0.md">
                 <span class="version">0.45</span>
@@ -662,36 +503,9 @@
                 <span class="arrow" aria-hidden="true">›</span>
               </a>
             </li>
-            <li>
-              <a href="https://github.com/Willy-nz/Tohyee-ERP/blob/main/docs/releases/0.41.0.md">
-                <span class="version">0.41</span>
-                <div>
-                  <h3>Farm pictures and plainer screens</h3>
-                  <p>Pictures on the farm screens, search on invoices and bills, and a fix for Analytics on Windows.</p>
-                </div>
-                <span class="arrow" aria-hidden="true">›</span>
-              </a>
-            </li>
-            <li>
-              <a href="https://github.com/Willy-nz/Tohyee-ERP/blob/main/docs/releases/0.40.0.md">
-                <span class="version">0.40</span>
-                <div>
-                  <h3>Trusts, a medicine cabinet and the fuel refund</h3>
-                  <p>Trust income tax, farm medicines on hand, and the excise refund on off-road petrol.</p>
-                </div>
-                <span class="arrow" aria-hidden="true">›</span>
-              </a>
-            </li>
-            <li>
-              <a href="https://github.com/Willy-nz/Tohyee-ERP/blob/main/docs/releases/0.39.0.md">
-                <span class="version">0.39</span>
-                <div>
-                  <h3>Chat, with photos and voice notes</h3>
-                  <p>A chat for each farm, and an optional chat for the whole team.</p>
-                </div>
-                <span class="arrow" aria-hidden="true">›</span>
-              </a>
-            </li>
+            
+            
+            
             <li>
               <a href="https://github.com/Willy-nz/Tohyee-ERP/releases/tag/v0.38.0">
                 <span class="version">0.38</span>
@@ -740,8 +554,8 @@
               </li>
               <li>
                 <div>
-                  <h3>Try the demo farm</h3>
-                  <p>Then add your own business and invite your people.</p>
+                  <h3>Explore the interactive demo</h3>
+                  <p>Explore the walkthrough, then add your own business and invite your people.</p>
                 </div>
               </li>
             </ol>
@@ -764,10 +578,7 @@
       <section class="section">
         <div class="wrap"><div class="faq">
           <h2 class="faq-title">Questions.</h2>
-          <details>
-            <summary>Do I need to be a farmer?</summary>
-            <p>No. Accounting, payroll, CRM and Analytics work for any business. Farming is a separate part you can turn on.</p>
-          </details>
+
           <details>
             <summary>What computer do I need?</summary>
             <p>
@@ -781,7 +592,7 @@
           </details>
           <details>
             <summary>Does it work on a phone?</summary>
-            <p>Yes, in the browser. Some farm records work offline. There's an optional Android app, but no iPhone app.</p>
+            <p>Yes, in the browser. Use the browser on your phone.</p>
           </details>
           <details>
             <summary>How does AI access work?</summary>
