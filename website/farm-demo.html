@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en-NZ" class="no-js">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Tohyee Farming — interactive walkthrough</title>
+  <meta name="description" content="Explore Tohyee's banking, reporting, analytics and farm tools in an interactive, guided demo using fictional New Zealand business data. No sign-up needed." />
+  <meta name="color-scheme" content="light dark" />
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fbfcfe" />
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0b1017" />
+  <meta property="og:title" content="Explore Tohyee — interactive demo" />
+  <meta property="og:description" content="Click through real Tohyee screens with fictional data. No account or download required." />
+  <link rel="canonical" href="https://willy-nz.github.io/Tohyee-ERP/farm-demo.html" />
+  <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="demo.css" />
+  <script src="site.js" defer></script>
+  <script src="demo.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap nav-row">
+    <a class="brand" href="./"><img src="logo.svg" width="30" height="30" alt="" />Tohyee</a>
+    <button class="menu-toggle" type="button" aria-controls="site-nav" aria-expanded="false"><span class="menu-icon" aria-hidden="true"></span>Menu</button>
+    <nav class="site-nav" id="site-nav" aria-label="Main">
+      <a href="./#features">Features</a><a href="farm-software.html">Farming</a>
+      <a href="demo.html" aria-current="page">Demo</a>
+      <a href="server-guide.html">Setup guide</a>
+      <a href="https://github.com/Willy-nz/Tohyee-ERP">GitHub</a>
+      <a class="button small" href="./#start">Download</a>
+    </nav>
+  </div>
+</header>
+<main id="main">
+  <section class="demo-intro wrap">
+    <p class="eyebrow">Explore Tohyee · No login required</p>
+    <h1>See how Tohyee works.</h1>
+    <p class="lede">Choose an area, then follow the highlighted steps. It's a clickable tour of real Tohyee screenshots — no account, installer, or bank connection needed.</p>
+    <p class="demo-disclosure">Guided screenshot demonstration with fictional data, not a live ERP sandbox. Screen layouts may differ by release.</p>
+  </section>
+  <section class="wrap demo-main" aria-label="Interactive product demo">
+    <div class="demo-chooser" aria-label="Choose a demo">
+
+
+      <button class="demo-choice is-active" type="button" data-tour="farming" aria-pressed="true">
+        <span class="choice-kicker">03 · Farming</span><strong>Manage the farm from your phone</strong><span>Jobs, paddocks, and field records.</span>
+      </button>
+    </div>
+    <div class="demo-player">
+      <div class="demo-player-header">
+        <div><p class="demo-step-kicker" id="demo-count">Step 1 of 4</p><h2 id="demo-title">Farm jobs</h2></div>
+        <div class="demo-header-actions"><button class="demo-reset" type="button" id="demo-reset">↺ Restart</button><button class="demo-reset" type="button" id="demo-share">Share this step ↗</button></div>
+      </div>
+      <div class="demo-progress" role="progressbar" aria-label="Walkthrough progress" aria-valuemin="0" aria-valuemax="4" aria-valuenow="1"><span id="demo-progress-bar"></span></div>
+      <p id="demo-description" class="demo-description" aria-live="polite"></p>
+      <div class="demo-stage" id="demo-stage">
+        <div class="demo-stage-screen">
+          <img id="demo-image" src="img/phone-today.webp" width="440" height="952" alt="Farming Today screen" />
+          <button id="demo-hotspot" type="button" class="demo-hotspot" aria-describedby="demo-hotspot-help">
+            <span class="demo-hotspot-dot" aria-hidden="true">+</span>
+            <span id="demo-hotspot-label">Explore bank reconciliation</span>
+          </button>
+        </div>
+      </div>
+      <p class="demo-hint" id="demo-hotspot-help">The highlighted circle shows a real control or figure in the screenshot. Clicking it simulates the next step; it does not perform a live action.</p>
+      <nav id="demo-steps" class="demo-steps" aria-label="Jump to a walkthrough step"></nav>
+      <div class="demo-controls">
+        <button class="demo-back" id="demo-back" type="button" disabled>← Back</button>
+        <span id="demo-status" aria-live="polite">1 / 4</span>
+        <button class="button" id="demo-next" type="button">Next step →</button>
+      </div>
+    </div>
+    <p class="demo-note">Your clicks move between captured screens only. No accounts are accessed, no transactions are changed, and the tour does not send usage analytics.</p>
+  </section>
+  <section class="section alt">
+    <div class="wrap demo-outro">
+      <div><p class="eyebrow">Want to go further?</p><h2>Try Tohyee on your own server.</h2><p>Download Tohyee and create a fictional Kōwhai Dairies demo organisation to explore real workflows, records, and reports.</p></div>
+      <div class="demo-outro-actions"><a class="button" href="https://github.com/Willy-nz/Tohyee-ERP/releases/latest">Download Tohyee</a><a class="link" href="server-guide.html">Read the setup guide</a></div>
+    </div>
+  </section>
+</main>
+<footer><div class="wrap footer-row"><a class="brand" href="./"><img src="logo.svg" alt="" width="30" height="30"/>Tohyee</a><nav class="footer-links" aria-label="Footer"><a href="./">Home</a><a href="https://github.com/Willy-nz/Tohyee-ERP">GitHub</a></nav></div></footer>
+</body>
+</html>
