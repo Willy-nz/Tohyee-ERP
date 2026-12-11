@@ -42,7 +42,8 @@
   };
   if(!el.stage||!el.image||!choices.length)return;
   const params=new URLSearchParams(location.search);
-  let tour=Object.hasOwn(tours,params.get("tour"))?params.get("tour"):"accounting";
+  const allowedTours=choices.map(choice=>choice.dataset.tour);
+  let tour=allowedTours.includes(params.get("tour"))?params.get("tour"):allowedTours[0];
   const requestedStep=Number(params.get("step"));
   let step=Number.isInteger(requestedStep)&&requestedStep>=1&&requestedStep<=tours[tour].length?requestedStep-1:0;
 
