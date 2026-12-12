@@ -4,6 +4,7 @@ import { type ChangeEvent, type FormEvent, useId, useRef, useState } from "react
 import { useApiData } from "@/components/hooks";
 import { Button, Card, Empty, Field, Notice, ui } from "@/components/ui";
 import { api, ApiError, errorMessage, newIdempotencyKey } from "@/lib/client/api";
+import { aiActorName } from "@/lib/ai/actor-label";
 import { formatDateTime, personName } from "@/lib/format";
 import { ALLOWED_EXTENSIONS, fileTypeLabel, formatFileSize, MAX_ATTACHMENT_BYTES } from "@/lib/records/file-types";
 import { RECORD_TYPE_SLUGS, type RecordExtras, type RecordNote, type RecordType } from "@/lib/records/types";
@@ -334,12 +335,18 @@ export function RecordExtrasPanel({
                 </tr>
               </thead>
               <tbody>
-                {data.history.map((entry) => (
+                {data.history.map((entry) => {
+                  const aiName = aiActorName(entry.via);
+                  return (
                   <tr key={entry.id}>
                     <td className={ui.muted}>{formatDateTime(entry.at)}</td>
                     <td>
-                      {personName(entry, "actor") ?? "System"}
-                      {entry.via ? <div className={ui.muted}>via {entry.via}</div> : null}
+                      {aiName ?? personName(entry, "actor") ?? "System"}
+                      {aiName ? (
+                        <div className={ui.muted}>authorised by {personName(entry, "actor") ?? "the owner"}</div>
+                      ) : entry.via ? (
+                        <div className={ui.muted}>via {entry.via}</div>
+                      ) : null}
                     </td>
                     <td>
                       {entry.summary}
@@ -355,7 +362,8 @@ export function RecordExtrasPanel({
                       ) : null}
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
