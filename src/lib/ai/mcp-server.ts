@@ -63,7 +63,7 @@ export function analyticsWords(offered: readonly string[]): string {
  */
 export function mcpServerFor(
   identity: AiTokenIdentity,
-  options: { privateMail?: boolean; toolListSeen?: ToolListSeen; modules?: ToolModules | null } = {},
+  options: { privateMail?: boolean; toolListSeen?: ToolListSeen; modules?: ToolModules | null; checkAccess?: () => Promise<void> } = {},
 ): McpServer {
   const organisation = identity.membership.organisation;
   const level = identity.effectiveLevel;
@@ -126,6 +126,7 @@ export function mcpServerFor(
         return text(moduleHidesTool(tool.name, modules) ?? (scope && !scopeAllows(scope, tool.name) ? outsideScopeMessage(scope, tool.name) : `This key can't use ${name}.`), true);
       }
       try {
+        await options.checkAccess?.();
         const actor = aiActor(identity);
         const context = {
           role: identity.membership.role,
@@ -139,9 +140,13 @@ export function mcpServerFor(
         };
         // A person approves the AI's voids, deletes and roll-backs when the organisation says so.
         const held = await holdForApproval(tool, organisation, actor, context, args, { tokenId: identity.tokenId, via: aiKeyVia(identity) });
-        if (held) return text(JSON.stringify(held));
+        if (held) {
+          await options.checkAccess?.();
+          return text(JSON.stringify(held));
+        }
         // A tool that works in steps (a durable batch) commits each step on its own.
-        const result = await runAiTool(tool, organisation, actor, context, args);
+        const result = await runAiTool(tool, organisation, actor, context, args, { checkAccess: options.checkAccess });
+        await options.checkAccess?.();
         // Text from outside the organisation is marked as such.
         const answer = markOutsideText(tool.name, result instanceof ToolFileAnswer ? result.answer : result);
         const json = boundedJson(answer);

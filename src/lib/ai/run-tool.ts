@@ -1,5 +1,5 @@
 import type { AiTool, ToolContext } from "@/lib/ai/tools";
-import { type Actor, withOrganisationTransaction } from "@/lib/db/org-transaction";
+import { type Actor, type OrgRunner, withOrganisationTransaction } from "@/lib/db/org-transaction";
 import type { OrganisationRecord } from "@/lib/organisations/registry";
 import { loadMemberNames } from "@/lib/people/names";
 
@@ -15,11 +15,19 @@ export async function runAiTool(
   actor: Actor,
   context: ToolContext,
   args: Record<string, unknown>,
-  options: { readOnly?: boolean } = {},
+  options: { readOnly?: boolean; checkAccess?: () => Promise<void> } = {},
 ): Promise<unknown> {
   const people = await loadMemberNames(organisation.id);
   const readOnly = options.readOnly ?? tool.readOnly ?? tool.level === "read";
-  return tool.runSteps
-    ? tool.runSteps((work) => withOrganisationTransaction(organisation, actor, work, { people, readOnly }), args, context)
-    : withOrganisationTransaction(organisation, actor, (tx) => tool.run(tx, args, context), { people, readOnly });
+  const run: OrgRunner = async (work) => {
+    await options.checkAccess?.();
+    return withOrganisationTransaction(organisation, actor, async (tx) => {
+      const result = await work(tx);
+      // Refuse to commit this step if access was withdrawn while it ran.
+      // This narrows the race; it is not a cross-database commit fence.
+      await options.checkAccess?.();
+      return result;
+    }, { people, readOnly });
+  };
+  return tool.runSteps ? tool.runSteps(run, args, context) : run((tx) => tool.run(tx, args, context));
 }

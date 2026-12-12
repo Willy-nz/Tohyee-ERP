@@ -20,7 +20,7 @@ export function AgentAccounts({ agents, onChanged }: { agents: AgentAccount[]; o
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
-  async function change(agent: AgentAccount, body: { name?: string; isActive?: boolean }, done: string) {
+  async function change(agent: AgentAccount, body: { name?: string; isActive?: boolean; revokeCredentials?: boolean }, done: string) {
     setBusy(true);
     try {
       await api(`/api/ai/agents/${agent.id}`, { method: "POST", body });
@@ -35,8 +35,13 @@ export function AgentAccounts({ agents, onChanged }: { agents: AgentAccount[]; o
   }
 
   async function turn(agent: AgentAccount, on: boolean) {
-    if (!on && !(await confirm(`Turn “${agent.name}” off? Every key and AI app that works as it stops straight away, in every organisation. You can turn it on again.`))) return;
+    if (!on && !(await confirm(`Turn “${agent.name}” off? Every key and AI app that works as it stops straight away, in every organisation. This is a pause: its existing credentials can work again when turned on. Use Security lockdown if you suspect compromise.`))) return;
     await change(agent, { isActive: on }, on ? `Turned “${agent.name}” on.` : `Turned “${agent.name}” off.`);
+  }
+
+  async function lockdown(agent: AgentAccount) {
+    if (!(await confirm(`Lock down “${agent.name}”? Every current key and connection will be revoked, across all organisations. Turning the account on again will not restore those credentials; reconnect your AI.`))) return;
+    await change(agent, { isActive: false, revokeCredentials: true }, `Locked down “${agent.name}”. Reconnect it after investigating.`);
   }
 
   function rename(event: FormEvent<HTMLFormElement>, agent: AgentAccount) {
@@ -80,7 +85,10 @@ export function AgentAccounts({ agents, onChanged }: { agents: AgentAccount[]; o
                     Rename
                   </Button>
                   <Button variant={agent.isActive ? "danger" : "secondary"} size="small" disabled={busy} onClick={() => void turn(agent, !agent.isActive)}>
-                    {agent.isActive ? "Turn off" : "Turn on"}
+                    {agent.isActive ? "Pause" : "Turn on"}
+                  </Button>
+                  <Button variant="danger" size="small" disabled={busy} onClick={() => void lockdown(agent)}>
+                    Security lockdown
                   </Button>
                 </div>
               )}

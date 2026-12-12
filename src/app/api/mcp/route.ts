@@ -16,7 +16,7 @@ import { withOrganisationTransaction } from "@/lib/db/org-transaction";
 import { keyCanReadMail } from "@/lib/private-mail/ai";
 import { sessionMetaFrom } from "@/lib/auth/sessions";
 import { accessRefusalForAiToken } from "@/lib/organisations/access";
-import { PayloadTooLargeError } from "@/lib/errors";
+import { ForbiddenError, PayloadTooLargeError } from "@/lib/errors";
 
 /**
  * The MCP endpoint people connect their own AI to.
@@ -155,8 +155,19 @@ export const POST = route(async (request) => {
   const methods = messages.map(methodOf);
   const toolListSeen = methods.includes("initialize") ? null : sessions.seen(owner, sessionId);
   // The mail tools only for a Look only key its Owner gave the private-mail scope.
-  const serverFor = async (each: AiTokenIdentity, seen?: ToolListSeen) =>
-    mcpServerFor(each, { privateMail: await keyCanReadMail(each), modules: await modulesFor(each), toolListSeen: seen });
+  const serverFor = async (each: AiTokenIdentity, seen?: ToolListSeen) => {
+    const privateMail = await keyCanReadMail(each);
+    const checkAccess = async () => {
+      const current = (await identify(token)).find((entry) => entry.tokenId === each.tokenId);
+      if (!current || current.user.id !== each.user.id || current.membership.organisation.id !== each.membership.organisation.id ||
+          current.membership.role !== each.membership.role || current.person?.role !== each.person?.role ||
+          current.effectiveLevel !== each.effectiveLevel || current.accessLevel !== each.accessLevel || current.toolScope !== each.toolScope ||
+          (privateMail && !(await keyCanReadMail(current)))) {
+        throw new ForbiddenError("AI access changed or was withdrawn. This operation has stopped; refresh your connection before continuing.");
+      }
+    };
+    return mcpServerFor(each, { privateMail, modules: await modulesFor(each), toolListSeen: seen, checkAccess });
+  };
   const server = several
     ? multiOrganisationServer(
         await Promise.all(identities.map(async (each) => ({ identity: each, server: await serverFor(each) }))),

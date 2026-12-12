@@ -213,11 +213,18 @@ export async function createAgentAccount(auth: AuthContext, input: { name: unkno
  * every organisation; on, the ones that weren't revoked work again. Its
  * address-shaped label never changes, so its history stays its own.
  */
-export async function updateAgentAccount(auth: AuthContext, agentIdInput: unknown, input: { name?: unknown; isActive?: unknown }): Promise<AgentAccount> {
+export async function updateAgentAccount(auth: AuthContext, agentIdInput: unknown, input: { name?: unknown; isActive?: unknown; revokeCredentials?: unknown }): Promise<AgentAccount> {
   if (input.isActive !== undefined && typeof input.isActive !== "boolean") throw new ValidationError("Say whether the agent account is on or off.");
+  if (input.revokeCredentials !== undefined && typeof input.revokeCredentials !== "boolean") throw new ValidationError("Say whether to revoke the credentials.");
+  if (input.revokeCredentials === true && input.isActive !== false) throw new ValidationError("Security lockdown must turn the agent off.");
   const name = input.name === undefined ? null : parseAgentName(input.name);
   const id = await withCoreTransaction(async (client) => {
     await lockPersonAgents(client, auth.user.id);
+    // Lock pending codes before the agent row, matching the code exchange's lock order.
+    // The person's advisory lock also serialises new consent and key creation.
+    if (input.revokeCredentials === true && typeof agentIdInput === "string" && UUID.test(agentIdInput)) {
+      await client.query("update oauth_authorization_codes set expires_at = now() where user_id = $1 and agent_user_id = $2 and used_at is null", [auth.user.id, agentIdInput]);
+    }
     const agent = await ownAgent(client, auth, agentIdInput);
     if (name !== null && name !== agent.agent_name) {
       const taken = await client.query("select 1 from users where agent_of_user_id = $1 and lower(agent_name) = lower($2) and id <> $3", [auth.user.id, name, agent.id]);
@@ -237,6 +244,17 @@ export async function updateAgentAccount(auth: AuthContext, agentIdInput: unknow
         entityType: "user",
         entityId: agent.id,
         details: { name: name ?? agent.agent_name },
+      });
+    }
+    if (input.revokeCredentials === true) {
+      const revoked = await client.query(
+        `update ai_access_tokens set revoked_at = now() where user_id = $1 and revoked_at is null
+          and (agent_user_id = $2 or connection_group in (select connection_group from ai_access_tokens where user_id = $1 and agent_user_id = $2 and connection_group is not null))`,
+        [auth.user.id, agent.id],
+      );
+      await writeAdminAuditEvent(client, { userId: auth.user.id, email: auth.user.email }, {
+        eventType: "agent_account.security_lockdown", entityType: "user", entityId: agent.id,
+        details: { name: name ?? agent.agent_name, credentialsRevoked: revoked.rowCount },
       });
     }
     return agent.id;

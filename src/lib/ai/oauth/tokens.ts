@@ -216,7 +216,7 @@ export async function exchangeCode(form: Form): Promise<TokenAnswer> {
       const group = (await client.query<{ id: string }>("select gen_random_uuid()::text as id")).rows[0].id;
       // The agent account it works as: still the person's, and on.
       const agent = row.agent_user_id
-        ? (await client.query<{ id: string; email: string; agent_name: string }>("select id::text, email, agent_name from users where id = $1 and agent_of_user_id = $2 and is_active", [row.agent_user_id, row.user_id])).rows[0]
+        ? (await client.query<{ id: string; email: string; agent_name: string }>("select id::text, email, agent_name from users where id = $1 and agent_of_user_id = $2 and is_active for share", [row.agent_user_id, row.user_id])).rows[0]
         : null;
       if (row.agent_user_id && !agent) throw new OAuthError("invalid_grant", "That code isn't valid. Start connecting again.");
       let connectionId: string | null = null;

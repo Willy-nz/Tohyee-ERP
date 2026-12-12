@@ -235,6 +235,22 @@ describeWithDatabase("AI agent accounts", () => {
     expect((await coreQuery<Json>("select revoked_at is not null as revoked from ai_access_tokens where id = $1", [made.key.id])).rows[0].revoked).toBe(true);
   });
 
+  it("security lockdown revokes credentials permanently, even when the agent is turned back on", async () => {
+    const first = await makeKey(jadeCookie, { name: "Lockdown first", agent: { name: "Lockdown" } });
+    const agentId = String((first.key.agent as Json).id);
+    const second = await makeKey(jadeCookie, { name: "Lockdown second", agent: { id: agentId } });
+    const change = (body: Json, cookie = jadeCookie) => agentRoute.POST(apiRequest(`/api/ai/agents/${agentId}`, { method: "POST", cookie, body }), params({ agentId }));
+    expect((await rpc(first.token, "tools/list")).status).toBe(200);
+    expect((await change({ isActive: false, revokeCredentials: true }, ownerCookie)).status).toBe(404);
+    expect((await change({ isActive: false })).status).toBe(200);
+    expect((await change({ isActive: false, revokeCredentials: true })).status).toBe(200);
+    expect((await change({ isActive: true })).status).toBe(200);
+    expect((await rpc(first.token, "tools/list")).status).toBe(401);
+    expect((await rpc(second.token, "tools/list")).status).toBe(401);
+    const fresh = await makeKey(jadeCookie, { name: "Lockdown fresh", agent: { id: agentId } });
+    expect((await rpc(fresh.token, "tools/list")).status).toBe(200);
+  });
+
   it("AGT10: a key made before agent accounts works as the person until it's moved", async () => {
     // No agent sent: the key works as Jade, as before.
     const old = await makeKey(jadeCookie, { name: "Old key", accessLevel: "draft" });

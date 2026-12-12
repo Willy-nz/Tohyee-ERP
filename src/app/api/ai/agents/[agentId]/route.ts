@@ -12,5 +12,5 @@ export const POST = route<Context>(async (request, context) => {
   const { agentId } = await context.params;
   const auth = await requireAuth(request);
   const body = await readJson(request);
-  return json({ agent: await updateAgentAccount(auth, agentId, { name: body.name, isActive: body.isActive }) });
+  return json({ agent: await updateAgentAccount(auth, agentId, { name: body.name, isActive: body.isActive, revokeCredentials: body.revokeCredentials }) });
 });
