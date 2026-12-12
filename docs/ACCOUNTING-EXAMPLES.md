@@ -26480,7 +26480,13 @@ Wiremu Kelly (wiremu@example.co.nz) is an Owner. Jade Tane is a bookkeeper.
   made, its person can't approve.
 - **AGT9 Stopping it.** Turned off by its person, every key and sign-in
   that works as it stops at once, in every organisation; turned on, the
-  ones not revoked work again. Removed from an organisation in People and
+  ones not revoked work again. Security lockdown instead turns it off,
+  revokes all of its keys and app connections, and expires unused OAuth
+  authorisation codes. Turning it on again does not revive those credentials;
+  its person must reconnect. MCP rechecks access around each batch step and
+  before returning tool output. This is not an atomic cross-database commit
+  fence, and already committed work or external effects cannot be recalled.
+  Removed from an organisation in People and
   roles, its keys and sign-ins there are revoked for good. When its
   person is removed from an organisation, it's removed too.
 - **AGT10 Keys made before.** A key or sign-in made before agent accounts

@@ -399,7 +399,11 @@ re-runs the whole sequence.
   (`MailOwner`), farm scope (`farming/access.ts`) and the
   nobody-approves-their-own checks read. Lists of people to email, approve,
   sign or assign leave agent accounts out; an organisation's one owner must
-  be a person.
+  be a person. Security lockdown revokes the agent's existing credentials and
+  expires pending OAuth codes; ordinary pause is reversible. MCP reauthenticates
+  the bearer and checks its original role/level/scope around each tool transaction
+  and before returning results. This does not fence commits atomically across the
+  core and organisation databases or cancel external side effects.
 - First-time setup creates the first server admin and needs `SETUP_TOKEN`
   from the server's environment. It only works while there are no users.
 - Command-line tool (`scripts/admin.ts`; `npm run admin`, or

@@ -29,6 +29,7 @@ export async function holdForApproval(
   context: ToolContext,
   args: Record<string, unknown>,
   key: { tokenId: string; via: string },
+  checkAccess?: () => Promise<void>,
 ): Promise<Record<string, unknown> | null> {
   if (!heldForApproval(tool.name, args)) return null;
   const before = await withOrganisationTransaction(
@@ -40,7 +41,7 @@ export async function holdForApproval(
   if (!before) return null;
   if (before.answer) return before.answer;
   const sent = doingHash(args)!;
-  const preview = plain(await runAiTool(tool, organisation, actor, context, previewArguments(args), { readOnly: true })) as Record<string, unknown> | null;
+  const preview = plain(await runAiTool(tool, organisation, actor, context, previewArguments(args), { readOnly: true, checkAccess })) as Record<string, unknown> | null;
   const now = preview && typeof preview === "object" ? preview[sent.field] : undefined;
   // A preview that carries its hash is checked now; the tool checks again itself when a person approves.
   if (typeof now === "string" && now !== sent.value) {
@@ -48,7 +49,12 @@ export async function holdForApproval(
   }
   // What the person is shown: the tool's own preview, without the hash and the "call it again" line meant for the AI.
   const shown = Object.fromEntries(Object.entries(preview ?? {}).filter(([name]) => !["confirmHash", "previewHash", "next", "preview"].includes(name)));
-  return withOrganisationTransaction(organisation, actor, (tx) => requestAiAction(tx, { toolName: tool.name, title: tool.title, args, preview: shown, tokenId: key.tokenId, source: context.source, via: key.via }));
+  await checkAccess?.();
+  return withOrganisationTransaction(organisation, actor, async (tx) => {
+    const request = await requestAiAction(tx, { toolName: tool.name, title: tool.title, args, preview: shown, tokenId: key.tokenId, source: context.source, via: key.via });
+    await checkAccess?.();
+    return request;
+  });
 }
 
 /**

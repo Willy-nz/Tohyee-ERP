@@ -2683,8 +2683,8 @@ that something happened.
   in, and nothing emailed to it. It's a member of the organisation with its
   own role (People and roles shows "AI agent"), never working above its
   person's role, and what it does is in history under its own name. The AI
-  page lists "Agent accounts" (rename, turn off and on: off stops
-  everything that works as it, everywhere), keys and the sign-in screen
+  page lists "Agent accounts" (rename, pause and turn on, or security lockdown
+  which permanently revokes its credentials in every organisation), keys and the sign-in screen
   choose which agent account ("Works as"), and anything made before still
   works as the person until "Give it its own account" is pressed. Their
   private mail (with the scope) and their farms follow the person; where

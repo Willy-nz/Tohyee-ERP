@@ -139,7 +139,7 @@ export function mcpServerFor(
           actor,
         };
         // A person approves the AI's voids, deletes and roll-backs when the organisation says so.
-        const held = await holdForApproval(tool, organisation, actor, context, args, { tokenId: identity.tokenId, via: aiKeyVia(identity) });
+        const held = await holdForApproval(tool, organisation, actor, context, args, { tokenId: identity.tokenId, via: aiKeyVia(identity) }, options.checkAccess);
         if (held) {
           await options.checkAccess?.();
           return text(JSON.stringify(held));

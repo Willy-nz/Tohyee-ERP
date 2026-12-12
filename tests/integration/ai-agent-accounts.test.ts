@@ -7,6 +7,10 @@ import * as loginRoute from "@/app/api/auth/login/route";
 import * as mcpRoute from "@/app/api/mcp/route";
 import * as memberRoute from "@/app/api/organisations/[organisationId]/members/[userId]/route";
 import * as membersRoute from "@/app/api/organisations/[organisationId]/members/route";
+import { runAiTool } from "@/lib/ai/run-tool";
+import { aiActor, authenticateAiToken } from "@/lib/ai/tokens";
+import type { AiTool } from "@/lib/ai/tools";
+import { ForbiddenError } from "@/lib/errors";
 import type { SessionUser } from "@/lib/auth/sessions";
 import { createSession } from "@/lib/auth/sessions";
 import type { OrgTx } from "@/lib/db/org-transaction";
@@ -249,6 +253,32 @@ describeWithDatabase("AI agent accounts", () => {
     expect((await rpc(second.token, "tools/list")).status).toBe(401);
     const fresh = await makeKey(jadeCookie, { name: "Lockdown fresh", agent: { id: agentId } });
     expect((await rpc(fresh.token, "tools/list")).status).toBe(200);
+  });
+
+  it("live access checks stop later batch steps after an agent is locked down", async () => {
+    const made = await makeKey(jadeCookie, { name: "Batch guard", agent: { name: "Batch guard" } });
+    const agentId = String((made.key.agent as Json).id);
+    const identity = (await authenticateAiToken(made.token))!;
+    const actor = aiActor(identity);
+    const organisation = identity.membership.organisation;
+    let steps = 0;
+    const tool: AiTool = {
+      name: "test_guard", title: "Test guard", description: "Test guard", inputSchema: {}, level: "read",
+      async run() { throw new Error("Expected the step runner"); },
+      async runSteps(run) {
+        await run(async (tx) => { await tx.query("select 1"); steps += 1; });
+        const response = await agentRoute.POST(apiRequest(`/api/ai/agents/${agentId}`, { method: "POST", cookie: jadeCookie, body: { isActive: false, revokeCredentials: true } }), params({ agentId }));
+        expect(response.status).toBe(200);
+        await run(async () => { steps += 1; });
+      },
+    };
+    await expect(runAiTool(tool, organisation, actor, {
+      role: identity.membership.role, organisationId: organisation.id, source: `ai-${identity.tokenId}`,
+      accessLevel: identity.effectiveLevel, grantedAccessLevel: identity.accessLevel,
+    }, {}, { checkAccess: async () => {
+      if (!(await authenticateAiToken(made.token))) throw new ForbiddenError("AI access withdrawn");
+    } })).rejects.toThrow("AI access withdrawn");
+    expect(steps).toBe(1);
   });
 
   it("AGT10: a key made before agent accounts works as the person until it's moved", async () => {
