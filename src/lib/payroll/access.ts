@@ -177,7 +177,7 @@ export async function startPayrollAccess(organisation: { id: string; databaseNam
   const owner = await coreQuery<{ user_id: string; email: string }>(
     `select m.user_id::text, u.email
        from organisation_members m join users u on u.id = m.user_id
-      where m.organisation_id = $1 and m.role = 'owner'
+      where m.organisation_id = $1 and m.role = 'owner' and u.agent_of_user_id is null
       order by m.created_at, m.user_id
       limit 1`,
     [organisation.id],

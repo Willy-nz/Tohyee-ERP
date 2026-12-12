@@ -245,7 +245,7 @@ async function audit(eventType: string, userId: string, details: Record<string, 
 
 async function userIdFor(emailInput: string): Promise<string> {
   const email = normaliseEmail(emailInput);
-  const found = await coreQuery<{ id: string }>("select id from users where email = $1", [email]);
+  const found = await coreQuery<{ id: string }>("select id from users where email = $1 and agent_of_user_id is null", [email]);
   const id = found.rows[0]?.id;
   if (!id) throw new Error(`No user with the email ${email}.`);
   return id;
@@ -917,7 +917,7 @@ async function demo(command: string | undefined, args: string[]) {
   }
   if (command !== "add" && command !== "reset" && command !== "delete") throw new UsageError(`Unknown demo command${command ? ` "${command}"` : ""}.`);
   const email = normaliseEmail(required(args, "owner"));
-  const found = await coreQuery<{ id: string }>("select id from users where email = $1 and is_active", [email]);
+  const found = await coreQuery<{ id: string }>("select id from users where email = $1 and is_active and agent_of_user_id is null", [email]);
   if (!found.rows[0]) throw new UsageError(`There's no active user with the email ${email}.`);
   const person = { id: found.rows[0].id, email };
   if (command !== "add" && !flag(args, "yes")) {

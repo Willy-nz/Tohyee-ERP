@@ -244,7 +244,7 @@ export async function findDemoPerson(actor: DemoPerson, input: { email?: unknown
   }
   if (input.email == null || input.email === "") return actor;
   const email = normaliseEmail(input.email);
-  const found = await coreQuery<{ id: string; email: string }>("select id, email from users where email = $1 and is_active", [email]);
+  const found = await coreQuery<{ id: string; email: string }>("select id, email from users where email = $1 and is_active and agent_of_user_id is null", [email]);
   if (!found.rows[0]) throw new ValidationError(`There's no active login with the email ${email}. Add it under Users first.`);
   return found.rows[0];
 }

@@ -79,7 +79,7 @@ export async function listHandovers(): Promise<Handover[]> {
 async function ownersAndAdmins(organisationId: string): Promise<string[]> {
   const found = await coreQuery<{ email: string }>(
     `select u.email from organisation_members m join users u on u.id = m.user_id
-      where m.organisation_id = $1 and m.role in ('owner', 'admin') and u.is_active order by u.email`,
+      where m.organisation_id = $1 and m.role in ('owner', 'admin') and u.is_active and u.agent_of_user_id is null order by u.email`,
     [organisationId],
   );
   return found.rows.map((row) => row.email);
@@ -94,7 +94,7 @@ export async function requestHandover(actor: AdminActor, organisationIdInput: un
   const reason = typeof input.reason === "string" ? input.reason.trim() : "";
   if (reason.length < 5 || reason.length > 500) throw new ValidationError("Say why (5 to 500 characters), e.g. \"The owner has died; this is the executor's accountant.\" It's shown to the organisation's owners and admins.");
   const handover = await withCoreTransaction(async (client) => {
-    const user = (await client.query<{ id: string; is_active: boolean }>("select id, is_active from users where email = $1", [email])).rows[0];
+    const user = (await client.query<{ id: string; is_active: boolean }>("select id, is_active from users where email = $1 and agent_of_user_id is null", [email])).rows[0];
     if (!user) throw new ValidationError(`There's no login for ${email}. Add it on the Users page first.`);
     if (!user.is_active) throw new ValidationError(`${email}'s login is off. Turn it on first.`);
     if (user.id === actor.id) throw new ValidationError("A server admin can't hand an organisation to themselves. Choose the person who'll look after the books.");

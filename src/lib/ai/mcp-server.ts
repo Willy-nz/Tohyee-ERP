@@ -13,7 +13,7 @@ import type { CallToolResult, McpServer, ToolContent, ToolInfo } from "@/lib/ai/
 import { type ToolListSeen, toolListState, toolSetVersion } from "@/lib/ai/mcp-tool-list";
 import { moduleHidesTool, toolGroupStatuses, type ToolModules } from "@/lib/ai/tool-modules";
 import { ToolFileAnswer } from "@/lib/ai/tools";
-import { aiKeyVia, type AiTokenIdentity } from "@/lib/ai/tokens";
+import { aiActor, aiKeyVia, type AiTokenIdentity } from "@/lib/ai/tokens";
 import { type Role, roleAtLeast } from "@/lib/auth/roles";
 import { HttpError } from "@/lib/errors";
 
@@ -97,7 +97,7 @@ export function mcpServerFor(
       "When the person has asked you to do something, do it: don't ask again before each step or each tool call. " +
       "Ask first only before something they didn't ask for, or when what you found doesn't match what they described. Tohyee's own checks still apply to every call." +
       (mailTools.length
-        ? ` You can also search and read ${identity.user.displayName}'s own private mail (search_my_mail, read_my_mail, and an attachment with read_my_mail_attachment), for them alone: say which email you used, and never pass what's in it to anyone else. Farm and business records in it (a herd test, a soil test, a supplier's details) go into Tohyee through their own tools, as its Owner chose; nothing else of it does.`
+        ? ` You can also search and read ${(identity.person ?? identity.user).displayName}'s own private mail (search_my_mail, read_my_mail, and an attachment with read_my_mail_attachment), for them alone: say which email you used, and never pass what's in it to anyone else. Farm and business records in it (a herd test, a soil test, a supplier's details) go into Tohyee through their own tools, as its Owner chose; nothing else of it does.`
         : "") +
       OUTSIDE_TEXT_INSTRUCTIONS +
       analyticsWords(offered.map((tool) => tool.name)) +
@@ -126,7 +126,7 @@ export function mcpServerFor(
         return text(moduleHidesTool(tool.name, modules) ?? (scope && !scopeAllows(scope, tool.name) ? outsideScopeMessage(scope, tool.name) : `This key can't use ${name}.`), true);
       }
       try {
-        const actor = { userId: identity.user.id, email: identity.user.email, via: aiKeyVia(identity), role: identity.membership.role };
+        const actor = aiActor(identity);
         const context = {
           role: identity.membership.role,
           organisationId: organisation.id,

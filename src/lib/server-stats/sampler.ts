@@ -252,7 +252,7 @@ export async function serverStats(now = Date.now()): Promise<ServerStats> {
   const sizes = await cachedDatabaseSizes(now);
   const people = await coreQuery<{ signed_in: string; users: string }>(
     `select (select count(distinct user_id) from sessions where expires_at > now() and not two_step_pending)::text as signed_in,
-            (select count(*) from users where is_active)::text as users`,
+            (select count(*) from users where is_active and agent_of_user_id is null)::text as users`,
   );
   const organisations = await coreQuery<{ ready: string; blocked: string }>(
     `select count(*) filter (where provisioning_status = 'ready')::text as ready,

@@ -2675,6 +2675,21 @@ that something happened.
   refresh token, ends it in every organisation. **Not yet tried with real
   Claude.ai**: it needs the app to send its MCP session id back, as the
   specification says it must.
+- **AI agent accounts** (core migration 0033; examples AGT1-AGT14; issue
+  #222). An AI no longer works as the person who connected it. Each key and
+  each AI app sign-in works as an agent account of its own that belongs to
+  that person: its own name ("Claude (AI agent of Wiremu Kelly)") and
+  address-shaped label (the person's address with "+claude"), no way to sign
+  in, and nothing emailed to it. It's a member of the organisation with its
+  own role (People and roles shows "AI agent"), never working above its
+  person's role, and what it does is in history under its own name. The AI
+  page lists "Agent accounts" (rename, turn off and on: off stops
+  everything that works as it, everywhere), keys and the sign-in screen
+  choose which agent account ("Works as"), and anything made before still
+  works as the person until "Give it its own account" is pressed. Their
+  private mail (with the scope) and their farms follow the person; where
+  nobody approves their own work, the two count as one. **Not yet tried
+  with real Claude.ai or ChatGPT.**
 - **PowerPoint add-in for Analytics** (core migration 0019; docs/POWERPOINT-ADDIN.md). A content add-in, like Power
   BI's: a live, interactive Analytics report page (or one tile) on a slide,
   with its dates and slicers, click-to-filter, drill-down, tooltips and page

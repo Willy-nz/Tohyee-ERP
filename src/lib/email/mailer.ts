@@ -1,3 +1,4 @@
+import { mailAddressFor } from "@/lib/ai/agent-mail";
 import nodemailer from "nodemailer";
 import { type ServerAdminAuth, writeAdminAuditEvent } from "@/lib/audit";
 import { withCoreTransaction } from "@/lib/db/transactions";
@@ -142,7 +143,8 @@ export async function sendEmail(message: OutgoingEmail): Promise<void> {
   const configured = await sender();
   if (!configured) throw new UnavailableError("This server can't send email yet. A server admin can set it up under Email in the server settings, on the server computer.");
   try {
-    await configured.send({ ...message, from: configured.from });
+    // An AI agent account's address is a label: its mail goes to its person (AGT4).
+    await configured.send({ ...message, to: await mailAddressFor(message.to), from: configured.from });
   } catch (error) {
     throw new UnavailableError(`The email couldn't be sent: ${error instanceof Error ? error.message : String(error)}`);
   }

@@ -18,7 +18,7 @@ export const WORKSAFE_PHONE = "0800 030 040";
 export async function queueNotifiableAlert(tx: OrgTx, report: { recordId: string; farmId: string | null; happenedOn: string | null; data: ReportData }): Promise<number> {
   if (!awaitingNotice(report.data)) return 0;
   const farm = report.farmId ? ((await tx.query<{ name: string }>("select name from farms where id = $1", [report.farmId])).rows[0]?.name ?? "a farm") : "a farm";
-  const people = (await listMembers(tx.organisationId)).filter((member) => member.isActive && (member.role === "owner" || member.role === "admin") && member.userId !== tx.actor.userId && member.email);
+  const people = (await listMembers(tx.organisationId)).filter((member) => member.isActive && (member.role === "owner" || member.role === "admin") && member.userId !== tx.actor.userId && member.email && !member.agentOf);
   let queued = 0;
   for (const person of people) {
     const subject = `Safety: a report on ${farm} may need notifying to WorkSafe`.slice(0, 250);

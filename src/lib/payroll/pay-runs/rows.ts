@@ -92,13 +92,19 @@ export function toDraftRun(run: RunRow): DraftRun {
 }
 
 export async function markPrepared(tx: OrgTx, runId: string): Promise<void> {
+  await markPreparedBy(tx, runId, tx.actor.userId);
+  // An AI agent account's work is its person's too: the two count as one for who must approve (AGT8).
+  if (tx.actor.agentOf) await markPreparedBy(tx, runId, tx.actor.agentOf.userId);
+}
+
+async function markPreparedBy(tx: OrgTx, runId: string, userId: string | null): Promise<void> {
   await tx.query(
     `update payroll_pay_runs
         set prepared_by_user_ids = case when $2::uuid is null or $2::uuid = any(prepared_by_user_ids) then prepared_by_user_ids
                                         else array_append(prepared_by_user_ids, $2::uuid) end,
             updated_at = now()
       where id = $1`,
-    [runId, tx.actor.userId],
+    [runId, userId],
   );
 }
 

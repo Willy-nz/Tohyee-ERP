@@ -11,7 +11,7 @@ import { authenticateAccessToken } from "@/lib/ai/oauth/tokens";
 import { looksLikeAiToken } from "@/lib/ai/token-format";
 import { loadToolModules, type ToolModules } from "@/lib/ai/tool-modules";
 import { noteAiUseFrom } from "@/lib/ai/key-addresses";
-import { aiKeyVia, authenticateAiToken, type AiTokenIdentity } from "@/lib/ai/tokens";
+import { aiActor, authenticateAiToken, type AiTokenIdentity } from "@/lib/ai/tokens";
 import { withOrganisationTransaction } from "@/lib/db/org-transaction";
 import { keyCanReadMail } from "@/lib/private-mail/ai";
 import { sessionMetaFrom } from "@/lib/auth/sessions";
@@ -98,7 +98,7 @@ async function modulesFor(identity: AiTokenIdentity): Promise<ToolModules | null
   try {
     return await withOrganisationTransaction(
       identity.membership.organisation,
-      { userId: identity.user.id, email: identity.user.email, via: aiKeyVia(identity) },
+      aiActor(identity),
       loadToolModules,
       { readOnly: true },
     );

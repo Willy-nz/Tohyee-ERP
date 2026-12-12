@@ -4,6 +4,7 @@ import { ForbiddenError } from "@/lib/errors";
 import { json, readJson, requireAuth, route, searchParams } from "@/lib/api/http";
 import { oauthAddressesFor } from "@/lib/ai/oauth/config";
 import { MAX_ACTIVE_CONNECTIONS } from "@/lib/ai/oauth/format";
+import { parseAgentChoice } from "@/lib/ai/agents";
 import { createAiToken, listAiTokens, MAX_ACTIVE_AI_TOKENS, remoteAccessAddress } from "@/lib/ai/tokens";
 import { requireOrganisationRole } from "@/lib/auth/guard";
 import { parseOrganisationId } from "@/lib/organisations/registry";
@@ -36,12 +37,16 @@ export const GET = route(async (request) => {
 });
 
 /**
- * POST { organisationId, name, accessLevel?, confirmFullAccess?, endsInDays? }: makes a
+ * POST { organisationId, name, accessLevel?, confirmFullAccess?, endsInDays?, agent? }: makes a
  * key (accessLevel read, draft, post or full; read when left out). The key is
  * in this answer only. read, draft and post can be chosen by anyone and are
  * capped by the person's role whenever it's used; full needs the Owner role
  * and confirmFullAccess true. endsInDays is 30, 90, 365 or
- * null for no end date; left out, 90 for a key that can post.
+ * null for no end date; left out, 90 for a key that can post. agent is the
+ * AI agent account the key works as (AGT3): { id } for one of the person's,
+ * or { name } for one by name, made if they have none called that. The AI
+ * page always sends it; left out, the key works as the person, as keys
+ * made before agent accounts do.
  */
 export const POST = route(async (request) => {
   const auth = await requireAuth(request);
@@ -55,6 +60,7 @@ export const POST = route(async (request) => {
     confirmFullAccess: body.confirmFullAccess,
     endsInDays: body.endsInDays,
     toolScope: body.toolScope,
+    agent: parseAgentChoice(body.agent),
   });
   return json(result, { status: 201 });
 });

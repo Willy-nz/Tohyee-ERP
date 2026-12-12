@@ -51,6 +51,11 @@ export type Member = {
   accessFrom: LocalMoment | null;
   accessUntil: LocalMoment | null;
   accessState: AccessState;
+  /**
+   * Set for an AI agent account (AGT4): the person it belongs to. It's a
+   * member in its own right, with its own role, and can't sign in.
+   */
+  agentOf: { userId: string; displayName: string } | null;
 };
 
 type MemberRow = {
@@ -65,6 +70,8 @@ type MemberRow = {
   setup_unfinished: boolean;
   access_starts_at: string | null;
   access_ends_at: string | null;
+  agent_of_user_id: string | null;
+  agent_of_name: string | null;
 };
 
 function accessFields(starts: Date | string | null, ends: Date | string | null) {
@@ -92,13 +99,16 @@ function toMember(row: MemberRow): Member {
     invitationSentAt: row.invited && row.invitation_sent_at ? new Date(row.invitation_sent_at).toISOString() : null,
     setupUnfinished: row.setup_unfinished && !row.invited,
     ...accessFields(row.access_starts_at, row.access_ends_at),
+    agentOf: row.agent_of_user_id ? { userId: row.agent_of_user_id, displayName: row.agent_of_name ?? "" } : null,
   };
 }
 
 const MEMBER_SELECT = `
   select m.user_id, u.email, u.display_name, m.role, u.is_active, m.created_at, m.access_starts_at, m.access_ends_at,
          (i.user_id is not null and u.last_login_at is null) as invited, i.last_sent_at as invitation_sent_at,
-         (u.totp_enabled_at is null and u.is_active and not u.is_server_admin and not u.google_only) as setup_unfinished
+         -- An agent account has no login to set up.
+         (u.totp_enabled_at is null and u.is_active and not u.is_server_admin and not u.google_only and u.agent_of_user_id is null) as setup_unfinished,
+         u.agent_of_user_id::text, (select p.display_name from users p where p.id = u.agent_of_user_id) as agent_of_name
     from organisation_members m
     join users u on u.id = m.user_id
     left join organisation_invitations i on i.organisation_id = m.organisation_id and i.user_id = m.user_id`;
@@ -135,7 +145,9 @@ async function assertAnOwnerRemains(client: DbClient, organisationId: string) {
             -- Time-limited access: one owner always has access now with no end.
             count(*) filter (where m.access_ends_at is null and ${memberAccessCurrentSql("m")})::text as lasting
        from organisation_members m
-      where m.organisation_id = $1 and m.role = 'owner'`,
+       join users u on u.id = m.user_id
+      -- A person: an AI agent account with the owner role doesn't count (AGT4).
+      where m.organisation_id = $1 and m.role = 'owner' and u.agent_of_user_id is null`,
     [organisationId],
   );
   if (owners.rows[0]?.count === "0") {
@@ -239,10 +251,12 @@ export async function inviteMember(
     const newUserId = created.rows[0]?.id;
     if (newUserId && !displayName) throw new ValidationError("Enter their name.");
     if (!newUserId) {
-      const existing = await client.query<{ id: string; confirmed: boolean; is_active: boolean; display_name: string }>(
-        "select id, email_confirmed_at is not null as confirmed, is_active, display_name from users where email = $1 for update",
+      const existing = await client.query<{ id: string; confirmed: boolean; is_active: boolean; display_name: string; is_agent: boolean }>(
+        "select id, email_confirmed_at is not null as confirmed, is_active, display_name, agent_of_user_id is not null as is_agent from users where email = $1 for update",
         [email],
       );
+      // An agent account joins when its person makes a key or connects an AI app for this organisation, never by invitation.
+      if (existing.rows[0].is_agent) throw new ValidationError(`${email} is an AI agent account. It joins when its person connects their AI to this organisation on the AI page.`);
       const userId = existing.rows[0].id;
       if (!existing.rows[0].confirmed) {
         // Nobody has shown this address is theirs (its setup link was passed on by hand), so the
@@ -380,8 +394,8 @@ export async function sendMemberSetupLink(auth: AuthContext, actorRole: Role, or
   const done = await withCoreTransaction(async (client) => {
     await client.query("select pg_advisory_xact_lock(hashtext($1))", [`members:${organisationId}`]);
     if (!/^[0-9a-f-]{36}$/i.test(userId)) throw new NotFoundError("That person isn't in this organisation.");
-    const found = await client.query<{ email: string; display_name: string; role: Role; is_active: boolean; unfinished: boolean; server_admin: boolean; google_only: boolean }>(
-      `select u.email, u.display_name, m.role, u.is_active, u.totp_enabled_at is null as unfinished, u.is_server_admin as server_admin, u.google_only
+    const found = await client.query<{ email: string; display_name: string; role: Role; is_active: boolean; unfinished: boolean; server_admin: boolean; google_only: boolean; is_agent: boolean }>(
+      `select u.email, u.display_name, m.role, u.is_active, u.totp_enabled_at is null as unfinished, u.is_server_admin as server_admin, u.google_only, u.agent_of_user_id is not null as is_agent
          from organisation_members m join users u on u.id = m.user_id
         where m.organisation_id = $1 and m.user_id = $2
         for update of u`,
@@ -390,6 +404,7 @@ export async function sendMemberSetupLink(auth: AuthContext, actorRole: Role, or
     const row = found.rows[0];
     if (!row) throw new NotFoundError("That person isn't in this organisation.");
     assertCanManage(actorRole, row.role, null);
+    if (row.is_agent) throw new ValidationError(`${row.display_name} is an AI agent account: it has no login to set up.`);
     if (!row.is_active) throw new ValidationError(`${row.email}'s login has been turned off by a server admin.`);
     if (row.server_admin) throw new ValidationError(`${row.email} is a server admin: another server admin sends their setup link from Users.`);
     if (row.google_only) throw new ValidationError(`${row.email} signs in with Google, so there's no login to set up.`);
@@ -507,6 +522,15 @@ async function revokePayrollAccess(
   );
 }
 
+/** The AI agent accounts of `personId` that are members of the organisation. */
+async function agentMembersOf(organisationId: string, personId: string): Promise<Array<{ userId: string }>> {
+  const found = await coreQuery<{ user_id: string }>(
+    "select m.user_id::text from organisation_members m join users u on u.id = m.user_id where m.organisation_id = $1 and u.agent_of_user_id = $2",
+    [organisationId, personId],
+  );
+  return found.rows.map((row) => ({ userId: row.user_id }));
+}
+
 async function lockMember(client: DbClient, organisationId: string, userId: string) {
   if (!/^[0-9a-f-]{36}$/i.test(userId)) {
     throw new NotFoundError("Member not found.");
@@ -562,6 +586,9 @@ export async function removeMember(
   userId: string,
 ): Promise<void> {
   await revokePayrollAccess(auth, actorRole, organisationId, userId, null, "Removed from the organisation");
+  // A person's AI agent accounts leave with them (AGT9): their payroll access first, as for the person.
+  const agents = /^[0-9a-f-]{36}$/i.test(userId) ? await agentMembersOf(organisationId, userId) : [];
+  for (const agent of agents) await revokePayrollAccess(auth, actorRole, organisationId, agent.userId, null, "Its person was removed from the organisation");
   await withCoreTransaction(async (client) => {
     await client.query("select pg_advisory_xact_lock(hashtext($1))", [`members:${organisationId}`]);
     const current = await lockMember(client, organisationId, userId);
@@ -570,12 +597,17 @@ export async function removeMember(
       "delete from organisation_members where organisation_id = $1 and user_id = $2",
       [organisationId, userId],
     );
+    const agentsRemoved = await client.query(
+      "delete from organisation_members m using users u where u.id = m.user_id and m.organisation_id = $1 and u.agent_of_user_id = $2",
+      [organisationId, userId],
+    );
     await assertAnOwnerRemains(client, organisationId);
     // Their AI keys for this organisation stop for good, so
-    // adding them back later doesn't bring old keys back to life.
+    // adding them back later doesn't bring old keys back to life. Removing
+    // an agent account stops the keys and sign-ins that work as it here.
     const revoked = await client.query(
       `update ai_access_tokens set revoked_at = now()
-        where organisation_id = $1 and user_id = $2 and revoked_at is null`,
+        where organisation_id = $1 and (user_id = $2 or agent_user_id = $2) and revoked_at is null`,
       [organisationId, userId],
     );
     // Connected AI apps are rows above too; a code not yet swapped for tokens stops as well.
@@ -586,7 +618,7 @@ export async function removeMember(
       eventType: "organisation.member_removed",
       entityType: "organisation",
       entityId: organisationId,
-      details: { userId, role: current, aiKeysRevoked: revoked.rowCount, farmAppKeysRevoked: appKeys.rowCount },
+      details: { userId, role: current, aiKeysRevoked: revoked.rowCount, farmAppKeysRevoked: appKeys.rowCount, ...(agentsRemoved.rowCount ? { agentAccountsRemoved: agentsRemoved.rowCount } : {}) },
     });
   });
   // Their farm mailboxes, and everything read from them (FC15).

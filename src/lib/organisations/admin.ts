@@ -79,7 +79,7 @@ export async function createOrganisation(
 
   await withCoreTransaction(async (client) => {
     const owner = await client.query<{ id: string }>(
-      "select id from users where email = $1 and is_active",
+      "select id from users where email = $1 and is_active and agent_of_user_id is null",
       [ownerEmail],
     );
     const ownerId = owner.rows[0]?.id;

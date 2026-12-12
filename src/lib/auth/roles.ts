@@ -43,6 +43,11 @@ export function roleAtLeast(role: Role, minimum: Role): boolean {
   return RANK[role] >= RANK[minimum];
 }
 
+/** The lower of two roles; the first when they rank the same. */
+export function lowerRole(first: Role, second: Role): Role {
+  return RANK[first] <= RANK[second] ? first : second;
+}
+
 export function isRole(value: unknown): value is Role {
   return typeof value === "string" && (ROLES as readonly string[]).includes(value);
 }

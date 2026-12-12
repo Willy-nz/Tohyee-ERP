@@ -101,6 +101,9 @@ function AiAppConsent({ handle, details }: { handle: string; details: ConsentDet
   const [ticked, setTicked] = useState<Record<string, boolean>>(() => (details.organisations.length === 1 ? { [details.organisations[0].id]: true } : {}));
   const [levelsChosen, setLevelsChosen] = useState<Record<string, AiAccessLevel>>({});
   const [toolScope, setToolScope] = useState<AiToolScope | "all">("all");
+  // The agent account the app works as: the person's one of the same name when they have it, else a new one named after the app.
+  const [worksAs, setWorksAs] = useState(() => details.agents.find((agent) => agent.name.toLowerCase() === details.newAgentName.toLowerCase())?.id ?? "new");
+  const newAgentTaken = details.agents.some((agent) => agent.name.toLowerCase() === details.newAgentName.toLowerCase());
   const [fullConfirmed, setFullConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -121,7 +124,7 @@ function AiAppConsent({ handle, details }: { handle: string; details: ConsentDet
       }));
       const result = await api<{ redirectTo: string }>(`/api/oauth/requests/${handle}`, {
         method: "POST",
-        body: decision === "deny" ? { decision } : { decision, organisations, toolScope },
+        body: decision === "deny" ? { decision } : { decision, organisations, toolScope, agent: worksAs === "new" ? { name: details.newAgentName } : { id: worksAs } },
       });
       window.location.assign(result.redirectTo);
     } catch (caught) {
@@ -139,7 +142,7 @@ function AiAppConsent({ handle, details }: { handle: string; details: ConsentDet
         </div>
         <div>
           <h1 className={styles.title}>Connect an AI app</h1>
-          <p className={styles.text}>An app wants to use your Tohyee books as you. Check it&apos;s the one you&apos;re connecting.</p>
+          <p className={styles.text}>An app wants to use your Tohyee books. It gets an agent account of its own: what it does is recorded under that, not as you. Check it&apos;s the one you&apos;re connecting.</p>
         </div>
         <dl className={styles.facts}>
           <dt>The app calls itself</dt>
@@ -211,6 +214,16 @@ function AiAppConsent({ handle, details }: { handle: string; details: ConsentDet
               })}
               {chosen.length > 1 ? <p className={styles.text}>In each chat the app picks one of these to work in, and says which.</p> : null}
             </fieldset>
+            <Field label="Works as" hint="The agent account its work is recorded under. You can turn it off on the AI page.">
+              <select value={worksAs} onChange={(event) => setWorksAs(event.target.value)}>
+                {newAgentTaken ? null : <option value="new">A new agent account: {details.newAgentName}</option>}
+                {details.agents.map((agent) => (
+                  <option key={agent.id} value={agent.id}>
+                    {agent.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
             {/* Farm staff get the field-work tools and nothing else, so there's nothing to choose. */}
             {onlyFarmStaff ? null : (
               <Field label="Which tools" hint={AI_TOOL_SCOPE_HELP[toolScope]}>

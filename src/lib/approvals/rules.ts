@@ -41,7 +41,8 @@ export async function organisationMembers(organisationId: string): Promise<Organ
   const result = await coreQuery<{ user_id: string; email: string; display_name: string; role: Role }>(
     `select m.user_id::text, u.email, u.display_name, m.role
        from organisation_members m join users u on u.id = m.user_id
-      where m.organisation_id = $1 and u.is_active and ${memberAccessCurrentSql("m")}`,
+      -- People approve: an AI agent account is never an approver.
+      where m.organisation_id = $1 and u.is_active and u.agent_of_user_id is null and ${memberAccessCurrentSql("m")}`,
     [organisationId],
   );
   return result.rows.map((row) => ({ userId: row.user_id, email: row.email, displayName: row.display_name, role: row.role }));

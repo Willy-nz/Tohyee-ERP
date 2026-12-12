@@ -133,13 +133,15 @@ export async function approvePayRun(
   if (meanwhile) return meanwhile;
   const reference = payRunReference(run.run_number);
   if (run.status !== "draft") throw new ConflictError(`${reference} is already ${run.status}.`);
-  if ((await approverMustDiffer(tx)) && tx.actor.userId !== null && run.prepared_by_user_ids.includes(tx.actor.userId)) {
+  // An AI agent account and its person count as one (AGT8): neither approves what the other prepared.
+  const selves = tx.actor.userId === null ? [] : tx.actor.agentOf ? [tx.actor.userId, tx.actor.agentOf.userId] : [tx.actor.userId];
+  if ((await approverMustDiffer(tx)) && selves.some((userId) => run.prepared_by_user_ids.includes(userId))) {
     throw new ForbiddenError("You prepared this pay run, so someone else has to approve it.");
   }
   if ((await approverMustDiffer(tx)) && tx.actor.userId !== null) {
     const changed = await tx.query<{ name: string }>(
-      "select entry->>'name' as name from payroll_pay_runs r, jsonb_array_elements(r.details_changed_by) entry where r.id = $1 and entry->>'userId' = $2 limit 1",
-      [run.id, tx.actor.userId],
+      "select entry->>'name' as name from payroll_pay_runs r, jsonb_array_elements(r.details_changed_by) entry where r.id = $1 and entry->>'userId' = any($2::text[]) limit 1",
+      [run.id, selves],
     );
     if (changed.rows[0]) {
       throw new ForbiddenError(`You changed ${changed.rows[0].name}'s payroll details while ${reference} was a draft, so someone else has to approve it.`);

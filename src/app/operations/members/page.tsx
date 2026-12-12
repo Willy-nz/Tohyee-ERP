@@ -288,7 +288,9 @@ function Members({ organisationId }: { organisationId: string }) {
                     <td data-label="Name">
                       {member.displayName} {member.userId === user.id ? <Badge tone="blue">You</Badge> : null}{" "}
                       {member.invited ? <Badge tone="amber">Invited</Badge> : member.setupUnfinished ? <Badge tone="amber">Login not set up</Badge> : null}{" "}
-                      {!member.isActive ? <Badge tone="red">Login disabled</Badge> : null}
+                      {member.agentOf ? <Badge tone="blue">AI agent</Badge> : null}{" "}
+                      {!member.isActive ? <Badge tone="red">{member.agentOf ? "Turned off" : "Login disabled"}</Badge> : null}
+                      {member.agentOf ? <div className={ui.muted}>Works for {member.agentOf.displayName}. It can&apos;t sign in, and never does more than their role allows.</div> : null}
                       {member.invited && member.invitationSentAt ? (
                         <div className={ui.muted}>Sent {formatDateTime(member.invitationSentAt)}</div>
                       ) : null}

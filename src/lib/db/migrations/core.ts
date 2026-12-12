@@ -31,6 +31,7 @@ import { migration as m0029 } from "@/lib/db/migrations/core/0029-ai-key-address
 import { migration as m0030 } from "@/lib/db/migrations/core/0030-consolidation-account-maps";
 import { migration as m0031 } from "@/lib/db/migrations/core/0031-email-confirmation";
 import { migration as m0032 } from "@/lib/db/migrations/core/0032-ai-connection-groups";
+import { migration as m0033 } from "@/lib/db/migrations/core/0033-agent-accounts";
 
 /**
  * Migrations for the core (control-plane) database named in DATABASE_URL.
@@ -80,4 +81,5 @@ export const coreMigrations: readonly Migration[] = [
   m0030,
   m0031,
   m0032,
+  m0033,
 ];

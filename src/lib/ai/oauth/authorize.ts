@@ -1,5 +1,7 @@
 import { isFarmStaff, roleMayUseAi } from "@/lib/ai/farm-staff";
 import { CONNECTION_GROUP_LIVE, parseToolScope } from "@/lib/ai/tokens";
+import { agentNameFrom } from "@/lib/ai/agent-names";
+import { ensureAgentAccount, listAgentAccounts, parseAgentChoice } from "@/lib/ai/agents";
 import { writeAdminAuditEvent } from "@/lib/audit";
 import { type AiAccessLevel, isAiAccessLevel, roleCeiling } from "@/lib/ai/access-levels";
 import { ClientProblem, type OAuthClient, resolveClient } from "@/lib/ai/oauth/clients";
@@ -165,6 +167,13 @@ export type ConsentDetails = {
   loopbackOnly: boolean;
   organisations: ConsentOrganisation[];
   signedInAs: string;
+  /**
+   * For an AI app: the person's agent accounts that are on, and the name a
+   * new one would get (the app's name). The app works as an agent account
+   * of its own, not as the person (AGT3).
+   */
+  agents: Array<{ id: string; name: string }>;
+  newAgentName: string;
 };
 
 /** Whether a waiting request is for the PowerPoint add-in: the audience it was kept with is the Analytics API for Office. */
@@ -191,6 +200,8 @@ export async function consentDetails(auth: AuthContext, handle: string, browserC
     loopbackOnly: registered.every(isLoopbackRedirect),
     organisations,
     signedInAs: auth.user.email,
+    agents: office ? [] : (await listAgentAccounts(auth)).filter((agent) => agent.isActive).map((agent) => ({ id: agent.id, name: agent.name })),
+    newAgentName: agentNameFrom(row.client_name) ?? "AI",
   };
 }
 
@@ -232,20 +243,23 @@ export async function decideConsent(
   const first = choices[0];
   // Which tools the app is for: chosen here, kept on the connection. The add-in has its own fixed reach.
   const toolScope = office ? null : parseToolScope(body.toolScope);
+  // The agent account the app works as (AGT3): the consent screen always sends one. The add-in reads as the person.
+  const agentChoice = office ? null : parseAgentChoice(body.agent);
   if (!(await claimRequest(handle))) throw new NotFoundError("This connection request was already used.");
   const code = randomToken(CODE_PREFIX);
   await withCoreTransaction(async (client) => {
+    const agent = agentChoice ? await ensureAgentAccount(client, auth.user, agentChoice) : null;
     await client.query(
-      `insert into oauth_authorization_codes (code_hash, user_id, organisation_id, client_id, client_name, redirect_uri, code_challenge, resource, access_level, expires_at, kind, tool_scope, choices)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, now() + make_interval(secs => $10), $11, $12, $13)`,
-      [sha256Hex(code), auth.user.id, first.organisationId, row.client_id, row.client_name, row.redirect_uri, row.code_challenge, row.resource, first.accessLevel, AUTHORIZATION_CODE_SECONDS, office ? "office" : "connection", toolScope, office ? null : JSON.stringify(choices)],
+      `insert into oauth_authorization_codes (code_hash, user_id, organisation_id, client_id, client_name, redirect_uri, code_challenge, resource, access_level, expires_at, kind, tool_scope, choices, agent_user_id)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, now() + make_interval(secs => $10), $11, $12, $13, $14)`,
+      [sha256Hex(code), auth.user.id, first.organisationId, row.client_id, row.client_name, row.redirect_uri, row.code_challenge, row.resource, first.accessLevel, AUTHORIZATION_CODE_SECONDS, office ? "office" : "connection", toolScope, office ? null : JSON.stringify(choices), agent?.id ?? null],
     );
     for (const choice of choices) {
       await writeAdminAuditEvent(client, { userId: auth.user.id, email: auth.user.email }, {
         eventType: office ? "office_connection.allowed" : "ai_connection.allowed",
         entityType: office ? "user" : "organisation",
         entityId: choice.organisationId ?? auth.user.id,
-        details: { app: row.client_name, redirectHost: redirectHost(row.redirect_uri), accessLevel: choice.accessLevel },
+        details: { app: row.client_name, redirectHost: redirectHost(row.redirect_uri), accessLevel: choice.accessLevel, ...(agent ? { agentUserId: agent.id } : {}) },
       });
     }
   });
@@ -284,6 +298,8 @@ export type ConsentBody = {
   confirmFullAccess?: unknown;
   toolScope?: unknown;
   organisations?: unknown;
+  /** The agent account the app works as: `{ id }` for one the person has, `{ name }` for one by name. */
+  agent?: unknown;
 };
 
 /** At most this many organisations in one AI app sign-in. */

@@ -1,7 +1,7 @@
 import { writeAuditEvent } from "@/lib/audit";
 import type { AuthContext } from "@/lib/auth/guard";
 import type { AiTokenIdentity } from "@/lib/ai/tokens";
-import { aiKeyVia, listAiTokens } from "@/lib/ai/tokens";
+import { aiActor, listAiTokens } from "@/lib/ai/tokens";
 import { type OrgTx, withOrganisationTransaction } from "@/lib/db/org-transaction";
 import { ValidationError } from "@/lib/errors";
 import { MailOwner, notFound } from "@/lib/private-mail/access";
@@ -54,11 +54,12 @@ export async function mailOwnerForKey(tx: OrgTx, identity: Pick<AiTokenIdentity,
 
 /** Whether the MCP server should offer the mail tools to this key at all (checked again on each call). */
 export async function keyCanReadMail(identity: AiTokenIdentity): Promise<boolean> {
-  if (identity.membership.role !== "owner") return false;
+  // The mail is the person's: for an agent account, its person must be the Owner (AGT7).
+  if ((identity.person?.role ?? identity.membership.role) !== "owner") return false;
   try {
     return await withOrganisationTransaction(
       identity.membership.organisation,
-      { userId: identity.user.id, email: identity.user.email, via: aiKeyVia(identity) },
+      aiActor(identity),
       async (tx) => {
         await mailOwnerForKey(tx, identity);
         return true;

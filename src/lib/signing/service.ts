@@ -334,7 +334,7 @@ export type MemberDirectory = ReadonlyMap<string, { userId: string; name: string
 
 export async function loadMemberDirectory(organisationId: string): Promise<MemberDirectory> {
   const rows = await coreQuery<{ user_id: string; email: string; display_name: string }>(
-    "select m.user_id::text, u.email, u.display_name from organisation_members m join users u on u.id = m.user_id where m.organisation_id = $1",
+    "select m.user_id::text, u.email, u.display_name from organisation_members m join users u on u.id = m.user_id where m.organisation_id = $1 and u.agent_of_user_id is null",
     [organisationId],
   );
   return new Map(rows.rows.map((row) => [row.email.toLowerCase(), { userId: row.user_id, name: row.display_name }]));

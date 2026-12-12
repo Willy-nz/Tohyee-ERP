@@ -9,6 +9,7 @@ import { useApiData } from "@/components/hooks";
 import { Badge, Button, Card, Empty, Field, Notice, Page, PageHeader, ui } from "@/components/ui";
 import { useWorkspace } from "@/components/workspace";
 import { AddToConnectedApp } from "./add-to-app";
+import { AgentAccounts } from "./agents";
 import { AiApprovals } from "./approvals";
 import {
   AI_ACCESS_LEVEL_HELP,
@@ -22,6 +23,8 @@ import {
   defaultKeyEndDays,
 } from "@/lib/ai/access-levels";
 import { AI_TOOL_SCOPE_HELP, AI_TOOL_SCOPE_LABELS, AI_TOOL_SCOPES, type AiToolScope } from "@/lib/ai/tool-scopes";
+import { agentNameFrom } from "@/lib/ai/agent-names";
+import type { AgentAccount } from "@/lib/ai/agents";
 import { AI_TOOL_PLAIN_WORDS } from "@/lib/ai/tool-names";
 import type { AiAccessToken } from "@/lib/ai/tokens";
 import { ROLE_LABELS } from "@/lib/auth/roles";
@@ -95,7 +98,7 @@ function NewKey({ token, onDone }: { token: string; onDone: () => void }) {
   return (
     <Notice tone="warning">
       <p>
-        <strong>Copy this key now. It won&apos;t be shown again.</strong> Anyone with it can use these books as you, at the key&apos;s level, so keep it somewhere safe
+        <strong>Copy this key now. It won&apos;t be shown again.</strong> Anyone with it can use these books at the key&apos;s level, so keep it somewhere safe
         and only paste it into your own AI.
       </p>
       <CopyBox
@@ -123,7 +126,7 @@ function LevelText({ level, role }: { level: AiAccessLevel; role: Role | null })
 }
 
 /** One key or connection, as a short row that fits a phone. */
-function AccessRow({ item, role, onRevoke, onRenew }: { item: AiAccessToken; role: Role | null; onRevoke: (item: AiAccessToken) => void; onRenew?: (item: AiAccessToken) => void }) {
+function AccessRow({ item, role, onRevoke, onRenew, onMove }: { item: AiAccessToken; role: Role | null; onRevoke: (item: AiAccessToken) => void; onRenew?: (item: AiAccessToken) => void; onMove?: (item: AiAccessToken) => void }) {
   const ended = Boolean(item.revokedAt) || item.expired;
   return (
     <li className={styles.item}>
@@ -140,9 +143,13 @@ function AccessRow({ item, role, onRevoke, onRenew }: { item: AiAccessToken; rol
                   ? `Ended ${item.stopsAt ? formatDateTime(item.stopsAt) : ""}`
                   : "Stopped: not used for 90 days"}
             </Badge>
+          ) : item.agent && !item.agent.isActive ? (
+            <Badge tone="red">Its agent account is off</Badge>
           ) : null}
         </div>
         <div className={ui.muted}>
+          {/* Who it works as: its own agent account, or (made before agent accounts) the person. */}
+          {item.agent ? <>Works as {item.agent.name} · </> : <>Works as you · </>}
           {item.kind === "connection" ? (
             <>
               Sends you back to <strong>{item.appHost}</strong> ·{" "}
@@ -172,15 +179,22 @@ function AccessRow({ item, role, onRevoke, onRenew }: { item: AiAccessToken; rol
           </Button>
         ) : null
       ) : (
-        <Button variant="danger" size="small" onClick={() => onRevoke(item)}>
-          {item.kind === "connection" ? "Disconnect" : "Revoke"}
-        </Button>
+        <div className={ui.actions}>
+          {!item.agent && onMove ? (
+            <Button variant="secondary" size="small" onClick={() => onMove(item)}>
+              Give it its own account
+            </Button>
+          ) : null}
+          <Button variant="danger" size="small" onClick={() => onRevoke(item)}>
+            {item.kind === "connection" ? "Disconnect" : "Revoke"}
+          </Button>
+        </div>
       )}
     </li>
   );
 }
 
-function AccessList({ items, role, empty, endedLabel, onRevoke, onRenew }: { items: AiAccessToken[]; role: Role | null; empty: string; endedLabel: string; onRevoke: (item: AiAccessToken) => void; onRenew?: (item: AiAccessToken) => void }) {
+function AccessList({ items, role, empty, endedLabel, onRevoke, onRenew, onMove }: { items: AiAccessToken[]; role: Role | null; empty: string; endedLabel: string; onRevoke: (item: AiAccessToken) => void; onRenew?: (item: AiAccessToken) => void; onMove?: (item: AiAccessToken) => void }) {
   const working = items.filter((item) => !item.revokedAt && !item.expired);
   const ended = items.filter((item) => item.revokedAt || item.expired);
   return (
@@ -190,7 +204,7 @@ function AccessList({ items, role, empty, endedLabel, onRevoke, onRenew }: { ite
       ) : (
         <ul className={styles.items}>
           {working.map((item) => (
-            <AccessRow key={item.id} item={item} role={role} onRevoke={onRevoke} />
+            <AccessRow key={item.id} item={item} role={role} onRevoke={onRevoke} onMove={onMove} />
           ))}
         </ul>
       )}
@@ -223,6 +237,10 @@ function AiConnect({ organisationId }: { organisationId: string }) {
   const confirm = useConfirm();
   const { current } = useWorkspace();
   const keys = useApiData<KeysResponse>("/api/ai/tokens", { organisationId });
+  const agentAccounts = useApiData<{ agents: AgentAccount[] }>("/api/ai/agents");
+  const agents = agentAccounts.data?.agents ?? [];
+  // The agent account a new key works as: one of the person's, or "new" for one named after the key.
+  const [worksAs, setWorksAs] = useState("new");
   const [status, setStatus] = useState<{ tone: "success" | "error"; text: string } | null>(null);
   const [name, setName] = useState("");
   const [accessLevel, setAccessLevel] = useState<AiAccessLevel>("read");
@@ -253,7 +271,15 @@ function AiConnect({ organisationId }: { organisationId: string }) {
     try {
       const result = await api<{ token: string; key: AiAccessToken }>("/api/ai/tokens", {
         method: "POST",
-        body: { organisationId, name, accessLevel, toolScope, endsInDays: shownEnds === "none" ? null : Number(shownEnds), ...(accessLevel === "full" ? { confirmFullAccess: fullConfirmed } : {}) },
+        body: {
+          organisationId,
+          name,
+          accessLevel,
+          toolScope,
+          endsInDays: shownEnds === "none" ? null : Number(shownEnds),
+          agent: agents.some((agent) => agent.id === worksAs && agent.isActive) ? { id: worksAs } : { name: agentNameFrom(name) ?? name },
+          ...(accessLevel === "full" ? { confirmFullAccess: fullConfirmed } : {}),
+        },
       });
       setNewToken(result.token);
       setStatus({ tone: "success", text: `Made the key “${result.key.name}”.` });
@@ -263,10 +289,28 @@ function AiConnect({ organisationId }: { organisationId: string }) {
       setToolScope("all");
       setFullConfirmed(false);
       keys.reload();
+      agentAccounts.reload();
     } catch (caught) {
       setStatus({ tone: "error", text: errorMessage(caught) });
     } finally {
       setBusy(false);
+    }
+  }
+
+  /** A key or app made before agent accounts still works as the person: this gives it an account of its own, named after it. */
+  async function move(item: AiAccessToken) {
+    const question =
+      item.kind === "connection"
+        ? `Give “${item.name}” its own agent account? From now on what it does is recorded under that account, not as you, in every organisation it's connected to. What it can do stays the same.`
+        : `Give “${item.name}” its own agent account? From now on what it does is recorded under that account, not as you. What it can do stays the same.`;
+    if (!(await confirm(question))) return;
+    try {
+      const moved = await api<{ agent: { name: string } }>(`/api/ai/tokens/${item.id}/agent`, { method: "POST", body: { organisationId } });
+      setStatus({ tone: "success", text: `“${item.name}” now works as the agent account “${moved.agent.name}”.` });
+      keys.reload();
+      agentAccounts.reload();
+    } catch (caught) {
+      setStatus({ tone: "error", text: errorMessage(caught) });
     }
   }
 
@@ -320,8 +364,8 @@ function AiConnect({ organisationId }: { organisationId: string }) {
         ) : null}
       </Card>
 
-      <Card title="Connected apps" description="AI apps you've signed in to these books. Each acts as you, at the level you chose.">
-        <AccessList items={connections} role={role} empty="No AI apps connected yet." endedLabel="Ended connections" onRevoke={(item) => void revoke(item)} />
+      <Card title="Connected apps" description="AI apps you've signed in to these books. Each works as its own agent account, at the level you chose.">
+        <AccessList items={connections} role={role} empty="No AI apps connected yet." endedLabel="Ended connections" onRevoke={(item) => void revoke(item)} onMove={(item) => void move(item)} />
         <AddToConnectedApp organisationId={organisationId} ceiling={ceiling} onAdded={() => keys.reload()} />
       </Card>
 
@@ -347,7 +391,19 @@ function AiConnect({ organisationId }: { organisationId: string }) {
               ))}
             </select>
           </Field>
-<Field label="Which tools" hint={AI_TOOL_SCOPE_HELP[toolScope]}>
+          <Field label="Works as" hint="The agent account its work is recorded under.">
+            <select value={agents.some((agent) => agent.id === worksAs && agent.isActive) ? worksAs : "new"} onChange={(event) => setWorksAs(event.target.value)}>
+              <option value="new">A new agent account, named after the key</option>
+              {agents
+                .filter((agent) => agent.isActive)
+                .map((agent) => (
+                  <option key={agent.id} value={agent.id}>
+                    {agent.name}
+                  </option>
+                ))}
+            </select>
+          </Field>
+          <Field label="Which tools" hint={AI_TOOL_SCOPE_HELP[toolScope]}>
             <select value={toolScope} onChange={(event) => setToolScope(event.target.value as AiToolScope | "all")}>
               {(["all", ...AI_TOOL_SCOPES] as const).map((choice) => (
                 <option key={choice} value={choice}>
@@ -387,8 +443,16 @@ function AiConnect({ organisationId }: { organisationId: string }) {
           </Notice>
         ) : null}
         {keys.data && atKeyLimit ? <p className={ui.muted}>You have {keys.data.maxActiveKeys} keys, the most you can have here. Revoke one to make another.</p> : null}
-        <AccessList items={keyList} role={role} empty="No keys yet." endedLabel="Revoked and ended keys" onRevoke={(item) => void revoke(item)} onRenew={atKeyLimit ? undefined : renew} />
+        <AccessList items={keyList} role={role} empty="No keys yet." endedLabel="Revoked and ended keys" onRevoke={(item) => void revoke(item)} onRenew={atKeyLimit ? undefined : renew} onMove={(item) => void move(item)} />
       </Card>
+
+      <AgentAccounts
+        agents={agents}
+        onChanged={() => {
+          agentAccounts.reload();
+          keys.reload();
+        }}
+      />
 
       <div className={styles.more}>
         <More title="Set up Claude Desktop with a key">
@@ -455,11 +519,13 @@ function AiConnect({ organisationId }: { organisationId: string }) {
         <More title="About connections and keys">
           <ul className={styles.toolList}>
             <li>
-              A connection or key belongs to you and to this organisation only. It acts as you, so it can never do more than your role here (
-              {role ? ROLE_LABELS[role] : "your role"}) allows, and no more than the level you chose.
+              A connection or key is yours, and works as an agent account of its own: a member of this organisation with its own role, which an owner
+              or admin can change in People and roles. It can never do more than your role here ({role ? ROLE_LABELS[role] : "your role"}) allows, and
+              no more than the level you chose.
             </li>
             <li>
-              What it makes or changes shows in the history as you &ldquo;via AI app&rdquo; (a connection) or &ldquo;via AI key&rdquo;, with its name.
+              What it makes or changes shows in the history under its agent account, &ldquo;via AI app&rdquo; (a connection) or &ldquo;via AI key&rdquo;, with its name.
+              One made before agent accounts still works as you until you give it its own account.
               Drafts it makes wait for you on the invoice, bill and journal pages.
             </li>
             <li>

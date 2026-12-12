@@ -9,7 +9,7 @@ import { listMembers } from "@/lib/organisations/members";
  */
 export async function safetyPeople(organisationId: string): Promise<Array<{ userId: string; name: string; role: string }>> {
   const members = await listMembers(organisationId);
-  return members.filter((member) => member.isActive && roleAtLeast(member.role, "viewer")).map((member) => ({ userId: member.userId, name: member.displayName || member.email, role: member.role }));
+  return members.filter((member) => member.isActive && !member.agentOf && roleAtLeast(member.role, "viewer")).map((member) => ({ userId: member.userId, name: member.displayName || member.email, role: member.role }));
 }
 
 export async function safetyPeopleMap(organisationId: string): Promise<Map<string, string>> {
