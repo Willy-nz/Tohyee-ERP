@@ -104,6 +104,7 @@ export const SCREEN_COVERAGE: Record<string, ScreenCoverage> = {
   "PATCH /api/analytics/google/search-console": {"next": "analytics"},
   "DELETE /api/analytics/google/search-console": {"next": "analytics"},
   "POST /api/analytics/google/merchant-center/load": {"tool": "refresh_analytics_sources"},
+  "POST /api/analytics/google/merchant-center/register": {"next": "analytics"},
   "POST /api/analytics/google/merchant-center": {"next": "analytics"},
   "PATCH /api/analytics/google/merchant-center": {"next": "analytics"},
   "DELETE /api/analytics/google/merchant-center": {"next": "analytics"},

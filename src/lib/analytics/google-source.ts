@@ -102,7 +102,7 @@ export function googleProblem(name: string, apiName: string, forbidden: string):
     if (error.reason === "SERVICE_DISABLED" || /has not been used in project|is disabled/i.test(error.detail)) {
       return new ConflictError(`The ${apiName} isn't turned on in the Google Cloud project of this organisation's Google app. An admin needs to enable it in Google Cloud (APIs & Services › Library), then try again.${google}`);
     }
-    if (error.status === 401) return new ConflictError(`Google didn't accept the sign-in. Connect ${name} again.`);
+    if (error.status === 401) return new ConflictError(`Google didn't accept the sign-in. Connect ${name} again.${google}`);
     if (error.status === 403) return new ConflictError(`${forbidden}${google}`);
     if (error.status >= 500) return new UnavailableError(`${name} isn't answering just now. The data already loaded is kept; try again later.${google}`);
     return new ValidationError(`${name} refused the request (${error.status}).${google}`);
