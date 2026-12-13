@@ -1,3 +1,5 @@
+.businessCards { min-width: 0; container-type: inline-size; }
+
 .frame {
   display: grid;
   gap: 10px;

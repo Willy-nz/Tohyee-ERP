@@ -389,7 +389,7 @@
 }
 
 .eyebrow { font-size:11px; font-weight:700; letter-spacing:.1em; color:var(--accent); }
-.libraryToolbar { display:flex; align-items:flex-end; flex-wrap:wrap; gap:16px; margin-bottom:24px; }
+.libraryToolbar { display:flex; align-items:flex-end; flex-wrap:wrap; gap:12px; }
 .libraryToolbar > :first-child { flex:1; min-width:200px; }
 .reportMeta { font-size:var(--text-xs); color:var(--text-muted); margin-top:4px; }
 .editor { display:grid; grid-template-columns:190px minmax(260px,1fr) minmax(300px,360px); align-items:start; border:1px solid var(--border); border-radius:var(--radius); background:var(--surface-sunken); overflow:clip; margin-bottom:24px; }
@@ -605,3 +605,8 @@
 .headingPencil { margin-left: 6px; font-size: 0.85em; opacity: 0.55; color: var(--text-muted); }
 .headingButton:hover .headingPencil,
 .headingButton:focus-visible .headingPencil { opacity: 1; }
+
+.resultCount { align-self: flex-end; line-height: 40px; font-size: var(--text-sm); color: var(--text-muted); }
+.viewSwitch { display: inline-flex; gap: 2px; background: var(--surface-sunken); padding: 3px; border-radius: 8px; }
+.viewSwitch button { min-height: 34px; background: transparent; border-color: transparent; }
+.viewSwitch button[aria-pressed="true"] { color: var(--accent); background: var(--surface); border-color: var(--border); }

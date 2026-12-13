@@ -958,3 +958,52 @@
   font-size: 0.9rem;
   text-align: center;
 }
+
+@media screen {
+/* The business apps share the same neutral surfaces and one navigation accent.
+   Keep the theme's status colours and chart series for their data meanings. */
+.shell[data-business] {
+  --accent: var(--brand-light);
+  --accent-hover: var(--brand-light-hover);
+  --radius: 10px;
+  --radius-sm: 6px;
+  --shadow: none;
+  --link: var(--accent);
+  --focus-ring: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent);
+  --accent-soft: color-mix(in srgb, var(--accent) 9%, var(--surface));
+  --accent-soft-text: var(--accent);
+  --bg: color-mix(in srgb, var(--text) 3%, var(--surface));
+  background: var(--bg);
+}
+:global(html[data-theme="dark"]) .shell[data-business] {
+  --accent: var(--brand-dark);
+  --accent-hover: var(--brand-dark-hover);
+}
+@media (prefers-color-scheme: dark) {
+  :global(html:not([data-theme="light"])) .shell[data-business] {
+    --accent: var(--brand-dark);
+    --accent-hover: var(--brand-dark-hover);
+  }
+}
+.shell[data-business] .content { padding-top: 18px; }
+.shell[data-business] .menuButtonActive { background: var(--accent-soft); color: var(--accent); }
+.shell[data-business] .menuButtonActive::after { display: none; }
+.shell[data-business] .dropdown {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  max-height: calc(100dvh - 76px);
+}
+.shell[data-business] .dropdown[role="group"] {
+  grid-template-columns: minmax(0, 1fr) !important;
+  width: min(292px, calc(100vw - 24px));
+}
+.shell[data-business] .dropdownGroup + .dropdownGroup {
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+.shell[data-business] .dropdownLink > [aria-hidden="true"]:first-child,
+.shell[data-business] .phoneLink > [aria-hidden="true"]:first-child,
+.shell[data-business] .sectionIdentity > [aria-hidden="true"]:first-child { display: none; }
+@media (pointer: fine) {
+  .shell[data-business] .dropdownLink { min-height: 34px; padding-block: 6px; }
+}

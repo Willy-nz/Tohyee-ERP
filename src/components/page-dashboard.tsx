@@ -4,7 +4,8 @@ import { type ReactNode, useMemo, useState } from "react";
 import { useApiData } from "@/components/hooks";
 import { api, errorMessage } from "@/lib/client/api";
 import { moveTile, toggleTile } from "@/lib/dashboard/tiles";
-import { ui } from "@/components/ui";
+import { MoreMenu } from "@/components/more-menu";
+import { PageHeader, ui } from "@/components/ui";
 import styles from "./page-dashboard.module.css";
 
 type Preference = { hidden: boolean; tiles: string[]; customised?: boolean; kind?: string; defaultTiles?: string[] };
@@ -81,30 +82,59 @@ export function useDashboardPreferences({
 }
 
 export function PageDashboardFrame({
+  title,
+  overview,
   hidden,
   onToggleHidden,
   children,
   customise,
 }: {
+  title?: string;
+  overview?: ReactNode;
   hidden: boolean;
   onToggleHidden: () => void;
   children: ReactNode;
   customise?: ReactNode;
 }) {
   const [showCustomise, setShowCustomise] = useState(false);
-  const heading = useMemo(
-    () =>
-      hidden ? (
+  // Business home pages put the controls in the title row. Other dashboards
+  // are embedded in a larger page and retain their existing toolbar.
+  if (title) {
+    const items = [
+      ...(customise ? [{
+        label: showCustomise ? "Close customise" : "Customise",
+        onSelect: () => setShowCustomise((open) => !open),
+      }] : []),
+      {
+        label: "Hide dashboard",
+        onSelect: () => { setShowCustomise(false); onToggleHidden(); },
+      },
+    ];
+    return (
+      <>
+        <PageHeader title={title} actions={
+          hidden ? (
+            <button className={ui.linkButton} type="button" onClick={onToggleHidden}>Show dashboard</button>
+          ) : <MoreMenu text="Dashboard options" items={items} />
+        } />
+        {overview}
+        {!hidden && showCustomise ? <div className={styles.customise}>{customise}</div> : null}
+        {!hidden ? <section aria-label="Dashboard" className={styles.businessCards}>{children}</section> : null}
+      </>
+    );
+  }
+  if (hidden) {
+    return (
+      <div className={styles.frame}>
         <div className={styles.hiddenRow}>
           Dashboard hidden on this page ·{" "}
           <button type="button" className={styles.linkButton} onClick={onToggleHidden}>
             Show dashboard
           </button>
         </div>
-      ) : null,
-    [hidden, onToggleHidden],
-  );
-  if (hidden) return <div className={styles.frame}>{heading}</div>;
+      </div>
+    );
+  }
   return (
     <section className={styles.frame} aria-label="Dashboard">
       <div className={styles.top}>

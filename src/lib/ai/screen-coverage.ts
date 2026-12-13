@@ -806,6 +806,7 @@ export const SCREEN_COVERAGE: Record<string, ScreenCoverage> = {
   "DELETE /api/income-tax/beneficiaries/[beneficiaryId]": {"next": "accounting"},
   "PUT /api/income-tax/beneficiary-income": {"next": "accounting"},
   "DELETE /api/organisations/[organisationId]/handover": {"person": "Who can use the organisation is for a person to decide."},
+  "PUT /api/organisations/[organisationId]/brand": {"person": "An organisation admin previews and chooses the colour for everyone."},
   "PUT /api/organisations/[organisationId]/logo": {"next": "accounting"},
   "DELETE /api/organisations/[organisationId]/logo": {"next": "accounting"},
   "PUT /api/organisations/[organisationId]/members/[userId]/access": {"person": "Who can use the organisation is for a person to decide."},

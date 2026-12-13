@@ -10,7 +10,7 @@ import { formatAmounts } from "@/components/crm-home";
 import { useModules } from "@/components/modules";
 import { DashboardTileSlots, PageDashboardFrame, StartingCardsNote, useDashboardPreferences } from "@/components/page-dashboard";
 import { useWorkspace } from "@/components/workspace";
-import { Notice, ui } from "@/components/ui";
+import { Notice, PageHeader, ui } from "@/components/ui";
 import type { BankAccount } from "@/lib/bank/accounts";
 import { addDays, monthLabel } from "@/lib/financial-year";
 import { formatDate } from "@/lib/format";
@@ -205,14 +205,14 @@ export function NeedsAttention({ summary }: { summary: HomeSummary }) {
           ))}
         </div>
       )}
-      {items.length > 5 ? <button type="button" className={ui.linkButton} onClick={() => setShowAll(!showAll)}>{showAll ? "Show fewer" : "View all"}</button> : null}
+      {items.length > 5 ? <button type="button" aria-expanded={showAll} className={ui.linkButton} onClick={() => setShowAll(!showAll)}>{showAll ? "Show fewer" : "View all"}</button> : null}
     </section>
   );
 }
 
 function RecentActivity({ summary }: { summary: HomeSummary }) {
   return (
-    <section className={styles.activity}>
+    <section className={`${styles.tile} ${styles.activity}`}>
       <div className={styles.tileTitle}>
         <h2>Recent activity</h2>
         <Link href="/operations/ledger-journals">All journals</Link>
@@ -266,15 +266,16 @@ export function BankHealth({ organisationId, currency }: { organisationId: strin
       {banks.error ? <Notice tone="error">{banks.error}</Notice> : !list ? <p role="status">Loading bank accounts…</p> : list.total === 0 ? <p className={ui.muted}>No bank accounts yet.</p> : (
         <div className={styles.banks}>
           {list.shown.map((account) => {
+            const href = `/operations/bank-accounts/${account.id}`;
             const feed = feedOf(account);
             const feeds = feed ? [feed] : [];
             const failed = feeds.some((feed) => feed.lastSyncStatus === "failed");
             // The balance and what's left to reconcile lead; the feed is only mentioned when it needs someone.
             return (
               <div key={account.id} className={styles.bank}>
-                <div className={styles.row}><span><Link href={`/operations/bank-accounts/${account.id}`}>{account.name}</Link>{account.accountType === "credit_card" ? <small className={styles.activityMeta}>Credit card</small> : null}</span><span><Money value={account.ledgerBalance} /></span></div>
+                <div className={styles.row}><span><Link href={href}>{account.name}</Link>{account.accountType === "credit_card" ? <small className={styles.activityMeta}>Credit card</small> : null}</span><span><Money value={account.ledgerBalance} /></span></div>
                 {failed ? <p className={styles.bad}><span aria-hidden="true">⚠</span> Bank feed needs reconnecting</p> : null}
-                <Link href={`/operations/bank-accounts/${account.id}`}>{account.unreconciledCount ? `Reconcile ${account.unreconciledCount} ${account.unreconciledCount === 1 ? "item" : "items"}` : account.lastLineDate ? "All reconciled" : "No statement yet: import one"}</Link>
+                <Link href={account.unreconciledCount || account.lastLineDate ? href : `${href}?tab=import`}>{account.unreconciledCount ? `Reconcile ${account.unreconciledCount} ${account.unreconciledCount === 1 ? "item" : "items"}` : account.lastLineDate ? "All reconciled" : "No statement yet: import one"}</Link>
               </div>
             );
           })}
@@ -312,14 +313,15 @@ export function HomeTiles({ organisationId }: { organisationId: string }) {
   const jobsExist = useApiData<{ jobs: JobSummary[] }>("/api/jobs", { organisationId }).data?.jobs.length ?? 0;
   const offered = HOME_TILES.filter((tile) => (tile.id === "jobs" ? jobsExist > 0 || dashboard.tiles.includes("jobs") : tile.id === "sales_pipeline" ? modules?.crm === true || dashboard.tiles.includes("sales_pipeline") : true));
   const tileOptions = [...offered, ...pinOptions];
-  if (home.error) return <Notice tone="error">{home.error}</Notice>;
+  if (home.error) return <><PageHeader title="Financial overview" /><Notice tone="error">{home.error}</Notice></>;
   const summary = home.data;
-  if (!summary) return <div className={styles.loading} role="status" aria-label="Loading financial summary"><span>Loading financial summary…</span><div className={styles.skeleton} /></div>;
+  if (!summary) return <><PageHeader title="Financial overview" /><div className={styles.loading} role="status" aria-label="Loading financial summary"><span>Loading financial summary…</span><div className={styles.skeleton} /></div></>;
   const chartRows = summary.profitByMonth.map((point) => ({ month: point.monthStart, netProfit: point.netProfit }));
   return (
     <>
       {dashboard.error ? <Notice tone="error">{dashboard.error}</Notice> : null}
       <PageDashboardFrame
+        title="Financial overview"
         hidden={dashboard.hidden}
         onToggleHidden={() => dashboard.setHidden(!dashboard.hidden)}
         customise={
@@ -348,7 +350,7 @@ export function HomeTiles({ organisationId }: { organisationId: string }) {
           })}
         </div>
       </PageDashboardFrame>
-      <div className={`${styles.split} ${styles.actionSplit}`}>
+      <div className={styles.split}>
         <NeedsAttention summary={summary} />
         <section className={styles.tile} aria-label="Net profit by month">
           <div className={styles.tileTitle}>
