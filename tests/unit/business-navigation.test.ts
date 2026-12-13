@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
 import { BusinessIcon, businessMark, businessMarks, type BusinessMark } from "@/components/business-icon";
 import { businessMenus } from "@/components/business-menu";
-import { MENUS, menuSections, type Menu } from "@/components/navigation";
+import { ANALYTICS_MENUS, CRM_MENUS, NEW_ACTIONS, MENUS, menuSections, type Menu } from "@/components/navigation";
 import { iconForDestination } from "@/components/navigation-art";
 
 const sales = MENUS.find(m => m.label === "Sales")!;
@@ -36,4 +36,13 @@ test("icons adapt to the theme and leave the accessible name to the link", () =>
     expect(svg).toContain("var(--text)");
   }
   expect(businessMark("/operations/farm", "farm")).toBeUndefined();
+});
+
+test("business menu artwork always follows the active organisation palette", () => {
+  const groups = [...MENUS, ...CRM_MENUS, ...ANALYTICS_MENUS].flatMap(menu => menu.groups);
+  for (const link of [...groups, ...NEW_ACTIONS].flatMap(group => group.links)) {
+    if (link.module === "farming" || link.module === "livestock") continue;
+    const mark = businessMark(link.href, iconForDestination(link.href));
+    expect(mark, link.href).toBeDefined();
+  }
 });

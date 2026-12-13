@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect } from "react";
+import { BusinessArtwork } from "./destination-art";
+import { BusinessIcon, businessMark } from "./business-icon";
+import { useContext, useEffect } from "react";
 import { useApiData } from "@/components/hooks";
 import { IllustratedIcon } from "@/components/illustrated-icon";
 import type { Modules } from "@/components/modules";
@@ -9,6 +11,11 @@ import styles from "./app-shell.module.css";
 
 /** Tohyee's apps, each with its own top bar: Accounting (with Tax), Payroll (only while Accounting is off), Farm, the CRM, Analytics and Chat. */
 export type AppKey = "accounting" | "payroll" | "farm" | "crm" | "analytics" | "chat";
+
+function LauncherIcon({ app }: { app: AppKey }) {
+  const mark = useContext(BusinessArtwork) && businessMark(undefined, app);
+  return mark ? <BusinessIcon name={mark} size={40} /> : <IllustratedIcon name={app} />;
+}
 
 const APPS: Array<{ key: AppKey; label: string; href: string }> = [
   { key: "accounting", label: "Accounting", href: "/operations" },
@@ -102,7 +109,7 @@ export function AppSwitcher({
             className={`${styles.appLauncherLink} ${app.key === current ? styles.appLauncherLinkActive : ""}`}
             aria-current={app.key === current ? "page" : undefined}
           >
-            <IllustratedIcon name={app.key} />
+            <LauncherIcon app={app.key} />
             <span>{app.label}</span>
             {app.key === "chat" && unread > 0 ? <span className={styles.appLauncherBadge}>{unread} unread</span> : null}
           </Link>

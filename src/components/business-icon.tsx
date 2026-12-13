@@ -34,6 +34,22 @@ export const businessMarks = {
   clock: ["M16 7a10 10 0 1 0 .01 0M12 4h8m-4 0v3m7 3 3-3", "M16 17l4-5"],
   inspect: ["M14 4a10 10 0 1 0 .01 0m7 17 7 7", "M9 12h10m-10 5h6"],
   settings: ["M5 8h9m6 0h7M5 16h3m6 0h13M5 24h13m6 0h3", "M17 5a3 3 0 1 0 .01 0M11 13a3 3 0 1 0 .01 0M21 21a3 3 0 1 0 .01 0"],
+  currency: ["M5 13a11 11 0 0 1 20-3l-1-6m1 6-6-1M27 19a11 11 0 0 1-20 3l1 6m-1-6 6 1", "M19 12h-5a2 2 0 0 0 0 4h4a2 2 0 0 1 0 4h-5m3-10v2m0 8v2"],
+  form: ["M5 4h22v24H5zM10 10h12m-12 6h5m-5 6h5", "M20 15h2v2h-2zm0 6h2v2h-2z"],
+  payroll: ["M3 6h26v20H3zM10 10a3 3 0 1 0 .01 0M6 22q4-7 8 0", "M18 12h7m-7 5h7m-7 5h4"],
+  leave: ["M4 27h24M16 5v3M5 17a11 10 0 0 1 22 0Z", "M16 17v10M11 17q1-7 5-9 4 2 5 9"],
+  vehicle: ["M5 14l4-7h14l4 7 1 2v8H4v-8zM5 14h22M7 24v3m18-3v3", "M8 19h3m10 0h3"],
+  "tax-code": ["M5 5h22v22H5zM5 11h22", "M12 15h.5m7 8h.5m-8 0 8-8"],
+  flask: ["M11 4h10m-8 0v9L5 25q-1 3 2 3h18q3 0 2-3l-8-12V4", "M9 20h14m-10 4h1m4-8h.5"],
+  "tagged-receipt": ["M7 28V4h18v24l-4-3-5 3-5-3zM11 9h10", "M11 14h5l5 5-4 4-6-6z"],
+  "rd-claim": ["M6 4h20v24H6zM11 10h10m-10 5h4", "m12 21 3 3 6-7"],
+  shop: ["M6 15v12h20V15M3 12l3-7h20l3 7q-3 7-7 0-3 7-6 0-3 7-6 0-4 7-7 0Z", "M12 27v-8h8v8"],
+  reassign: ["M9 6a4 4 0 1 0 .01 0M3 25q0-7 6-7t6 7Z", "M17 11h12l-4-4m4 4-4 4m4 6H18l4-4m-4 4 4 4"],
+  duplicates: ["M10 10h17v18H10Z", "M6 22H4V4h17v2M15 16h7m-7 5h5"],
+  ai: ["M4 6h24v17H14l-8 5v-5H4Z", "m10 12 3 3-3 3m7 0h5"],
+  key: ["M12 12a8 8 0 1 0 .01 0M18 14 28 4m-4 4 4 4m-8 0 3 3", "M11 19a2 2 0 1 0 .01 0"],
+  database: ["M5 8a11 4 0 1 0 22 0 11 4 0 1 0-22 0Zm0 0v16a11 4 0 0 0 22 0V8", "M5 16a11 4 0 0 0 22 0"],
+  search: ["M14 4a10 10 0 1 0 .01 0m7 17 7 7", "M9 14q0-5 5-5"],
 } as const;
 
 export type BusinessMark = keyof typeof businessMarks;
@@ -49,7 +65,7 @@ const destinations: Record<string, BusinessMark> = {
   "/operations/jobs/calendar": "calendar", "/operations/jobs": "jobs",
   "/operations/sales-orders": "checklist", "/operations/customer-statements": "reports",
   "/operations/items": "inventory", "/operations/gst-return": "tax",
-  "/crm": "pipeline", "/analytics": "analytics",
+  "/analytics/sources": "database", "/crm": "pipeline", "/analytics": "analytics",
 };
 
 export function businessMark(href?: string, fallback?: string): BusinessMark | undefined {

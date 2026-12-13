@@ -1,6 +1,6 @@
 # Business interface review
 
-These are design studies with sample data. The drawings use the same SVG components as the app. They illustrate layout and colour choices and cannot establish browser behaviour. The three accent colours show different organisation preferences. Switching modules in one organisation keeps the same accent.
+These are design studies with sample data. The drawings use the same SVG components as the app. They illustrate layout and colour choices and cannot establish browser behaviour. The examples show two organisations with different preferences. Compare the [default blue overview](accounting-home-blue.svg), [Sales](sales-menu-blue.svg), [CRM](crm-overview-blue.svg), [reports](analytics-reports-blue.svg) and [icons](business-icons-blue.svg) with the berry examples below. Switching modules in one organisation keeps the same accent.
 
 | Area | 0.68.0 | Proposed |
 | --- | --- | --- |
