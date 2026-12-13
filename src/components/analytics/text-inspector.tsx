@@ -82,13 +82,13 @@ export function TextColourControl({
 }
 
 /** The heading's words, whether it shows, and its colour; shared by text boxes and charts. */
-function HeadingFields({ draft, swatches, onChange, autoFocus }: { draft: Tile; swatches: string[]; onChange: (tile: Tile) => void; autoFocus?: boolean }) {
+function HeadingFields({ draft, swatches, onChange, primary }: { draft: Tile; swatches: string[]; onChange: (tile: Tile) => void; primary?: boolean }) {
   const id = useId();
   const shown = draft.format?.card?.showTitle !== false;
   return (
     <div className={styles.group}>
       <label htmlFor={id} className={styles.label}>Heading</label>
-      <input id={id} value={draft.title} maxLength={MAX_HEADING} autoFocus={autoFocus} onChange={(event) => onChange(setHeading(draft, { title: event.target.value }))} />
+      <input id={id} value={draft.title} maxLength={MAX_HEADING} data-editor-input={primary ? "" : undefined} onChange={(event) => onChange(setHeading(draft, { title: event.target.value }))} />
       <label className={styles.check}>
         <input type="checkbox" checked={shown} onChange={(event) => onChange(setHeading(draft, { show: event.target.checked }))} /> Show the heading
       </label>
@@ -192,7 +192,7 @@ export function TextInspector({
       onCancel(true);
     } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
       event.preventDefault();
-      if (!problems.length && !saving) onSave();
+      if (!problems.length && !saving && (changed || !edit.original)) onSave();
     } else if (edit.mode === "text" && (event.ctrlKey || event.metaKey) && (event.target as HTMLElement) === area.current) {
       const key = event.key.toLowerCase();
       if (key === "b") emphasis("**", "bold");
@@ -206,7 +206,7 @@ export function TextInspector({
   return (
     <aside className={styles.inspector} aria-label={title} onKeyDown={keys}>
       <div className={styles.top}>
-        <h2 className={styles.title}>{title}</h2>
+        <h2 className={styles.title} tabIndex={-1} data-editor-title>{title}</h2>
         <div className={styles.actions}>
           <Button type="button" variant="secondary" onClick={() => onCancel(false)} disabled={saving}>
             Cancel
@@ -231,7 +231,7 @@ export function TextInspector({
       <div className={styles.scroll}>
         {edit.mode === "heading" ? (
           <>
-            <HeadingFields draft={draft} swatches={swatches} onChange={onChange} autoFocus />
+            <HeadingFields draft={draft} swatches={swatches} onChange={onChange} primary />
             <p className={styles.note}>Only the heading changes. The chart&apos;s data, fields and series colours stay as they are.</p>
           </>
         ) : (
@@ -296,9 +296,9 @@ export function TextInspector({
               <textarea
                 id={textId}
                 ref={area}
-                rows={8}
+                rows={4}
                 value={text}
-                autoFocus
+                data-editor-input=""
                 placeholder="Type the words for this box."
                 onChange={(event) => {
                   onChange({ ...draft, text: event.target.value });
@@ -309,7 +309,7 @@ export function TextInspector({
                 onMouseUp={track}
               />
               <p className={styles.target}>
-                Choose words in the box to format just them; with none chosen, size, bold, italic and colour apply to the whole box.
+                Select words to change their bold, italic or colour. Text size and alignment apply to the whole box.
               </p>
             </div>
 
@@ -358,14 +358,19 @@ export function TextInspector({
               }}
             />
 
-            <HeadingFields draft={draft} swatches={swatches} onChange={onChange} />
+            <details className={styles.more}>
+              <summary>Heading and layout</summary>
+              <div className={styles.detailFields}>
+                <HeadingFields draft={draft} swatches={swatches} onChange={onChange} />
 
-            <label className={styles.inline}>
-              <span className={styles.label}>Width</span>
-              <select value={draft.width} onChange={(event) => onChange({ ...draft, width: event.target.value as TileWidth })}>
-                {TILE_WIDTHS.map((entry) => <option key={entry} value={entry}>{WIDTH_LABELS[entry]}</option>)}
-              </select>
-            </label>
+                <label className={styles.inline}>
+                  <span className={styles.label}>Width</span>
+                  <select value={draft.width} onChange={(event) => onChange({ ...draft, width: event.target.value as TileWidth })}>
+                    {TILE_WIDTHS.map((entry) => <option key={entry} value={entry}>{WIDTH_LABELS[entry]}</option>)}
+                  </select>
+                </label>
+              </div>
+            </details>
 
             <details className={styles.more} open={missing.length > 0 || undefined}>
               <summary>Values from your data</summary>
