@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useBusinessBrand } from "@/components/organisation/brand";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   Fragment,
@@ -789,6 +790,9 @@ function Shell({ app: layoutApp, children, warnings }: { app: AppKey; children: 
   const salesAway = salesRole && app !== "crm" && app !== "chat" && !pathname.startsWith("/operations/profile");
   // Farm staff have the field-work pages only; the server refuses them everything else anyway.
   const farmWorker = current?.role === "farm_worker";
+  const business = (app === "accounting" || app === "crm" || app === "analytics")
+    && !farmWorker && !(pathname === "/operations" && modules?.farming !== false);
+  const brand = useBusinessBrand(business ? current?.id ?? null : null);
   const farmAway = farmWorker && !(layoutApp === "accounting" && farmWorkAllowsPath(pathname));
   const noticeData = useApiData<{ notices: TopNotice[] }>(
     current?.id && !reportViewer && !salesRole && !farmWorker ? "/api/notices" : null,
@@ -878,7 +882,11 @@ function Shell({ app: layoutApp, children, warnings }: { app: AppKey; children: 
   }
 
   return (
-    <div className={styles.shell}>
+    <div
+      className={styles.shell}
+      data-business={business ? app : undefined}
+      style={business ? brand : undefined}
+    >
       <a href="#main-content" className={styles.skipLink} data-print="hide">
         Skip to content
       </a>

@@ -12,6 +12,8 @@ import { AddToConnectedApp } from "./add-to-app";
 import { AgentAccounts } from "./agents";
 import { AiApprovals } from "./approvals";
 import { OrganisationAiStop } from "./organisation-stop";
+import { MyAiChanges } from "./activity";
+import { ReviewPanel } from "./reviews";
 import {
   AI_ACCESS_LEVEL_HELP,
   AI_ACCESS_LEVEL_LABELS,
@@ -599,6 +601,8 @@ export default function AiPage() {
           <>
             <AiConnect key={organisationId} organisationId={organisationId} />
             <AiApprovals key={`approvals-${organisationId}`} organisationId={organisationId} />
+            <ReviewPanel key={`reviews-${organisationId}`} organisationId={organisationId} />
+            <MyAiChanges key={`changes-${organisationId}`} organisationId={organisationId} />
             <JournalVoidLimit key={`void-${organisationId}`} organisationId={organisationId} />
           </>
         )}

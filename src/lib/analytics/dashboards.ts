@@ -1056,14 +1056,14 @@ export async function sliceValues(organisationId: string, table: string, field: 
 }
 
 /** A column's values (up to 500, for slicers and "is one of" filters) and its type, so true/false can show as Yes/No. */
-export async function columnValues(organisationId: string, table: string, field: string, model?: AnalyticsModel): Promise<{ values: string[]; type: string }> {
+export async function columnValues(organisationId: string, table: string, field: string, model?: AnalyticsModel, search = ""): Promise<{ values: string[]; type: string }> {
   const { tables } = await questionTables(organisationId, await listTables(organisationId), model, { table, groupBy: { field } });
   const column = tables.get(table)?.find((entry) => entry.name === field);
   if (!column) throw new ValidationError(`There's no column ${field} in ${table}.`);
   const rows = await runBuiltQuery(
     organisationId,
-    `select distinct cast(${quoteIdentifier(field)} as VARCHAR) as value from ${sourceSql(table, tables.get(table)!)} where ${quoteIdentifier(field)} is not null order by 1 limit 500`,
-    [],
+    `select distinct cast(${quoteIdentifier(field)} as VARCHAR) as value from ${sourceSql(table, tables.get(table)!)} where ${quoteIdentifier(field)} is not null${search ? ` and contains(lower(cast(${quoteIdentifier(field)} as VARCHAR)), lower($1))` : ""} order by 1 limit 500`,
+    search ? [search] : [],
   );
   return { values: rows.map((row) => row.value ?? ""), type: column.type };
 }
@@ -1083,6 +1083,7 @@ export async function slicerValuesFor(
   /** Tables this person can't read (farm tables): their tiles are left out. */
   skip: ReadonlySet<string> = new Set(),
   model?: AnalyticsModel,
+  search = "",
 ): Promise<{ values: string[]; type: string }> {
   const base = await listTables(organisationId);
   const found = new Set<string>();
@@ -1100,7 +1101,7 @@ export async function slicerValuesFor(
     type = column.type;
     let rows: Array<Record<string, string | null>>;
     try {
-      const built = buildDistinctValuesSql(tile.query, columns, field, { dates });
+      const built = buildDistinctValuesSql(tile.query, columns, field, { dates }, search);
       rows = await runBuiltQuery(organisationId, built.sql, built.params);
     } catch {
       // A tile whose filters no longer fit its table can't show anything either.

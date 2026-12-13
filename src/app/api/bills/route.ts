@@ -15,6 +15,7 @@ export const GET = route(async (request) => {
       awaitingPayment: params.get("awaitingPayment"),
       contactId: params.get("contactId"),
       search: params.get("search"),
+      currencyCode: params.get("currencyCode"),
       beforeId: params.get("beforeId"),
       sort: params.get("sort"),
       direction: params.get("direction"),

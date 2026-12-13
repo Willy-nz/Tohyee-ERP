@@ -1,5 +1,6 @@
 "use client";
 
+import { matchesInScope } from "@/lib/bank/review";
 import { useState } from "react";
 import { originLabel } from "@/components/bank/common";
 import { Badge, Button, Notice, ui } from "@/components/ui";
@@ -130,12 +131,14 @@ export function SuggestionBox({
 export function OkAllBar({
   organisationId,
   accountId,
+  ticked,
   confidences,
   lines,
   onDone,
 }: {
   organisationId: string;
   accountId: string;
+  ticked: string[];
   confidences: LineConfidence[];
   lines: StatementLine[];
   onDone: () => void;
@@ -143,38 +146,61 @@ export function OkAllBar({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<BulkResult | null>(null);
-  const items = confidences.filter((entry) => entry.suggestion).map((entry) => ({ lineId: entry.lineId, expect: entry.suggestion!.key }));
+  const items = matchesInScope(confidences, lines.map(line => line.id), ticked);
+  const [review, setReview] = useState<LineConfidence[] | null>(null);
+  const all = confidences.filter(entry => entry.suggestion);
   const describe = (lineId: string) => {
     const line = lines.find((entry) => entry.id === lineId);
     return line ? `${formatDate(line.date)} ${line.description} ${formatMoney(line.amount)}` : `Line ${lineId}`;
   };
-  async function okAll() {
+  async function okAll(batch: typeof items) {
     setBusy(true);
     setError(null);
     setResult(null);
     try {
-      setResult(
-        await api<BulkResult>(`/api/bank-accounts/${accountId}/confident-matches`, {
+      const combined: BulkResult = { results: [], succeeded: 0, failed: 0 };
+      setReview(null);
+      for (let start = 0; start < batch.length; start += 100) {
+        const page = await api<BulkResult>(`/api/bank-accounts/${accountId}/confident-matches`, {
           method: "POST",
-          body: { organisationId, source: "ui", idempotencyKey: newIdempotencyKey("okall"), items },
-        }),
-      );
-      onDone();
+          body: { organisationId, source: "ui", idempotencyKey: newIdempotencyKey("okall"), items: batch.slice(start, start + 100) },
+        });
+        combined.results = combined.results.concat(page.results);
+        combined.succeeded += page.succeeded;
+        combined.failed += page.failed;
+        setResult({ ...combined });
+      }
     } catch (caught) {
-      setError(errorMessage(caught));
+      setError(errorMessage(caught) + " Check remaining lines before retrying.");
     } finally {
       setBusy(false);
+      onDone();
     }
   }
   return (
     <div style={{ display: "grid", gap: 8 }}>
-      {items.length > 0 ? (
+      {!review && all.length > 0 ? (
         <div className={ui.actions} style={{ justifyContent: "flex-start", flexWrap: "wrap" }}>
-          <Button onClick={() => void okAll()} disabled={busy}>
-            {busy ? "Reconciling…" : `OK all ${items.length} confident ${items.length === 1 ? "match" : "matches"}`}
+          <Button onClick={() => void okAll(items)} disabled={busy || !items.length}>
+            {busy ? "Reconciling…" : `Reconcile ${items.length} confident matches ${ticked.length ? "in selection" : "on this page"}`}
           </Button>
-          <span className={ui.muted}>Each line is reconciled on its own, so one that can&apos;t be doesn&apos;t stop the rest.</span>
+          <Button variant="secondary" disabled={busy} onClick={() => setReview(all)}>Review all {all.length} across this account</Button>
         </div>
+      ) : null}
+      {review ? (
+        <section>
+          <strong>All pages of this account, including unticked lines</strong>
+          <ul style={{ maxHeight: 320, overflow: "auto" }}>
+            {review.map(({lineId, review: detail, suggestion: match}) => (
+              <li key={lineId}>
+                {detail ? `${formatDate(detail.date)} ${detail.description} ${formatMoney(detail.amount)}` : describe(lineId)}
+                {" → "}{match?.kind === "payment" ? `${match.contactName} ${match.number}` : match?.kind === "rule" ? match.ruleName : match?.reference}
+              </li>
+            ))}
+          </ul>
+          <Button disabled={busy} onClick={() => void okAll(matchesInScope(review, review.map(row => row.lineId), []))}>Reconcile all {review.length} reviewed matches</Button>
+          <Button variant="secondary" onClick={() => setReview(null)}>Cancel</Button>
+        </section>
       ) : null}
       {error ? <Notice tone="error">{error}</Notice> : null}
       {result ? (

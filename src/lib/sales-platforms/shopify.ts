@@ -1,3 +1,4 @@
+import { orderedPool } from "@/lib/sales-platforms/ordered-pool";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { ValidationError } from "@/lib/errors";
 import { dec, sum, toPlainString } from "@/lib/money/decimal";
@@ -973,23 +974,29 @@ export const shopifyConnector: SalesPlatformConnector = {
       }
     }
     const parts: OrderParts = { ...NO_PARTS, ...request.parts };
-    // SPF10: one order Shopify can't answer for doesn't stop the rest. The next sync reads again from it.
-    let firstFailed: string | null = null;
-    for (const id of [...new Set([...ids, ...request.retryIds])]) {
+    // Learn whether fulfilment orders are permitted before starting concurrent requests.
+    // Keep the first failed timestamp so a later sync can recover unread orders.
+    const remaining = [...new Set([...ids, ...request.retryIds])];
+    async function readOrder(id: string, fields: OrderParts) {
+      const notes: string[] = [];
       try {
-        const order = await fetchOneOrder(context.storeDomain, token, id, parts, result.notes);
-        if (order) result.orders.push(order);
+        const order = await fetchOneOrder(context.storeDomain, token, id, fields, notes);
+        return { order, notes, failedAt: null };
       } catch (error) {
         if (!(error instanceof PlatformError || error instanceof ValidationError) || (error instanceof PlatformError && error.refused)) throw error;
-        result.notes.push(`Order ${id} couldn't be read this time (${error.message}). It's read again at the next sync.`);
-        const at = listedAt.get(id);
-        if (at && (firstFailed === null || Date.parse(at) < Date.parse(firstFailed))) firstFailed = at;
+        notes.push(`Order ${id} couldn't be read this time (${error.message}). It's read again at the next sync.`);
+        return { order: null, notes, failedAt: listedAt.get(id) ?? null };
       }
     }
-    if (firstFailed !== null) {
-      // Changed-since reads include their start time, so the next read starts at the failed order.
-      if (result.until === null || Date.parse(firstFailed) < Date.parse(result.until)) result.until = firstFailed;
-      result.complete = false;
+    const first = parts.fulfilmentOrders && remaining.length ? [await readOrder(remaining.shift()!, parts)] : [];
+    const rest = await orderedPool(remaining, 3, (id) => readOrder(id, { ...parts }));
+    for (const { order, notes, failedAt } of [...first, ...rest]) {
+      if (order) result.orders.push(order);
+      for (const note of notes) if (!result.notes.includes(note)) result.notes.push(note);
+      if (failedAt !== null) {
+        if (result.until === null || Date.parse(failedAt) < Date.parse(result.until)) result.until = failedAt;
+        result.complete = false;
+      }
     }
     return result;
   },

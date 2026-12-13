@@ -1,10 +1,3 @@
-.grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(268px, 1fr));
-  gap: 14px;
-  margin-bottom: 14px;
-}
-
 .tile {
   display: flex;
   flex-direction: column;
@@ -155,33 +148,8 @@
   letter-spacing: -0.015em;
 }
 
-/* Home: the profit chart and To do side by side. */
-.split {
-  display: grid;
-  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
-  gap: var(--space-4);
-  align-items: start;
-}
+.bad { color: var(--danger-text); }
 
-.bad {
-  color: var(--danger-text);
-}
-
-@media (max-width: 900px) {
-  .split {
-    grid-template-columns: 1fr;
-  }
-}
-
-/* Financial hierarchy: open metrics, working panels and a flat activity ledger. */
-.grid {
-  grid-template-columns: minmax(0, 1.5fr) repeat(3, minmax(0, 1fr));
-  gap: 24px;
-  margin-bottom: 0;
-  padding: 16px 0 24px;
-  border-bottom: 1px solid var(--border);
-}
-.grid > .tile { padding: 18px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: none; }
 .tile { padding: 24px; gap: 16px; box-shadow: none; }
 .tileTitle { flex-wrap: wrap; font-size: 18px; line-height: 26px; }
 .tileTitle h2 { font-size: inherit; font-weight: 600; }
@@ -189,7 +157,6 @@
 .figure { font-size: 26px; font-weight: 600; line-height: 34px; overflow-wrap: anywhere; }
 .mainStat .figure { font-size: 28px; font-weight: 650; line-height: 36px; }
 .kind { border-radius: 4px; font-weight: 500; }
-.split { grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); gap: 24px; }
 .row { padding: 12px 0; min-height: 44px; align-items: baseline; }
 .row > span:first-child { min-width: 0; overflow-wrap: anywhere; }
 .row > a { flex-shrink: 0; }
@@ -204,28 +171,41 @@
 .loading { display: grid; gap: 24px; color: var(--text-muted); }
 .skeleton { min-height: 100px; border-radius: 8px; background: var(--surface-sunken); }
 
-@media (max-width: 1439px) and (min-width: 1200px) {
-  /* 560px chart + 280px actions + gap need 864px of content. */
-  .split { grid-template-columns: 1fr; }
-  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .mainStat .figure { font-size: 36px; line-height: 44px; }
-}
-@media (max-width: 1199px) {
-  .split { grid-template-columns: 1fr; }
-  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .mainStat .figure { font-size: 36px; line-height: 44px; }
-}
 @media (max-width: 767px) {
-  .grid { grid-template-columns: 1fr; gap: 16px; }
   .tile { padding: 16px; }
+  .row { flex-wrap: wrap; gap: 8px; }
+  .activity .row { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+}
+@container (max-width: 467px) {
   .grid > .tile:not(.mainStat) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px 12px; }
   .grid > .tile:not(.mainStat) .figure { text-align: right; }
   .grid > .tile:not(.mainStat) > :last-child { grid-column: 1 / -1; }
-  .row { flex-wrap: wrap; gap: 8px; }
-  .activity .row { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
 }
 
 .figure > span { white-space: normal; overflow-wrap: anywhere; }
 
-.actionSplit { grid-template-columns: minmax(280px, 1fr) minmax(0, 2fr); }
-@media (max-width: 1439px) { .actionSplit { grid-template-columns: minmax(0, 1fr); } }
+/* Business Home only. Shared tile components also appear on Farm Home. */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 228px), 1fr));
+  gap: 12px;
+  padding: 0;
+  border: 0;
+}
+.grid > .tile { gap: 8px; padding: 16px; box-shadow: none; }
+.grid .mainStat { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 25%, var(--border)); }
+.grid .mainStat .figure { font-size: 28px; line-height: 34px; }
+.grid .tileTitle a { color: var(--text-muted); }
+.split { display: grid; align-items: start; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+.split > .tile { padding: 18px; gap: 12px; }
+.split .tileTitle { font-size: 16px; line-height: 22px; }
+.split .tileTitle h2 + a { font-size: var(--text-sm); color: var(--link); }
+.split .activity > .tileTitle { margin: 0; }
+.split .row { padding: 9px 0; }
+.split .bank .row { padding: 0; }
+@media (min-width: 1040px) {
+  .split { grid-template-columns: minmax(360px, 2fr) minmax(578px, 3fr); }
+}
+@container (min-width: 468px) and (max-width: 947px) {
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

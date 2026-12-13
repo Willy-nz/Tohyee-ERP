@@ -69,6 +69,7 @@ export type ConfidentSuggestion =
     };
 
 export type LineConfidence = {
+  review?: { date: string; description: string; amount: string };
   lineId: string;
   /** The one-click suggestion, or null. */
   suggestion: ConfidentSuggestion | null;
@@ -97,7 +98,7 @@ type LineRow = {
 const money = (value: string) => toFixedString(dec(value), 2);
 
 /** Every unreconciled line on the account with its confident suggestion (or why there's none), oldest first. */
-export async function confidentMatches(tx: OrgTx, accountIdInput: unknown): Promise<LineConfidence[]> {
+export async function confidentMatches(tx: OrgTx, accountIdInput: unknown, targetId?: string): Promise<LineConfidence[]> {
   const accountId = requireId(accountIdInput, "accountId");
   const lines = (
     await tx.query<LineRow>(
@@ -213,7 +214,13 @@ export async function confidentMatches(tx: OrgTx, accountIdInput: unknown): Prom
   const rules = await listBankRules(tx, { activeOnly: true });
   const rates = await defaultRates(tx, lines.map((row) => row.currency_code ?? tx.baseCurrency));
   const confidences: LineConfidence[] = [];
-  for (const row of lines) confidences.push(await confidenceOf(row));
+  for (const row of lines) {
+    // Keep all competing candidates, but only resolve rules for the line being posted.
+    if (targetId && row.id !== targetId) continue;
+    const item = await confidenceOf(row);
+    if (item.suggestion) item.review = { date: row.line_date, description: row.description, amount: row.amount };
+    confidences.push(item);
+  }
   return confidences;
 
   async function confidenceOf(row: (typeof lines)[number]): Promise<LineConfidence> {
@@ -317,7 +324,7 @@ export async function okStatementLine(
   const committedMeanwhile = await replay();
   if (committedMeanwhile) return committedMeanwhile;
   if (line.status !== "unreconciled") throw new ConflictError(`This line is ${line.status}, so there's nothing to OK.`);
-  const suggestion = (await confidentMatches(tx, line.accountId)).find((entry) => entry.lineId === lineId)?.suggestion ?? null;
+  const suggestion = (await confidentMatches(tx, line.accountId, lineId)).find((entry) => entry.lineId === lineId)?.suggestion ?? null;
   if (!suggestion) throw new ConflictError("There's no confident match for this line now. Open it to choose what it is.");
   if (expect && expect !== suggestion.key) {
     throw new ConflictError("The suggestion for this line has changed since it was shown. Reload the list to see the new one.");

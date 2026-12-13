@@ -20,7 +20,7 @@ function Overview({ organisationId }: { organisationId: string }) {
   const farmHome = modules !== null && current !== null && homeKindFor({ role: current.role, farming: modules.farming === true }) === "farming";
   return (
     <>
-      <PageHeader title="Home" />
+      {modules === null || (farmHome && !business) ? <PageHeader title="Home" /> : null}
       {modules === null ? null : farmHome && !business ? (
         <FarmHomeTiles organisationId={organisationId} />
       ) : (

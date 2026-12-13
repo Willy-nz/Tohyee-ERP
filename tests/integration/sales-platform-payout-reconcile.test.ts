@@ -1,3 +1,4 @@
+import { shopifyLedger } from "@/lib/sales-platforms/shopify-ledger";
 import { afterAll, afterEach, beforeAll, expect, it } from "vitest";
 import type { SessionUser } from "@/lib/auth/sessions";
 import { listStatementLines } from "@/lib/bank/accounts";
@@ -120,6 +121,8 @@ describeWithDatabase("Shopify payout deposits reconciled against the clearing ac
   it("SPR1-SPR3, SPR6: the deposit matches the posted payout; sales and fees once; a duplicate import isn't matched again", async () => {
     const w = await setup();
     await firstPayout(w);
+    const readLedger = () => w.as(tx => shopifyLedger(tx, w.connectionId, "2026-10-01", "2026-10-31"));
+    expect((await readLedger()).rows).toMatchObject([{expected:"49.38", posted:"49.38", costs:"-2.52", difference:"0.00", issues:["Bank match outstanding"]}]);
     // SPR1: the settlement is kept.
     const kept = (await w.as((tx) => tx.query("select gross_sales::text, refunds::text, fees::text, net::text, detail_read, order_names from sales_platform_payouts")))
       .rows;
@@ -137,6 +140,9 @@ describeWithDatabase("Shopify payout deposits reconciled against the clearing ac
     // Matching posts nothing: sales, GST and fees stay as the orders and payout posted them.
     const journals = await w.journals();
     await reconcile(w, line.id, guidance.action!);
+    const checked = await readLedger();
+    expect(checked.rows[0].issues).toEqual([]);
+    expect(checked.clearing?.closing).toBe("0.00");
     expect(await w.journals()).toBe(journals);
     expect(await w.balance("4000")).toBe(sales);
     expect(await w.balance("2100")).toBe(gst);

@@ -5,7 +5,10 @@ import { createOpportunity, listOpportunities } from "@/lib/crm/service";
 export const GET = route(async (request) => {
   const params = searchParams(request);
   const opportunities = await withCrm(request, params.get("organisationId"), "read", (tx, { scope }) =>
-    listOpportunities(tx, { contactId: params.get("contactId"), scope }),
+    listOpportunities(tx, {
+      contactId: params.get("contactId"), scope, search: params.get("search"),
+      stageType: params.get("stageType"), mine: params.get("mine") === "true",
+    }),
   );
   return json({ opportunities });
 });

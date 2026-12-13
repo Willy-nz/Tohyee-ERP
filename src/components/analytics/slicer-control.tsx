@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { DateInput } from "@/components/date-input";
+import { useValueSearch } from "@/components/analytics/use-value-search";
 import { useApiData } from "@/components/hooks";
 import { Button, ui } from "@/components/ui";
 import { booleanText } from "@/lib/analytics/display";
@@ -42,12 +43,13 @@ export function SlicerControl({
   const style = slicer.style ?? "list";
   const ranged = style === "range" || style === "dates" || style === "relative";
   const hierarchy = style === "hierarchy" && slicer.child;
-  const values = useApiData<{ values: string[]; type?: string }>(ranged || hierarchy ? null : "/api/analytics/values", { organisationId, dashboardId, table: slicer.table, field: slicer.field });
+  const values = useValueSearch({ organisationId, dashboardId, table: slicer.table, field: slicer.field }, !ranged && !hierarchy);
   const pairs = useApiData<{ pairs: Array<[string, string]> }>(hierarchy ? "/api/analytics/values" : null, { organisationId, dashboardId, table: slicer.table, field: slicer.field, child: slicer.child ?? "" });
   // Yes/No columns show Yes and No; what's sent stays true and false.
   // Coded values in words, as the chart of accounts names them; what's sent stays the code.
   const show = (value: string) => (values.data?.type === "BOOLEAN" ? booleanText(value) : valueLabel(slicer.table, slicer.field, value));
-  const list = values.data?.values ?? [];
+  const options = values.data?.values ?? [];
+  const list = [...chosen.filter(value => !options.includes(value)), ...options];
   const className = [styles.slicer, slicer.look?.size === "small" ? styles.small : slicer.look?.size === "large" ? styles.large : "", slicer.look?.width === "wide" ? styles.wide : ""].filter(Boolean).join(" ");
   const label = <span className={styles.slicerLabel} id={`slicer-${slicer.table}-${slicer.field}`}>{slicer.label}</span>;
   const labelId = `slicer-${slicer.table}-${slicer.field}`;
@@ -102,7 +104,7 @@ export function SlicerControl({
         {hierarchy ? (
           <Hierarchy pairs={pairs.data?.pairs ?? []} parentName={(value) => valueLabel(slicer.table, slicer.field, value)} childName={(value) => valueLabel(slicer.table, slicer.child ?? "", value)} chosen={chosen} childChosen={childChosen ?? []} onChange={onChange} onChildChange={onChildChange ?? (() => undefined)} />
         ) : (
-          <Ticks values={list} show={show} chosen={chosen} onChange={onChange} search={style === "search"} label={slicer.label} />
+          <Ticks values={list} show={show} chosen={chosen} onChange={onChange} search={style === "search" && !values.capped} label={slicer.label} />
         )}
         {chosen.length || childChosen?.length ? (
           <Button size="small" variant="secondary" onClick={() => { onChange([]); onChildChange?.([]); }}>
@@ -115,6 +117,13 @@ export function SlicerControl({
   return (
     <div className={className}>
       {label}
+      {values.capped ? (
+        <label>Search all values
+          <input type="search" className={styles.search} value={values.search} onChange={event => values.setSearch(event.target.value)} />
+          <span className={ui.muted}>{!values.data ? "Searching…" : options.length === 500 ? "Up to 500 shown. Refine your search." : options.length + " matches"}</span>
+        </label>
+      ) : null}
+      {values.error ? <span role="alert">{values.error}</span> : null}
       {control}
       {settings}
     </div>
@@ -161,7 +170,7 @@ function Ticks({ values, show, chosen, onChange, search, label }: { values: stri
       {search ? <input type="search" className={styles.search} aria-label={`Search ${label}`} placeholder="Search…" value={text} onChange={(event) => setText(event.target.value)} /> : null}
       {shown.map((value) => (
         <label key={value} className={ui.checkbox}>
-          <input type="checkbox" checked={chosen.includes(value)} onChange={(event) => onChange(event.target.checked ? [...chosen, value] : chosen.filter((entry) => entry !== value))} /> {show(value)}
+          <input type="checkbox" disabled={chosen.length >= 200 && !chosen.includes(value)} checked={chosen.includes(value)} onChange={(event) => onChange(event.target.checked ? [...chosen, value] : chosen.filter((entry) => entry !== value))} /> {show(value)}
         </label>
       ))}
       {search && !shown.length ? <span className={ui.muted}>Nothing matches.</span> : null}

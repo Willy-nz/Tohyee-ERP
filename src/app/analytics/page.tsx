@@ -8,8 +8,7 @@ import { Page, PageHeader } from "@/components/ui";
 export default function AnalyticsDashboardsPage() {
   return (
     <Page>
-      <PageHeader title="Reports" />
-      <Suspense fallback={null}>
+      <Suspense fallback={<PageHeader title="Reports" />}>
         <RequireOrganisation>{(organisationId) => <DashboardsList key={organisationId} organisationId={organisationId} />}</RequireOrganisation>
       </Suspense>
     </Page>

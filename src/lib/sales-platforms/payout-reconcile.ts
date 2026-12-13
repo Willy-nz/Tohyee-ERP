@@ -55,6 +55,7 @@ type PayoutRow = {
   other_amounts: string | null;
   transaction_count: number | null;
   order_names: string[];
+  bank_amount: string | null;
   journal_line_id: string | null;
   journal_id: string | null;
   reconciled_line_id: string | null;
@@ -72,7 +73,7 @@ type PayoutRow = {
  * before  have no row of their own; they come from their posted
  * transfer, with no settlement.
  */
-async function loadPayouts(tx: OrgTx, connectionIds: string[], from: string, to: string): Promise<PayoutRow[]> {
+export async function loadPayouts(tx: OrgTx, connectionIds: string[], from: string, to: string): Promise<PayoutRow[]> {
   if (connectionIds.length === 0) return [];
   const result = await tx.query<PayoutRow>(
     // One row per store, however many connections it has had: a store connected again as a new connection
@@ -96,7 +97,7 @@ async function loadPayouts(tx: OrgTx, connectionIds: string[], from: string, to:
         where d.record_kind = 'payout' and t.status = 'posted' and t.transfer_date between $2::date and $3::date
           and not exists (select 1 from sales_platform_payouts p where p.platform = d.platform and p.store_domain = d.store_domain and p.external_id = d.external_id)
      )
-     select k.*, l.id::text as journal_line_id, l.journal_id::text as journal_id,
+     select k.*, (l.debit_amount - l.credit_amount)::text as bank_amount, l.id::text as journal_line_id, l.journal_id::text as journal_id,
             rl.id::text as reconciled_line_id, rl.line_date::text as reconciled_line_date,
             (select g.message from sales_platform_sync_log g
               where g.connection_id in (select c.id from sales_platform_connections c where c.platform = k.platform and c.store_domain = k.store_domain)
@@ -121,7 +122,7 @@ async function loadPayouts(tx: OrgTx, connectionIds: string[], from: string, to:
   return result.rows;
 }
 
-function settlementOf(row: PayoutRow): Settlement | null {
+export function settlementOf(row: PayoutRow): Settlement | null {
   if (!row.detail_read) return null;
   const parts = [row.gross_sales!, row.refunds!, row.fees!, row.adjustments!, row.chargebacks!, row.reserves!, row.other_amounts!].map(money);
   const total = parts.reduce(addMoney, "0.00");
@@ -160,7 +161,7 @@ function addMoney(a: string, b: string): string {
 }
 
 /** Only the log line's words when it says why the payout wasn't posted. */
-function refusalOf(row: PayoutRow): string | null {
+export function refusalOf(row: PayoutRow): string | null {
   if (row.journal_line_id || !row.refusal) return null;
   return redactSecrets(row.refusal);
 }

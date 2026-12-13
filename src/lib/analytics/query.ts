@@ -735,7 +735,7 @@ function filterSql(
  * The dashboard's dates and slicers aren't applied: only `dates` for
  * relative filters ("this financial year").
  */
-export function buildDistinctValuesSql(query: TileQuery, tableColumns: ColumnInfo[], field: string, dashboard: Pick<DashboardFilters, "dates">): Built {
+export function buildDistinctValuesSql(query: TileQuery, tableColumns: ColumnInfo[], field: string, dashboard: Pick<DashboardFilters, "dates">, search = ""): Built {
   const types = new Map(tableColumns.map((entry) => [entry.name, entry.type]));
   if (!types.has(field)) throw new ValidationError(`There's no column ${field} in ${query.table}.`);
   const params: unknown[] = [];
@@ -745,7 +745,8 @@ export function buildDistinctValuesSql(query: TileQuery, tableColumns: ColumnInf
   };
   const q = quoteIdentifier;
   const where = filterSql({ ...query, dateField: null }, types, { dates: dashboard.dates }, param);
-  const notBlank = `${q(field)} is not null`;
+  const match = search ? ` and contains(lower(cast(${q(field)} as VARCHAR)), lower(${param(search)}))` : "";
+  const notBlank = `${q(field)} is not null${match}`;
   const sql = `select distinct cast(${q(field)} as VARCHAR) as value from ${sourceSql(query.table, tableColumns)}${where ? `${where} and ${notBlank}` : ` where ${notBlank}`} order by 1 limit 500`;
   return { sql, params, columns: [] };
 }

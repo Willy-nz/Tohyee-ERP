@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { type FormEvent, useState } from "react";
+import { ShopifyLedgerPanel } from "@/components/shopify-ledger";
+import type { SalesPlatformConnection } from "@/lib/sales-platforms/types";
 import { RequireOrganisation } from "@/components/books";
 import { useApiData } from "@/components/hooks";
 import { Badge, Button, Card, Empty, Field, Notice, Page, PageHeader, ui } from "@/components/ui";
@@ -41,6 +43,8 @@ function Checklist({
 }) {
   const { can } = useWorkspace();
   const checklist = useApiData<{ checklist: PeriodChecklist }>("/api/ledger/period-close/checks", { organisationId, periodEnd: month.end });
+  const [exceptionsOnly, setExceptionsOnly] = useState(false);
+  const stores = useApiData<{ connections: SalesPlatformConnection[] }>("/api/sales-platforms/connections", { organisationId });
   const [acknowledged, setAcknowledged] = useState(false);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
@@ -74,12 +78,19 @@ function Checklist({
           ? `${data.from ? `Covers ${formatDate(data.from)} to ${formatDate(data.periodEnd)}` : `Covers everything up to ${formatDate(data.periodEnd)}`}. Worked out from the books each time it's opened; it posts nothing.`
           : undefined
       }
-      actions={<Button variant="secondary" size="small" onClick={() => checklist.reload()}>Check again</Button>}
+      actions={<Button variant="secondary" size="small" onClick={() => { checklist.reload(); stores.reload(); }}>Check again</Button>}
     >
       {checklist.error ? <Notice tone="error">{checklist.error}</Notice> : null}
       {checklist.loading && !data ? <p className={ui.muted}>Checking…</p> : null}
       {data ? (
         <div style={{ display: "grid", gap: 12 }}>
+          <div className={ui.actions} style={{justifyContent:"space-between"}}>
+            <strong>{data.warnings} of {data.checks.length} checks need attention</strong>
+            <label className={ui.checkbox}>
+              <input type="checkbox" checked={exceptionsOnly} onChange={event => setExceptionsOnly(event.target.checked)} />
+              Show warnings only
+            </label>
+          </div>
           <div className={ui.tableWrap}>
             <table className={ui.table}>
               <thead>
@@ -90,7 +101,8 @@ function Checklist({
                 </tr>
               </thead>
               <tbody>
-                {data.checks.map((check) => (
+                {exceptionsOnly && !data.warnings ? <tr><td colSpan={3}>No warnings for this period.</td></tr> : null}
+                {data.checks.filter(check => !exceptionsOnly || check.status === "warning").map((check) => (
                   <tr key={check.key} data-check={check.key}>
                     <td>
                       <strong>{check.title}</strong>
@@ -120,6 +132,13 @@ function Checklist({
               </tbody>
             </table>
           </div>
+          {stores.error ? <Notice tone="warning">Store reviews unavailable. {stores.error}</Notice> : null}
+          {stores.data?.connections.filter(store => store.platform === "shopify" && store.postToAccounts && store.status !== "disconnected").map(store => (
+            <div key={store.id}>
+              <ShopifyLedgerPanel organisationId={organisationId} connectionId={store.id} name={store.storeName ?? store.storeDomain} start={month.start} end={month.end} />
+              <small className={ui.muted}>Optional review for {month.label}. Payout differences are separate from the checklist warning count.</small>
+            </div>
+          ))}
           {error ? <Notice tone="error">{error}</Notice> : null}
           {month.status === "closed" ? (
             can("admin") ? (

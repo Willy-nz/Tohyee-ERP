@@ -315,6 +315,12 @@ describeWithDatabase("modules and the CRM", () => {
     const { as, vets, deal } = await withVets();
     await as((tx) => createOpportunity(tx, { name: "Clinic display", contactId: vets.id, amount: "600", stage: "proposal" }));
     await as((tx) => createOpportunity(tx, { name: "Staff gifts", contactId: vets.id, amount: "150.50", stage: "new" }));
+    const mine = await as(tx => listOpportunities(tx, { search: "Aroha", mine: true }));
+    expect(mine.map(row => row.id)).toEqual([deal.id]);
+    const matching = await as(tx => listOpportunities(tx, { search: "CLINIC", stageType: "open" }));
+    expect(matching.map(row => row.name)).toEqual(["Clinic display"]);
+    expect(await as(tx => listOpportunities(tx, { search: "%" }))).toEqual([]);
+    expect(await as(tx => listOpportunities(tx, { stageType: "won" }))).toEqual([]);
     const list = await as((tx) => listOpportunities(tx));
     expect(list.map((o) => [o.stage, o.name])).toEqual([
       ["new", deal.name],
