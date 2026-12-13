@@ -1,3 +1,4 @@
+import { aiOrganisationsEnabled, requireAiEnabled } from "@/lib/ai/emergency-stop";
 import type { AiAccessLevel } from "@/lib/ai/access-levels";
 import { AI_ACCESS_LEVEL_LABELS } from "@/lib/ai/access-levels";
 import { ensureAgentMembership } from "@/lib/ai/agents";
@@ -8,7 +9,7 @@ import { writeAdminAuditEvent } from "@/lib/audit";
 import type { AuthContext } from "@/lib/auth/guard";
 import { coreQuery, withCoreTransaction } from "@/lib/db/transactions";
 import { sendSecurityAlert } from "@/lib/email/mailer";
-import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import { getMembership } from "@/lib/organisations/registry";
 
 /*
@@ -73,6 +74,8 @@ export async function addOrganisationToConnection(
   if (!GROUP_PATTERN.test(group)) throw new ValidationError("Choose which AI app to add this organisation to.");
   const choice = await checkChoice(auth, { organisationId, accessLevel: body.accessLevel, confirmFullAccess: body.confirmFullAccess });
   const added = await withCoreTransaction(async (client) => {
+    await requireAiEnabled(client);
+    if (!(await aiOrganisationsEnabled(client, [organisationId]))) throw new ForbiddenError("AI is stopped for this organisation.");
     // Serialise changes to one sign-in, so the same organisation isn't added twice.
     await client.query("select pg_advisory_xact_lock(hashtext($1))", [`ai-connection-group:${group}`]);
     const template = await client.query<{ name: string; oauth_client_id: string; redirect_uri: string; resource: string; tool_scope: string | null; created_by_email: string; agent_user_id: string | null; agent_email: string | null }>(

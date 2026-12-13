@@ -1,3 +1,4 @@
+import { aiEmergencyStatus, aiOrganisationsEnabled, requireAiEnabled } from "@/lib/ai/emergency-stop";
 import { isFarmStaff, roleMayUseAi } from "@/lib/ai/farm-staff";
 import { CONNECTION_GROUP_LIVE, parseToolScope } from "@/lib/ai/tokens";
 import { agentNameFrom } from "@/lib/ai/agent-names";
@@ -111,12 +112,17 @@ export async function startAuthorization(request: Request): Promise<StartResult>
   const existing = readCookie(request, OAUTH_BROWSER_COOKIE);
   const browser = existing && BROWSER_PATTERN.test(existing) ? existing : randomToken();
   const handle = randomToken();
-  await coreQuery("delete from oauth_authorization_requests where created_at < now() - interval '1 day'");
-  await coreQuery(
-    `insert into oauth_authorization_requests (handle_hash, browser_hash, client_id, client_name, redirect_uri, state, code_challenge, resource)
-     values ($1, $2, $3, $4, $5, $6, $7, $8)`,
-    [sha256Hex(handle), sha256Hex(browser), client.clientId, client.name, redirectUri, state, challenge, audience],
-  );
+  const pending = await withCoreTransaction(async (clientDb) => {
+    if (!office && (await aiEmergencyStatus(clientDb, true)).stopped) return false;
+    await clientDb.query("delete from oauth_authorization_requests where created_at < now() - interval '1 day'");
+    await clientDb.query(
+      `insert into oauth_authorization_requests (handle_hash, browser_hash, client_id, client_name, redirect_uri, state, code_challenge, resource)
+       values ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      [sha256Hex(handle), sha256Hex(browser), client.clientId, client.name, redirectUri, state, challenge, audience],
+    );
+    return true;
+  });
+  if (!pending) return back("access_denied", "AI is stopped on this Tohyee server.");
   return { kind: "consent", location: `/connect/${handle}`, cookie: browserCookieHeader(request, browser) };
 }
 
@@ -248,6 +254,11 @@ export async function decideConsent(
   if (!(await claimRequest(handle))) throw new NotFoundError("This connection request was already used.");
   const code = randomToken(CODE_PREFIX);
   await withCoreTransaction(async (client) => {
+    if (!office) {
+      await requireAiEnabled(client);
+      const ids = choices.flatMap(({ organisationId }) => organisationId ? [organisationId] : []);
+      if (!(await aiOrganisationsEnabled(client, ids))) throw new ForbiddenError("AI is stopped for one of the organisations you selected.");
+    }
     const agent = agentChoice ? await ensureAgentAccount(client, auth.user, agentChoice) : null;
     await client.query(
       `insert into oauth_authorization_codes (code_hash, user_id, organisation_id, client_id, client_name, redirect_uri, code_challenge, resource, access_level, expires_at, kind, tool_scope, choices, agent_user_id)

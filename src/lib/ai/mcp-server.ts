@@ -63,7 +63,7 @@ export function analyticsWords(offered: readonly string[]): string {
  */
 export function mcpServerFor(
   identity: AiTokenIdentity,
-  options: { privateMail?: boolean; toolListSeen?: ToolListSeen; modules?: ToolModules | null; checkAccess?: () => Promise<void> } = {},
+  options: { privateMail?: boolean; toolListSeen?: ToolListSeen; modules?: ToolModules | null; checkAccess?: () => Promise<void>; dispatch?: <T>(run: () => Promise<T>) => Promise<T>; deniedTool?: (name: string) => Promise<boolean> } = {},
 ): McpServer {
   const organisation = identity.membership.organisation;
   const level = identity.effectiveLevel;
@@ -105,6 +105,7 @@ export function mcpServerFor(
       " If what this connection may do changes, Tohyee tells your app (notifications/tools/list_changed); if a tool named here isn't in your tool list, ask your app to refresh its tools or reconnect.",
     tools: offered,
     toolList,
+    deniedTool: options.deniedTool,
     unavailableTool(name) {
       const tool = findTool(name);
       if (!tool) return null;
@@ -125,7 +126,7 @@ export function mcpServerFor(
         if (farmStaff && !farmStaffAllows(tool.name, "draft")) return text(farmStaffRefusal(tool.name), true);
         return text(moduleHidesTool(tool.name, modules) ?? (scope && !scopeAllows(scope, tool.name) ? outsideScopeMessage(scope, tool.name) : `This key can't use ${name}.`), true);
       }
-      try {
+      const run = async (): Promise<CallToolResult> => {
         await options.checkAccess?.();
         const actor = aiActor(identity);
         const context = {
@@ -158,6 +159,9 @@ export function mcpServerFor(
         }
         if (result instanceof ToolFileAnswer) return { content: [{ type: "text", text: json }, fileContent(result.file), ...result.more.map(fileContent)] };
         return text(json);
+      };
+      try {
+        return await (options.dispatch ? options.dispatch(run) : run());
       } catch (error) {
         if (error instanceof HttpError) return text(error.message, true);
         // The database refused it: a rule Tohyee wrote says which; anything else gets a plain sentence.

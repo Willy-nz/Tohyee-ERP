@@ -1,3 +1,6 @@
+import { coreQuery } from "@/lib/db/transactions";
+import { noteDeniedAiAction } from "@/lib/ai/connection-tripwire";
+import { aiEmergencyStatus, withAiDispatch } from "@/lib/ai/emergency-stop";
 import { NextResponse } from "next/server";
 import { MAX_JSON_BYTES, readLimitedBytes, route } from "@/lib/api/http";
 import { MCP_FAILED_KEYS_PER_MINUTE, MCP_REQUESTS_PER_MINUTE, RequestLimiter } from "@/lib/ai/limits";
@@ -112,6 +115,7 @@ export const POST = route(async (request) => {
   const address = sessionMetaFrom(request).ipAddress;
   if (address && failedKeys.spent(address)) return tooManyFailures();
   const token = bearerToken(request.headers.get("authorization"));
+  if (token && (await aiEmergencyStatus()).stopped) return reply(rpcError(null, JSON_RPC.UNAUTHORIZED, "AI is stopped on this Tohyee server."), 403);
   const identities = await identify(token);
   const identity = identities[0];
   if (!identity) {
@@ -148,7 +152,13 @@ export const POST = route(async (request) => {
 
   // A session belongs to one person in one organisation; another key of theirs (a new sign-in) keeps it.
   // A sign-in for several organisations: to the person and that sign-in.
-  const several = identities.length > 1;
+  // Keep an existing multi-organisation session in selection mode after an
+  // organisation is stopped. Never route its next call to another ledger.
+  const group = identity.connectionGroup;
+  const several = identities.length > 1 || Boolean(group && (await coreQuery(
+    `select 1 from ai_access_tokens where connection_group = $1 and organisation_id <> $2 limit 1`,
+    [group, identity.membership.organisation.id],
+  )).rowCount);
   const owner = several ? `${identity.user.id}:connection:${identity.connectionGroup}` : `${identity.user.id}:${identity.membership.organisation.id}`;
   const sessionId = request.headers.get("mcp-session-id");
   const messages = Array.isArray(message) ? message : [message];
@@ -166,7 +176,7 @@ export const POST = route(async (request) => {
         throw new ForbiddenError("AI access changed or was withdrawn. This operation has stopped; refresh your connection before continuing.");
       }
     };
-    return mcpServerFor(each, { privateMail, modules: await modulesFor(each), toolListSeen: seen, checkAccess });
+    return mcpServerFor(each, { privateMail, modules: await modulesFor(each), toolListSeen: seen, checkAccess, dispatch: (run) => withAiDispatch(run, each.membership.organisation.id), deniedTool: (name) => noteDeniedAiAction(each, name) });
   };
   const server = several
     ? multiOrganisationServer(

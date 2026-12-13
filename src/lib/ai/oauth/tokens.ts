@@ -1,3 +1,4 @@
+import { aiEmergencyStatus, aiOrganisationsEnabled } from "@/lib/ai/emergency-stop";
 import { roleMayUseAi } from "@/lib/ai/farm-staff";
 import { writeAdminAuditEvent } from "@/lib/audit";
 import type { AiAccessLevel } from "@/lib/ai/access-levels";
@@ -175,16 +176,22 @@ export async function exchangeCode(form: Form): Promise<TokenAnswer> {
   const codeHash = sha256Hex(code);
   const outcome = await withCoreTransaction<Exchanged>(async (client) => {
     // Locks in this order, before the code: the person, then their membership (an AI app's code), then the code.
-    const owner = await client.query<{ user_id: string; organisation_id: string | null; choices: CodeRow["choices"] }>(
-      "select user_id::text, organisation_id, choices from oauth_authorization_codes where code_hash = $1",
+    const owner = await client.query<{ user_id: string; organisation_id: string | null; choices: CodeRow["choices"]; kind: CodeRow["kind"] }>(
+      "select user_id::text, organisation_id, choices, kind from oauth_authorization_codes where code_hash = $1",
       [codeHash],
     );
     const found = owner.rows[0];
+    if (found?.kind === "connection" && (await aiEmergencyStatus(client, true)).stopped) {
+      return { kind: "refused", error: new OAuthError("invalid_grant", "AI is stopped on this server."), reusedConnectionId: null };
+    }
     const person = found
       ? (await client.query<{ email: string; is_active: boolean; display_name: string }>("select email, is_active, display_name from users where id = $1 for share", [found.user_id])).rows[0]
       : undefined;
     // The memberships are held until this commits, so removing them waits and then ends the connection there.
     const chosenOrganisations = found ? organisationsChosen(found) : [];
+    if (found?.kind === "connection" && !(await aiOrganisationsEnabled(client, chosenOrganisations))) {
+      return { kind: "refused", error: new OAuthError("invalid_grant", "AI is stopped for one of the organisations in this connection."), reusedConnectionId: null };
+    }
     const memberOf = new Set<string>();
     for (const organisationId of [...chosenOrganisations].sort()) {
       const held = await client.query("select 1 from organisation_members where organisation_id = $1 and user_id = $2 for share", [organisationId, found!.user_id]);
@@ -323,7 +330,20 @@ export async function refreshTokens(form: Form): Promise<TokenAnswer> {
   checkResource(form, connection.rows[0].resource, addresses, kind);
   const working = kind === "office" ? (await officeGrant("t.id = $1", [connectionId])) !== null : (await groupIdentities("t.id = $1", [connectionId])).length > 0;
   if (!working) throw new OAuthError("invalid_grant", "This connection has ended. Connect the app again.");
-  return withCoreTransaction((client) => issueTokens(client, connectionId));
+  return withCoreTransaction(async (client) => {
+    if (kind === "connection") {
+      if ((await aiEmergencyStatus(client, true)).stopped) throw new OAuthError("invalid_grant", "AI is stopped on this server.");
+      // Recheck after taking the same state-row lock as code exchange. A
+      // lockdown might have revoked the group while rotation was underway.
+      const live = await client.query(
+        `select 1 from ai_access_tokens where revoked_at is null and kind = 'connection'
+           and connection_group = (select connection_group from ai_access_tokens where id = $1)
+         limit 1`, [connectionId],
+      );
+      if (!live.rowCount) throw new OAuthError("invalid_grant", "This connection has ended. Connect the app again.");
+    }
+    return issueTokens(client, connectionId);
+  });
 }
 
 /** RFC 7009: a refresh token ends its connection; an access token just stops. Unknown tokens are fine. */

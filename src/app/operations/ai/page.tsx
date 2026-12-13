@@ -11,6 +11,7 @@ import { useWorkspace } from "@/components/workspace";
 import { AddToConnectedApp } from "./add-to-app";
 import { AgentAccounts } from "./agents";
 import { AiApprovals } from "./approvals";
+import { OrganisationAiStop } from "./organisation-stop";
 import {
   AI_ACCESS_LEVEL_HELP,
   AI_ACCESS_LEVEL_LABELS,
@@ -134,7 +135,7 @@ function AccessRow({ item, role, onRevoke, onRenew, onMove }: { item: AiAccessTo
         <div className={styles.itemName}>
           {item.name}{" "}
           {item.revokedAt ? (
-            <Badge tone="red">{item.kind === "connection" ? "Disconnected" : "Revoked"} {formatDateTime(item.revokedAt)}</Badge>
+            <Badge tone="red">{item.lockoutReason === "denied_high_impact" ? "Locked by AI security" : item.kind === "connection" ? "Disconnected" : "Revoked"} {formatDateTime(item.revokedAt)}</Badge>
           ) : item.expired ? (
             <Badge tone="red">
               {item.kind === "connection"
@@ -347,6 +348,7 @@ function AiConnect({ organisationId }: { organisationId: string }) {
       {status ? <Notice tone={status.tone}>{status.text}</Notice> : null}
       {keys.error ? <Notice tone="error">{keys.error}</Notice> : null}
 
+      {role === "owner" || role === "admin" ? <OrganisationAiStop key={organisationId} organisationId={organisationId} onChanged={keys.reload} /> : null}
       <Card title="Connect your AI">
         {keys.data && signInUrl ? (
           <>

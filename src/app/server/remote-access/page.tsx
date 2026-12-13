@@ -302,6 +302,7 @@ export default function RemoteAccessPage() {
   return (
     <Page>
       <PageHeader title="Remote access" />
+      <p><a href="/server/ai-security">AI security: server-wide emergency stop</a></p>
       {error ? <Notice tone="error">{error}</Notice> : null}
       {!remote && !error ? <p className={ui.muted}>Loading…</p> : null}
       {remote ? (

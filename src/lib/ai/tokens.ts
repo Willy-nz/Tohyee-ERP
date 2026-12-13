@@ -17,6 +17,8 @@ import { lowerRole } from "@/lib/auth/roles";
 import type { Actor } from "@/lib/db/org-transaction";
 
 /** At most this many keys that aren't revoked, per person per organisation. */
+import { aiOrganisationsEnabled, requireAiEnabled } from "@/lib/ai/emergency-stop";
+
 export const MAX_ACTIVE_AI_TOKENS = 10;
 /** A key that hasn't been used for this long stops working, as a connection does after 60. */
 export const AI_KEY_UNUSED_DAYS = 90;
@@ -59,6 +61,7 @@ export type AiAccessToken = {
   /** The address its latest call came from, if it's been used since that was kept. */
   lastUsedFrom: string | null;
   revokedAt: string | null;
+  lockoutReason?: string | null;
   /**
    * The agent account it works as (AGT3), or null for a key or
    * sign-in made before agent accounts, which still works as the person.
@@ -81,6 +84,7 @@ type TokenRow = {
   last_used_at: string | null;
   last_used_from: string | null;
   revoked_at: string | null;
+  lockout_reason: string | null;
   agent_user_id: string | null;
   agent_name: string | null;
   agent_active: boolean | null;
@@ -100,7 +104,7 @@ export function connectionGroupLive(alias: string): string {
 export const CONNECTION_GROUP_LIVE = connectionGroupLive("t");
 
 /** A connection has expired when it has no access token left and no unused refresh token that hasn't run out. */
-const TOKEN_COLUMNS = `ai_access_tokens.id::text, kind, name, token_prefix, redirect_uri, access_level, tool_scope, created_at, last_used_at, last_used_from, revoked_at, expires_at,
+const TOKEN_COLUMNS = `ai_access_tokens.id::text, kind, name, token_prefix, redirect_uri, access_level, tool_scope, created_at, last_used_at, last_used_from, revoked_at, lockout_reason, expires_at,
   agent_user_id::text,
   (select agent.agent_name from users agent where agent.id = ai_access_tokens.agent_user_id) as agent_name,
   (select agent.is_active from users agent where agent.id = ai_access_tokens.agent_user_id) as agent_active,
@@ -140,6 +144,7 @@ function toToken(row: TokenRow): AiAccessToken {
     lastUsedAt: row.last_used_at,
     lastUsedFrom: row.last_used_from,
     revokedAt: row.revoked_at,
+    lockoutReason: row.lockout_reason,
     agent: row.agent_user_id ? { id: row.agent_user_id, name: row.agent_name ?? "", isActive: row.agent_active === true } : null,
   };
 }
@@ -197,6 +202,8 @@ export async function createAiToken(
   const toolScope = isFarmStaff(input.role) ? null : parseToolScope(input.toolScope);
   const token = newAiToken();
   const key = await withCoreTransaction(async (client) => {
+    await requireAiEnabled(client);
+    if (!(await aiOrganisationsEnabled(client, [organisationId]))) throw new ForbiddenError("AI is stopped for this organisation.");
     // Serialise per person and organisation so the limit holds.
     await client.query("select pg_advisory_xact_lock(hashtext($1))", [`ai-tokens:${organisationId}:${auth.user.id}`]);
     const active = await client.query<{ count: string }>(
@@ -367,7 +374,9 @@ export async function grantIdentity(where: string, values: unknown[], extra: (ro
        from ai_access_tokens t
        join users u on u.id = t.user_id
        left join users a on a.id = t.agent_user_id
-      where ${where} and t.revoked_at is null and u.is_active and ${agentWorks("t")}`,
+      where ${where} and t.revoked_at is null and u.is_active and ${agentWorks("t")}
+        and exists (select 1 from ai_emergency_state where singleton and not stopped)
+        and not exists (select 1 from ai_organisation_stops s where s.organisation_id = t.organisation_id and s.stopped)`,
     values,
   );
   const row = found.rows[0];
@@ -389,6 +398,8 @@ export async function groupIdentities(where: string, values: unknown[], extra: (
        join users u on u.id = m.user_id
        left join users a on a.id = m.agent_user_id
       where m.kind = 'connection' and m.revoked_at is null and u.is_active and ${agentWorks("m")}
+        and exists (select 1 from ai_emergency_state where singleton and not stopped)
+        and not exists (select 1 from ai_organisation_stops s where s.organisation_id = m.organisation_id and s.stopped)
         and m.connection_group = (select t.connection_group from ai_access_tokens t where ${where} and t.kind = 'connection')
       order by m.id`,
     values,

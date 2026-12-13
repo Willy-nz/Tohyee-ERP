@@ -1,3 +1,4 @@
+import { setAiEmergencyStop, setOrganisationAiStop } from "@/lib/ai/emergency-stop";
 import { createHash, randomBytes } from "node:crypto";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import * as connectionsRoute from "@/app/api/ai/connections/route";
@@ -84,7 +85,7 @@ describeWithDatabase("one AI app sign-in for several organisations", () => {
   let ownerCookie: string;
   let clientId: string;
 
-  async function connect(organisations: Json[] | null, extra: Json = {}) {
+  async function connect(organisations: Json[] | null, extra: Json = {}, pending?: { form?: Record<string, string> }) {
     const { verifier, challenge } = pkce();
     const url = new URL("http://tohyee.test/oauth/authorize");
     for (const [name, value] of Object.entries({ response_type: "code", client_id: clientId, redirect_uri: CALLBACK, code_challenge: challenge, code_challenge_method: "S256", state: "s", resource: RESOURCE })) {
@@ -104,7 +105,12 @@ describeWithDatabase("one AI app sign-in for several organisations", () => {
     const decidedBody = (await decided.json()) as Json;
     if (decided.status !== 200) return { status: decided.status, message: decidedBody.error as string | undefined, access: "", refresh: "" };
     const code = new URL(decidedBody.redirectTo as string).searchParams.get("code")!;
-    const exchanged = await oauthForm(tokenRoute, { grant_type: "authorization_code", code, client_id: clientId, redirect_uri: CALLBACK, code_verifier: verifier, resource: RESOURCE });
+    const form = { grant_type: "authorization_code", code, client_id: clientId, redirect_uri: CALLBACK, code_verifier: verifier, resource: RESOURCE };
+    if (pending) {
+      pending.form = form;
+      return { status: 200, message: undefined, access: "", refresh: "" };
+    }
+    const exchanged = await oauthForm(tokenRoute, form);
     expect(exchanged.status).toBe(200);
     return { status: 200, message: undefined, access: exchanged.body!.access_token as string, refresh: exchanged.body!.refresh_token as string };
   }
@@ -239,11 +245,13 @@ describeWithDatabase("one AI app sign-in for several organisations", () => {
     const access = refreshed.body!.access_token as string;
     expect((await connectionIn(SHOP))[0].expired).toBe(false);
 
-    // Down to one organisation: it works there directly, as a one-organisation sign-in always has.
+    // A former multi-organisation connection must not silently route a new chat to the last organisation.
     const shopRow = group.rows.find((row) => row.organisation_id === SHOP)!;
     await revokeKeyRoute.POST(apiRequest(`/api/ai/tokens/${shopRow.id}/revoke`, { method: "POST", cookie: ownerCookie, body: { organisationId: SHOP } }), params({ tokenId: shopRow.id }));
-    expect(await toolNames(access, null)).not.toContain("use_organisation");
-    expect(JSON.parse((await call(access, null, "get_organisation")).texts[0])).toMatchObject({ organisationId: CLUB });
+    expect(await toolNames(access, null)).toContain("use_organisation");
+    expect((await call(access, null, "get_organisation")).result?.isError).toBe(true);
+    // The existing chat had explicitly selected CLUB and can keep working there.
+    expect(JSON.parse((await call(access, session, "get_organisation")).texts[0])).toMatchObject({ organisationId: CLUB });
 
     // The app signing out ends it everywhere.
     await oauthForm(revokeRoute, { token: refreshed.body!.refresh_token as string, client_id: clientId });
@@ -334,4 +342,37 @@ describeWithDatabase("one AI app sign-in for several organisations", () => {
     // An account that's off can't be chosen at sign-in.
     expect((await connect([{ organisationId: FARM, accessLevel: "read" }], { agent: { id: agent[0].id } })).status).toBe(409);
   });
+  it("stops all organisations in a sign-in and invalidates pending consent and refresh tokens", async () => {
+    const choices = [{ organisationId: FARM, accessLevel: "read" }, { organisationId: SHOP, accessLevel: "read" }];
+    const connected = await connect(choices);
+    const pending: { form?: Record<string, string> } = {};
+    expect((await connect(choices, {}, pending)).status).toBe(200);
+    expect(pending.form).toBeDefined();
+    await setAiEmergencyStop({ userId: owner.id, email: owner.email }, true);
+    expect((await mcp(connected.access, "tools/list")).status).toBe(403);
+    await setAiEmergencyStop({ userId: owner.id, email: owner.email }, false);
+    expect((await mcp(connected.access, "tools/list")).status).toBe(401);
+    expect((await oauthForm(tokenRoute, pending.form!)).status).toBe(400);
+    expect((await oauthForm(tokenRoute, { grant_type: "refresh_token", refresh_token: connected.refresh, client_id: clientId })).status).toBe(400);
+    expect((await connect(choices)).status).toBe(200);
+  });
+
+  it("stops one organisation without stopping the other ledger or silently switching to it", async () => {
+    const choices = [{ organisationId: FARM, accessLevel: "read" }, { organisationId: SHOP, accessLevel: "read" }];
+    const connected = await connect(choices);
+    const session = (await mcp(connected.access, "initialize", { params: { protocolVersion: "2025-06-18" } })).session!;
+    expect(session).toBeTruthy();
+    await call(connected.access, session, "use_organisation", { organisation: FARM });
+    expect(JSON.parse((await call(connected.access, session, "get_organisation")).texts[0]).organisationId).toBe(FARM);
+    const actor = { userId: owner.id, email: owner.email };
+    await setOrganisationAiStop(actor, FARM, true);
+    expect((await call(connected.access, session, "get_organisation")).result?.isError).toBe(true);
+    expect((await call(connected.access, session, "use_organisation", { organisation: FARM })).result?.isError).toBe(true);
+    expect((await call(connected.access, session, "use_organisation", { organisation: SHOP })).result?.isError).toBeUndefined();
+    expect(JSON.parse((await call(connected.access, session, "get_organisation")).texts[0]).organisationId).toBe(SHOP);
+    expect((await oauthForm(tokenRoute, { grant_type: "refresh_token", refresh_token: connected.refresh, client_id: clientId })).status).toBe(200);
+    await setOrganisationAiStop(actor, FARM, false);
+    expect((await call(connected.access, session, "use_organisation", { organisation: FARM })).result?.isError).toBe(true);
+  });
+
 });
