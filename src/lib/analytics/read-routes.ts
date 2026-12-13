@@ -219,8 +219,9 @@ export function valuesRead(run: OrganisationRunner, options: { reportOnly?: bool
       const tiles = limited ? limited.dashboard.tiles.filter((tile) => !tile.query || !limited.skip.includes(tile.query.table)) : undefined;
       return json({ pairs: await slicerPairs(organisationId, table, field, child, tiles, limited?.dates, fields) });
     }
-    if (limited) return json(await slicerValuesFor(organisationId, limited.dashboard, field, limited.dates, new Set(limited.skip), fields));
-    return json(await columnValues(organisationId, table, field, fields));
+    const search = params.get("search")?.trim() ?? "";
+    if (limited) return json(await slicerValuesFor(organisationId, limited.dashboard, field, limited.dates, new Set(limited.skip), fields, search));
+    return json(await columnValues(organisationId, table, field, fields, search));
   };
 }
 

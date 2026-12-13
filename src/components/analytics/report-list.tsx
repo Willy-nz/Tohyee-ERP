@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useApiData } from "@/components/hooks";
 import { useModules } from "@/components/modules";
-import { Button,Card,Empty,Field,Notice,ui } from "@/components/ui";
+import { Button,Card,Empty,Field,Notice,PageHeader,ui } from "@/components/ui";
 import { useWorkspace } from "@/components/workspace";
 import { buildTemplate,TEMPLATES,type TemplateId } from "@/lib/analytics/templates";
 import { todayIsoDate } from "@/lib/dates";
@@ -103,6 +103,7 @@ function DashboardsListInner({ organisationId }: { organisationId: string }) {
     .slice().sort((a, b) => sort === "name" ? a.name.localeCompare(b.name) : b.updatedAt.localeCompare(a.updatedAt));
   return (
     <>
+      <PageHeader title="Reports" actions={can("bookkeeper") && !creating ? <Button onClick={() => setCreating(true)}>+ Create report</Button> : null} />
       {error ? <Notice tone="error">{error}</Notice> : null}
       {creating ? <Card title="Create a report">
         <form onSubmit={(event) => { event.preventDefault(); void create(); }}>
@@ -133,8 +134,8 @@ function DashboardsListInner({ organisationId }: { organisationId: string }) {
       <div className={styles.libraryToolbar}>
         <Field label="Search reports"><input type="search" placeholder="Find a report…" value={search} onChange={(event) => setSearch(event.target.value)} /></Field>
         <Field label="Sort by"><select value={sort} onChange={(event) => setSort(event.target.value)}><option value="recent">Last updated</option><option value="name">Name</option></select></Field>
-        <div className={ui.rowButtons}><Button variant="secondary" aria-pressed={view === "grid"} onClick={() => setView("grid")}>Grid</Button><Button variant="secondary" aria-pressed={view === "list"} onClick={() => setView("list")}>List</Button></div>
-        {can("bookkeeper") && !creating ? <Button onClick={() => setCreating(true)}>+ Create report</Button> : null}
+        <div className={styles.viewSwitch} role="group" aria-label="Report layout"><Button variant="secondary" aria-pressed={view === "grid"} onClick={() => setView("grid")}>Grid</Button><Button variant="secondary" aria-pressed={view === "list"} onClick={() => setView("list")}>List</Button></div>
+        <span className={styles.resultCount} role="status">{list.data ? `${reports.length} of ${list.data.dashboards.length} reports` : null}</span>
       </div>
       {list.error ? <Notice tone="error">{list.error}</Notice> : !list.data ? <p className={ui.muted}>Loading reports…</p> : !reports.length ? <Empty picture="analytics">{search ? "No reports match your search." : can("bookkeeper") ? "Your first report starts here. Choose Create report to build it." : "No reports are available to you yet."}</Empty> : view === "list" ? (
         <div className={ui.tableWrap}><table className={ui.table}><thead><tr><th>Report</th><th>Charts and tables</th><th>Last updated</th></tr></thead><tbody>{reports.map((report) => <tr key={report.id}><td><Link href={`/analytics/dashboards/${report.id}`}>{report.name}</Link><div className={ui.muted}>{report.description}</div></td><td>{report.tiles.length}</td><td>{formatDateTime(report.updatedAt)}</td></tr>)}</tbody></table></div>

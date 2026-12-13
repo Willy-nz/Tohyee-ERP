@@ -68,6 +68,7 @@ export type McpServer = {
   toolList?: ToolListState;
   /** Why a tool that exists isn't offered to this caller, or null. */
   unavailableTool?(name: string): string | null;
+  deniedTool?(name: string): Promise<boolean>;
   callTool(name: string, args: Record<string, unknown>): Promise<CallToolResult>;
 };
 
@@ -150,6 +151,9 @@ export async function handleMcpMessage(message: unknown, server: McpServer): Pro
       const name = params.name;
       if (typeof name !== "string" || !server.tools.some((tool) => tool.name === name)) {
         const reason = typeof name === "string" ? server.unavailableTool?.(name) : null;
+        if (typeof name === "string" && !server.toolList?.stale && await server.deniedTool?.(name)) {
+          return rpcError(id, JSON_RPC.UNAUTHORIZED, "This AI connection was locked after repeated denied actions. Review it in Tohyee.");
+        }
         const message = reason ?? `Unknown tool: ${typeof name === "string" ? name : "(none)"}.`;
         return rpcError(id, JSON_RPC.INVALID_PARAMS, server.toolList?.stale ? `${message} ${STALE_TOOL_LIST_NOTE}` : message);
       }

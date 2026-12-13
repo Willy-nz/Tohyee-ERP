@@ -819,7 +819,7 @@ async function restoreFromCopy(actor: AdminActor, input: RestoreInput, file: str
         ).rows
       : [];
     if (input.ownerEmail != null && input.ownerEmail !== "") {
-      const owner = await client.query<{ id: string }>("select id from users where email = $1 and is_active", [normaliseEmail(input.ownerEmail)]);
+      const owner = await client.query<{ id: string }>("select id from users where email = $1 and is_active and agent_of_user_id is null", [normaliseEmail(input.ownerEmail)]);
       if (!owner.rows[0]) throw new ValidationError(`There's no active user with the email ${normaliseEmail(input.ownerEmail)}.`);
       if (!members.some((m) => m.user_id === owner.rows[0].id)) members.push({ user_id: owner.rows[0].id, role: "owner" });
     } else if (!input.mirror && actor.id && !members.some((m) => m.user_id === actor.id)) {

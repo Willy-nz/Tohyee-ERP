@@ -365,4 +365,33 @@ describeWithDatabase("the AI's private-mail scope", () => {
     expect((await call(tokens.post, "attach_dairy_assessment_report", { assessmentId: assessment.id, attachmentId: read.emails[0].attachments.find((file) => file.name === "Backup.zip")!.attachmentId, file: "x.pdf" })).isError).toBe(true);
     expect((await call(tokens.post, "attach_dairy_assessment_report", { assessmentId: "999999", attachmentId: zip, file: "Report.pdf" })).text).toContain("Dairy assessment not found.");
   });
+
+  it("AGT7 a key that works as an agent account reads its person's mail when they give it the scope, and nobody else's", async () => {
+    const made = await tokensRoute.POST(
+      apiRequest("/api/ai/tokens", { method: "POST", cookie: await sessionCookieFor(jade), body: { organisationId: ORG, name: "Agent for my mail", agent: { name: "Mail agent" } } }),
+      noContext,
+    );
+    const body = (await made.json()) as { token: string; key: { id: string; agent: { id: string } } };
+    expect(body.key.agent.id).toBeTruthy();
+    // Nothing until Jade says so; the key is hers to give the scope to.
+    expect(await toolNames(body.token)).not.toContain("search_my_mail");
+    expect((await keysRoute(jade, "PUT", { tokenId: body.key.id, canReadMail: true })).status).toBe(200);
+    expect(await toolNames(body.token)).toContain("search_my_mail");
+    // The mail is Jade's, not the agent account's, and the instructions say whose.
+    expect(await instructions(body.token)).toContain("Jade");
+    const found = JSON.parse((await call(body.token, "search_my_mail", { query: "olsen paddock" })).text) as { emails: Array<{ subject: string }> };
+    expect(found.emails).toMatchObject([{ subject: "Soil test results paddock twelve" }]);
+    // Ana's agent account, with her scope, still sees only Ana's (empty) mail.
+    const anas = await tokensRoute.POST(
+      apiRequest("/api/ai/tokens", { method: "POST", cookie: await sessionCookieFor(ana), body: { organisationId: ORG, name: "Ana's agent", agent: { name: "Ana agent" } } }),
+      noContext,
+    );
+    const anaKey = (await anas.json()) as { token: string; key: { id: string } };
+    expect((await keysRoute(ana, "PUT", { tokenId: anaKey.key.id, canReadMail: true })).status).toBe(200);
+    expect((JSON.parse((await call(anaKey.token, "search_my_mail", { query: "olsen" })).text) as { emails: unknown[] }).emails).toEqual([]);
+    // Jade no longer an Owner: her agent account loses the mail too, even though it is still one.
+    await memberRoute.PATCH(apiRequest(`/api/organisations/${ORG}/members/${jade.id}`, { method: "PATCH", cookie: await sessionCookieFor(ana), body: { role: "admin" } }), params({ organisationId: ORG, userId: jade.id }));
+    expect(await toolNames(body.token)).not.toContain("search_my_mail");
+    expect((await call(body.token, "search_my_mail", { query: "olsen" })).isError).toBe(true);
+  });
 });

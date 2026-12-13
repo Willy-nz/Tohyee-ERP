@@ -38,6 +38,7 @@ export const AI_TOOL_PLAIN_WORDS: readonly { name: string; level: AiAccessLevel;
   { name: "get_bank_line", level: "read", words: "One bank statement line, with Tohyee's suggested matches and the bank rule that applies" },
   { name: "list_bank_rules", level: "read", words: "Bank rules" },
   { name: "get_bank_rule", level: "read", words: "One bank rule" },
+  { name: "list_accounting_reviews", level: "read", words: "Your scheduled accounting checks and recent results" },
   { name: "reconciliation_summary", level: "read", words: "Per bank account: lines left to reconcile, the oldest, and the statement vs ledger difference" },
   { name: "get_bank_batch", level: "read", words: "A batch of bank actions with what happened to each (done, refused, not started or outcome unknown)" },
   { name: "list_bank_batches", level: "read", words: "The newest batches of bank actions, with their counts" },

@@ -7,6 +7,7 @@ import { type FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { RequireOrganisation } from "@/components/books";
 import { AERIAL_PHOTOS_SETTINGS } from "@/components/farm-imagery";
+import { BrandCard } from "@/components/organisation/brand";
 import { LogoCard } from "@/components/organisation/logo-card";
 import { BusinessStructureCard } from "@/components/organisation/business-structure-card";
 import { DirectoryCard } from "@/components/organisation/directory-card";
@@ -311,6 +312,7 @@ function Settings({ organisationId }: { organisationId: string }) {
       <div id="revenue-recognition">
         <RevenueRecognitionCard organisationId={organisationId} />
       </div>
+      <BrandCard organisationId={organisationId} />
       <LogoCard organisationId={organisationId} />
       <BusinessStructureCard organisationId={organisationId} onSaved={() => settings.reload()} />
       <DirectoryCard organisationId={organisationId} entityType={settings.data?.settings.entityType ?? null} />

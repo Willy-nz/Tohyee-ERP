@@ -1,3 +1,5 @@
+import { withAiDispatch } from "@/lib/ai/emergency-stop";
+import { coreQuery } from "@/lib/db/transactions";
 import { answerFor, answerToSameRequest, claimAiAction, doingHash, finishAiAction, getAiApprovalSettings, heldForApproval, previewArguments, requestAiAction, type AiActionRequest } from "@/lib/ai/action-approvals";
 import { findAiTool } from "@/lib/ai/catalogue";
 import { runAiTool } from "@/lib/ai/run-tool";
@@ -29,6 +31,7 @@ export async function holdForApproval(
   context: ToolContext,
   args: Record<string, unknown>,
   key: { tokenId: string; via: string },
+  checkAccess?: () => Promise<void>,
 ): Promise<Record<string, unknown> | null> {
   if (!heldForApproval(tool.name, args)) return null;
   const before = await withOrganisationTransaction(
@@ -40,7 +43,7 @@ export async function holdForApproval(
   if (!before) return null;
   if (before.answer) return before.answer;
   const sent = doingHash(args)!;
-  const preview = plain(await runAiTool(tool, organisation, actor, context, previewArguments(args), { readOnly: true })) as Record<string, unknown> | null;
+  const preview = plain(await runAiTool(tool, organisation, actor, context, previewArguments(args), { readOnly: true, checkAccess })) as Record<string, unknown> | null;
   const now = preview && typeof preview === "object" ? preview[sent.field] : undefined;
   // A preview that carries its hash is checked now; the tool checks again itself when a person approves.
   if (typeof now === "string" && now !== sent.value) {
@@ -48,7 +51,12 @@ export async function holdForApproval(
   }
   // What the person is shown: the tool's own preview, without the hash and the "call it again" line meant for the AI.
   const shown = Object.fromEntries(Object.entries(preview ?? {}).filter(([name]) => !["confirmHash", "previewHash", "next", "preview"].includes(name)));
-  return withOrganisationTransaction(organisation, actor, (tx) => requestAiAction(tx, { toolName: tool.name, title: tool.title, args, preview: shown, tokenId: key.tokenId, source: context.source, via: key.via }));
+  await checkAccess?.();
+  return withOrganisationTransaction(organisation, actor, async (tx) => {
+    const request = await requestAiAction(tx, { toolName: tool.name, title: tool.title, args, preview: shown, tokenId: key.tokenId, source: context.source, via: key.via });
+    await checkAccess?.();
+    return request;
+  });
 }
 
 /**
@@ -58,6 +66,10 @@ export async function holdForApproval(
  * own check refuses it and the request is marked failed; nothing is changed.
  */
 export async function approveAiAction(organisation: OrganisationRecord, approver: Actor & { role: Role }, idInput: unknown): Promise<AiActionRequest & { answer: Record<string, unknown> }> {
+  return withAiDispatch(() => approveWhileEnabled(organisation, approver, idInput), organisation.id);
+}
+
+async function approveWhileEnabled(organisation: OrganisationRecord, approver: Actor & { role: Role }, idInput: unknown): Promise<AiActionRequest & { answer: Record<string, unknown> }> {
   const claimed = await withOrganisationTransaction(organisation, approver, (tx) => claimAiAction(tx, idInput, approver.role));
   const tool = findAiTool(claimed.toolName);
   let result: { ok: true; outcome: unknown } | { ok: false; error: string };
@@ -67,6 +79,14 @@ export async function approveAiAction(organisation: OrganisationRecord, approver
     const actor: Actor = { ...approver, via: `${claimed.via}, approved in Tohyee` };
     const context: ToolContext = { role: approver.role, organisationId: organisation.id, source: claimed.source, accessLevel: "full", grantedAccessLevel: "full", organisation, actor };
     try {
+      const live = await coreQuery(
+        `select 1 from ai_access_tokens t join users u on u.id = t.user_id
+         left join users a on a.id = t.agent_user_id
+         where t.id::text = $1 and t.organisation_id = $2 and t.revoked_at is null and u.is_active
+           and (t.agent_user_id is null or (a.is_active and a.agent_of_user_id = t.user_id))`,
+        [claimed.tokenId, organisation.id],
+      );
+      if (!live.rowCount) throw new ConflictError("The original AI connection ended. Ask a newly connected AI to prepare this action again.");
       result = { ok: true, outcome: plain(await runAiTool(tool, organisation, actor, context, claimed.args)) };
     } catch (error) {
       const refused = error instanceof HttpError ? error.message : plainDatabaseError(error, `approving ${claimed.toolName}`);

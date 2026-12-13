@@ -1,3 +1,5 @@
+import { changeReview, myReviews, runReview } from "@/lib/ai/reviews";
+import { myAiActivity } from "@/lib/ai/activity";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import * as tokensRoute from "@/app/api/ai/tokens/route";
@@ -208,7 +210,7 @@ describeWithDatabase("AI keys reconciling bank lines (AIB1-AIB8)", () => {
     // : by code too, and a page at a time with the old offset still working.
     const byCode = await call(tokens.post, "list_bank_lines", { accountCode: "1000", from: "2026-05-01", to: "2026-05-31", search: "READ", limit: 2 });
     expect((byCode.lines as Line[]).map((entry) => entry.amount)).toEqual(["11.11", "-22.22"]);
-    expect(byCode).toMatchObject({ total: 3, more: true, nextCursor: "2" });
+    expect(byCode).toMatchObject({ total: 3, more: true, nextCursor: `2026-05-02:${(byCode.lines as Line[])[1].id}` });
     const rest = await call(tokens.post, "list_bank_lines", { accountCode: "1000", from: "2026-05-01", to: "2026-05-31", search: "READ", limit: 2, cursor: byCode.nextCursor });
     expect((rest.lines as Line[]).map((entry) => entry.amount)).toEqual(["-33.33"]);
     expect(rest).toMatchObject({ more: false, nextCursor: null });
@@ -216,6 +218,27 @@ describeWithDatabase("AI keys reconciling bank lines (AIB1-AIB8)", () => {
     expect((oldName.lines as Line[]).map((entry) => entry.amount)).toEqual(["-33.33"]);
     await expect(call(tokens.post, "list_bank_lines", { accountCode: "4000" })).rejects.toThrow(/is not a bank or card account/);
     await expect(call(tokens.post, "list_bank_lines", {})).rejects.toThrow(/Give accountId or accountCode/);
+  });
+
+  it("runs each saved check once per user and lets the same person's AI read it", async () => {
+    const start = new Date("2026-12-01T00:00:00Z");
+    const due = new Date("2026-12-02T12:00:00Z");
+    await asOwner(tx => changeReview(tx, { kind: "bank", action: "schedule", cadence: "daily" }, start));
+    await Promise.all([1, 2].map(() => asOwner(tx => runReview(tx, "bank", due))));
+    const result = await call(tokens.full, "list_accounting_reviews", {});
+    expect(result).toMatchObject({ more: false, nextCursor: null });
+    const first = await call(tokens.full, "list_accounting_reviews", { limit: 1 });
+    expect(first).toMatchObject({ items: [{ kind: "bank" }], more: true, nextCursor: "bank" });
+    const rest = await call(tokens.full, "list_accounting_reviews", { cursor: first.nextCursor });
+    expect(rest).toMatchObject({ items: [{ kind: "drafts" }, { kind: "close" }], more: false, nextCursor: null });
+    const [bankCheck] = result.items as Array<{ history: { count: number }[] }>;
+    expect(bankCheck.history).toHaveLength(1);
+    expect(bankCheck.history[0].count).toBeGreaterThanOrEqual(0);
+    const other = await inOrganisation(ORG, { userId: bookkeeper.id, email: bookkeeper.email }, myReviews);
+    expect(other.items[0]).toMatchObject({ cadence: "off", history: [] });
+    await asOwner(tx => changeReview(tx, { kind: "bank", action: "schedule", cadence: "off" }));
+    await asOwner(tx => runReview(tx, "bank", new Date("2027-01-01T12:00:00Z")));
+    expect((await asOwner(myReviews)).items[0].history).toHaveLength(1);
   });
 
   it("AIB1: match_bank_line matches what's posted (nothing posted) and pays invoices, part payments included; wrong totals are refused", async () => {
@@ -229,9 +252,16 @@ describeWithDatabase("AI keys reconciling bank lines (AIB1-AIB8)", () => {
       /add up to 115.00, but the line is 40.00/,
     );
     const before = await journalCount();
+    const pageArgs = { accountId: bank.id, search: "KORU", from: "2026-05-20", to: "2026-05-21", limit: 1 };
+    const firstPage = await call(tokens.full, "list_bank_lines", pageArgs);
+    expect(firstPage).toMatchObject({ lines: [{ id: lines["115.00"].id }], total: 2, more: true });
     const matched = await call(tokens.full, "match_bank_line", { lineId: lines["115.00"].id, journalLineIds: [candidate.journalLineId] });
     expect(matched).toMatchObject({ created: true, line: { status: "reconciled", reconciliation: { kind: "match", by: "owner@example.com" } } });
     expect(await journalCount()).toBe(before);
+
+    // The first row has left the queue. An offset of one would now skip the remaining line.
+    const nextPage = await call(tokens.full, "list_bank_lines", { ...pageArgs, cursor: firstPage.nextCursor });
+    expect(nextPage).toMatchObject({ lines: [{ id: lines["40.00"].id }], total: 1, more: false });
 
     // A second invoice, part paid from the 40.00 line.
     const second = await asOwner(async (tx) => {
@@ -256,6 +286,10 @@ describeWithDatabase("AI keys reconciling bank lines (AIB1-AIB8)", () => {
       [lines["40.00"].id],
     );
     expect(history[0].via).toBe('AI key "full"');
+    const activity = await asOwner(tx => myAiActivity(tx, null));
+    expect(activity.entries).toContainEqual(expect.objectContaining({entityId: lines["40.00"].id, via: 'AI key "full"', kind: "bank_statement_line"}));
+    const other = await inOrganisation(ORG, {userId: bookkeeper.id, email: bookkeeper.email}, tx => myAiActivity(tx, null));
+    expect(other.entries.some(entry => entry.via === 'AI key "full"')).toBe(false);
   });
 
   it("AIB2: create_and_match posts BK6's spend money and reconciles; a retry with the same key posts nothing more", async () => {

@@ -4,7 +4,8 @@ import { listTimesheetPeople, setTimesheetPeople } from "@/lib/payroll/timesheet
 
 async function members(organisationId: string) {
   return (await listMembers(organisationId))
-    .filter((member) => member.isActive)
+    // People fill in timesheets: not AI agent accounts.
+    .filter((member) => member.isActive && !member.agentOf)
     .map((member) => ({ userId: member.userId, email: member.email, displayName: member.displayName, role: member.role }));
 }
 

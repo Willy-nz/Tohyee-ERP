@@ -1,3 +1,4 @@
+import { personsBehindAgents } from "@/lib/ai/agents";
 import { writeAuditEvent } from "@/lib/audit";
 import { type Role, roleAtLeast } from "@/lib/auth/roles";
 import type { OrgTx } from "@/lib/db/org-transaction";
@@ -93,8 +94,8 @@ async function loadActions(tx: OrgTx, requestId: string): Promise<Actions> {
 }
 
 /** Whoever submitted or made the document: they can't approve any step of it (AW6). */
-function excludedFrom(request: Pick<RequestRow, "submitted_by_user_id" | "submitted_by_email">, facts: Pick<DocumentFacts, "makerUserId" | "makerEmail">) {
-  const ids = new Set([request.submitted_by_user_id, facts.makerUserId].filter((value): value is string => !!value));
+function excludedFrom(request: Pick<RequestRow, "submitted_by_user_id" | "submitted_by_email">, facts: Pick<DocumentFacts, "makerUserId" | "makerEmail">, alsoUserIds: readonly string[] = []) {
+  const ids = new Set([request.submitted_by_user_id, facts.makerUserId, ...alsoUserIds].filter((value): value is string => !!value));
   const emails = new Set([request.submitted_by_email, facts.makerEmail].filter((value): value is string => !!value).map((value) => value.toLowerCase()));
   return (person: { userId?: string | null; email: string }) => (person.userId ? ids.has(person.userId) : false) || emails.has(person.email.toLowerCase());
 }
@@ -156,7 +157,9 @@ export async function requestState(tx: OrgTx, row: RequestRow): Promise<RequestS
   const rule = await getApprovalRule(tx, row.rule_id);
   const facts = await loadDocumentFacts(tx, row.document_type, row.document_id);
   const actions = await loadActions(tx, row.id);
-  const progress = stepProgress(tx, rule, actions, excludedFrom(row, facts), documentNoun(row.document_type), row.submitted_by_email);
+  // When an AI agent account submitted or made it, its person can't approve it either: the two count as one (AGT8).
+  const behind = await personsBehindAgents([row.submitted_by_user_id, facts.makerUserId]);
+  const progress = stepProgress(tx, rule, actions, excludedFrom(row, facts, behind), documentNoun(row.document_type), row.submitted_by_email);
   return { row, rule, facts, actions, progress };
 }
 

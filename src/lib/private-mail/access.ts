@@ -40,7 +40,8 @@ export class MailOwner {
    * only for the AI key check (which also checks the key's scope).
    */
   static async of(tx: OrgTx, channel?: MailChannel & { granted: (tx: OrgTx, userId: string, tokenId: string) => Promise<boolean> }): Promise<MailOwner> {
-    const userId = tx.actor.userId;
+    // Through an AI key the mail is its person's: an agent account has none of its own (AGT7).
+    const userId = channel ? (tx.actor.agentOf?.userId ?? tx.actor.userId) : tx.actor.userId;
     if (!userId) throw notFound();
     // Anything acting through a key (AI keys, farm app keys) isn't let in,
     // unless it's an AI key its owner gave the private-mail scope.
@@ -58,7 +59,8 @@ export class MailOwner {
 
   /** For the tx it was made in only: refuses another organisation's transaction. */
   check(tx: OrgTx): void {
-    if (tx.organisationId !== this.organisationId || tx.actor.userId !== this.userId) throw notFound();
+    const actingFor = this.via === "screen" ? tx.actor.userId : (tx.actor.agentOf?.userId ?? tx.actor.userId);
+    if (tx.organisationId !== this.organisationId || actingFor !== this.userId) throw notFound();
   }
 }
 

@@ -321,9 +321,13 @@ export async function recoverPeople(
   const fromBackup = await withScratchRestore(input.file, input.material, async (client, keys) => {
     sourceLiveKey = keys.sourceLiveKey;
     return {
+    // People only. AI agent accounts (in backups made since they were added) aren't brought back: their keys and
+    // sign-ins aren't either, and a new one is made when their person connects their AI again.
     users: (
       await client.query<BackupUser>(
-        "select id::text, email, display_name, password_hash, is_server_admin, is_active, totp_secret_ciphertext, totp_enabled_at, password_changed_at, created_at from users order by email",
+        `select id::text, email, display_name, password_hash, is_server_admin, is_active, totp_secret_ciphertext, totp_enabled_at, password_changed_at, created_at from users
+          ${(await client.query("select 1 from information_schema.columns where table_name = 'users' and column_name = 'agent_of_user_id'")).rowCount ? "where agent_of_user_id is null" : ""}
+          order by email`,
       )
     ).rows,
     codes: (await client.query<{ user_id: string; code_hash: string; created_at: Date }>("select user_id::text, code_hash, created_at from user_backup_codes where used_at is null")).rows,

@@ -6241,7 +6241,7 @@ GST, an expected close date and a **stage**: New, Screening, Meeting,
 Proposal, Won or Lost (since CRMS1 these are the organisation's starting stages, which
 an admin can change, and "Won" means any Closed won stage). Stages change freely until an opportunity has made an invoice.
 A **won opportunity can make a draft invoice** for its company: one line with
-the opportunity's name and amount, the first active revenue account and the
+the opportunity's name and amount, the revenue account from CRM5c and the
 standard GST code, dated today and due on the customer's payment terms (in
 20 days if they have none, RC1), which is then edited and
 approved like any other. Making it marks a prospect as a customer too. An
@@ -6281,6 +6281,12 @@ when approved.
   prospect too); nothing is posted until the draft is approved. Making the
   invoice again returns the same invoice; an opportunity that isn't Won
   can't make one; once it has an invoice its stage can't change.
+- **CRM5c** (following common practice, not yet reviewed) If Mānuka Vets
+  has active revenue account 4200 as its sales default, the 2,400.00 draft
+  in CRM5 or CRM5b uses 4200. The total stays 2,760.00. Without that
+  default use active 4000 Sales, or the sole active revenue account.
+  If the choice is ambiguous, ask for a customer default before creating
+  either draft. No account is chosen by its position in the list.
 - **CRM5b** A won opportunity can make a **draft sales order** instead
   (ERP software's opportunity to sales order): for Mānuka Vets,
   dated today, one line "Memorial pendants 2027" 1 × 2,400.00 to 4000
@@ -26445,3 +26451,93 @@ moving is not tested). Not built: chains and kit materials on jobs (they stay as
 a separate write-off account for cancelled jobs, plating bills with a
 line per piece read on their own (put such a line on its one job), and
 overhead or labour on jobs.
+
+## AI agent accounts (AGT1-AGT14; built by Claude 13 Dec 2026 for issue #222: a separate account for an AI on its person's own email address, not the person's account, is the owner's; the details follow common practice, not yet reviewed)
+
+Wiremu Kelly (wiremu@example.co.nz) is an Owner. Jade Tane is a bookkeeper.
+
+- **AGT1 An account of its own.** Wiremu connects Claude. Claude gets an
+  agent account that belongs to Wiremu: its own login record, its own
+  name, "Claude (AI agent of Wiremu Kelly)", and its own address-shaped
+  label, wiremu+claude@example.co.nz (Wiremu's address with "+claude";
+  "-2" is added when that's taken). It needs no mailbox: Tohyee never
+  sends to that label, and anything meant for it goes to Wiremu (AGT4).
+  It has no password, two-step sign-in, passkey or Google sign-in, and
+  the database refuses a session or setup link for it, so nobody can
+  sign in as it. Its address at the sign-in page gets the same answer as
+  one nobody has. It can't be a server admin.
+- **AGT2 Whose it is.** A person makes agent accounts only for themself,
+  up to 20, each with its own name (40 characters at most). Only they can
+  rename one or turn it off. Server admins' Users list shows people, not
+  agent accounts.
+- **AGT3 What works as it.** A key made on the AI page, and an AI app
+  that signs in, each work as one agent account: one Wiremu already has,
+  or a new one named after the key or app. The key is still Wiremu's: it
+  works only while his login is on and he's a member, and his password or
+  two-step reset ends it, as before. One app sign-in for several
+  organisations is one agent account in all of them.
+- **AGT4 A member with its own role.** The agent account joins each
+  organisation its key or sign-in is for, with Wiremu's role then
+  (Owner). It shows in People and roles as "AI agent", working for
+  Wiremu, and an owner or admin can change its role or give it
+  time-limited access like anyone's. It never works above its person's
+  role now: Jade's agent account raised to Owner still works as a
+  bookkeeper. It doesn't count as the owner an organisation must keep, it
+  isn't an approver, signer or someone to give a task or timesheet to,
+  and its address can't be invited.
+- **AGT5 When it works.** Only while its person's login is on and they're
+  a member with access now, the agent account is on, and it's a member
+  with access now. The level chosen (look only, make drafts, make and
+  post, full access) is capped by the role in AGT4.
+- **AGT6 History.** What it does is recorded as the agent account (its
+  own user and address), with "via AI key ..." or "via AI app ..." as
+  before. Wiremu's own work stays Wiremu's.
+- **AGT7 Its own things, and two that follow its person.** It isn't its
+  person: it has payroll access only if an admin gives it, and its own
+  chat spaces and tasks. Two things follow its person: their private
+  mail, only when they're an Owner and gave that key the mail scope
+  (PM15), and the farms they can see (it never sees a farm they can't).
+- **AGT8 Nobody approves their own.** Jade submits an expense claim.
+  She can't approve it, and neither can her agent account; Wiremu's agent
+  account can. The same both ways for a pay run when the approver must
+  differ, and for approval rules: what an agent account submitted or
+  made, its person can't approve.
+- **AGT9 Stopping it.** Turned off by its person, every key and sign-in
+  that works as it stops at once, in every organisation; turned on, the
+  ones not revoked work again. Security lockdown instead turns it off,
+  revokes all of its keys and app connections, and expires unused OAuth
+  authorisation codes. Turning it on again does not revive those credentials;
+  its person must reconnect. MCP rechecks access around each batch step and
+  before returning tool output. This is not an atomic cross-database commit
+  fence, and already committed work or external effects cannot be recalled.
+  Removed from an organisation in People and
+  roles, its keys and sign-ins there are revoked for good. When its
+  person is removed from an organisation, it's removed too.
+- **AGT10 Keys made before.** A key or sign-in made before agent accounts
+  still works as the person, and the AI page says "Works as you" with
+  "Give it its own account". That moves it (an app's sign-in in every
+  organisation it reaches) to an agent account named after it, with the
+  person's role, so what it can do stays the same; from then on its work
+  is recorded as the agent account. Earlier history stays the person's.
+  The API still makes a key that works as the person when no agent
+  account is sent; the AI page and the sign-in screen always send one.
+- **AGT11 Renaming.** Renamed to "Night shift", it shows as "Night shift
+  (AI agent of Jade Tane)". Its address-shaped label stays
+  jade+switch@example.co.nz, so its history stays its own. If its person
+  is renamed, its name keeps the old one until it's renamed.
+- **AGT12 Mail.** Mail Tohyee would send to an agent account's label (a
+  notice, an alert) goes to its person's address.
+- **AGT13 Bringing people back from a server backup** brings people, not
+  agent accounts: their keys and sign-ins don't come back either, and a
+  new agent account is made when their person connects their AI again.
+- **AGT14 Not built.** Locking an agent account automatically when it
+  behaves like a stolen key (issue #223), an agent account's own
+  per-action permissions beyond its role and level, and moving every old
+  key in one go.
+
+Tests: `tests/unit/ai-agent-names.test.ts`,
+`tests/integration/ai-agent-accounts.test.ts` (AGT1-AGT5, AGT8-AGT12; the
+pay run and approval-rule halves of AGT8 are not tested),
+`tests/integration/ai-oauth-organisations.test.ts` (an app's sign-in),
+`tests/integration/private-mail-ai.test.ts` (AGT7's mail). AGT7's farms
+and AGT13 are not tested.

@@ -14,6 +14,7 @@ type OrganisationPoolEntry = {
 type PoolRegistry = {
   core: pg.Pool | null;
   admin: pg.Pool | null;
+  aiFence: pg.Pool | null;
   organisations: Map<string, OrganisationPoolEntry>;
 };
 
@@ -27,6 +28,7 @@ function registry(): PoolRegistry {
     globalForPools.__tohyeePools = {
       core: null,
       admin: null,
+      aiFence: null,
       organisations: new Map(),
     };
   }
@@ -68,6 +70,12 @@ export function getCorePool(): pg.Pool {
     pools.core = createPool(getDatabaseUrl(), positiveInt(process.env.TOHYEE_CORE_POOL_SIZE, 10));
   }
   return pools.core;
+}
+
+/** Dedicated pool for AI dispatch fences spanning organisation database commits. */
+export function getAiFencePool(): pg.Pool {
+  const pools = registry();
+  return pools.aiFence ??= createPool(getDatabaseUrl(), 4);
 }
 
 /** Pool for administrative work on the core database (CREATE DATABASE etc.). */
@@ -169,9 +177,11 @@ export async function closeAllPools(options: { waitMs?: number } = {}): Promise<
   const all: Array<[string, pg.Pool]> = [];
   if (pools.core) all.push(["core", pools.core]);
   if (pools.admin) all.push(["admin", pools.admin]);
+  if (pools.aiFence) all.push(["AI fence", pools.aiFence]);
   for (const [name, entry] of pools.organisations.entries()) all.push([name, entry.pool]);
   pools.core = null;
   pools.admin = null;
+  pools.aiFence = null;
   pools.organisations.clear();
   const waitMs = options.waitMs ?? closeWaitMs();
   await Promise.all(all.map(([name, pool]) => endPool(pool, name, waitMs)));

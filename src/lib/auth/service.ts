@@ -188,7 +188,8 @@ export async function signIn(
   const found = await coreQuery<UserAuthRow>(
     `select id, email, display_name, password_hash, is_server_admin, is_active,
             failed_login_count, locked_until, totp_enabled_at is not null as two_step_enabled
-       from users where email = $1`,
+       -- An AI agent account's address is treated as one nobody has (AGT1).
+       from users where email = $1 and agent_of_user_id is null`,
     [email],
   );
   const user = found.rows[0];

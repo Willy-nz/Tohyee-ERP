@@ -20,6 +20,14 @@ export type Actor = {
    * 744). Work Tohyee does by itself has no userId and no role.
    */
   role?: Role;
+  /**
+   * Set when the actor is an AI agent account (AGT1): the person it belongs
+   * to. The agent account is who did it; this is for the few rules where it
+   * follows its person (their private mail when they gave the key that
+   * scope, the farms they can see) or counts as them (nobody approves their
+   * own work).
+   */
+  agentOf?: { userId: string; email: string; role?: Role };
 };
 
 /**

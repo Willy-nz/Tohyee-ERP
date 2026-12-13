@@ -1,3 +1,4 @@
+import { setAiEmergencyStop, setOrganisationAiStop } from "@/lib/ai/emergency-stop";
 import { createHash, randomBytes } from "node:crypto";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import * as connectionsRoute from "@/app/api/ai/connections/route";
@@ -11,7 +12,9 @@ import * as tokenRoute from "@/app/api/oauth/token/route";
 import * as authorizeRoute from "@/app/oauth/authorize/route";
 import { OAUTH_BROWSER_COOKIE } from "@/lib/ai/oauth/authorize";
 import type { SessionUser } from "@/lib/auth/sessions";
+import { withOrganisationTransaction } from "@/lib/db/org-transaction";
 import { coreQuery, withCoreTransaction } from "@/lib/db/transactions";
+import { getOrganisation } from "@/lib/organisations/registry";
 import { writeServerValue } from "@/lib/server-settings";
 import {
   apiRequest,
@@ -82,7 +85,7 @@ describeWithDatabase("one AI app sign-in for several organisations", () => {
   let ownerCookie: string;
   let clientId: string;
 
-  async function connect(organisations: Json[] | null, extra: Json = {}) {
+  async function connect(organisations: Json[] | null, extra: Json = {}, pending?: { form?: Record<string, string> }) {
     const { verifier, challenge } = pkce();
     const url = new URL("http://tohyee.test/oauth/authorize");
     for (const [name, value] of Object.entries({ response_type: "code", client_id: clientId, redirect_uri: CALLBACK, code_challenge: challenge, code_challenge_method: "S256", state: "s", resource: RESOURCE })) {
@@ -102,7 +105,12 @@ describeWithDatabase("one AI app sign-in for several organisations", () => {
     const decidedBody = (await decided.json()) as Json;
     if (decided.status !== 200) return { status: decided.status, message: decidedBody.error as string | undefined, access: "", refresh: "" };
     const code = new URL(decidedBody.redirectTo as string).searchParams.get("code")!;
-    const exchanged = await oauthForm(tokenRoute, { grant_type: "authorization_code", code, client_id: clientId, redirect_uri: CALLBACK, code_verifier: verifier, resource: RESOURCE });
+    const form = { grant_type: "authorization_code", code, client_id: clientId, redirect_uri: CALLBACK, code_verifier: verifier, resource: RESOURCE };
+    if (pending) {
+      pending.form = form;
+      return { status: 200, message: undefined, access: "", refresh: "" };
+    }
+    const exchanged = await oauthForm(tokenRoute, form);
     expect(exchanged.status).toBe(200);
     return { status: 200, message: undefined, access: exchanged.body!.access_token as string, refresh: exchanged.body!.refresh_token as string };
   }
@@ -237,11 +245,13 @@ describeWithDatabase("one AI app sign-in for several organisations", () => {
     const access = refreshed.body!.access_token as string;
     expect((await connectionIn(SHOP))[0].expired).toBe(false);
 
-    // Down to one organisation: it works there directly, as a one-organisation sign-in always has.
+    // A former multi-organisation connection must not silently route a new chat to the last organisation.
     const shopRow = group.rows.find((row) => row.organisation_id === SHOP)!;
     await revokeKeyRoute.POST(apiRequest(`/api/ai/tokens/${shopRow.id}/revoke`, { method: "POST", cookie: ownerCookie, body: { organisationId: SHOP } }), params({ tokenId: shopRow.id }));
-    expect(await toolNames(access, null)).not.toContain("use_organisation");
-    expect(JSON.parse((await call(access, null, "get_organisation")).texts[0])).toMatchObject({ organisationId: CLUB });
+    expect(await toolNames(access, null)).toContain("use_organisation");
+    expect((await call(access, null, "get_organisation")).result?.isError).toBe(true);
+    // The existing chat had explicitly selected CLUB and can keep working there.
+    expect(JSON.parse((await call(access, session, "get_organisation")).texts[0])).toMatchObject({ organisationId: CLUB });
 
     // The app signing out ends it everywhere.
     await oauthForm(revokeRoute, { token: refreshed.body!.refresh_token as string, client_id: clientId });
@@ -270,4 +280,99 @@ describeWithDatabase("one AI app sign-in for several organisations", () => {
     expect(await toolNames(app.access, null)).not.toContain("use_organisation");
     expect(JSON.parse((await call(app.access, null, "get_organisation")).texts[0])).toMatchObject({ organisationId: FARM });
   });
+
+  it("AGT3, AGT4: an app that signs in works as one agent account in every organisation it reaches", async () => {
+    const app = await connect(
+      [
+        { organisationId: FARM, accessLevel: "draft" },
+        { organisationId: SHOP, accessLevel: "read" },
+      ],
+      { agent: { name: "Claude" } },
+    );
+    expect(app.status).toBe(200);
+    const agent = (await coreQuery<{ id: string; email: string; display_name: string }>("select id::text, email, display_name from users where agent_of_user_id = $1", [owner.id])).rows;
+    expect(agent).toMatchObject([{ email: "multi-owner+claude@example.com" }]);
+    // One account for the whole sign-in, a member of both organisations with its person's role.
+    const rows = await coreQuery<{ organisation_id: string; user_id: string; agent_user_id: string }>(
+      `select organisation_id, user_id::text, agent_user_id::text from ai_access_tokens
+        where connection_group = (select connection_group from ai_access_tokens where id = (select connection_id from oauth_tokens where token_hash = $1)) order by id`,
+      [createHash("sha256").update(app.refresh).digest("hex")],
+    );
+    expect(rows.rows).toEqual([
+      { organisation_id: FARM, user_id: owner.id, agent_user_id: agent[0].id },
+      { organisation_id: SHOP, user_id: owner.id, agent_user_id: agent[0].id },
+    ]);
+    const memberOf = await coreQuery<{ organisation_id: string; role: string }>("select organisation_id, role from organisation_members where user_id = $1 order by organisation_id", [agent[0].id]);
+    expect(memberOf.rows).toEqual([
+      { organisation_id: FARM, role: "owner" },
+      { organisation_id: SHOP, role: "owner" },
+    ]);
+    expect((await connectionIn(FARM)).find((key) => (key.agent as Json | null)?.id === agent[0].id)).toMatchObject({ agent: { name: "Claude", isActive: true } });
+
+    // It says who it is, and what it does is recorded as the agent account.
+    const started = await mcp(app.access, "initialize", { params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "1" } } });
+    expect((started.body.result as { instructions: string }).instructions).toContain(`as ${agent[0].display_name}`);
+    await call(app.access, started.session!, "use_organisation", { organisation: FARM });
+    const made = await call(app.access, started.session!, "create_contact", { idempotencyKey: "agent-contact-1", name: "Agent Made Ltd", isCustomer: true });
+    expect(made.result?.isError).toBeUndefined();
+    const contactId = String((JSON.parse(made.texts[0]) as { contact: Json }).contact.id);
+    const farm = (await getOrganisation(FARM))!;
+    const audit = await withOrganisationTransaction(farm, { userId: owner.id, email: owner.email }, (tx) =>
+      tx.query<{ actor_email: string; via: string }>("select actor_email, details->>'via' as via from audit_events where entity_type = 'contact' and entity_id = $1 order by id limit 1", [contactId]),
+    );
+    expect(audit.rows[0]).toEqual({ actor_email: "multi-owner+claude@example.com", via: 'AI app "Claude"' });
+
+    // Adding another organisation from its AI page: the agent account joins that one too.
+    const joinable = (await (await connectionsRoute.GET(apiRequest(`/api/ai/connections?organisationId=${CLUB}`, { cookie: ownerCookie }), noContext)).json()) as Json;
+    const mine = (joinable.connections as Json[])[0];
+    const added = await connectionsRoute.POST(
+      apiRequest("/api/ai/connections", { method: "POST", cookie: ownerCookie, body: { organisationId: CLUB, connectionGroup: mine.connectionGroup, accessLevel: "read" } }),
+      noContext,
+    );
+    expect(added.status).toBe(201);
+    expect((await coreQuery("select 1 from organisation_members where organisation_id = $1 and user_id = $2", [CLUB, agent[0].id])).rowCount).toBe(1);
+    expect((await connectionIn(CLUB)).find((key) => (key.agent as Json | null)?.id === agent[0].id)).toBeTruthy();
+
+    // A second sign-in under the same name is the same account; turned off, the app stops everywhere.
+    const second = await connect([{ organisationId: FARM, accessLevel: "read" }], { agent: { id: agent[0].id } });
+    expect(second.status).toBe(200);
+    await coreQuery("update users set is_active = false where id = $1", [agent[0].id]);
+    expect((await mcp(app.access, "tools/list")).status).toBe(401);
+    expect((await mcp(second.access, "tools/list")).status).toBe(401);
+    // An account that's off can't be chosen at sign-in.
+    expect((await connect([{ organisationId: FARM, accessLevel: "read" }], { agent: { id: agent[0].id } })).status).toBe(409);
+  });
+  it("stops all organisations in a sign-in and invalidates pending consent and refresh tokens", async () => {
+    const choices = [{ organisationId: FARM, accessLevel: "read" }, { organisationId: SHOP, accessLevel: "read" }];
+    const connected = await connect(choices);
+    const pending: { form?: Record<string, string> } = {};
+    expect((await connect(choices, {}, pending)).status).toBe(200);
+    expect(pending.form).toBeDefined();
+    await setAiEmergencyStop({ userId: owner.id, email: owner.email }, true);
+    expect((await mcp(connected.access, "tools/list")).status).toBe(403);
+    await setAiEmergencyStop({ userId: owner.id, email: owner.email }, false);
+    expect((await mcp(connected.access, "tools/list")).status).toBe(401);
+    expect((await oauthForm(tokenRoute, pending.form!)).status).toBe(400);
+    expect((await oauthForm(tokenRoute, { grant_type: "refresh_token", refresh_token: connected.refresh, client_id: clientId })).status).toBe(400);
+    expect((await connect(choices)).status).toBe(200);
+  });
+
+  it("stops one organisation without stopping the other ledger or silently switching to it", async () => {
+    const choices = [{ organisationId: FARM, accessLevel: "read" }, { organisationId: SHOP, accessLevel: "read" }];
+    const connected = await connect(choices);
+    const session = (await mcp(connected.access, "initialize", { params: { protocolVersion: "2025-06-18" } })).session!;
+    expect(session).toBeTruthy();
+    await call(connected.access, session, "use_organisation", { organisation: FARM });
+    expect(JSON.parse((await call(connected.access, session, "get_organisation")).texts[0]).organisationId).toBe(FARM);
+    const actor = { userId: owner.id, email: owner.email };
+    await setOrganisationAiStop(actor, FARM, true);
+    expect((await call(connected.access, session, "get_organisation")).result?.isError).toBe(true);
+    expect((await call(connected.access, session, "use_organisation", { organisation: FARM })).result?.isError).toBe(true);
+    expect((await call(connected.access, session, "use_organisation", { organisation: SHOP })).result?.isError).toBeUndefined();
+    expect(JSON.parse((await call(connected.access, session, "get_organisation")).texts[0]).organisationId).toBe(SHOP);
+    expect((await oauthForm(tokenRoute, { grant_type: "refresh_token", refresh_token: connected.refresh, client_id: clientId })).status).toBe(200);
+    await setOrganisationAiStop(actor, FARM, false);
+    expect((await call(connected.access, session, "use_organisation", { organisation: FARM })).result?.isError).toBe(true);
+  });
+
 });

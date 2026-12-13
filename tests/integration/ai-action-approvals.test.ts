@@ -3,13 +3,13 @@ import * as decideRoute from "@/app/api/ai/action-requests/[requestId]/decide/ro
 import * as requestsRoute from "@/app/api/ai/action-requests/route";
 import * as settingsRoute from "@/app/api/ai/action-approval-settings/route";
 import { mcpServerFor } from "@/lib/ai/mcp-server";
-import type { AiTokenIdentity } from "@/lib/ai/tokens";
+import { authenticateAiToken, createAiToken, type AiTokenIdentity } from "@/lib/ai/tokens";
+import { setAiEmergencyStop } from "@/lib/ai/emergency-stop";
 import type { SessionUser } from "@/lib/auth/sessions";
 import { createContact } from "@/lib/contacts/service";
 import { coreQuery } from "@/lib/db/transactions";
 import { approveInvoice, createInvoice, getInvoice, voidInvoice } from "@/lib/invoices/service";
 import { listTopBarNotices } from "@/lib/notices/top-bar";
-import { getMembership } from "@/lib/organisations/registry";
 import { apiRequest, createTestOrganisation, createTestUser, describeWithDatabase, inOrganisation, key, params, sessionCookieFor, startTestServer, type TestServer } from "../helpers/test-server";
 
 const ORG = "ai-approvals";
@@ -69,8 +69,8 @@ describeWithDatabase("a person approves the AI's voids and deletes", () => {
     ownerCookie = await sessionCookieFor(owner);
     bookkeeperCookie = await sessionCookieFor(bookkeeper);
     viewerCookie = await sessionCookieFor(viewer);
-    const membership = (await getMembership(ORG, owner.id))!;
-    identity = { tokenId: "41", kind: "key", tokenName: "Claude", accessLevel: "full", effectiveLevel: "full", toolScope: null, user: { id: owner.id, email: owner.email, displayName: "Owner" }, membership };
+    const credential = await createAiToken({ user: owner, sessionId: "test" }, ORG, { name: "Claude", accessLevel: "full", role: "owner", confirmFullAccess: true });
+    identity = (await authenticateAiToken(credential.token))!;
     customerId = (await asOwner((tx) => createContact(tx, { idempotencyKey: key("c"), name: "Aroha Made-up", isCustomer: true }))).contact.id;
   });
   afterAll(async () => {
@@ -155,4 +155,18 @@ describeWithDatabase("a person approves the AI's voids and deletes", () => {
     expect(second.data).not.toHaveProperty("waitingForApproval");
     expect(await statusOf(invoiceId)).toBe("voided");
   });
+  it("never runs an old held action after an emergency stop and reopen", async () => {
+    expect((await setRequired(true)).status).toBe(200);
+    const invoiceId = await approvedInvoice();
+    const { second } = await askToVoid(invoiceId);
+    const actor = { userId: owner.id, email: owner.email };
+    await setAiEmergencyStop(actor, true);
+    expect((await decide(second.data.requestId, "approve")).status).toBe(403);
+    await setAiEmergencyStop(actor, false);
+    expect((await decide(second.data.requestId, "approve")).body.request).toMatchObject({
+      status: "failed", error: expect.stringContaining("original AI connection ended"),
+    });
+    expect(await statusOf(invoiceId)).toBe("approved");
+  });
+
 });
