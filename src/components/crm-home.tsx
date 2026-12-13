@@ -1,5 +1,6 @@
 "use client";
 
+import { useGreeting } from "@/components/use-greeting";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { useApiData } from "@/components/hooks";
@@ -288,7 +289,8 @@ function GettingStarted({ data }: { data: SalesHome }) {
 
 /** The CRM Home's frame: the person's cards in their order, with Customise and Hide. */
 export function CrmHomeDashboard({ organisationId, cards }: { organisationId: string; cards: Record<string, ReactNode> }) {
-  const { current, canCrm } = useWorkspace();
+  const { user, current, canCrm } = useWorkspace();
+  const greeting = useGreeting(user.displayName, "Sales overview");
   const sales = useApiData<SalesHome>("/api/crm/sales-home", { organisationId });
   const dashboard = useDashboardPreferences({ organisationId, page: PAGE.id, defaultTiles: DEFAULT_IDS });
   const salesCard = (render: (data: SalesHome) => ReactNode, label: string) =>
@@ -310,13 +312,13 @@ export function CrmHomeDashboard({ organisationId, cards }: { organisationId: st
       {dashboard.error ? <Notice tone="error">{dashboard.error}</Notice> : null}
       {sales.data && !sales.data.glance.started ? (
         <>
-          <PageHeader title="Sales overview" />
+          <PageHeader title={greeting} />
           <Glance data={sales.data} canWrite={canCrm("write")} />
           <GettingStarted data={sales.data} />
         </>
       ) : (
       <PageDashboardFrame
-        title="Sales overview"
+        title={greeting}
         overview={sales.data ? <Glance data={sales.data} canWrite={canCrm("write")} /> : null}
         hidden={dashboard.hidden}
         onToggleHidden={() => dashboard.setHidden(!dashboard.hidden)}

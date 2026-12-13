@@ -2,6 +2,7 @@
 
 import { BusinessIcon, type BusinessMark } from "../business-icon";
 import { BusinessArtwork } from "../destination-art";
+import { useGreeting } from "@/components/use-greeting";
 import Link from "next/link";
 import { type ReactNode, useContext, useState } from "react";
 import { Chart } from "@/components/analytics/chart";
@@ -302,7 +303,8 @@ export function BankHealth({ organisationId, currency }: { organisationId: strin
 }
 
 export function HomeTiles({ organisationId }: { organisationId: string }) {
-  const { current } = useWorkspace();
+  const { user, current } = useWorkspace();
+  const greeting = useGreeting(user.displayName, "Financial overview");
   const modules = useModules(organisationId);
   const home = useHomeSummary(organisationId);
   const dashboard = useDashboardPreferences({ organisationId, page: HOME_PAGE.id, defaultTiles: HOME_DEFAULT_TILE_IDS });
@@ -323,15 +325,15 @@ export function HomeTiles({ organisationId }: { organisationId: string }) {
   const jobsExist = useApiData<{ jobs: JobSummary[] }>("/api/jobs", { organisationId }).data?.jobs.length ?? 0;
   const offered = HOME_TILES.filter((tile) => (tile.id === "jobs" ? jobsExist > 0 || dashboard.tiles.includes("jobs") : tile.id === "sales_pipeline" ? modules?.crm === true || dashboard.tiles.includes("sales_pipeline") : true));
   const tileOptions = [...offered, ...pinOptions];
-  if (home.error) return <><PageHeader title="Financial overview" /><Notice tone="error">{home.error}</Notice></>;
+  if (home.error) return <><PageHeader title={greeting} /><Notice tone="error">{home.error}</Notice></>;
   const summary = home.data;
-  if (!summary) return <><PageHeader title="Financial overview" /><div className={styles.loading} role="status" aria-label="Loading financial summary"><span>Loading financial summary…</span><div className={styles.skeleton} /></div></>;
+  if (!summary) return <><PageHeader title={greeting} /><div className={styles.loading} role="status" aria-label="Loading financial summary"><span>Loading financial summary…</span><div className={styles.skeleton} /></div></>;
   const chartRows = summary.profitByMonth.map((point) => ({ month: point.monthStart, netProfit: point.netProfit }));
   return (
     <>
       {dashboard.error ? <Notice tone="error">{dashboard.error}</Notice> : null}
       <PageDashboardFrame
-        title="Financial overview"
+        title={greeting}
         hidden={dashboard.hidden}
         onToggleHidden={() => dashboard.setHidden(!dashboard.hidden)}
         customise={

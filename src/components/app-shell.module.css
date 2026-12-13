@@ -972,7 +972,7 @@
   --focus-ring: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent);
   --accent-soft: color-mix(in srgb, var(--accent) 9%, var(--surface));
   --accent-soft-text: var(--accent);
-  --bg: color-mix(in srgb, var(--surface) 96%, #8c734f);
+  --bg: var(--surface);
   background: var(--bg);
 }
 :global(html[data-theme="dark"]) .shell[data-business] {
@@ -1042,4 +1042,52 @@
 @media (min-width: 880px) {
   .shell[data-business] .dropdown[data-columns="4"] { --count: 4; }
 }
+}
+
+/* A single organisation-coloured bar. Keep the menus and phone drawer on
+   their own surfaces. The light palette is contrast checked against white. */
+@media screen {
+  .shell[data-business] .topbar {
+    background: var(--brand-light);
+    border-bottom-color: rgb(0 0 0 / 12%);
+  }
+  .shell[data-business] .topRow :is(.brand, .orgMeta, .menuButton, .aiLink, .aiLink svg, :where(.desktopOnly) .appLauncherButton, .iconButton, .searchButton, .kbd, .orgPicker select) {
+    color: white;
+    border-color: transparent;
+    background-color: transparent;
+  }
+  .shell[data-business] .topRow .divider { background: rgb(255 255 255 / 35%); }
+  .shell[data-business] .topRow .orgPicker select { --text-muted: white; }
+  .shell[data-business] .topRow .orgPicker option { background: var(--surface); color: var(--text); }
+  .shell[data-business] .topRow :is(.avatar, .orgInitial, .newButton) {
+    color: var(--brand-light);
+    background: white;
+    box-shadow: none;
+  }
+  .shell[data-business] .topRow .menuButton { position: relative; height: 40px; font-weight: 550; }
+  .shell[data-business] .topRow .menuButtonActive::after {
+    display: block;
+    bottom: -8px;
+    height: 3px;
+    background: white;
+  }
+  .shell[data-business] .topRow :is(.menuButtonActive, .aiLinkActive),
+  .shell[data-business] .topRow :is(.menuButton, .aiLink, :where(.desktopOnly) .appLauncherButton, .iconButton, .searchButton, .orgPicker select):is(:hover, [aria-expanded="true"]),
+  .shell[data-business] .topRow .desktopOnly .appLauncher[open] .appLauncherButton {
+    background-color: rgb(0 0 0 / 18%);
+    color: white;
+  }
+  .shell[data-business] .topRow .newButton:is(:hover,[aria-expanded="true"]) {
+    color: var(--brand-light-hover);
+    box-shadow: 0 0 0 2px rgb(255 255 255 / 45%);
+  }
+  .shell[data-business] .topRow :is(.brand,.orgPicker select,:where(.desktopOnly) .appLauncherButton,.menuButton,.searchButton,.aiLink,.newButton,.iconButton,.avatarButton):focus-visible {
+    outline: 2px solid white;
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px var(--brand-light);
+  }
+  .shell[data-business] .topRow .noticeDot { box-shadow: 0 0 0 1px white; }
+  .shell[data-business] .topRow .kbd { border-color: rgb(255 255 255 / 45%); }
+  .shell[data-business] .topRow .searchButton { background-color: rgb(0 0 0 / 12%); }
+  .shell[data-business] .topRow :where(.desktopOnly) .appLauncherButton { width: 36px; height: 36px; }
 }
