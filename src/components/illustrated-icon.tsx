@@ -1,3 +1,7 @@
+"use client";
+
+import { createContext, useContext } from "react";
+import { BusinessIcon, businessMark } from "./business-icon";
 import Image from "next/image";
 import styles from "./illustrated-icon.module.css";
 
@@ -104,8 +108,12 @@ const ILLUSTRATED_SHARED_ICONS: ReadonlySet<IllustratedIconName> = new Set([
   "leave", "checklist", "scales", "vehicle", "apps", "csv", "spreadsheet", "database", "search", "social",
 ]);
 
+export const BusinessArtwork = createContext(false);
+
 /** Decorative illustration: always pair with a visible label. */
 export function IllustratedIcon({ name, size = 40 }: { name: IllustratedIconName; size?: 28 | 32 | 40 | 48 | 56 }) {
+  const mark = useContext(BusinessArtwork) && businessMark(undefined, name);
+  if (mark) return <BusinessIcon name={mark} size={size} />;
   return (
     <span className={styles.icon} aria-hidden="true" style={{ width: size, height: size }}>
       {(isFarmIcon(name) || ILLUSTRATED_SHARED_ICONS.has(name)) ? (

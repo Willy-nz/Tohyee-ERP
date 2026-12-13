@@ -214,14 +214,14 @@
 .stack { display: grid; min-width: 0; align-content: start; gap: 16px; }
 .stack > .tile { padding: 18px; gap: 12px; }
 .grid .tileTitle { align-items: center; }
-.grid .tileTitle > svg { margin-inline-start: auto; }
+.grid .tileTitle > :is(svg, [data-business-icon]) { margin-inline-start: auto; }
 .grid .tileTitle a { color: var(--text); }
 .grid .figure { letter-spacing: -.035em; font-weight: 650; }
 .grid .mainStat { background: var(--surface); border-color: var(--border); box-shadow: inset 4px 0 var(--accent); }
 /* The balance stays in the text colour: a red, amber or green brand accent on a money figure would read as a status. */
 /* On a phone the small tiles put the label and the figure side by side: no room for a picture between them. */
 @container (max-width: 467px) {
-  .grid > .tile:not(.mainStat) .tileTitle > svg { display: none; }
+  .grid > .tile:not(.mainStat) .tileTitle > :is(svg, [data-business-icon]) { display: none; }
 }
 .stack .row { flex-wrap: wrap; }
 .stack .row > :last-child { margin-inline-start: auto; font-variant-numeric: tabular-nums; }

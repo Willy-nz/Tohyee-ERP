@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { iconPalette } from "@/lib/organisations/brand-colour";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
@@ -29,13 +31,29 @@ test("display grouping cannot restore filtered links or lose new sections", () =
 });
 
 test("icons adapt to the theme and leave the accessible name to the link", () => {
+  expect(Object.values(businessMarks).sort((a, b) => a - b)).toEqual(Array.from({ length: 80 }, (_, i) => i));
+  expect(iconPalette(null)).toEqual(iconPalette("#2455ce"));
+  expect(iconPalette("#992475").rotation).not.toBe("0deg");
+  expect(iconPalette("#888888").saturation).toBe(0);
   for (const name of Object.keys(businessMarks) as BusinessMark[]) {
-    const svg = renderToStaticMarkup(createElement(BusinessIcon, { name }));
-    expect(svg).toContain('aria-hidden="true"');
-    expect(svg).toContain("var(--accent)");
-    expect(svg).toContain("var(--text)");
+    const html = renderToStaticMarkup(createElement(BusinessIcon, { name }));
+    expect(html).toContain('aria-hidden="true"');
+    expect(html).toContain("var(--icon-rotation");
+    expect(html).toContain("var(--icon-saturation");
+    expect(html).toContain("url(/illustrations/");
+    expect(html).toContain(businessMarks[name] < 64 ? "business-070.webp" : "business-tools-070.webp");
   }
   expect(businessMark("/operations/farm", "farm")).toBeUndefined();
+});
+
+test("generated sheets contain square 128px cells with transparency", () => {
+  for (const [file, size] of [["business-070", 1024], ["business-tools-070", 512]] as const) {
+    const data = readFileSync(`public/illustrations/${file}.webp`);
+    expect(data.toString("ascii", 8, 16)).toBe("WEBPVP8X");
+    expect(data[20] & 16).toBe(16);
+    expect(data.readUIntLE(24, 3) + 1).toBe(size);
+    expect(data.readUIntLE(27, 3) + 1).toBe(size);
+  }
 });
 
 test("business menu artwork always follows the active organisation palette", () => {

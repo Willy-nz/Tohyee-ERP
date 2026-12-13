@@ -5,7 +5,9 @@ import { DateInput } from "@/components/date-input";
 import { useDocumentTaxCodes } from "@/components/document-tax-codes";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { claimResults } from "@/lib/expense-claims/list-view";
+import styles from "./expense-list.module.css";
+import { useRef, useState } from "react";
 import { approvalBlocksApproving, DocumentApprovalPanel, useDocumentApproval } from "@/components/approvals";
 import { AccountSelect, Money, useAccounts } from "@/components/books";
 import { useApiData } from "@/components/hooks";
@@ -372,20 +374,20 @@ const FILTERS: Filter[] = [
 
 export function ExpenseClaimList({ organisationId }: { organisationId: string }) {
   const { can } = useWorkspace();
-  const router = useRouter();
   const [filter, setFilter] = useState(FILTERS[can("bookkeeper") ? 0 : 3]);
+  const [term, setTerm] = useState("");
+  const field = useRef<HTMLInputElement>(null);
   const list = useApiData<{ claims: ExpenseClaimSummary[] }>("/api/expense-claims", { organisationId, ...filter.query });
+  const claims = list.data?.claims ?? [];
+  const { recent, matches } = claimResults(claims, term);
   return (
-    <Card
-      actions={can("bookkeeper") ? <Button onClick={() => router.push("/operations/expense-claims/new")}>New expense claim</Button> : null}
-    >
-      <div className={ui.tabs} role="tablist" aria-label="Expense claims">
+    <div className={styles.list}>
+      <div className={ui.tabs} role="group" aria-label="Expense claims">
         {FILTERS.map((entry) => (
           <button
             key={entry.label}
             type="button"
-            role="tab"
-            aria-selected={filter === entry}
+            aria-pressed={filter === entry}
             className={`${ui.tab} ${filter === entry ? ui.tabActive : ""}`}
             onClick={() => setFilter(entry)}
           >
@@ -394,9 +396,37 @@ export function ExpenseClaimList({ organisationId }: { organisationId: string })
         ))}
       </div>
       {list.error ? <Notice tone="error">{list.error}</Notice> : null}
-      {!list.data && !list.error ? <p className={ui.muted}>Loading…</p> : null}
-      {list.data && list.data.claims.length === 0 ? <Empty picture="receipt">{filter.empty}</Empty> : null}
-      {list.data && list.data.claims.length > 0 ? (
+      {!list.data && !list.error ? <p role="status" className={ui.muted}>Loading…</p> : null}
+      {recent.length > 0 ? (
+        <section aria-label="Recently updated" className={styles.recent} data-print="hide">
+          <h2>Recently updated</h2>
+          <div className={styles.strip}>
+            {recent.map(claim => (
+              <Link className={styles.claim} href={`/operations/expense-claims/${claim.id}`} key={claim.id}>
+                <span>{claim.reference}</span>
+                <strong>{claim.description || personName(claim, "claimant")}</strong>
+                <small>{formatDateTime(claim.updatedAt)}</small>
+                <span className={styles.amount}><Money value={claim.total} /></span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      ) : null}
+      <div className={styles.toolbar}>
+        <h2>{filter.label === "All" ? "All claims" : filter.label === "Mine" ? "My claims" : filter.label}</h2>
+        <span className={ui.muted} role="status">{list.data ? `${matches.length} of ${claims.length}` : ""}</span>
+        <input ref={field} type="search" aria-label="Search expense claims" placeholder="Claim, person, description or total"
+          value={term} maxLength={100} onChange={event => setTerm(event.target.value)} />
+      </div>
+      {claims.length === 500 ? <p className={ui.muted}>Showing and searching the newest 500 claims in this view.</p> : null}
+      {list.data && !claims.length ? <Empty picture="receipt">{filter.empty}</Empty> : null}
+      {claims.length > 0 && !matches.length ? (
+        <div className={styles.empty}>
+          <span>No claims match “{term.trim()}”.</span>
+          <Button variant="secondary" onClick={() => { setTerm(""); field.current?.focus(); }}>Clear search</Button>
+        </div>
+      ) : null}
+      {matches.length > 0 ? (
         <div className={ui.tableWrap}>
           <table className={`${ui.table} ${ui.stackOnPhone}`}>
             <thead>
@@ -410,7 +440,7 @@ export function ExpenseClaimList({ organisationId }: { organisationId: string })
               </tr>
             </thead>
             <tbody>
-              {list.data.claims.map((claim) => (
+              {matches.map((claim) => (
                 <tr key={claim.id}>
                   <td data-label="Claim">
                     <Link href={`/operations/expense-claims/${claim.id}`}>{claim.reference}</Link>
@@ -434,7 +464,7 @@ export function ExpenseClaimList({ organisationId }: { organisationId: string })
           </table>
         </div>
       ) : null}
-    </Card>
+    </div>
   );
 }
 
