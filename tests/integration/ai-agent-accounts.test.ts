@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
+import * as activityRoute from "@/app/api/ai/activity/route";
 import * as agentRoute from "@/app/api/ai/agents/[agentId]/route";
 import * as agentsRoute from "@/app/api/ai/agents/route";
 import * as moveRoute from "@/app/api/ai/tokens/[tokenId]/agent/route";
@@ -16,6 +17,7 @@ import { createSession } from "@/lib/auth/sessions";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { coreQuery, withCoreTransaction } from "@/lib/db/transactions";
 import { sendEmail, setEmailSenderForTests, updateEmailSettings } from "@/lib/email/mailer";
+import { changeReview } from "@/lib/ai/reviews";
 import { approveExpenseClaim, createExpenseClaim, submitExpenseClaim } from "@/lib/expense-claims/service";
 import { listUsers } from "@/lib/users/admin";
 import {
@@ -156,6 +158,30 @@ describeWithDatabase("AI agent accounts", () => {
     // Somebody else's agent account can't be used.
     const stolen = await makeKey(jadeCookie, { name: "Jade's", agent: { id: agent.id } });
     expect(stolen.status).toBe(404);
+  });
+
+  it("AGT6, AGT7: its person sees its accounting work under My AI activity, and it reads its person's saved checks", async () => {
+    const made = await makeKey(ownerCookie, { name: "Claude invoices", accessLevel: "draft", agent: { name: "Claude" } });
+    const contact = await call(made.token, "create_contact", { idempotencyKey: key("c"), name: "Rimu Cafe", isCustomer: true });
+    await call(made.token, "create_draft_invoice", {
+      contactId: (contact.contact as Json).id,
+      invoiceDate: "2026-06-10",
+      dueDate: "2026-07-20",
+      amountsMode: "exclusive",
+      lines: [{ description: "Catering", quantity: "1", unitPrice: "100.00", accountCode: "4000", taxCode: "GST" }],
+      idempotencyKey: key("inv"),
+    });
+    const activity = async (cookie: string) =>
+      ((await (await activityRoute.GET(apiRequest(`/api/ai/activity?organisationId=${ORG}`, { cookie }), noContext)).json()) as { entries: Json[] }).entries;
+    // Recorded as the agent account, and listed for Wiremu, whose agent it is. Not for Jade.
+    expect(await activity(ownerCookie)).toMatchObject([{ kind: "sales_invoice", via: 'AI key "Claude invoices"' }]);
+    expect(await activity(jadeCookie)).toEqual([]);
+
+    // Wiremu's saved checks are what his agent account reads.
+    await asOwner((tx) => changeReview(tx, { kind: "bank", action: "schedule", cadence: "daily" }));
+    const checks = (await call(made.token, "list_accounting_reviews", {})) as { items: Json[] };
+    expect(checks.items[0]).toMatchObject({ kind: "bank", cadence: "daily" });
+    await asOwner((tx) => changeReview(tx, { kind: "bank", action: "schedule", cadence: "off" }));
   });
 
   it("AGT1: an agent account can never sign in", async () => {
