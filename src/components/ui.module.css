@@ -1886,3 +1886,59 @@
   :global([data-business]) .crmCard { padding: 12px; border: 1px solid var(--border); }
   :global([data-business]) .crmCard:focus-within { border-color: var(--accent); }
 }
+
+@media screen {
+  :global([data-business]) .pageTitle,
+  :global([data-business]) .cardTitle {
+    font-weight: 850;
+    letter-spacing: -.035em;
+  }
+  .welcome { display: grid; justify-items: start; gap: 9px; min-width: 0; }
+  .dateStamp {
+    background: #ffd126;
+    color: #1a1a2e;
+    border: 2px solid currentColor;
+    border-radius: 4px;
+    box-shadow: 2px 2px 0 currentColor;
+    padding: 2px 7px;
+    font-size: .75rem;
+    font-weight: 800;
+    text-transform: uppercase;
+  }
+  :global([data-business]) .welcome .pageTitle {
+    font-size: clamp(1.5rem, 2.6vw, 2.375rem);
+    text-transform: uppercase;
+    font-weight: 900;
+  }
+  :global([data-business]) .welcome .pageTitle span {
+    color: var(--nav-fill);
+    text-shadow: 2px 2px 0 var(--ink);
+    -webkit-text-stroke: 1px var(--ink);
+  }
+  :global([data-business]) :is(.card, .crmCard, .crmColumn) {
+    border: var(--panel-edge);
+    border-radius: 9px;
+    box-shadow: var(--cut-shadow);
+    background: var(--surface);
+  }
+  :global([data-business]) .button {
+    border: var(--panel-edge);
+    border-radius: 7px;
+    box-shadow: 2px 2px 0 var(--ink);
+    font-weight: 750;
+    white-space: normal;
+    transition: transform 80ms ease, box-shadow 80ms ease;
+  }
+  :global([data-business]) .button.primary { background: #c42138; color: white; }
+  :global([data-business]) .button.primary:hover:not(:disabled) { background: #ab142a; }
+  :global([data-business]) .button:hover:not(:disabled) { box-shadow: var(--cut-shadow); }
+  :global([data-business]) .button:active:not(:disabled) { transform: translate(2px, 2px); box-shadow: none; }
+  :global([data-business]) .button:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+  :global([data-business]) .button:disabled { box-shadow: none; }
+  :global([data-business]) .table:not(.statement) thead th {
+    border-bottom: 2px solid var(--text);
+    font-weight: 750;
+    color: var(--text);
+  }
+  :global([data-business]) .num { font-variant-numeric: tabular-nums; }
+}

@@ -227,3 +227,35 @@
 .stack .row > :last-child { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
 /* Only the built-in single series. Never override pinned reports. */
 :global([data-business]) .profit { --chart-1: var(--accent); }
+
+@media screen {
+  :global([data-business]) .stack > .tile,
+  :global([data-business]) .grid:has(> .tile):not(:has(> :not(.tile))) {
+    border: var(--panel-edge);
+    border-radius: 9px;
+    box-shadow: var(--cut-shadow);
+  }
+  :global([data-business]) .grid:has(> .tile):not(:has(> :not(.tile))) {
+    gap: 0;
+    background: var(--surface);
+  }
+  :global([data-business]) .grid > .tile { border: var(--panel-edge); box-shadow: var(--cut-shadow); }
+  :global([data-business]) .grid:not(:has(> :not(.tile))) > .tile {
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    box-shadow: none;
+    background: var(--surface);
+  }
+  :global([data-business]) .grid > .tile .figure {
+    font-variant-numeric: tabular-nums;
+    font-weight: 800;
+    overflow-wrap: anywhere;
+  }
+  :global([data-business]) .stack .tileTitle > :first-child {
+    text-transform: uppercase;
+    letter-spacing: -.025em;
+    font-weight: 850;
+    color: var(--text);
+  }
+
+}

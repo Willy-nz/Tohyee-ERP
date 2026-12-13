@@ -163,3 +163,15 @@
 .quickLink { border-radius: var(--radius-sm); background: var(--surface); padding: 8px 12px; }
 .groupTitle { color: var(--text-muted); font-weight: 650; }
 .list > li + li { border-top: 1px solid var(--border); padding-top: 8px; }
+
+@media screen {
+  :global([data-business]) :is(.glance .tile, .quickLink) {
+    border: var(--panel-edge);
+    border-radius: 8px;
+    box-shadow: var(--cut-shadow);
+  }
+  :global([data-business]) :is(.glance .tile, .quickLink):focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 3px;
+  }
+}
