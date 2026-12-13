@@ -21,3 +21,25 @@ Keep one top navigation bar. Pair the page icon with a serif heading between 1.6
 - Switch organisations and system themes with the overview open. Confirm the built-in chart follows the accent and pinned reports keep their colours.
 - Check restricted menus, long names, negative balances, multiple currencies, empty activity and report covers.
 - Compare statement print output, CRM follow-ups and live Analytics editing before merging. This pass leaves deeper transaction, contact and report editor work open in #161.
+
+## Browser review, 14 Dec 2026
+
+Run in Chrome against a made-up organisation with a year of books, at 1440, 1024 and 390 px, light and dark, with the default blue, a berry (#a3195b) and a red (#c8102e) accent. Looked at: the overview, the Sales, Purchases, Reports and Accounting menus, Invoices, the CRM overview and pipeline (both empty), the report gallery, organisation settings and the farm's Home.
+
+Corrected in this branch:
+
+- **The cash balance took the accent colour.** With a red, amber or green brand that reads as a status (red looked overdrawn). It stays in the text colour; the accent bar on the tile is kept.
+- **Two headings stacked** in menus whose links all sit under sub-headings ("Ledger" over "Ledger", "Assets" over "Fixed assets", "Financial statements" over "Statements"). The column heading is hidden there and still names the group for screen readers.
+- **Tile pictures on a phone** landed between the label and the figure. They're hidden in the phone layout of the small tiles.
+- **Tile pictures were added to tiles the farm's Home shares.** They now show only in the business look.
+
+Still open, for the owner to decide:
+
+- **Profit bars use the accent.** With a red brand every month looks like a loss. Options: keep the built-in chart in the default chart colour, or keep the accent and refuse accents close to the status colours.
+- **Links use the accent too**, so a red brand makes every link look like an error. Same choice.
+- **Livestock links keep the farm pictures** beside the new line icons in the Accounting menu (farm menus were out of scope).
+- **Some pictures repeat or don't fit**: Fixed assets and Depreciation are a car; Late fees reads as "not allowed"; Balance sheet and Changes in equity share one, as do the three cash links in Reports.
+- **The left column of the overview** ends well above the right one, leaving a blank area when there's little activity.
+- **At 1024 px the top menus collapse to the phone menu**, so the three-column Sales menu is only seen from about 1100 px up. This was the same before this change.
+
+Not looked at: keyboard and focus order, 200% zoom, print, restricted roles, several currencies, CRM with data, the live Analytics editor.

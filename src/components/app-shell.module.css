@@ -1009,6 +1009,19 @@
   line-height: 1.4;
   padding: 6px 10px;
 }
+/* A column whose links all sit under sub-headings ("Ledger" over "Ledger", "Assets" over "Fixed assets") showed two
+   headings stacked. The column heading stays for screen readers, which name the group by it. */
+.shell[data-business] .dropdownHeading:has(+ .dropdownSection) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.shell[data-business] .dropdownGroup { position: relative; }
 .shell[data-business] .dropdownLink { padding: 5px 9px; gap: 9px; }
 .shell[data-business] .dropdownSection { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border); }
 .shell[data-business] .dropdownGroup > .dropdownSection:nth-child(2) { margin: 0; padding: 0; border: 0; }
