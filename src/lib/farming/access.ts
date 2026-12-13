@@ -24,7 +24,8 @@ export type FarmScope = { all: true } | { all: false; farmIds: ReadonlySet<strin
 const scopes = new WeakMap<object, Promise<FarmScope>>();
 
 async function loadScope(tx: OrgTx): Promise<FarmScope> {
-  const { userId, role } = tx.actor;
+  // An AI agent account works on the farms its person can see (AGT7): their role and their farms decide.
+  const { userId, role } = tx.actor.agentOf ?? tx.actor;
   if (!userId) return { all: true };
   if (role && ALL_FARM_ROLES.includes(role)) return { all: true };
   const farms = await tx.query<{ n: number }>("select count(*)::int as n from farms");

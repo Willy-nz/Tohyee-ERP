@@ -18,7 +18,7 @@ const ADDRESSES_KEPT = 50;
 const EMAIL_EVERY = "24 hours";
 
 /** Notes where this call came from. True when an email went. Never throws. */
-export async function noteAiUseFrom(identity: Pick<AiTokenIdentity, "tokenId" | "kind" | "tokenName" | "accessLevel" | "user" | "membership">, address: string | null): Promise<boolean> {
+export async function noteAiUseFrom(identity: Pick<AiTokenIdentity, "tokenId" | "kind" | "tokenName" | "accessLevel" | "user" | "person" | "membership">, address: string | null): Promise<boolean> {
   try {
     if (!address) return false;
     const from = address.slice(0, 100);
@@ -48,7 +48,8 @@ export async function noteAiUseFrom(identity: Pick<AiTokenIdentity, "tokenId" | 
     );
     if (claimed.rows.length === 0) return false;
     await sendEmail({
-      to: identity.user.email,
+      // The person who made it, not the agent account it works as.
+      to: (identity.person ?? identity.user).email,
       subject: `Tohyee: your AI key "${identity.tokenName}" was used from a new address`,
       text: [
         `Your Full access AI key "${identity.tokenName}" for ${identity.membership.organisation.displayName} was just used from ${from}, an address it hasn't been used from before.`,

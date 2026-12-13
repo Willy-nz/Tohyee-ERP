@@ -45,6 +45,9 @@ in [ACCOUNTING-EXAMPLES.md](ACCOUNTING-EXAMPLES.md).
 
 - An AI works through Tohyee's own tools, at the level an owner chooses:
   drafts only, make and post, or full access.
+- An AI works as an **agent account** of its own that belongs to the person
+  who connected it: a member with its own role, recorded under its own
+  name, never above its person's role, and with no way to sign in.
 - Anything that voids, deletes, removes or rolls back is shown first and done
   only on a second call with the preview's code, and an owner can require a
   person to approve it.

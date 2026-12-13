@@ -1,3 +1,4 @@
+import { mailAddressFor } from "@/lib/ai/agent-mail";
 import { type Actor, withOrganisationTransaction } from "@/lib/db/org-transaction";
 import { explainOpenError, openSender, saveSenderTokens, type Sender } from "@/lib/email/sender";
 import { readSendingAccount, type SendingAccount } from "@/lib/email/settings";
@@ -112,7 +113,8 @@ export async function sendNotices(table: NoticeTable, organisation: Organisation
 async function sendOne(prefix: string, organisation: OrganisationRecord, account: SendingAccount, sender: Sender, row: Row): Promise<Outcome> {
   try {
     await sender.send({
-      to: [row.to_email],
+      // An AI agent account's address is a label: its mail goes to its person (AGT4).
+      to: [await mailAddressFor(row.to_email)],
       cc: [],
       subject: row.subject,
       text: row.body,

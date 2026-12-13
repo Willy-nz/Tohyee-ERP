@@ -51,7 +51,7 @@ export async function emailStuckSources(organisation: OrganisationRecord, actor:
     if (stuck.length === 0) return 0;
     const people = await coreQuery<{ email: string }>(
       `select u.email from organisation_members m join users u on u.id = m.user_id
-        where m.organisation_id = $1 and m.role in ('owner', 'admin') and u.is_active order by u.email`,
+        where m.organisation_id = $1 and m.role in ('owner', 'admin') and u.is_active and u.agent_of_user_id is null order by u.email`,
       [organisation.id],
     );
     const names = [...new Set(stuck.map((source) => source.sourceName))];

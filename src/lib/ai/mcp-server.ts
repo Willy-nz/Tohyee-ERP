@@ -13,7 +13,7 @@ import type { CallToolResult, McpServer, ToolContent, ToolInfo } from "@/lib/ai/
 import { type ToolListSeen, toolListState, toolSetVersion } from "@/lib/ai/mcp-tool-list";
 import { moduleHidesTool, toolGroupStatuses, type ToolModules } from "@/lib/ai/tool-modules";
 import { ToolFileAnswer } from "@/lib/ai/tools";
-import { aiKeyVia, type AiTokenIdentity } from "@/lib/ai/tokens";
+import { aiActor, aiKeyVia, type AiTokenIdentity } from "@/lib/ai/tokens";
 import { type Role, roleAtLeast } from "@/lib/auth/roles";
 import { HttpError } from "@/lib/errors";
 
@@ -63,7 +63,7 @@ export function analyticsWords(offered: readonly string[]): string {
  */
 export function mcpServerFor(
   identity: AiTokenIdentity,
-  options: { privateMail?: boolean; toolListSeen?: ToolListSeen; modules?: ToolModules | null } = {},
+  options: { privateMail?: boolean; toolListSeen?: ToolListSeen; modules?: ToolModules | null; checkAccess?: () => Promise<void>; dispatch?: <T>(run: () => Promise<T>) => Promise<T>; deniedTool?: (name: string) => Promise<boolean> } = {},
 ): McpServer {
   const organisation = identity.membership.organisation;
   const level = identity.effectiveLevel;
@@ -97,7 +97,7 @@ export function mcpServerFor(
       "When the person has asked you to do something, do it: don't ask again before each step or each tool call. " +
       "Ask first only before something they didn't ask for, or when what you found doesn't match what they described. Tohyee's own checks still apply to every call." +
       (mailTools.length
-        ? ` You can also search and read ${identity.user.displayName}'s own private mail (search_my_mail, read_my_mail, and an attachment with read_my_mail_attachment), for them alone: say which email you used, and never pass what's in it to anyone else. Farm and business records in it (a herd test, a soil test, a supplier's details) go into Tohyee through their own tools, as its Owner chose; nothing else of it does.`
+        ? ` You can also search and read ${(identity.person ?? identity.user).displayName}'s own private mail (search_my_mail, read_my_mail, and an attachment with read_my_mail_attachment), for them alone: say which email you used, and never pass what's in it to anyone else. Farm and business records in it (a herd test, a soil test, a supplier's details) go into Tohyee through their own tools, as its Owner chose; nothing else of it does.`
         : "") +
       OUTSIDE_TEXT_INSTRUCTIONS +
       analyticsWords(offered.map((tool) => tool.name)) +
@@ -105,6 +105,7 @@ export function mcpServerFor(
       " If what this connection may do changes, Tohyee tells your app (notifications/tools/list_changed); if a tool named here isn't in your tool list, ask your app to refresh its tools or reconnect.",
     tools: offered,
     toolList,
+    deniedTool: options.deniedTool,
     unavailableTool(name) {
       const tool = findTool(name);
       if (!tool) return null;
@@ -125,8 +126,9 @@ export function mcpServerFor(
         if (farmStaff && !farmStaffAllows(tool.name, "draft")) return text(farmStaffRefusal(tool.name), true);
         return text(moduleHidesTool(tool.name, modules) ?? (scope && !scopeAllows(scope, tool.name) ? outsideScopeMessage(scope, tool.name) : `This key can't use ${name}.`), true);
       }
-      try {
-        const actor = { userId: identity.user.id, email: identity.user.email, via: aiKeyVia(identity), role: identity.membership.role };
+      const run = async (): Promise<CallToolResult> => {
+        await options.checkAccess?.();
+        const actor = aiActor(identity);
         const context = {
           role: identity.membership.role,
           organisationId: organisation.id,
@@ -138,10 +140,14 @@ export function mcpServerFor(
           actor,
         };
         // A person approves the AI's voids, deletes and roll-backs when the organisation says so.
-        const held = await holdForApproval(tool, organisation, actor, context, args, { tokenId: identity.tokenId, via: aiKeyVia(identity) });
-        if (held) return text(JSON.stringify(held));
+        const held = await holdForApproval(tool, organisation, actor, context, args, { tokenId: identity.tokenId, via: aiKeyVia(identity) }, options.checkAccess);
+        if (held) {
+          await options.checkAccess?.();
+          return text(JSON.stringify(held));
+        }
         // A tool that works in steps (a durable batch) commits each step on its own.
-        const result = await runAiTool(tool, organisation, actor, context, args);
+        const result = await runAiTool(tool, organisation, actor, context, args, { checkAccess: options.checkAccess });
+        await options.checkAccess?.();
         // Text from outside the organisation is marked as such.
         const answer = markOutsideText(tool.name, result instanceof ToolFileAnswer ? result.answer : result);
         const json = boundedJson(answer);
@@ -153,6 +159,9 @@ export function mcpServerFor(
         }
         if (result instanceof ToolFileAnswer) return { content: [{ type: "text", text: json }, fileContent(result.file), ...result.more.map(fileContent)] };
         return text(json);
+      };
+      try {
+        return await (options.dispatch ? options.dispatch(run) : run());
       } catch (error) {
         if (error instanceof HttpError) return text(error.message, true);
         // The database refused it: a rule Tohyee wrote says which; anything else gets a plain sentence.

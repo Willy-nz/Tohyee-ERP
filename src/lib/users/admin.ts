@@ -76,7 +76,8 @@ const USER_SELECT = `
     from users u`;
 
 export async function listUsers(): Promise<UserSummary[]> {
-  const result = await coreQuery<UserRow>(`${USER_SELECT} order by u.display_name, u.email`);
+  // People only: an AI agent account is looked after by its person on the AI page, and stops when their login is turned off (AGT11).
+  const result = await coreQuery<UserRow>(`${USER_SELECT} where u.agent_of_user_id is null order by u.display_name, u.email`);
   return result.rows.map(toSummary);
 }
 
@@ -168,7 +169,7 @@ export async function updateUser(
 
   return withCoreTransaction(async (client) => {
     const existing = await client.query<{ id: string; is_server_admin: boolean; google_only: boolean; email: string }>(
-      "select id, is_server_admin, google_only, email from users where id = $1 for update",
+      "select id, is_server_admin, google_only, email from users where id = $1 and agent_of_user_id is null for update",
       [userId],
     );
     if (!existing.rows[0]) {
@@ -238,7 +239,7 @@ export async function updateUser(
 export async function resetUserTwoStep(actor: AdminActor, userIdInput: string): Promise<{ user: UserSummary; setupLink: SetupLink | null }> {
   const userId = assertUuid(userIdInput);
   const { summary, link } = await withCoreTransaction(async (client) => {
-    const found = await client.query<UserRow>(`${USER_SELECT} where u.id = $1 for update of u`, [userId]);
+    const found = await client.query<UserRow>(`${USER_SELECT} where u.id = $1 and u.agent_of_user_id is null for update of u`, [userId]);
     if (!found.rows[0]) throw new NotFoundError("User not found.");
     await resetTwoStep(client, userId, { userId: actor.id, email: actor.email }, "admin");
     const setup = twoStepRequired() && found.rows[0].is_active ? await createSetupLink(client, userId, actor, { byServerAdmin: true }) : null;

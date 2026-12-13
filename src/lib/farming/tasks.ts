@@ -71,7 +71,7 @@ export type FarmTask = {
  */
 export async function farmTeam(tx: OrgTx, farmId: string): Promise<FarmTeamMember[]> {
   const current = await currentMemberUserIds(tx.organisationId);
-  const members = (await listMembers(tx.organisationId)).filter((member) => member.isActive && current.has(member.userId) && (member.role === "farm_worker" || roleAtLeast(member.role, "bookkeeper")));
+  const members = (await listMembers(tx.organisationId)).filter((member) => member.isActive && !member.agentOf && current.has(member.userId) && (member.role === "farm_worker" || roleAtLeast(member.role, "bookkeeper")));
   const farms = await tx.query<{ n: number }>("select count(*)::int as n from farms");
   const scoped = farms.rows[0].n >= 2;
   const all = new Set((await tx.query<{ user_id: string }>("select user_id::text from farm_member_scopes where all_farms")).rows.map((row) => row.user_id));

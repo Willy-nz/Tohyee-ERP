@@ -167,6 +167,9 @@ export function multiOrganisationServer(
       if (!active) return organisations.some((entry) => entry.server.unavailableTool?.(name)) ? PICK_FIRST : null;
       return active.server.unavailableTool?.(name) ?? null;
     },
+    async deniedTool(name) {
+      return !toolList.stale && Boolean(await active?.server.deniedTool?.(name));
+    },
     async callTool(name, args) {
       if (name === LIST_ORGANISATIONS_TOOL) {
         return text(
@@ -198,6 +201,7 @@ export function multiOrganisationServer(
       }
       if (!active) return text(PICK_FIRST, true);
       if (!active.server.tools.some((tool) => tool.name === name)) {
+        if (!toolList.stale && await active.server.deniedTool?.(name)) return text("This AI connection was locked after repeated denied actions. Review it in Tohyee.", true);
         const reason = active.server.unavailableTool?.(name) ?? `${active.identity.membership.organisation.displayName} doesn't offer ${name}.`;
         return text(`${reason} (Organisation: ${active.identity.membership.organisation.displayName}.)`, true);
       }

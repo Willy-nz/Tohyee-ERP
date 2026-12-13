@@ -662,6 +662,8 @@ function hashReceipts(receipts: ReceiptInput[]): unknown[] {
 }
 
 function isClaimant(tx: OrgTx, claim: ExpenseClaimSummary): boolean {
+  // An AI agent account counts as its person (AGT8): their claim is its own, so it can't approve it either.
+  if (claim.claimantUserId && tx.actor.agentOf && claim.claimantUserId === tx.actor.agentOf.userId) return true;
   if (claim.claimantUserId && tx.actor.userId) return claim.claimantUserId === tx.actor.userId;
   return claim.claimantEmail.toLowerCase() === tx.actor.email.toLowerCase();
 }

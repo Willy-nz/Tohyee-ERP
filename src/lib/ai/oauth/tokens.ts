@@ -1,7 +1,9 @@
+import { aiEmergencyStatus, aiOrganisationsEnabled } from "@/lib/ai/emergency-stop";
 import { roleMayUseAi } from "@/lib/ai/farm-staff";
 import { writeAdminAuditEvent } from "@/lib/audit";
 import type { AiAccessLevel } from "@/lib/ai/access-levels";
 import { AI_ACCESS_LEVEL_LABELS } from "@/lib/ai/access-levels";
+import { ensureAgentMembership } from "@/lib/ai/agents";
 import { markClientUsed } from "@/lib/ai/oauth/clients";
 import { type OAuthAddresses, oauthAddresses } from "@/lib/ai/oauth/config";
 import {
@@ -131,6 +133,8 @@ type CodeRow = {
   access_level: AiAccessLevel;
   tool_scope: string | null;
   choices: Array<{ organisationId: string; accessLevel: AiAccessLevel }> | null;
+  /** The agent account chosen on the consent screen; null for a sign-in that works as the person. */
+  agent_user_id: string | null;
   fresh: boolean;
 };
 
@@ -148,7 +152,7 @@ export function setCodeExchangePauseForTests(pause: (() => Promise<void>) | null
 
 type Exchanged =
   | { kind: "refused"; error: OAuthError; reusedConnectionId?: string | null }
-  | { kind: "connection"; answer: TokenAnswer; row: CodeRow; email: string; connected: Array<{ name: string; accessLevel: AiAccessLevel }> }
+  | { kind: "connection"; answer: TokenAnswer; row: CodeRow; email: string; connected: Array<{ name: string; accessLevel: AiAccessLevel }>; agentName: string | null }
   | { kind: "office"; answer: TokenAnswer; row: CodeRow; email: string };
 
 /**
@@ -172,16 +176,22 @@ export async function exchangeCode(form: Form): Promise<TokenAnswer> {
   const codeHash = sha256Hex(code);
   const outcome = await withCoreTransaction<Exchanged>(async (client) => {
     // Locks in this order, before the code: the person, then their membership (an AI app's code), then the code.
-    const owner = await client.query<{ user_id: string; organisation_id: string | null; choices: CodeRow["choices"] }>(
-      "select user_id::text, organisation_id, choices from oauth_authorization_codes where code_hash = $1",
+    const owner = await client.query<{ user_id: string; organisation_id: string | null; choices: CodeRow["choices"]; kind: CodeRow["kind"] }>(
+      "select user_id::text, organisation_id, choices, kind from oauth_authorization_codes where code_hash = $1",
       [codeHash],
     );
     const found = owner.rows[0];
+    if (found?.kind === "connection" && (await aiEmergencyStatus(client, true)).stopped) {
+      return { kind: "refused", error: new OAuthError("invalid_grant", "AI is stopped on this server."), reusedConnectionId: null };
+    }
     const person = found
-      ? (await client.query<{ email: string; is_active: boolean }>("select email, is_active from users where id = $1 for share", [found.user_id])).rows[0]
+      ? (await client.query<{ email: string; is_active: boolean; display_name: string }>("select email, is_active, display_name from users where id = $1 for share", [found.user_id])).rows[0]
       : undefined;
     // The memberships are held until this commits, so removing them waits and then ends the connection there.
     const chosenOrganisations = found ? organisationsChosen(found) : [];
+    if (found?.kind === "connection" && !(await aiOrganisationsEnabled(client, chosenOrganisations))) {
+      return { kind: "refused", error: new OAuthError("invalid_grant", "AI is stopped for one of the organisations in this connection."), reusedConnectionId: null };
+    }
     const memberOf = new Set<string>();
     for (const organisationId of [...chosenOrganisations].sort()) {
       const held = await client.query("select 1 from organisation_members where organisation_id = $1 and user_id = $2 for share", [organisationId, found!.user_id]);
@@ -189,7 +199,7 @@ export async function exchangeCode(form: Form): Promise<TokenAnswer> {
     }
     const claimed = await client.query<CodeRow>(
       `update oauth_authorization_codes set used_at = now() where code_hash = $1 and used_at is null
-       returning user_id::text, organisation_id, kind, client_id, client_name, redirect_uri, code_challenge, resource, access_level, tool_scope, choices, expires_at > now() as fresh`,
+       returning user_id::text, organisation_id, kind, client_id, client_name, redirect_uri, code_challenge, resource, access_level, tool_scope, choices, agent_user_id::text, expires_at > now() as fresh`,
       [codeHash],
     );
     const row = claimed.rows[0];
@@ -211,16 +221,23 @@ export async function exchangeCode(form: Form): Promise<TokenAnswer> {
       const choices = row.choices ?? (row.organisation_id ? [{ organisationId: row.organisation_id, accessLevel: row.access_level }] : []);
       const connected: Array<{ name: string; accessLevel: AiAccessLevel }> = [];
       const group = (await client.query<{ id: string }>("select gen_random_uuid()::text as id")).rows[0].id;
+      // The agent account it works as: still the person's, and on.
+      const agent = row.agent_user_id
+        ? (await client.query<{ id: string; email: string; agent_name: string }>("select id::text, email, agent_name from users where id = $1 and agent_of_user_id = $2 and is_active for share", [row.agent_user_id, row.user_id])).rows[0]
+        : null;
+      if (row.agent_user_id && !agent) throw new OAuthError("invalid_grant", "That code isn't valid. Start connecting again.");
       let connectionId: string | null = null;
       for (const choice of choices) {
         const membership = memberOf.has(choice.organisationId) ? await getMembership(choice.organisationId, row.user_id) : null;
         if (!membership || !membership.organisation.isActive || !roleMayUseAi(membership.role as Role)) {
           throw new OAuthError("invalid_grant", "That code isn't valid. Start connecting again.");
         }
+        // The agent account joins the organisation with the person's role now (their membership is held above).
+        if (agent) await ensureAgentMembership(client, agent, { id: row.user_id, email: person.email, displayName: person.display_name }, choice.organisationId);
         const inserted = await client.query<{ id: string }>(
-          `insert into ai_access_tokens (user_id, organisation_id, name, created_by_email, access_level, kind, oauth_client_id, redirect_uri, resource, tool_scope, connection_group)
-           values ($1, $2, $3, $4, $5, 'connection', $6, $7, $8, $9, $10) returning id::text`,
-          [row.user_id, choice.organisationId, row.client_name, person.email, choice.accessLevel, row.client_id, row.redirect_uri, row.resource, row.tool_scope, group],
+          `insert into ai_access_tokens (user_id, organisation_id, name, created_by_email, access_level, kind, oauth_client_id, redirect_uri, resource, tool_scope, connection_group, agent_user_id)
+           values ($1, $2, $3, $4, $5, 'connection', $6, $7, $8, $9, $10, $11) returning id::text`,
+          [row.user_id, choice.organisationId, row.client_name, person.email, choice.accessLevel, row.client_id, row.redirect_uri, row.resource, row.tool_scope, group, agent?.id ?? null],
         );
         connectionId ??= inserted.rows[0].id;
         connected.push({ name: membership.organisation.displayName, accessLevel: choice.accessLevel });
@@ -228,13 +245,13 @@ export async function exchangeCode(form: Form): Promise<TokenAnswer> {
           eventType: "ai_connection.connected",
           entityType: "organisation",
           entityId: choice.organisationId,
-          details: { connectionId: inserted.rows[0].id, app: row.client_name, redirectHost: redirectHost(row.redirect_uri), accessLevel: choice.accessLevel },
+          details: { connectionId: inserted.rows[0].id, app: row.client_name, redirectHost: redirectHost(row.redirect_uri), accessLevel: choice.accessLevel, ...(agent ? { agentUserId: agent.id } : {}) },
         });
       }
       if (!connectionId) throw new OAuthError("invalid_grant", "That code isn't valid. Start connecting again.");
       // The app's tokens belong to the first organisation's row; they reach the whole group.
       await client.query("update oauth_authorization_codes set connection_id = $1 where code_hash = $2", [connectionId, codeHash]);
-      return { kind: "connection", answer: await issueTokens(client, connectionId), row, email: person.email, connected };
+      return { kind: "connection", answer: await issueTokens(client, connectionId), row, email: person.email, connected, agentName: agent?.agent_name ?? null };
     } catch (caught) {
       // Refused, but the code stays used: the claim above commits.
       if (caught instanceof OAuthError) return { kind: "refused", error: caught };
@@ -255,10 +272,12 @@ export async function exchangeCode(form: Form): Promise<TokenAnswer> {
   }
   await markClientUsed(row.client_id);
   const reaches = outcome.connected.map((entry) => `${entry.name} ("${AI_ACCESS_LEVEL_LABELS[entry.accessLevel]}")`).join(", ");
+  // Who it works as: its own agent account, or (a sign-in without one) the person.
+  const worksAs = outcome.agentName ? `as your agent account "${outcome.agentName}"` : "as you";
   await sendSecurityAlert(email, "an AI app was connected", [
     outcome.connected.length === 1
-      ? `"${row.client_name}" (sending you back to ${redirectHost(row.redirect_uri)}) was connected to ${outcome.connected[0].name} in Tohyee, as you, at the level "${AI_ACCESS_LEVEL_LABELS[outcome.connected[0].accessLevel]}".`
-      : `"${row.client_name}" (sending you back to ${redirectHost(row.redirect_uri)}) was connected in Tohyee, as you, to ${reaches}.`,
+      ? `"${row.client_name}" (sending you back to ${redirectHost(row.redirect_uri)}) was connected to ${outcome.connected[0].name} in Tohyee, ${worksAs}, at the level "${AI_ACCESS_LEVEL_LABELS[outcome.connected[0].accessLevel]}".`
+      : `"${row.client_name}" (sending you back to ${redirectHost(row.redirect_uri)}) was connected in Tohyee, ${worksAs}, to ${reaches}.`,
     "You can see and disconnect it on the AI page in Tohyee.",
   ]);
   return outcome.answer;
@@ -311,7 +330,20 @@ export async function refreshTokens(form: Form): Promise<TokenAnswer> {
   checkResource(form, connection.rows[0].resource, addresses, kind);
   const working = kind === "office" ? (await officeGrant("t.id = $1", [connectionId])) !== null : (await groupIdentities("t.id = $1", [connectionId])).length > 0;
   if (!working) throw new OAuthError("invalid_grant", "This connection has ended. Connect the app again.");
-  return withCoreTransaction((client) => issueTokens(client, connectionId));
+  return withCoreTransaction(async (client) => {
+    if (kind === "connection") {
+      if ((await aiEmergencyStatus(client, true)).stopped) throw new OAuthError("invalid_grant", "AI is stopped on this server.");
+      // Recheck after taking the same state-row lock as code exchange. A
+      // lockdown might have revoked the group while rotation was underway.
+      const live = await client.query(
+        `select 1 from ai_access_tokens where revoked_at is null and kind = 'connection'
+           and connection_group = (select connection_group from ai_access_tokens where id = $1)
+         limit 1`, [connectionId],
+      );
+      if (!live.rowCount) throw new OAuthError("invalid_grant", "This connection has ended. Connect the app again.");
+    }
+    return issueTokens(client, connectionId);
+  });
 }
 
 /** RFC 7009: a refresh token ends its connection; an access token just stops. Unknown tokens are fine. */

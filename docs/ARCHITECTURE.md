@@ -379,6 +379,31 @@ re-runs the whole sequence.
   offers plus `list_organisations` and `use_organisation`, and the
   organisation each MCP session chose is kept in memory (a restart means
   choosing again).
+- **Agent accounts** (core migration 0033, AGT1-AGT14; `src/lib/ai/agents.ts`):
+  an AI works as an account of its own, not as the person. An agent account
+  is a `users` row with `agent_of_user_id` (its person) and `agent_name`;
+  `email` is the person's address with `+name` (unique, only a label:
+  `mailAddressFor` sends its mail to the person), `password_hash` isn't a
+  hash, and triggers refuse a `sessions`, `user_setup_links`,
+  `user_passkeys`, `user_google_identities` or `two_step_reset_tokens` row
+  for one, so it can never sign in whatever the code does; sign-in and the
+  places that find a person by email skip them. On `ai_access_tokens`,
+  `user_id` stays the person who made the key or sign-in (every ending
+  above still keys on it) and `agent_user_id` is the account it works as
+  (null: made before, works as the person). `identityFromRow` then needs
+  the person's membership and the agent's own (`organisation_members`,
+  added with the person's role when the key is made), and uses the lower of
+  the two roles; `identity.user` is the agent account and `identity.person`
+  the person. `aiActor()` builds the actor: the agent's id and address,
+  `via`, the role, and `agentOf` (the person), which only private mail
+  (`MailOwner`), farm scope (`farming/access.ts`) and the
+  nobody-approves-their-own checks read. Lists of people to email, approve,
+  sign or assign leave agent accounts out; an organisation's one owner must
+  be a person. Security lockdown revokes the agent's existing credentials and
+  expires pending OAuth codes; ordinary pause is reversible. MCP reauthenticates
+  the bearer and checks its original role/level/scope around each tool transaction
+  and before returning results. This does not fence commits atomically across the
+  core and organisation databases or cancel external side effects.
 - First-time setup creates the first server admin and needs `SETUP_TOKEN`
   from the server's environment. It only works while there are no users.
 - Command-line tool (`scripts/admin.ts`; `npm run admin`, or
