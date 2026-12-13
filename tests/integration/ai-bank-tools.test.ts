@@ -252,9 +252,9 @@ describeWithDatabase("AI keys reconciling bank lines (AIB1-AIB8)", () => {
       /add up to 115.00, but the line is 40.00/,
     );
     const before = await journalCount();
-    const pageArgs = { accountId: bank.id, search: "KOBE", from: "2026-05-20", to: "2026-05-21", limit: 1 };
+    const pageArgs = { accountId: bank.id, search: "KORU", from: "2026-05-20", to: "2026-05-21", limit: 1 };
     const firstPage = await call(tokens.full, "list_bank_lines", pageArgs);
-    expect(firstPage.more).toBe(true);
+    expect(firstPage).toMatchObject({ lines: [{ id: lines["115.00"].id }], total: 2, more: true });
     const matched = await call(tokens.full, "match_bank_line", { lineId: lines["115.00"].id, journalLineIds: [candidate.journalLineId] });
     expect(matched).toMatchObject({ created: true, line: { status: "reconciled", reconciliation: { kind: "match", by: "owner@example.com" } } });
     expect(await journalCount()).toBe(before);
