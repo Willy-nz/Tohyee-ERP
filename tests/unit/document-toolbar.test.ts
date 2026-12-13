@@ -10,9 +10,8 @@ function Example({ kind }: { kind: "bills" | "invoices" }) {
   const { controls } = useDocumentList("books", kind);
   return createElement(DocumentToolbar, {
     columns: controls,
-    children: createElement("input", { type: "search", "aria-label": "Find" }),
     save: createElement("a", { href: "/saved" }, "Save this view"),
-  });
+  }, createElement("input", { type: "search", "aria-label": "Find" }));
 }
 
 it("keeps search and save outside the collapsed column picker for both lists", () => {

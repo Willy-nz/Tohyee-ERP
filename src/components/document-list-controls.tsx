@@ -7,7 +7,7 @@ import { useWorkspace } from "@/components/workspace";
 
 import styles from "./document-list-controls.module.css";
 
-export function DocumentToolbar({ children, save, columns }: { children: ReactNode; save: ReactNode; columns: ReactNode }) {
+export function DocumentToolbar({ children, save, columns }: { children?: ReactNode; save: ReactNode; columns: ReactNode }) {
   return (
     <div className={styles.toolbar}>
       <div className={styles.search}>{children}</div>
