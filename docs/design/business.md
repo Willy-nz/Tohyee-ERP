@@ -11,7 +11,7 @@ These are design studies with sample data. The drawings use the same SVG compone
 
 ## Shared conventions
 
-Keep one top navigation bar. Pair the page icon with a serif heading between 1.65 and 2.1 rem. Use the existing sans serif for labels, actions and figures with tabular numerals. Leave statement and print conventions alone. Use 12–16 px gaps between cards and 18 px in the review panels. Reserve the accent for actions, selection and the primary balance. Status colours and saved chart series carry their own meanings.
+Keep one top navigation bar. Pair the page icon with a serif heading at 1.75 rem. Use the existing sans serif for labels, actions and figures with tabular numerals. Leave statement and print conventions alone. Use 12–16 px gaps between cards and 18 px in the review panels. Reserve the accent for actions, selection and the edge of the cash tile. Keep balances neutral. Status colours and saved chart series carry their own meanings.
 
 [Business artwork](business-icons.svg) uses a transparent 32-unit grid with round 1.9-unit outlines and 2.25-unit details. Use the theme text and accent tokens, including in dark mode. Use 28 px in menus, 38–40 px on cards and headings. Keep the adjacent label and hide decorative SVGs from assistive technology. Prefer an existing illustration over an unrelated symbol.
 
@@ -43,3 +43,5 @@ Still open, for the owner to decide:
 - **At 1024 px the top menus collapse to the phone menu**, so the three-column Sales menu is only seen from about 1100 px up. This was the same before this change.
 
 Not looked at: keyboard and focus order, 200% zoom, print, restricted roles, several currencies, CRM with data, the live Analytics editor.
+
+[Continuation prompt, review findings and test plan](business-handoff.md)

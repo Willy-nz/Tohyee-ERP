@@ -1,11 +1,9 @@
 /* The text and heading editor docked beside the report. */
 .inspector {
-  position: sticky;
-  top: 8px;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  max-height: calc(100vh - 16px);
+  max-height: calc(100dvh - 80px);
   padding: 12px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -197,4 +195,17 @@
 .more > summary {
   cursor: pointer;
   font-weight: 600;
+}
+
+.detailFields {
+  display: grid;
+  gap: 12px;
+  padding-top: 8px;
+}
+
+/* Avoid iOS zooming the entire page when a person taps into the editor. */
+@media (max-width: 760px) {
+  .scroll textarea,
+  .scroll input:not([type]),
+  .scroll select { font-size: max(16px, 1em); }
 }

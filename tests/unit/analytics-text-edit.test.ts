@@ -185,6 +185,15 @@ describe("the editor beside the report", () => {
     expect(html).not.toMatch(/Share|Bookmark/);
   });
 
+  it("keeps writing at hand and groups secondary formatting in a closed section", () => {
+    const html = render(startEdit(note, "text", "x"));
+    expect(html).toMatch(/<textarea[^>]*data-editor-input=""/);
+    expect(html).toMatch(/<details[^>]*><summary>Heading and layout<\/summary>/);
+    expect(html.indexOf("Heading and layout")).toBeGreaterThan(html.indexOf("</textarea>"));
+    expect(html).toContain("Text size and alignment apply to the whole box.");
+    expect(html).not.toContain("with none chosen, size");
+  });
+
   it("Save waits for a change; Cancel always works, even with a problem", () => {
     const unchanged = render(startEdit(note, "text", "x"));
     expect(unchanged).toMatch(/<button[^>]*disabled=""[^>]*>Save<\/button>/);

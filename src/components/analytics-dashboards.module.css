@@ -561,26 +561,42 @@
   .presentRoot .tile { break-inside: avoid; }
 }
 
-/* Changing text or a heading in place: the report stays in view with the editor beside it. */
+/* The real report tile stays in view with the editing controls. */
 .reportArea { min-width: 0; }
 .editingLayout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(300px, 340px);
   gap: 16px;
   align-items: start;
-  /* Room for the editor to sit in full view beside the report. */
-  min-height: calc(100vh - 16px);
-  scroll-margin-top: 8px;
+  /* Clear the 56px sticky app header and leave breathing room beneath it. */
+  scroll-margin-top: 64px;
 }
-/* As tall as the report, so the editor stays pinned in view while the report scrolls past. */
-.inspectorColumn { align-self: stretch; min-width: 0; }
+.editingLayout > .grid {
+  max-height: calc(100dvh - 80px);
+  overflow: auto;
+  align-content: start;
+  /* Keep the selected tile's outline inside the scroll boundary. */
+  padding: max(5px, var(--live-preview-padding, 0px));
+}
+.editingLayout > .themed { --live-preview-padding: 16px; }
+.inspectorColumn { min-width: 0; }
 @media (max-width: 1100px) {
   .editingLayout { grid-template-columns: minmax(0, 1fr) 300px; }
 }
 @media (max-width: 760px) {
-  .editingLayout { grid-template-columns: minmax(0, 1fr); }
-  .inspectorColumn { order: -1; }
-  .inspectorColumn > aside { position: static; max-height: none; }
+  .editingLayout { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  /* Show only the tile being edited on phones, not the report after the panel. */
+  .editingLayout > .grid {
+    grid-template-columns: minmax(0, 1fr);
+    max-height: clamp(88px, 25dvh, 210px);
+    min-height: 0;
+  }
+  .editingLayout > .grid > [data-report-tile]:not([aria-current="true"]) { display: none; }
+  .editingLayout > .grid > [aria-current="true"] { grid-column: 1 / -1; }
+  .inspectorColumn > aside { max-height: none; }
+}
+@media (max-width: 760px) and (min-height: 620px) {
+  .inspectorColumn > aside { max-height: calc(100dvh - clamp(88px, 25dvh, 210px) - 88px); }
 }
 .draftTile { outline: 2px solid var(--accent); outline-offset: 3px; }
 .draftBadge {
@@ -620,3 +636,4 @@
 .reportCardText { gap: 6px; padding: 4px 4px 6px; overflow-wrap: anywhere; }
 .reportCardName { font-size: 1.075rem; letter-spacing: -.015em; }
 .reportMeta { border-top: 1px solid var(--border); padding-top: 10px; font-variant-numeric: tabular-nums; }
+.noMatches { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding-block: 12px; overflow-wrap: anywhere; }

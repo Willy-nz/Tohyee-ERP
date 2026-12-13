@@ -33,6 +33,10 @@ function CloudHelp({ callbackPath }: { callbackPath: string }) {
           Google has no read-only Merchant Center permission, so it asks to manage the account; Tohyee only ever reads.
         </li>
         <li>In Merchant Center, the Google account needs to be a user of the account. Clicks and impressions also need its &ldquo;Performance and insights&rdquo; access.</li>
+        <li>
+          The first time, Google wants the Google app registered with the Merchant Center account. Tohyee asks for the Merchant Center ID and does it; the Google account needs
+          admin access in Merchant Center for that one step.
+        </li>
         <li>While the app&apos;s publishing status is <strong>Testing</strong>, Google ends each sign-in after 7 days and you&apos;ll need to connect again.</li>
       </ol>
     </details>
@@ -136,7 +140,7 @@ export function MerchantCenterCard({
         <>
           <p className={ui.muted}>
             Not connected. An admin signs in with a Google account that&apos;s a user of the Merchant Center account.{" "}
-            <InfoTip label="Connecting">Tohyee only reads Merchant Center. It never changes products or settings there.</InfoTip>
+            <InfoTip label="Connecting">Tohyee only reads Merchant Center. It never changes products or settings there. The one thing it sends is the one-time registration Google asks for.</InfoTip>
           </p>
           {canManage ? (
             <>
@@ -234,13 +238,30 @@ function AccountChooser({
   onCancel?: () => void;
   onSaved: (text: string, tone: "success" | "error") => void;
 }) {
-  const list = useApiData<{ accounts: GmcAccount[] }>("/api/analytics/google/merchant-center/accounts", { organisationId });
+  const list = useApiData<{ accounts: GmcAccount[]; needsRegistration?: boolean }>("/api/analytics/google/merchant-center/accounts", { organisationId });
   const [accountId, setAccountId] = useState(current.accountId ?? "");
   const [reloadDaily, setReloadDaily] = useState(current.reloadDaily);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const accounts = list.data?.accounts ?? [];
   const chosen = accountId || accounts[0]?.accountId || "";
+  const needsRegistration = Boolean(list.data?.needsRegistration);
+  const [merchantId, setMerchantId] = useState("");
+  const [registered, setRegistered] = useState(false);
+
+  async function register() {
+    setBusy(true);
+    setError(null);
+    try {
+      await api("/api/analytics/google/merchant-center/register", { method: "POST", body: { organisationId, accountId: merchantId } });
+      setRegistered(true);
+      list.reload();
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function save() {
     setBusy(true);
@@ -261,7 +282,41 @@ function AccountChooser({
       {error ? <Notice tone="error">{error}</Notice> : null}
       {list.error ? <Notice tone="error">{list.error}</Notice> : null}
       {list.loading ? <p className={ui.muted}>Asking Google for your Merchant Center accounts…</p> : null}
-      {list.data && accounts.length === 0 ? <Notice tone="warning">This Google account isn&apos;t a user of any Merchant Center account. Sign in with one that is.</Notice> : null}
+      {needsRegistration ? (
+        registered ? (
+          <>
+            <Notice tone="success">Registered with Google. Google can take up to 5 minutes to switch it on.</Notice>
+            <div className={ui.rowButtons}>
+              <Button onClick={() => list.reload()} disabled={list.loading}>
+                {list.loading ? "Checking…" : "Check again"}
+              </Button>
+              {onCancel ? (
+                <Button variant="secondary" onClick={onCancel}>
+                  Cancel
+                </Button>
+              ) : null}
+            </div>
+          </>
+        ) : (
+          <>
+            <Notice tone="warning">One more step: Google wants this organisation&apos;s Google app registered with your Merchant Center account, once.</Notice>
+            <Field label="Merchant Center ID" hint="The number beside the account's name in Merchant Center. The Google account needs admin access there.">
+              <input value={merchantId} onChange={(event) => setMerchantId(event.target.value)} inputMode="numeric" placeholder="1234567890" />
+            </Field>
+            <div className={ui.rowButtons}>
+              <Button onClick={() => void register()} disabled={busy || !merchantId.trim()}>
+                {busy ? "Registering…" : "Register with Google"}
+              </Button>
+              {onCancel ? (
+                <Button variant="secondary" onClick={onCancel} disabled={busy}>
+                  Cancel
+                </Button>
+              ) : null}
+            </div>
+          </>
+        )
+      ) : null}
+      {list.data && !needsRegistration && accounts.length === 0 ? <Notice tone="warning">This Google account isn&apos;t a user of any Merchant Center account. Sign in with one that is.</Notice> : null}
       {accounts.length ? (
         <Field label="Merchant Center account">
           <select value={chosen} onChange={(event) => setAccountId(event.target.value)}>
@@ -278,16 +333,18 @@ function AccountChooser({
           <input type="checkbox" checked={reloadDaily} onChange={(event) => setReloadDaily(event.target.checked)} /> Load again every night after 4am
         </label>
       ) : null}
-      <div className={ui.rowButtons}>
-        <Button onClick={() => void save()} disabled={busy || !chosen}>
-          {busy ? "Saving and loading…" : "Save and load"}
-        </Button>
-        {onCancel ? (
-          <Button variant="secondary" onClick={onCancel} disabled={busy}>
-            Cancel
+      {needsRegistration ? null : (
+        <div className={ui.rowButtons}>
+          <Button onClick={() => void save()} disabled={busy || !chosen}>
+            {busy ? "Saving and loading…" : "Save and load"}
           </Button>
-        ) : null}
-      </div>
+          {onCancel ? (
+            <Button variant="secondary" onClick={onCancel} disabled={busy}>
+              Cancel
+            </Button>
+          ) : null}
+        </div>
+      )}
     </div>
   );
 }

@@ -1001,7 +1001,13 @@ export function PipelinePage({ organisationId }: { organisationId: string }) {
           setTerm(""); setSearch(""); setMine(false); setStageType(""); setLimits({});
         }}>Clear filters</Button> : null}
       </form>
-      <p className={ui.muted}>{opportunities.loading ? "Loading…" : opportunities.data ? `${all.length} deals · Totals include all matching deals and exclude GST.` : null}</p>
+      <p role="status" className={ui.muted}>
+        {opportunities.loading ? "Loading…" : opportunities.data ? (
+          all.length === 0 ? (search || stageType || mine ? "No deals match these filters." : "No deals yet.") :
+          `${all.length} ${all.length === 1 ? "deal" : "deals"} · Totals exclude GST`
+        ) : null}
+        {term.trim() !== search && opportunities.data ? " · Search to apply the edited text" : null}
+      </p>
       <div className={ui.crmBoard}>
         {columns.map((column) => {
           const stage = column.key;

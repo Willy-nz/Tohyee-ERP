@@ -153,12 +153,20 @@ function MenuPanel({
   useLayoutEffect(() => {
     const element = panel.current;
     if (!element) return;
-    if (getComputedStyle(element).position === "fixed") return;
-    const rect = element.getBoundingClientRect();
-    element.style.maxHeight = `${Math.max(160, window.innerHeight - Math.max(12, rect.top) - 12)}px`;
-    const overflow = rect.right - (window.innerWidth - 12);
-    if (overflow > 0) element.style.setProperty("translate", `-${Math.min(overflow, Math.max(0, rect.left - 12))}px 0`);
-    else if (rect.left < 12) element.style.setProperty("translate", `${12 - rect.left}px 0`);
+    const position = () => {
+      // Measure from the trigger again, including when crossing the phone breakpoint.
+      element.style.removeProperty("translate");
+      element.style.removeProperty("max-height");
+      if (getComputedStyle(element).position === "fixed") return;
+      const rect = element.getBoundingClientRect();
+      const width = document.documentElement.clientWidth;
+      const left = Math.max(12, Math.min(rect.left, width - rect.width - 12));
+      element.style.translate = `${left - rect.left}px 0`;
+      element.style.maxHeight = `${Math.max(0, window.innerHeight - Math.max(12, rect.top) - 12)}px`;
+    };
+    position();
+    window.addEventListener("resize", position);
+    return () => window.removeEventListener("resize", position);
   }, []);
   return (
     <div
@@ -242,7 +250,11 @@ function DesktopMenus({ menus }: { menus: Menu[] }) {
         const panelId = `${idPrefix}-${menu.label}`;
         const isOpen = open === menu.label;
         return (
-          <div key={menu.label} className={styles.menu}>
+          <div key={menu.label} className={styles.menu}
+            onBlur={event => {
+              if (isOpen && event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget)) close();
+            }}
+          >
             <button
               type="button"
               ref={(element) => {
@@ -250,7 +262,17 @@ function DesktopMenus({ menus }: { menus: Menu[] }) {
               }}
               className={`${styles.menuButton} ${active ? styles.menuButtonActive : ""}`}
               aria-expanded={isOpen}
-              aria-controls={panelId}
+              aria-controls={isOpen ? panelId : undefined}
+              onKeyDown={event => {
+                if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+                event.preventDefault();
+                const last = event.key === "ArrowUp";
+                setOpen(menu.label);
+                requestAnimationFrame(() => {
+                  const links = document.getElementById(panelId)?.querySelectorAll("a[href]");
+                  if (links?.length) (links[last ? links.length - 1 : 0] as HTMLElement).focus();
+                });
+              }}
               onClick={() => setOpen(isOpen ? null : menu.label)}
             >
               {menu.label}

@@ -21612,7 +21612,7 @@ Tests: `tests/integration/analytics-search-console.test.ts` (GSC1-GSC9)
 and `tests/unit/analytics-search-console.test.ts` (GSC3-GSC5, the
 freshness line and the Website search template).
 
-## Analytics: Google Merchant Center products (GMC1-GMC8; built by Claude 16 Nov 2026, following common practice, not yet reviewed)
+## Analytics: Google Merchant Center products (GMC1-GMC9; built by Claude 16 Nov 2026, following common practice, not yet reviewed)
 
 The owner asked for each of Google's business tools as an Analytics data source.
 Merchant Center comes first because it needs nothing from Google beyond the
@@ -21644,7 +21644,9 @@ approve the app first. Nothing posts to the books.
   account lacks Merchant Center's "Performance and insights" access), the
   load fails, says that, and what was loaded before stays. A disabled
   Merchant API says to enable it in Google Cloud. A sign-in Google no
-  longer accepts asks an admin to connect again.
+  longer accepts asks an admin to connect again, and any other 401 carries
+  Google's own words ("Google said: Request had invalid authentication
+  credentials.").
 - **GMC7 Disconnecting** deletes the sign-in and every
   google_merchant_center_ table, and asks Google to withdraw the sign-in
   unless Google Analytics or Search Console use the same Google account.
@@ -21654,8 +21656,24 @@ approve the app first. Nothing posts to the books.
   show on a report's freshness line, and their names are kept: no file
   source or shaped table can start with google_merchant_center_.
 
-Tests: `tests/integration/analytics-merchant-center.test.ts` (GMC1-GMC7) and
-`tests/unit/analytics-merchant-center.test.ts` (GMC3-GMC5).
+- **GMC9 Registering with Google (built by Claude 13 Dec 2026, following
+  common practice, not yet reviewed).** Google answers every Merchant API
+  request with a 401 ("GCP project ... is not registered with the merchant
+  account") until the Google Cloud project of the organisation's Google app
+  is registered with a Merchant Center account, once. That isn't a refused
+  sign-in, so instead of the account list the admin is asked for the
+  Merchant Center ID. Typing "555-1234" registers the app with account
+  5551234, with the signed-in Google address (jade@shop.example) as the
+  developer contact, and writes an audit event; the list then shows
+  "Glenmore by Jade (5551234)". Google can take up to 5 minutes, so the
+  screen offers Check again. A Google account that isn't an admin of that
+  Merchant Center account is told so and nothing is registered; letters in
+  the ID are refused before Google is asked; a viewer can't register. This
+  registration is the only thing Tohyee sends Merchant Center that isn't a
+  read.
+
+Tests: `tests/integration/analytics-merchant-center.test.ts` (GMC1-GMC7,
+GMC9) and `tests/unit/analytics-merchant-center.test.ts` (GMC3-GMC5).
 
 ## Analytics: Google Business Profile (GBP1-GBP7; built by Claude 16 Nov 2026, following common practice, not yet reviewed)
 

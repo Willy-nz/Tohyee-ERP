@@ -96,6 +96,8 @@ function DashboardViewInner({ organisationId, dashboardId, startEditing }: { org
   // A text box or a heading being changed in place, beside the report.
   const [inPlace, setInPlace] = useState<InPlaceEdit | null>(null);
   const [inPlaceError, setInPlaceError] = useState<string | null>(null);
+  const liveLayout = useRef<HTMLDivElement>(null);
+  const returnToEditorButton = useRef<{ tileId: string | null; mode: InPlaceEdit["mode"] } | null>(null);
   // Drag and drop (the arrows do the same from the keyboard).
   const [dragging, setDragging] = useState<number | null>(null);
   const [dropAt, setDropAt] = useState<number | null>(null);
@@ -329,6 +331,7 @@ function DashboardViewInner({ organisationId, dashboardId, startEditing }: { org
 
   /** Opens a text box (or a new one, with null) or any tile's heading in place. Nothing in the report changes yet. */
   function openInPlace(tile: Tile | null, mode: InPlaceEdit["mode"], pageId: string) {
+    returnToEditorButton.current = { tileId: tile?.id ?? null, mode };
     setInPlaceError(null);
     setEditingTile(null);
     const opened = startEdit(tile, mode, `t${Date.now().toString(36)}`);
@@ -339,14 +342,34 @@ function DashboardViewInner({ organisationId, dashboardId, startEditing }: { org
     } else setInPlace(opened);
   }
 
-  // The box being edited stays in view: a new one is added at the end of the page.
+  // Open both the real tile and the controls within the same viewport.
   const inPlaceId = inPlace?.draft.id ?? null;
   useEffect(() => {
-    if (!inPlaceId) return;
-    // The editor and report fill the screen; then the box itself is brought into view if it's further down.
     const frame = requestAnimationFrame(() => {
-      document.querySelector("[data-in-place-layout]")?.scrollIntoView({ block: "start" });
-      document.querySelector('section[aria-current="true"]')?.scrollIntoView({ block: "nearest" });
+      const layout = liveLayout.current;
+      if (!layout) return;
+      if (!inPlaceId) {
+        const opener = returnToEditorButton.current;
+        if (!opener) return;
+        returnToEditorButton.current = null;
+        const tile = Array.from(layout.querySelectorAll<HTMLElement>("[data-report-tile]"))
+          .find((element) => element.dataset.reportTile === opener.tileId);
+        const control = tile?.querySelector<HTMLElement>(`[data-edit-launch="${opener.mode}"]`)
+          ?? presentRef.current?.querySelector<HTMLElement>("[data-add-text]");
+        control?.focus();
+        return;
+      }
+      const preview = layout.querySelector<HTMLElement>("[data-editor-preview]");
+      const draft = preview?.querySelector<HTMLElement>('section[aria-current="true"]');
+      if (preview && draft) {
+        preview.scrollTop += draft.getBoundingClientRect().top - preview.getBoundingClientRect().top - 5;
+      }
+      layout.scrollIntoView({ block: "start" });
+      // On touch layouts don't open a software keyboard over the preview
+      // until the person chooses a field. Keyboard users can Tab from here.
+      const compact = window.matchMedia("(max-width: 760px), (pointer: coarse)").matches;
+      layout.querySelector<HTMLElement>(compact ? "[data-editor-title]" : "[data-editor-input]")
+        ?.focus({ preventScroll: true });
     });
     return () => cancelAnimationFrame(frame);
   }, [inPlaceId]);
@@ -600,7 +623,7 @@ function DashboardViewInner({ organisationId, dashboardId, startEditing }: { org
               <Button variant="secondary" onClick={() => setEditingTile("new")} disabled={busy || occupied || !tables.data?.tables.length}>
                 + Add chart
               </Button>
-              <Button variant="secondary" onClick={() => openInPlace(null, "text", page.id)} disabled={busy || occupied}>
+              <Button variant="secondary" onClick={() => openInPlace(null, "text", page.id)} data-add-text disabled={busy || occupied}>
                 + Add text
               </Button>
               <Button variant="secondary" onClick={() => setEditingTile("new-text")} disabled={busy || occupied} title="An image, shape, button, accounting report, sign-off or directory">
@@ -871,11 +894,11 @@ function DashboardViewInner({ organisationId, dashboardId, startEditing }: { org
       ) : null}
 
       {!editingTile && (
-      <div className={inPlace && canEdit ? styles.editingLayout : styles.reportArea} data-in-place-layout={inPlace && canEdit ? "" : undefined}>
+      <div ref={liveLayout} className={inPlace && canEdit ? styles.editingLayout : styles.reportArea}>
       {pageTiles.length === 0 ? (
         <Empty>{canEdit ? editing ? `Start ${pages?.length ? "this page" : "your report"} with Add chart. Choose a source, a visual and the fields to show.` : "This page is empty. Choose Edit to add a chart." : "No tiles yet."}</Empty>
       ) : (
-        <div id={`report-page-${dashboard.id}`} role={pages?.length ? "tabpanel" : undefined} aria-label={pages?.length ? page.name : undefined} style={look.style} className={`${styles.grid} ${themeClass} ${look.tinted ? styles.tintedPage : ""} ${look.style.background ? styles.colouredPage : ""} ${look.pictured ? styles.picturedPage : ""}`}>
+        <div id={`report-page-${dashboard.id}`} role={pages?.length ? "tabpanel" : inPlace ? "region" : undefined} aria-label={inPlace ? "Live preview" : pages?.length ? page.name : undefined} data-editor-preview={inPlace ? "" : undefined} tabIndex={inPlace ? 0 : undefined} style={look.style} className={`${styles.grid} ${themeClass} ${look.tinted ? styles.tintedPage : ""} ${look.style.background ? styles.colouredPage : ""} ${look.pictured ? styles.picturedPage : ""}`}>
           {drawnTiles.map((tile, index) => {
             if (!pageTiles.includes(tile) || (!editing && hidden.includes(tile.id))) return null;
             const isDraft = inPlace?.draft.id === tile.id;
@@ -888,6 +911,7 @@ function DashboardViewInner({ organisationId, dashboardId, startEditing }: { org
             return (
             <section
               key={tile.id}
+              data-report-tile={tile.id}
               style={look.card}
               // Writing may run over printed sheets; everything else stays in one piece.
               data-flows={shownTile.visual === "text" ? "true" : undefined}
@@ -926,6 +950,7 @@ function DashboardViewInner({ organisationId, dashboardId, startEditing }: { org
                         className={styles.headingButton}
                         title={tile.visual === "text" ? "Edit text" : "Edit heading"}
                         aria-label={`${tile.visual === "text" ? "Edit text" : "Edit heading"}: ${tile.title}`}
+                        data-edit-launch={tile.visual === "text" ? undefined : "heading"}
                         onClick={() => openInPlace(tile, tile.visual === "text" ? "text" : "heading", page.id)}
                         disabled={busy}
                       >
@@ -966,7 +991,7 @@ function DashboardViewInner({ organisationId, dashboardId, startEditing }: { org
                       ↓
                     </Button>
                     {tile.visual === "text" ? (
-                      <Button size="small" variant="secondary" aria-label={`Edit text: ${tile.title}`} onClick={() => openInPlace(tile, "text", page.id)} disabled={busy}>
+                      <Button size="small" variant="secondary" aria-label={`Edit text: ${tile.title}`} data-edit-launch="text" onClick={() => openInPlace(tile, "text", page.id)} disabled={busy}>
                         Edit text
                       </Button>
                     ) : (

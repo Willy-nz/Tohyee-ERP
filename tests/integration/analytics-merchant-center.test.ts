@@ -6,6 +6,7 @@ import * as gaCallback from "@/app/api/analytics/google/callback/route";
 import * as gmcRoute from "@/app/api/analytics/google/merchant-center/route";
 import * as gmcAccountsRoute from "@/app/api/analytics/google/merchant-center/accounts/route";
 import * as gmcLoadRoute from "@/app/api/analytics/google/merchant-center/load/route";
+import * as gmcRegisterRoute from "@/app/api/analytics/google/merchant-center/register/route";
 import { closeAnalytics, listTables, queryAnalytics } from "@/lib/analytics/engine";
 import { claimGaState } from "@/lib/analytics/google-analytics";
 import { disconnectGmc, getGmcStatus, gmcLoadsNightly, setGmcRetryDelaysForTests, startGmcConnect } from "@/lib/analytics/merchant-center";
@@ -43,6 +44,8 @@ describeWithDatabase("analytics: Google Merchant Center products", () => {
   let organisation: OrganisationRecord;
   let calls: Array<{ url: string; body: Record<string, unknown> | null }> = [];
   let failReports: Response | null = null;
+  let registered = true;
+  let registerRefusal: Response | null = null;
   const previousSecret = process.env.TOHYEE_SECRET_KEY;
   const as = <T>(user: SessionUser, work: (tx: OrgTx) => Promise<T>) => inOrganisation(ORG, { userId: user.id, email: user.email }, work);
   const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -54,6 +57,24 @@ describeWithDatabase("analytics: Google Merchant Center products", () => {
     if (url.host === "oauth2.googleapis.com" && url.pathname === "/token") return reply({ access_token: "gmc-access", refresh_token: "gmc-refresh", expires_in: 3600, scope: SCOPE });
     if (url.host === "oauth2.googleapis.com" && url.pathname === "/revoke") return new Response("", { status: 200 });
     if (url.pathname === "/oauth2/v2/userinfo") return reply({ email: "Jade@Shop.example", verified_email: true });
+    if (url.host === "merchantapi.googleapis.com" && url.pathname.endsWith("/developerRegistration:registerGcp")) {
+      if (registerRefusal) return registerRefusal;
+      registered = true;
+      return reply({ name: "accounts/5551234/developerRegistration", gcpIds: ["glenmore-tohyee"] });
+    }
+    if (url.host === "merchantapi.googleapis.com" && !registered) {
+      return reply(
+        {
+          error: {
+            code: 401,
+            message:
+              "GCP project with id glenmore-tohyee and number 123456789 is not registered with the merchant account. Follow these steps https://developers.google.com/merchant/api/guides/quickstart#register_as_a_developer to register the GCP project with the merchant account then try calling the API again in 5 minutes.",
+            status: "UNAUTHENTICATED",
+          },
+        },
+        401,
+      );
+    }
     if (input.startsWith(`${API}/accounts/v1/accounts`)) return reply({ accounts: [{ name: "accounts/5551234", accountId: "5551234", accountName: "Glenmore by Jade" }, { name: "accounts/999", accountId: "999", accountName: "Another shop" }] });
     if (url.pathname === "/products/v1/accounts/5551234/products") {
       // Two pages, to check paging.
@@ -129,6 +150,46 @@ describeWithDatabase("analytics: Google Merchant Center products", () => {
     expect(stored.rows[0].google_email).toBe("jade@shop.example");
     expect(stored.rows[0].refresh_token_ciphertext).not.toContain("gmc-refresh");
     expect((await as(viewer, (tx) => getGmcStatus(tx, false))).connection).toMatchObject({ googleEmail: null, accountId: null });
+  });
+
+  it("GMC9 an unregistered Google app is asked for the Merchant Center ID, registers once, and then lists", async () => {
+    registered = false;
+    const accountsRequest = () => gmcAccountsRoute.GET(apiRequest(`/api/analytics/google/merchant-center/accounts?organisationId=${ORG}`, { cookie: ownerCookie }), noContext);
+    const register = (cookie: string, accountId: unknown) =>
+      gmcRegisterRoute.POST(apiRequest("/api/analytics/google/merchant-center/register", { method: "POST", cookie, body: { organisationId: ORG, accountId } }), noContext);
+    // Not a refused sign-in: the screen is told to ask for the Merchant Center ID, and the sign-in stays good.
+    const before = await accountsRequest();
+    expect([before.status, await before.json()]).toEqual([200, { accounts: [], needsRegistration: true }]);
+    expect((await as(owner, (tx) => getGmcStatus(tx, true))).connection).toMatchObject({ needsReconnect: false });
+
+    expect((await register(viewerCookie, "5551234")).status).toBe(403);
+    expect((await register(ownerCookie, "glenmore")).status).toBe(400);
+    registerRefusal = reply({ error: { code: 403, message: "The caller does not have permission", status: "PERMISSION_DENIED" } }, 403);
+    const refused = await register(ownerCookie, "5551234");
+    expect([refused.status, ((await refused.json()) as { error: string }).error]).toEqual([409, expect.stringContaining("admin access in Merchant Center")]);
+    registerRefusal = null;
+    expect(registered).toBe(false);
+
+    calls = [];
+    const done = await register(ownerCookie, "555-1234");
+    expect([done.status, await done.json()]).toEqual([200, { accountId: "5551234" }]);
+    expect(calls.find((call) => call.url.includes("registerGcp"))).toEqual({ url: `${API}/accounts/v1/accounts/5551234/developerRegistration:registerGcp`, body: { developerEmail: "jade@shop.example" } });
+    const audit = await as(owner, (tx) => tx.query<{ details: unknown }>("select details from audit_events where event_type = 'analytics.merchant_center_registered'"));
+    expect(audit.rows.map((row) => row.details)).toEqual([{ accountId: "5551234" }]);
+    expect(((await (await accountsRequest()).json()) as { accounts: unknown[]; needsRegistration: boolean })).toMatchObject({ needsRegistration: false, accounts: [expect.anything(), expect.anything()] });
+  });
+
+  it("GMC6 any other 401 says what Google said", async () => {
+    const real = fake;
+    setMailFetchForTests(async (input, init) =>
+      input.startsWith(`${API}/accounts/v1/accounts`) ? reply({ error: { code: 401, message: "Request had invalid authentication credentials.", status: "UNAUTHENTICATED" } }, 401) : real(input, init),
+    );
+    const listed = await gmcAccountsRoute.GET(apiRequest(`/api/analytics/google/merchant-center/accounts?organisationId=${ORG}`, { cookie: ownerCookie }), noContext);
+    setMailFetchForTests(fake);
+    expect([listed.status, ((await listed.json()) as { error: string }).error]).toEqual([
+      409,
+      "Google didn't accept the sign-in. Connect Google Merchant Center again. Google said: Request had invalid authentication credentials.",
+    ]);
   });
 
   it("GMC2 lists the accounts by name, and only those can be chosen", async () => {
