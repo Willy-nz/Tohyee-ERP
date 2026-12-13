@@ -20,7 +20,7 @@ import {
 import { rebuildShapedTablesForTables, shapesUsing } from "@/lib/analytics/shaped-tables";
 import { type LoadRun, requireAnalytics, RUN_COLUMNS, type RunRow, toRun } from "@/lib/analytics/sources";
 import { authorisationUrl, exchangeCode, googleAccountAddress, type ProviderApp, type Tokens } from "@/lib/crm/mail/providers";
-import { allPages, freshAccessToken, googleProblem, googleRequest, setGoogleSourceRetryDelaysForTests, SHARED_GOOGLE_ACCOUNT_SQL, withdrawGoogleSignIn } from "@/lib/analytics/google-source";
+import { allPages, freshAccessToken, type GoogleApiError, googleProblem, googleRequest, setGoogleSourceRetryDelaysForTests, SHARED_GOOGLE_ACCOUNT_SQL, withdrawGoogleSignIn } from "@/lib/analytics/google-source";
 import { googleApp } from "@/lib/crm/mail/service";
 import { type Actor, type OrgTx, withOrganisationTransaction } from "@/lib/db/org-transaction";
 import { ConflictError, ForbiddenError, NotFoundError, UnavailableError, ValidationError } from "@/lib/errors";
@@ -36,7 +36,8 @@ import { decryptSecret, encryptSecret, secretsAvailable } from "@/lib/secrets";
  * them, their problems, and clicks and impressions by product and day
  * (about 13 months) into `google_merchant_center_*` tables, replacing them
  * at each load. Tohyee only reads: Google's Merchant Center permission has
- * no read-only kind, so the code never sends anything but reads. Tokens
+ * no read-only kind, so the code never sends anything but reads, apart from
+ * the one-time registration Google wants first (GMC9). Tokens
  * are stored encrypted. Network calls happen outside database
  * transactions.
  */
@@ -158,8 +159,22 @@ const problem = googleProblem(
   `Google says this Google account can't read that Merchant Center account's data. It needs to be a user of the account; clicks and impressions also need the "Performance and insights" access in Merchant Center.`,
 );
 
+/**
+ * Google answers every Merchant API request with a 401 until the Google
+ * Cloud project of the organisation's Google app is registered with a
+ * Merchant Center account (GMC9). The sign-in itself is fine, so this
+ * mustn't read as a refused sign-in.
+ */
+export class GmcNotRegisteredError extends ConflictError {
+  constructor() {
+    super("Google needs this organisation's Google app registered with your Merchant Center account first. It's a one-time step: enter your Merchant Center ID to register.");
+  }
+}
+
+const NOT_REGISTERED = /is not registered with the merchant account/i;
+
 function gmcRequest<T>(url: string, token: string, body?: unknown): Promise<T> {
-  return googleRequest<T>(NAME, url, token, problem, body === undefined ? {} : { body });
+  return googleRequest<T>(NAME, url, token, (error) => (error.status === 401 && NOT_REGISTERED.test(error.detail) ? new GmcNotRegisteredError() : problem(error)), body === undefined ? {} : { body });
 }
 
 /** Tests don't wait between retries. */
@@ -205,6 +220,38 @@ export async function listGmcAccounts(organisation: OrganisationRecord, actor: A
     list.push({ accountId: id, name });
   }
   return list.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+// Registering with Google (GMC9) ---------------------------------------------------------------
+
+/** What a refused registration means, in words an admin can act on. */
+const registerProblem = (error: GoogleApiError): Error => {
+  const google = error.detail ? ` Google said: ${error.detail.slice(0, 300)}` : "";
+  if (error.reason === "ALREADY_REGISTERED" || /already registered/i.test(error.detail)) {
+    return new ConflictError(`This organisation's Google app is already registered with another Merchant Center account, and Google allows one at a time.${google}`);
+  }
+  if (error.status === 403) return new ConflictError(`Google says this Google account isn't an admin of that Merchant Center account. Registering needs admin access in Merchant Center.${google}`);
+  if (error.status === 404) return new ValidationError(`Google doesn't know that Merchant Center ID. It's the number beside the account's name in Merchant Center.${google}`);
+  return problem(error);
+};
+
+/**
+ * Registers the Google Cloud project of the organisation's Google app with
+ * a Merchant Center account, which Google wants once before it answers
+ * anything else (GMC9). The signed-in Google address goes in as the
+ * developer contact. This is the only thing Tohyee ever sends to Merchant
+ * Center that isn't a read.
+ */
+export async function registerGmcDeveloper(organisation: OrganisationRecord, actor: Actor, accountId: unknown): Promise<{ accountId: string }> {
+  const id = typeof accountId === "string" ? accountId.replace(/[\s-]/g, "") : "";
+  if (!/^\d{1,20}$/.test(id)) throw new ValidationError("Enter the Merchant Center ID: the number beside the account's name in Merchant Center.");
+  const { row, app } = await loadConnection(organisation, actor);
+  const token = await accessToken(organisation, actor, row, app);
+  await googleRequest(NAME, `${API}/accounts/v1/accounts/${id}/developerRegistration:registerGcp`, token, registerProblem, { body: { developerEmail: row.google_email } });
+  await withOrganisationTransaction(organisation, actor, (tx) =>
+    writeAuditEvent(tx, { eventType: "analytics.merchant_center_registered", entityType: "analytics_merchant_center_connection", entityId: "google_merchant_center", details: { accountId: id } }),
+  );
+  return { accountId: id };
 }
 
 /**
