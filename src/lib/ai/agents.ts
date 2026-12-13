@@ -307,6 +307,13 @@ export async function moveAiTokenToAgent(auth: AuthContext, organisationId: stri
   });
 }
 
+/** The ids of a person's agent accounts, on or off: what their AI did is recorded under these (AGT6). */
+export async function agentAccountIdsOf(personId: string): Promise<string[]> {
+  if (!UUID.test(personId)) return [];
+  const found = await coreQuery<{ id: string }>("select id::text from users where agent_of_user_id = $1", [personId]);
+  return found.rows.map((row) => row.id);
+}
+
 /**
  * A person and their agent accounts count as one person wherever a rule
  * says nobody approves their own work (AGT8). The people behind any of

@@ -23,7 +23,8 @@ function owner(tx: OrgTx) {
 }
 
 export async function myReviews(tx: OrgTx) {
-  const user = owner(tx);
+  // Read through an AI agent account, the checks are its person's (AGT7): it has none of its own. Only a person changes or runs them.
+  const user = tx.actor.agentOf?.userId ?? owner(tx);
   if (!(await accountingEnabled(tx))) return { enabled: false, items: [], zone: businessTimeZone() };
   const rows = await tx.query<Row>(
     "select kind,cadence,next_date::text,requested_at,retry_at,history from accounting_reviews where user_id=$1", [user]);
