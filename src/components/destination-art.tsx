@@ -1,12 +1,12 @@
 "use client";
 
-import { createContext, useContext } from "react";
+import { useContext } from "react";
 import { businessMark, BusinessIcon } from "./business-icon";
 import { usePathname } from "next/navigation";
-import { IllustratedIcon } from "./illustrated-icon";
+import { BusinessArtwork, IllustratedIcon } from "./illustrated-icon";
 import { iconForDestination, iconForMenu } from "./navigation-art";
 
-export const BusinessArtwork = createContext(false);
+export { BusinessArtwork };
 
 /**
  * Never replaces a link's text or accessible name. A destination with no

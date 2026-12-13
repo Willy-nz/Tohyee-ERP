@@ -42,3 +42,18 @@ export function brandPalette(value: unknown) {
   const dark = readable(colour, true);
   return { light, dark, lightHover: blend(light, 0, 0.15), darkHover: blend(dark, 255, 0.18) };
 }
+
+/** CSS hue-rotate rotates red and blue around luminance. Measure the angle
+ * in that same plane to keep the artwork's neutral paper and shadows. */
+export function iconPalette(colour: string | null) {
+  const hex = brandHex(colour);
+  if (!hex || hex === "#2455ce") return { rotation: "0deg", saturation: 1 };
+  const angle = ([r, g, b]: number[]) => {
+    const y = 0.213 * r + 0.715 * g + 0.072 * b;
+    return Math.atan2(r - y, b - y);
+  };
+  const rgb = channels(hex);
+  const chroma = Math.max(...rgb) - Math.min(...rgb);
+  const degrees = (angle(rgb) - angle([0, 95, 225])) * 180 / Math.PI;
+  return { rotation: `${Math.round(degrees)}deg`, saturation: Math.min(1, chroma / 145) };
+}
