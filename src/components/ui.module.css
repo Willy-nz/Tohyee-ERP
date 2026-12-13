@@ -1873,15 +1873,16 @@
 @media screen {
   :global([data-business]) .page { gap: 16px; grid-template-columns: minmax(0, 1fr); }
   :global([data-business]) .pageHeader { align-items: center; padding: 0; gap: 10px; }
-  :global([data-business]) .pageHeading { display: block; }
-  :global([data-business]) .pageHeading > [aria-hidden="true"] { display: none; }
-  :global([data-business]) .pageTitle { font-size: clamp(1.32rem, 2vw, 1.625rem); }
+  :global([data-business]) .pageHeading { align-items: center; }
+  :global([data-business]) .pageTitle { font-family: Georgia, "Times New Roman", serif; font-weight: 500; letter-spacing: 0; font-size: 1.75rem; }
   :global([data-business]) .card { padding: clamp(14px, 1.4vw, 20px); gap: 12px; }
   :global([data-business]) .cardTitle { font-size: 1rem; }
   :global([data-business]) .table:not(.statement) thead th { background: var(--bg); }
   :global([data-business]) .table:not(.statement) :is(td, th) { padding: 8px 12px; height: 40px; }
   :global([data-business]) .crmColumn { background: var(--surface-sunken); border-color: var(--border); }
-  :global([data-business]) .crmColumnHeader { padding: 2px 2px 6px; }
+  :global([data-business]) .crmColumnHeader { padding: 6px 4px 10px; border-bottom: 2px solid var(--border-strong); }
+  :global([data-business]) .crmColumn:focus-within .crmColumnHeader { border-color: var(--accent); }
+  :global([data-business]) .table:not(.statement) tbody tr:focus-within { outline: 2px solid var(--accent); outline-offset: -2px; }
   :global([data-business]) .crmCard { padding: 12px; border: 1px solid var(--border); }
   :global([data-business]) .crmCard:focus-within { border-color: var(--accent); }
 }

@@ -93,6 +93,10 @@ export function Chart({ spec, rows, height, onPick, highlight }: ChartProps) {
     updateTheme();
     const observer = new MutationObserver(updateTheme);
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    // The overview's accent may arrive after the chart mounts or change when
+    // switching books. Saved reports use their own palette and theme key.
+    const shell = containerRef.current?.closest("[data-brand-chart]")?.closest("[data-business]");
+    if (shell) observer.observe(shell, { attributes: true, attributeFilter: ["style"] });
     const media = window.matchMedia("(prefers-color-scheme: dark)");
     media.addEventListener("change", updateTheme);
     return () => {

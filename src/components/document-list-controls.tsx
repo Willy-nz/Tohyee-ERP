@@ -1,9 +1,49 @@
 "use client";
 
-import { useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useHydrated } from "@/components/hooks";
 import { Button, ui } from "@/components/ui";
 import { useWorkspace } from "@/components/workspace";
+
+import styles from "./document-list-controls.module.css";
+
+export function DocumentToolbar({ children, save, columns }: { children?: ReactNode; save: ReactNode; columns: ReactNode }) {
+  return (
+    <div className={styles.toolbar}>
+      <div className={styles.search}>{children}</div>
+      {save}
+      {columns}
+    </div>
+  );
+}
+
+function ColumnPicker({ children, count }: { children: ReactNode; count: number }) {
+  const picker = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const el = picker.current;
+    if (!el) return;
+    function dismiss(event: Event) {
+      if (el?.open && event.target instanceof Node && !el.contains(event.target)) el.open = false;
+    }
+    document.addEventListener("pointerdown", dismiss);
+    document.addEventListener("focusin", dismiss);
+    return () => {
+      document.removeEventListener("pointerdown", dismiss);
+      document.removeEventListener("focusin", dismiss);
+    };
+  }, []);
+  return (
+    <details ref={picker} className={styles.picker} onKeyDown={event => {
+      if (event.key !== "Escape" || !event.currentTarget.open) return;
+      event.preventDefault();
+      event.currentTarget.open = false;
+      event.currentTarget.querySelector("summary")?.focus();
+    }}>
+      <summary>Columns{count ? ` (${count} hidden)` : ""}</summary>
+      <div className={styles.options} role="group" aria-label="Visible columns">{children}</div>
+    </details>
+  );
+}
 
 type Kind = "invoices" | "bills";
 const common = ["Date", "Due", "Payment", "Custom fields"];
@@ -28,17 +68,16 @@ export function useDocumentList(organisationId: string, kind: Kind) {
   }
   const options = kind === "invoices" ? [...common, "Reference", "Salesperson"] : common;
   const controls = (
-      <details>
-        <summary>Columns{hidden.length ? ` (${hidden.length} hidden)` : ""}</summary>
-        <div style={{display:"grid",gap:6,paddingBlock:8}}>
-          {options.map(label => <label className={ui.checkbox} key={label}>
-            <input type="checkbox" checked={visible(label)}
-              onChange={event => save(event.target.checked ? hidden.filter(value => value !== label) : [...hidden, label])} />
-            {label}
-          </label>)}
-          <Button variant="secondary" size="small" onClick={() => save([])}>Show all</Button>
-        </div>
-      </details>
+    <ColumnPicker count={hidden.length}>
+      {options.map(label => (
+        <label className={ui.checkbox} key={label}>
+          <input type="checkbox" checked={visible(label)}
+            onChange={event => save(event.target.checked ? hidden.filter(value => value !== label) : [...hidden, label])} />
+          {label}
+        </label>
+      ))}
+      <Button variant="secondary" size="small" onClick={() => save([])}>Show all</Button>
+    </ColumnPicker>
   );
-  return {controls, visible};
+  return { controls, visible };
 }

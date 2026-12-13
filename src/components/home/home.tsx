@@ -1,7 +1,9 @@
 "use client";
 
+import { BusinessIcon, type BusinessMark } from "../business-icon";
+import { BusinessArtwork } from "../destination-art";
 import Link from "next/link";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useContext, useState } from "react";
 import { Chart } from "@/components/analytics/chart";
 import { PinnedAnalyticsTile } from "@/components/analytics/pinned-tile";
 import { Money } from "@/components/books";
@@ -41,11 +43,19 @@ export function SectionTitle({ children }: { children: ReactNode }) {
   return <h2 className={styles.sectionTitle}>{children}</h2>;
 }
 
+/**
+ * A tile's picture, in the business look only. These tiles are also on the
+ * farm's Home, which keeps its own pictures and has none here.
+ */
+function TileIcon({ name }: { name: BusinessMark }) {
+  return useContext(BusinessArtwork) ? <BusinessIcon name={name} /> : null;
+}
+
 function CashInBankTile({ summary }: { summary: HomeSummary }) {
   return (
     <section className={`${styles.tile} ${styles.mainStat}`} aria-label="Cash in bank">
       <div className={styles.tileTitle}>
-        <Link href="/operations/bank-accounts">Cash in bank</Link>
+        <Link href="/operations/bank-accounts">Cash in bank</Link><TileIcon name="banking" />
       </div>
       <div className={styles.figure}>
         <Money value={summary.cashInBank} />
@@ -69,7 +79,7 @@ export function AmountsDueTile({
   return (
     <section className={styles.tile} aria-label={title}>
       <div className={styles.tileTitle}>
-        <Link href={href}>{title}</Link>
+        <Link href={href}>{title}</Link><TileIcon name={href.endsWith("=aged") ? "sales" : "receipt"} />
       </div>
       <div className={styles.figure}>
         <Money value={due.total} />
@@ -84,7 +94,7 @@ export function NextGstTile({ summary }: { summary: HomeSummary }) {
   return (
     <section className={styles.tile} aria-label="GST position">
       <div className={styles.tileTitle}>
-        <Link href="/operations/gst-return">GST position</Link>
+        <Link href="/operations/gst-return">GST position</Link><TileIcon name="tax" />
         {gst.status === "ready" ? <span className={styles.kind}>{GST_BASIS_LABELS[gst.basis]}</span> : null}
       </div>
       {gst.status !== "ready" ? (
@@ -140,7 +150,7 @@ function JobsTile({ organisationId, today }: { organisationId: string; today: st
   return (
     <section className={styles.tile} aria-label="Jobs">
       <div className={styles.tileTitle}>
-        <Link href="/operations/jobs">Jobs</Link>
+        <Link href="/operations/jobs">Jobs</Link><TileIcon name="jobs" />
       </div>
       {jobs.error ? <p className={ui.muted}>{jobs.error}</p> : !glance ? <p role="status" className={ui.muted}>Loading…</p> : (
         <>
@@ -163,7 +173,7 @@ function SalesPipelineTile({ organisationId }: { organisationId: string }) {
   return (
     <section className={styles.tile} aria-label="Sales pipeline">
       <div className={styles.tileTitle}>
-        <Link href="/crm/pipeline">Sales pipeline</Link>
+        <Link href="/crm/pipeline">Sales pipeline</Link><TileIcon name="pipeline" />
       </div>
       {sales.error ? <p className={ui.muted}>{sales.error}</p> : !sales.data ? <p role="status" className={ui.muted}>Loading…</p> : (
         <>
@@ -351,22 +361,24 @@ export function HomeTiles({ organisationId }: { organisationId: string }) {
         </div>
       </PageDashboardFrame>
       <div className={styles.split}>
-        <NeedsAttention summary={summary} />
-        <section className={styles.tile} aria-label="Net profit by month">
-          <div className={styles.tileTitle}>
-            <Link href="/operations/reports?report=pnl">Net profit by month</Link>
-            <span className={styles.chartMeta}>{summary.profitByMonth.length ? `${monthLabel(summary.profitByMonth[0].monthStart)} – ${formatDate(summary.today)}` : "This financial year"} · {summary.currencyCode}</span>
-          </div>
-          <p className={ui.muted}>Accrual profit from the profit and loss report.</p>
-          <Chart
-            spec={{ kind: "column", category: "month", series: [{ field: "netProfit", label: "Net profit" }], valueFormat: "money", currency: summary.currencyCode }}
-            rows={chartRows}
-          />
-        </section>
-      </div>
-      <div className={styles.split}>
-        <RecentActivity summary={summary} />
-        <BankHealth organisationId={organisationId} currency={summary.currencyCode} />
+        <div className={styles.stack}>
+          <NeedsAttention summary={summary} />
+          <RecentActivity summary={summary} />
+        </div>
+        <div className={styles.stack}>
+          <section className={`${styles.tile} ${styles.profit}`} data-brand-chart="" aria-label="Net profit by month">
+            <div className={styles.tileTitle}>
+              <Link href="/operations/reports?report=pnl">Net profit by month</Link>
+              <span className={styles.chartMeta}>{summary.profitByMonth.length ? `${monthLabel(summary.profitByMonth[0].monthStart)} – ${formatDate(summary.today)}` : "This financial year"} · {summary.currencyCode}</span>
+            </div>
+            <p className={ui.muted}>Accrual profit from the profit and loss report.</p>
+            <Chart
+              spec={{ kind: "column", category: "month", series: [{ field: "netProfit", label: "Net profit" }], valueFormat: "money", currency: summary.currencyCode }}
+              rows={chartRows}
+            />
+          </section>
+          <BankHealth organisationId={organisationId} currency={summary.currencyCode} />
+        </div>
       </div>
     </>
   );

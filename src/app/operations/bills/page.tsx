@@ -1,6 +1,6 @@
 "use client";
 
-import { useDocumentList } from "@/components/document-list-controls";
+import { DocumentToolbar, useDocumentList } from "@/components/document-list-controls";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
@@ -138,13 +138,12 @@ function Bills({ organisationId }: { organisationId: string }) {
   const counts = useApiData<Record<string, number>>("/api/bills/counts", { organisationId }).data;
   return (
     <div className={ui.listSection}>
-      <div className={ui.tabs} role="tablist" aria-label="Bill status">
+      <div className={ui.tabs} role="group" aria-label="Bill status">
         {FILTERS.map((entry) => (
           <button
             key={entry.label}
             type="button"
-            role="tab"
-            aria-selected={filter === entry}
+            aria-pressed={filter === entry}
             className={`${ui.tab} ${filter === entry ? ui.tabActive : ""}`}
             onClick={() => router.replace(entry.slug === "all" ? "/operations/bills" : `/operations/bills?show=${entry.slug}`, { scroll: false })}
           >
@@ -153,13 +152,9 @@ function Bills({ organisationId }: { organisationId: string }) {
           </button>
         ))}
       </div>
-      <div className={ui.actions}>
+      <DocumentToolbar columns={controls} save={<Link href={savedSearchFromList("bill", { status: filter.status, awaitingPayment: filter.awaitingPayment, sort, search })}>Save this view</Link>}>
         <ListSearch label="Search bills" placeholder="Supplier or their invoice number" onSearch={setSearch} />
-        {controls}
-      </div>
-      <p className={ui.muted}>
-        Need more filters, or want to keep this one? <Link href={savedSearchFromList("bill", { status: filter.status, awaitingPayment: filter.awaitingPayment, sort, search })}>Save this view</Link>
-      </p>
+      </DocumentToolbar>
       <BillList visible={visible} key={`${organisationId}:${filter.label}:${search}:${sort?.column}:${sort?.direction}`} organisationId={organisationId} filter={filter} search={search} sort={sort} onSort={setSort} />
     </div>
   );

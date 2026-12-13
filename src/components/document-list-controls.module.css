@@ -1,0 +1,49 @@
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  min-width: 0;
+  position: relative;
+}
+.search { flex: 1 1 260px; min-width: 0; }
+.search input { width: 100%; max-width: 440px; min-height: 40px; }
+.toolbar > a { display: inline-flex; align-items: center; min-height: 40px; }
+.picker { margin-inline-start: auto; }
+.picker summary {
+  cursor: pointer;
+  padding: 8px 12px;
+  min-height: 40px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-weight: 600;
+}
+.picker[open] summary { background: var(--accent-soft); color: var(--accent); }
+.picker summary:focus-visible { box-shadow: var(--focus-ring); }
+.options {
+  position: absolute;
+  z-index: 10;
+  inset-inline-end: 0;
+  top: calc(100% + 4px);
+  display: grid;
+  width: min(100%, 232px);
+  max-height: min(60dvh, 360px);
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-lg);
+  border-radius: var(--radius);
+  padding: 12px;
+}
+.options label { min-height: 38px; cursor: pointer; }
+.options input { accent-color: var(--accent); }
+@media (pointer: coarse) {
+  .options label, .picker summary, .toolbar > a { min-height: 44px; }
+}
+@media (max-width: 600px) {
+  .search { flex-basis: 100%; }
+  .search input { max-width: none; }
+  .picker[open] { flex-basis: 100%; }
+  .options { position: static; width: 100%; box-shadow: none; }
+}

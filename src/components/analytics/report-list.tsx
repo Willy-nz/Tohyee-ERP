@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useApiData } from "@/components/hooks";
 import { useModules } from "@/components/modules";
 import { Button,Card,Empty,Field,Notice,PageHeader,ui } from "@/components/ui";
@@ -70,6 +70,7 @@ function DashboardsListInner({ organisationId }: { organisationId: string }) {
   const list = useApiData<{ dashboards: Dashboard[] }>("/api/analytics/dashboards", { organisationId });
   // Report viewers see only shared dashboards, not the tables.
   const tables = useApiData<{ tables: TableInfo[] }>(can("viewer") ? "/api/analytics/tables" : null, { organisationId });
+  const searchBox = useRef<HTMLInputElement>(null);
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState("recent");
   const [view, setView] = useState<"grid" | "list">("grid");
@@ -132,12 +133,17 @@ function DashboardsListInner({ organisationId }: { organisationId: string }) {
         </form>
       </Card> : null}
       <div className={styles.libraryToolbar}>
-        <Field label="Search reports"><input type="search" placeholder="Find a report…" value={search} onChange={(event) => setSearch(event.target.value)} /></Field>
+        <Field label="Search reports"><input ref={searchBox} type="search" placeholder="Find a report…" value={search} onChange={(event) => setSearch(event.target.value)} /></Field>
         <Field label="Sort by"><select value={sort} onChange={(event) => setSort(event.target.value)}><option value="recent">Last updated</option><option value="name">Name</option></select></Field>
         <div className={styles.viewSwitch} role="group" aria-label="Report layout"><Button variant="secondary" aria-pressed={view === "grid"} onClick={() => setView("grid")}>Grid</Button><Button variant="secondary" aria-pressed={view === "list"} onClick={() => setView("list")}>List</Button></div>
         <span className={styles.resultCount} role="status">{list.data ? `${reports.length} of ${list.data.dashboards.length} reports` : null}</span>
       </div>
-      {list.error ? <Notice tone="error">{list.error}</Notice> : !list.data ? <p className={ui.muted}>Loading reports…</p> : !reports.length ? <Empty picture="analytics">{search ? "No reports match your search." : can("bookkeeper") ? "Your first report starts here. Choose Create report to build it." : "No reports are available to you yet."}</Empty> : view === "list" ? (
+      {list.error ? <Notice tone="error">{list.error}</Notice> : !list.data ? <p className={ui.muted}>Loading reports…</p> : !reports.length && search.trim() ? (
+        <div className={styles.noMatches}>
+          <span role="status">No reports match “{search.trim()}”.</span>
+          <Button variant="secondary" onClick={() => { setSearch(""); searchBox.current?.focus(); }}>Clear search</Button>
+        </div>
+      ) : !reports.length ? <Empty picture="analytics">{can("bookkeeper") ? "Your first report starts here. Choose Create report to build it." : "No reports are available to you yet."}</Empty> : view === "list" ? (
         <div className={ui.tableWrap}><table className={ui.table}><thead><tr><th>Report</th><th>Charts and tables</th><th>Last updated</th></tr></thead><tbody>{reports.map((report) => <tr key={report.id}><td><Link href={`/analytics/dashboards/${report.id}`}>{report.name}</Link><div className={ui.muted}>{report.description}</div></td><td>{report.tiles.length}</td><td>{formatDateTime(report.updatedAt)}</td></tr>)}</tbody></table></div>
       ) : <div className={styles.dashboardCards}>{reports.map((report) => <div key={report.id} className={styles.dashboardCard}>
         <Link href={`/analytics/dashboards/${report.id}`} className={styles.reportCardLink}>

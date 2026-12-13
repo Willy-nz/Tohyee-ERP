@@ -5,7 +5,7 @@
   min-width: 4px;
   margin-right: 10px;
   border-radius: 5px;
-  background: var(--chart-1, var(--accent));
+  background: var(--accent);
   vertical-align: middle;
 }
 

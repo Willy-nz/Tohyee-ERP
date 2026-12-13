@@ -18,7 +18,8 @@ import {
   useSyncExternalStore,
 } from "react";
 import { type AppKey, AppSwitcher, availableApps, useTeamChatUnread } from "@/components/app-switcher";
-import { DestinationArt } from "@/components/destination-art";
+import { businessMenus } from "./business-menu";
+import { BusinessArtwork, DestinationArt } from "@/components/destination-art";
 import { BrandMark } from "@/components/brand-mark";
 import { CommandPalette } from "@/components/command-palette";
 import { useConfirm } from "@/components/confirm-dialog";
@@ -152,17 +153,26 @@ function MenuPanel({
   useLayoutEffect(() => {
     const element = panel.current;
     if (!element) return;
-    if (getComputedStyle(element).position === "fixed") return;
-    const rect = element.getBoundingClientRect();
-    element.style.maxHeight = `${Math.max(160, window.innerHeight - Math.max(12, rect.top) - 12)}px`;
-    const overflow = rect.right - (window.innerWidth - 12);
-    if (overflow > 0) element.style.setProperty("translate", `-${Math.min(overflow, Math.max(0, rect.left - 12))}px 0`);
-    else if (rect.left < 12) element.style.setProperty("translate", `${12 - rect.left}px 0`);
+    const position = () => {
+      // Measure from the trigger again, including when crossing the phone breakpoint.
+      element.style.removeProperty("translate");
+      element.style.removeProperty("max-height");
+      if (getComputedStyle(element).position === "fixed") return;
+      const rect = element.getBoundingClientRect();
+      const width = document.documentElement.clientWidth;
+      const left = Math.max(12, Math.min(rect.left, width - rect.width - 12));
+      element.style.translate = `${left - rect.left}px 0`;
+      element.style.maxHeight = `${Math.max(0, window.innerHeight - Math.max(12, rect.top) - 12)}px`;
+    };
+    position();
+    window.addEventListener("resize", position);
+    return () => window.removeEventListener("resize", position);
   }, []);
   return (
     <div
       id={id}
       ref={panel}
+      data-columns={Math.min(groups.length, 4)}
       className={`${styles.dropdown} ${align === "end" ? styles.dropdownEnd : ""}`}
       style={{ gridTemplateColumns: `repeat(${Math.min(groups.length, 4)}, minmax(176px, auto))` }}
       aria-label={label}
@@ -240,7 +250,11 @@ function DesktopMenus({ menus }: { menus: Menu[] }) {
         const panelId = `${idPrefix}-${menu.label}`;
         const isOpen = open === menu.label;
         return (
-          <div key={menu.label} className={styles.menu}>
+          <div key={menu.label} className={styles.menu}
+            onBlur={event => {
+              if (isOpen && event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget)) close();
+            }}
+          >
             <button
               type="button"
               ref={(element) => {
@@ -248,7 +262,17 @@ function DesktopMenus({ menus }: { menus: Menu[] }) {
               }}
               className={`${styles.menuButton} ${active ? styles.menuButtonActive : ""}`}
               aria-expanded={isOpen}
-              aria-controls={panelId}
+              aria-controls={isOpen ? panelId : undefined}
+              onKeyDown={event => {
+                if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+                event.preventDefault();
+                const last = event.key === "ArrowUp";
+                setOpen(menu.label);
+                requestAnimationFrame(() => {
+                  const links = document.getElementById(panelId)?.querySelectorAll("a[href]");
+                  if (links?.length) (links[last ? links.length - 1 : 0] as HTMLElement).focus();
+                });
+              }}
               onClick={() => setOpen(isOpen ? null : menu.label)}
             >
               {menu.label}
@@ -810,6 +834,7 @@ function Shell({ app: layoutApp, children, warnings }: { app: AppKey; children: 
     [warnings, noticeData.data],
   );
   const menus = useMemo(() => visibleMenus(app, { can, modules, farmWorker }), [app, can, modules, farmWorker]);
+  const displayedMenus = useMemo(() => business && app === "accounting" ? businessMenus(menus) : menus, [business, app, menus]);
   // Unread team chat (TCH5), for the app switcher while you're in another app.
   const chatUnread = useTeamChatUnread(current?.id ?? null, app !== "chat" && availableApps(modules, reportViewer, farmWorker).includes("chat"));
   // Ctrl K finds the farm's pages from any app.
@@ -882,6 +907,7 @@ function Shell({ app: layoutApp, children, warnings }: { app: AppKey; children: 
   }
 
   return (
+    <BusinessArtwork.Provider value={business}>
     <div
       className={styles.shell}
       data-business={business ? app : undefined}
@@ -902,13 +928,13 @@ function Shell({ app: layoutApp, children, warnings }: { app: AppKey; children: 
           <OrganisationPicker />
           <span className={styles.divider} aria-hidden />
           <Suspense fallback={<nav aria-label="Main" className={styles.menuBar} />}>
-            <DesktopMenus menus={menus} />
+            <DesktopMenus menus={displayedMenus} />
           </Suspense>
           <Suspense fallback={<div className={styles.actions} />}>
             <TopBarActions newActions={newActions} notices={notices} onSearch={() => setPaletteOpen(true)} onSignOut={() => void signOut()} />
           </Suspense>
           <Suspense fallback={null}>
-            <PhoneMenu app={app} modules={modules} menus={menus} chatUnread={chatUnread} onSignOut={() => void signOut()} />
+            <PhoneMenu app={app} modules={modules} menus={displayedMenus} chatUnread={chatUnread} onSignOut={() => void signOut()} />
           </Suspense>
         </div>
       </header>
@@ -923,6 +949,7 @@ function Shell({ app: layoutApp, children, warnings }: { app: AppKey; children: 
       </main>
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} items={items} />
     </div>
+    </BusinessArtwork.Provider>
   );
 }
 
