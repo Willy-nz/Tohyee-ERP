@@ -126,7 +126,7 @@ export function BusinessIcon({ name, size = 28 }: { name: BusinessMark; size?: n
   return (
     <span aria-hidden="true" data-business-icon={name} style={{
       display: "inline-block", flex: "none", width: size, height: size,
-      backgroundImage: tools ? "url(/illustrations/business-tools-070.webp)" : "url(/illustrations/business-070.webp)",
+      backgroundImage: tools ? "url(/illustrations/business-tools-071.webp)" : "url(/illustrations/business-071.webp)",
       backgroundSize: `${columns * 100}% ${columns * 100}%`,
       backgroundPosition: `${position(cell % columns)} ${position(Math.floor(cell / columns))}`,
       backgroundRepeat: "no-repeat",

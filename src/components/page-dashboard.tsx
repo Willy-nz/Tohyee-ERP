@@ -5,7 +5,8 @@ import { useApiData } from "@/components/hooks";
 import { api, errorMessage } from "@/lib/client/api";
 import { moveTile, toggleTile } from "@/lib/dashboard/tiles";
 import { MoreMenu } from "@/components/more-menu";
-import { PageHeader, ui } from "@/components/ui";
+import { useLocalDateLabel } from "./use-greeting";
+import { ui } from "@/components/ui";
 import styles from "./page-dashboard.module.css";
 
 type Preference = { hidden: boolean; tiles: string[]; customised?: boolean; kind?: string; defaultTiles?: string[] };
@@ -81,6 +82,22 @@ export function useDashboardPreferences({
   };
 }
 
+function DashboardGreeting({ title, actions }: { title: string; actions: ReactNode }) {
+  const date = useLocalDateLabel();
+  const split = title.indexOf(", ");
+  return (
+    <header className={ui.pageHeader}>
+      <div className={ui.welcome}>
+        {date ? <span className={ui.dateStamp}>{date}</span> : null}
+        <h1 className={ui.pageTitle}>
+          {split < 0 ? title : <>{title.slice(0, split + 1)} <span>{title.slice(split + 2)}</span></>}
+        </h1>
+      </div>
+      <div className={ui.actions}>{actions}</div>
+    </header>
+  );
+}
+
 export function PageDashboardFrame({
   title,
   overview,
@@ -112,7 +129,7 @@ export function PageDashboardFrame({
     ];
     return (
       <>
-        <PageHeader title={title} actions={
+        <DashboardGreeting title={title} actions={
           hidden ? (
             <button className={ui.linkButton} type="button" onClick={onToggleHidden}>Show dashboard</button>
           ) : <MoreMenu text="Dashboard options" items={items} />

@@ -41,13 +41,13 @@ test("icons adapt to the theme and leave the accessible name to the link", () =>
     expect(html).toContain("var(--icon-rotation");
     expect(html).toContain("var(--icon-saturation");
     expect(html).toContain("url(/illustrations/");
-    expect(html).toContain(businessMarks[name] < 64 ? "business-070.webp" : "business-tools-070.webp");
+    expect(html).toContain(businessMarks[name] < 64 ? "business-071.webp" : "business-tools-071.webp");
   }
   expect(businessMark("/operations/farm", "farm")).toBeUndefined();
 });
 
 test("generated sheets contain square 128px cells with transparency", () => {
-  for (const [file, size] of [["business-070", 1024], ["business-tools-070", 512]] as const) {
+  for (const [file, size] of [["business-071", 1024], ["business-tools-071", 512]] as const) {
     const data = readFileSync(`public/illustrations/${file}.webp`);
     expect(data.toString("ascii", 8, 16)).toBe("WEBPVP8X");
     expect(data[20] & 16).toBe(16);

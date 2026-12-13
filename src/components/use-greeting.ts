@@ -24,3 +24,11 @@ export function useGreeting(displayName: string, fallback: string) {
   const hour = useSyncExternalStore(subscribe, () => new Date().getHours(), () => -1);
   return hour === -1 ? fallback : greetingFor(displayName, hour);
 }
+
+const dateLabel = new Intl.DateTimeFormat("en-NZ", {
+  weekday: "short", day: "numeric", month: "short", year: "numeric",
+});
+
+export function useLocalDateLabel() {
+  return useSyncExternalStore(subscribe, () => dateLabel.format(new Date()), () => "");
+}

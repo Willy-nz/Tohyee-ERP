@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { greetingFor } from "@/components/use-greeting";
 import { claimResults } from "@/lib/expense-claims/list-view";
-import { brandPalette, contrast } from "@/lib/organisations/brand-colour";
+import { brandPalette, contrast, navigationColour } from "@/lib/organisations/brand-colour";
 
 it("greets the signed-in person using local time without exposing email addresses", () => {
   expect(greetingFor("  William Kelly ", 5)).toBe("Good morning, William");
@@ -12,8 +12,9 @@ it("greets the signed-in person using local time without exposing email addresse
   expect(greetingFor(" ", 1)).toBe("Good evening");
 });
 
-it("the top bar's white labels remain readable with bright and dark brands", () => {
+it("navigation ink and white accent labels remain readable with bright and dark brands", () => {
   for (const hex of [null, "#ffffff", "#ffff00", "#001133", "#992475", "#2455ce"]) {
+    expect(contrast(navigationColour(hex), "#1a1a2e")).toBeGreaterThanOrEqual(6);
     expect(contrast(brandPalette(hex).light, "#ffffff")).toBeGreaterThanOrEqual(4.5);
   }
 });

@@ -637,3 +637,15 @@
 .reportCardName { font-size: 1.075rem; letter-spacing: -.015em; }
 .reportMeta { border-top: 1px solid var(--border); padding-top: 10px; font-variant-numeric: tabular-nums; }
 .noMatches { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding-block: 12px; overflow-wrap: anywhere; }
+
+@media screen {
+  :global([data-business]) :is(.dashboardCard) {
+    border: var(--panel-edge);
+    border-radius: 8px;
+    box-shadow: var(--cut-shadow);
+  }
+  :global([data-business]) :is(.dashboardCard):focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 3px;
+  }
+}

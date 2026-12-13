@@ -54,6 +54,17 @@ export function iconPalette(colour: string | null) {
   };
   const rgb = channels(hex);
   const chroma = Math.max(...rgb) - Math.min(...rgb);
-  const degrees = (angle(rgb) - angle([0, 95, 225])) * 180 / Math.PI;
+  const degrees = (angle(rgb) - angle([66, 161, 218])) * 180 / Math.PI;
   return { rotation: `${Math.round(degrees)}deg`, saturation: Math.min(1, chroma / 145) };
+}
+
+/** Preserve the organisation hue while keeping black nav labels legible. */
+export function navigationColour(value: unknown) {
+  const colour = brandHex(value);
+  if (!colour || colour === "#2455ce") return "#4ea8de";
+  for (let step = 0; step < 10; step++) {
+    const candidate = blend(colour, 255, step / 10);
+    if (contrast(candidate, "#1a1a2e") >= 6) return candidate;
+  }
+  return "#ffffff";
 }
