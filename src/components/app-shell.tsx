@@ -18,7 +18,8 @@ import {
   useSyncExternalStore,
 } from "react";
 import { type AppKey, AppSwitcher, availableApps, useTeamChatUnread } from "@/components/app-switcher";
-import { DestinationArt } from "@/components/destination-art";
+import { businessMenus } from "./business-menu";
+import { BusinessArtwork, DestinationArt } from "@/components/destination-art";
 import { BrandMark } from "@/components/brand-mark";
 import { CommandPalette } from "@/components/command-palette";
 import { useConfirm } from "@/components/confirm-dialog";
@@ -163,6 +164,7 @@ function MenuPanel({
     <div
       id={id}
       ref={panel}
+      data-columns={Math.min(groups.length, 4)}
       className={`${styles.dropdown} ${align === "end" ? styles.dropdownEnd : ""}`}
       style={{ gridTemplateColumns: `repeat(${Math.min(groups.length, 4)}, minmax(176px, auto))` }}
       aria-label={label}
@@ -810,6 +812,7 @@ function Shell({ app: layoutApp, children, warnings }: { app: AppKey; children: 
     [warnings, noticeData.data],
   );
   const menus = useMemo(() => visibleMenus(app, { can, modules, farmWorker }), [app, can, modules, farmWorker]);
+  const displayedMenus = useMemo(() => business && app === "accounting" ? businessMenus(menus) : menus, [business, app, menus]);
   // Unread team chat (TCH5), for the app switcher while you're in another app.
   const chatUnread = useTeamChatUnread(current?.id ?? null, app !== "chat" && availableApps(modules, reportViewer, farmWorker).includes("chat"));
   // Ctrl K finds the farm's pages from any app.
@@ -882,6 +885,7 @@ function Shell({ app: layoutApp, children, warnings }: { app: AppKey; children: 
   }
 
   return (
+    <BusinessArtwork.Provider value={business}>
     <div
       className={styles.shell}
       data-business={business ? app : undefined}
@@ -902,13 +906,13 @@ function Shell({ app: layoutApp, children, warnings }: { app: AppKey; children: 
           <OrganisationPicker />
           <span className={styles.divider} aria-hidden />
           <Suspense fallback={<nav aria-label="Main" className={styles.menuBar} />}>
-            <DesktopMenus menus={menus} />
+            <DesktopMenus menus={displayedMenus} />
           </Suspense>
           <Suspense fallback={<div className={styles.actions} />}>
             <TopBarActions newActions={newActions} notices={notices} onSearch={() => setPaletteOpen(true)} onSignOut={() => void signOut()} />
           </Suspense>
           <Suspense fallback={null}>
-            <PhoneMenu app={app} modules={modules} menus={menus} chatUnread={chatUnread} onSignOut={() => void signOut()} />
+            <PhoneMenu app={app} modules={modules} menus={displayedMenus} chatUnread={chatUnread} onSignOut={() => void signOut()} />
           </Suspense>
         </div>
       </header>
@@ -923,6 +927,7 @@ function Shell({ app: layoutApp, children, warnings }: { app: AppKey; children: 
       </main>
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} items={items} />
     </div>
+    </BusinessArtwork.Provider>
   );
 }
 

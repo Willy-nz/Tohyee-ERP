@@ -972,7 +972,7 @@
   --focus-ring: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent);
   --accent-soft: color-mix(in srgb, var(--accent) 9%, var(--surface));
   --accent-soft-text: var(--accent);
-  --bg: color-mix(in srgb, var(--text) 3%, var(--surface));
+  --bg: color-mix(in srgb, var(--surface) 96%, #8c734f);
   background: var(--bg);
 }
 :global(html[data-theme="dark"]) .shell[data-business] {
@@ -993,17 +993,40 @@
   overscroll-behavior: contain;
   max-height: calc(100dvh - 76px);
 }
-.shell[data-business] .dropdown[role="group"] {
-  grid-template-columns: minmax(0, 1fr) !important;
-  width: min(292px, calc(100vw - 24px));
+.shell[data-business] .menuButton[aria-expanded="true"] { background: var(--accent-soft); color: var(--accent); }
+.shell[data-business] .dropdown[data-columns] {
+  border-radius: 14px;
+  padding: 12px;
+  gap: 12px;
+  background: var(--surface);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 12%), 0 2px 5px rgb(0 0 0 / 5%);
 }
-.shell[data-business] .dropdownGroup + .dropdownGroup {
-  padding-top: 6px;
-  border-top: 1px solid var(--border);
+.shell[data-business] :is(.dropdownHeading, .dropdownSubheading, .phoneHeading, .phoneSubheading) {
+  color: var(--text-muted);
+  font-size: .75rem;
+  font-weight: 650;
+  letter-spacing: .045em;
+  line-height: 1.4;
+  padding: 6px 10px;
 }
-.shell[data-business] .dropdownLink > [aria-hidden="true"]:first-child,
-.shell[data-business] .phoneLink > [aria-hidden="true"]:first-child,
-.shell[data-business] .sectionIdentity > [aria-hidden="true"]:first-child { display: none; }
+.shell[data-business] .dropdownLink { padding: 5px 9px; gap: 9px; }
+.shell[data-business] .dropdownSection { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border); }
+.shell[data-business] .dropdownGroup > .dropdownSection:nth-child(2) { margin: 0; padding: 0; border: 0; }
+.shell[data-business] .dropdownLink:is(:hover,:focus-visible) { background: var(--accent-soft); color: var(--text); }
 @media (pointer: fine) {
-  .shell[data-business] .dropdownLink { min-height: 34px; padding-block: 6px; }
+  .shell[data-business] .dropdownLink { min-height: 38px; }
+}
+@media (min-width: 601px) {
+  .shell[data-business] .dropdown[data-columns] {
+    --count: 1;
+    width: min(calc(var(--count) * 248px + 16px), 100vw - 24px);
+    grid-template-columns: repeat(var(--count), minmax(0, 1fr)) !important;
+  }
+  .shell[data-business] .dropdown[data-columns="2"] { --count: 2; }
+  .shell[data-business] .dropdown:is([data-columns="3"],[data-columns="4"]) { --count: 3; }
+  .shell[data-business] .dropdownGroup + .dropdownGroup { border-inline-start: 1px solid var(--border); padding-inline-start: 10px; }
+}
+@media (min-width: 880px) {
+  .shell[data-business] .dropdown[data-columns="4"] { --count: 4; }
+}
 }

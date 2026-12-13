@@ -610,3 +610,13 @@
 .viewSwitch { display: inline-flex; gap: 2px; background: var(--surface-sunken); padding: 3px; border-radius: 8px; }
 .viewSwitch button { min-height: 34px; background: transparent; border-color: transparent; }
 .viewSwitch button[aria-pressed="true"] { color: var(--accent); background: var(--surface); border-color: var(--border); }
+
+/* Report library chrome only. The report itself owns its palette and layout. */
+.libraryToolbar { padding-block: 4px 12px; border-bottom: 1px solid var(--border); }
+.libraryToolbar > :first-child { min-width: min(200px, 100%); }
+.dashboardCards { gap: 16px; }
+.dashboardCard { padding: 12px; border-radius: var(--radius); }
+.dashboardCard:is(:hover,:focus-within) { border-color: var(--accent); transform: none; }
+.reportCardText { gap: 6px; padding: 4px 4px 6px; overflow-wrap: anywhere; }
+.reportCardName { font-size: 1.075rem; letter-spacing: -.015em; }
+.reportMeta { border-top: 1px solid var(--border); padding-top: 10px; font-variant-numeric: tabular-nums; }

@@ -4,7 +4,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { useApiData } from "@/components/hooks";
 import { DashboardCardChooser, PageDashboardFrame, useDashboardPreferences } from "@/components/page-dashboard";
-import { IllustratedIcon, type IllustratedIconName } from "@/components/illustrated-icon";
+import { BusinessIcon, type BusinessMark } from "./business-icon";
 import { Badge, Card, Empty, Notice, PageHeader, ui } from "@/components/ui";
 import dashboardStyles from "./crm-dashboard.module.css";
 import { useWorkspace } from "@/components/workspace";
@@ -183,10 +183,10 @@ function NextActionsCard({ data }: { data: SalesHome }) {
   );
 }
 
-function GlanceTile({ href, icon, figure, label, note, attention }: { href: string; icon: IllustratedIconName; figure: ReactNode; label: string; note?: string; attention?: boolean }) {
+function GlanceTile({ href, icon, figure, label, note, attention }: { href: string; icon: BusinessMark; figure: ReactNode; label: string; note?: string; attention?: boolean }) {
   return (
     <Link href={href} className={`${styles.tile} ${attention ? styles.attention : ""}`}>
-      <IllustratedIcon name={icon} size={48} />
+      <BusinessIcon name={icon} size={38} />
       <span className={styles.tileWords}>
         <span className={styles.figure}>{figure}</span>
         <span className={styles.tileLabel}>{label}</span>
@@ -252,14 +252,14 @@ function GettingStarted({ data }: { data: SalesHome }) {
     <Card title="Start here">
       <ul className={styles.start}>
         <li>
-          <IllustratedIcon name="funnel" size={40} />
+          <BusinessIcon name="funnel" size={40} />
           <span>
             <Link href="/crm/leads?new=1">Add a lead</Link>
             <span className={ui.muted}>Someone who&apos;s asked about buying.</span>
           </span>
         </li>
         <li>
-          <IllustratedIcon name="crm" size={40} />
+          <BusinessIcon name="crm" size={40} />
           <span>
             <Link href="/crm/people?new=1">Add a person</Link>
             <span className={ui.muted}>A customer or someone at a company you deal with.</span>
@@ -267,7 +267,7 @@ function GettingStarted({ data }: { data: SalesHome }) {
         </li>
         {data.glance.unlinkedConversations !== null ? (
           <li>
-            <IllustratedIcon name="chat" size={40} />
+            <BusinessIcon name="chat" size={40} />
             <span>
               <Link href="/crm/messages">Bring in Instagram and Facebook messages</Link>
               <span className={ui.muted}>Read them here and start leads from them.</span>
@@ -275,7 +275,7 @@ function GettingStarted({ data }: { data: SalesHome }) {
           </li>
         ) : null}
         <li>
-          <IllustratedIcon name="pipeline" size={40} />
+          <BusinessIcon name="pipeline" size={40} />
           <span>
             <Link href="/crm/pipeline?new=1">Add an opportunity</Link>
             <span className={ui.muted}>A sale you&apos;re working on, with its amount and stage.</span>

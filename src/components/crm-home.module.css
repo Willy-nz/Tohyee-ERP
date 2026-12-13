@@ -155,3 +155,11 @@
   .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cards > :last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
+
+.glance .tile { border-radius: var(--radius); gap: 12px; }
+.glance .tile:focus-visible { box-shadow: var(--focus-ring); }
+.glance .figure { font-variant-numeric: tabular-nums; letter-spacing: -.035em; }
+.glance .attention { box-shadow: inset 3px 0 var(--accent); }
+.quickLink { border-radius: var(--radius-sm); background: var(--surface); padding: 8px 12px; }
+.groupTitle { color: var(--text-muted); font-weight: 650; }
+.list > li + li { border-top: 1px solid var(--border); padding-top: 8px; }

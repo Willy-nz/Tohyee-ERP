@@ -197,15 +197,29 @@
 .grid .mainStat .figure { font-size: 28px; line-height: 34px; }
 .grid .tileTitle a { color: var(--text-muted); }
 .split { display: grid; align-items: start; gap: 16px; grid-template-columns: minmax(0, 1fr); }
-.split > .tile { padding: 18px; gap: 12px; }
+
 .split .tileTitle { font-size: 16px; line-height: 22px; }
 .split .tileTitle h2 + a { font-size: var(--text-sm); color: var(--link); }
 .split .activity > .tileTitle { margin: 0; }
 .split .row { padding: 9px 0; }
 .split .bank .row { padding: 0; }
 @media (min-width: 1040px) {
-  .split { grid-template-columns: minmax(360px, 2fr) minmax(578px, 3fr); }
+  .split { grid-template-columns: minmax(0, 1fr) minmax(0, 1.22fr); }
 }
 @container (min-width: 468px) and (max-width: 947px) {
   .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Independent stacks let the journal follow even a one-line task queue. */
+.stack { display: grid; min-width: 0; align-content: start; gap: 16px; }
+.stack > .tile { padding: 18px; gap: 12px; }
+.grid .tileTitle { align-items: center; }
+.grid .tileTitle > svg { margin-inline-start: auto; }
+.grid .tileTitle a { color: var(--text); }
+.grid .figure { letter-spacing: -.035em; font-weight: 650; }
+.grid .mainStat { background: var(--surface); border-color: var(--border); box-shadow: inset 4px 0 var(--accent); }
+.grid .mainStat .figure { color: var(--accent); }
+.stack .row { flex-wrap: wrap; }
+.stack .row > :last-child { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
+/* Only the built-in single series. Never override pinned reports. */
+:global([data-business]) .profit { --chart-1: var(--accent); }
