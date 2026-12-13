@@ -613,7 +613,7 @@ export async function getStatementLine(tx: OrgTx, lineIdInput: unknown): Promise
 export async function listStatementLines(
   tx: OrgTx,
   accountIdInput: unknown,
-  filters: { status?: unknown; limit?: unknown; offset?: unknown; search?: unknown; from?: unknown; to?: unknown } = {},
+  filters: { status?: unknown; limit?: unknown; offset?: unknown; after?: {date: string; id: string}; search?: unknown; from?: unknown; to?: unknown } = {},
 ): Promise<{ lines: StatementLine[]; total: number }> {
   const accountId = requireId(accountIdInput, "accountId");
   const status =
@@ -630,9 +630,10 @@ export async function listStatementLines(
   const where = `b.account_id = $1 and ($2::text is null or b.status = $2) and ($2::text is not null or b.status <> 'deleted')
      and ($3::text is null or b.description ilike '%' || $3 || '%' or b.amount::text = $3)
      and ($4::date is null or b.line_date >= $4::date) and ($5::date is null or b.line_date <= $5::date)`;
+  const seek = filters.after ? ` and (b.line_date, b.id) ${status === "unreconciled" ? ">" : "<"} ($8::date, $9::bigint)` : "";
   const order = status === "unreconciled" ? "b.line_date, b.id" : "b.line_date desc, b.id desc";
   const [rows, count] = await Promise.all([
-    tx.query<StatementLineRow>(`${LINE_SELECT} where ${where} order by ${order} limit $6 offset $7`, [
+    tx.query<StatementLineRow>(`${LINE_SELECT} where ${where}${seek} order by ${order} limit $6 offset $7`, [
       accountId,
       status,
       search,
@@ -640,6 +641,7 @@ export async function listStatementLines(
       to,
       limit,
       offset,
+      ...(filters.after ? [filters.after.date, filters.after.id] : []),
     ]),
     tx.query<{ count: string }>(`select count(*)::text as count from bank_statement_lines b where ${where}`, [
       accountId,

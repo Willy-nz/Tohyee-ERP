@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ShopifyLedgerPanel } from "@/components/shopify-ledger";
 import { useEffect, useRef, useState } from "react";
 import { useApiData } from "@/components/hooks";
 import { SALES_PLATFORMS_HREF } from "@/components/navigation";
@@ -645,7 +646,10 @@ export function ConnectionCard({
           </div>
         ) : null}
         {connected && connection.platform === "shopify" && connection.postToAccounts ? (
+          <>
+          <ShopifyLedgerPanel organisationId={organisationId} connectionId={connection.id} />
           <StockStuckNotice organisationId={organisationId} connectionId={connection.id} isAdmin={isAdmin} />
+          </>
         ) : null}
         {connected && connection.platform === "shopify" && connection.postToAccounts ? (
           <span className={ui.muted}>

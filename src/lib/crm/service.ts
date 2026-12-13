@@ -1,3 +1,4 @@
+import { opportunityRevenue } from "@/lib/crm/revenue";
 import { createSalesOrder, getSalesOrder, type SalesOrder } from "@/lib/sales-orders/service";
 import { writeAuditEvent } from "@/lib/audit";
 import { updateContact } from "@/lib/contacts/service";
@@ -30,7 +31,7 @@ import {
   weightedAmount,
 } from "@/lib/crm/forecast-figures";
 import { chooseStage, listStages } from "@/lib/crm/stages";
-import { optionalId, optionalString, requireId, requireString } from "@/lib/validation";
+import { optionalId, optionalString, requireId, requireString, requireOneOf } from "@/lib/validation";
 import { contactSalesTaxCodeFor } from "@/lib/tax/contact-tax";
 
 /**
@@ -558,15 +559,20 @@ function toOpportunity(row: OpportunityRow): Opportunity {
 
 export async function listOpportunities(
   tx: OrgTx,
-  options: { contactId?: unknown; personId?: unknown; scope?: CrmScope } = {},
+  options: { contactId?: unknown; personId?: unknown; scope?: CrmScope; search?: unknown; stageType?: unknown; mine?: boolean } = {},
 ): Promise<Opportunity[]> {
   const contactId = optionalId(options.contactId, "contactId");
   const personId = optionalId(options.personId, "personId");
-  const params: unknown[] = [contactId, personId];
+  const search = optionalString(options.search, "search", {maxLength:100});
+  const stageType = options.stageType == null ? null : requireOneOf(options.stageType, "stageType", ["open","won","lost"] as const);
+  const params: unknown[] = [contactId, personId, search, stageType, options.mine === true, options.mine ? tx.actor.userId : null];
   const owned = ownerSql(options.scope, "o.owner_user_id", params);
   const result = await tx.query<OpportunityRow>(
     `${OPPORTUNITY_SELECT}
-      where ($1::bigint is null or o.contact_id = $1) and ($2::bigint is null or o.point_of_contact_id = $2) and ${owned}
+      where ($1::bigint is null or o.contact_id = $1) and ($2::bigint is null or o.point_of_contact_id = $2) and (${owned})
+        and ($3::text is null or strpos(lower(concat_ws(' ',o.name,c.name,p.first_name,p.last_name)),lower($3)) > 0)
+        and ($4::text is null or s.stage_type = $4)
+        and (not $5::boolean or o.owner_user_id = $6::text)
       order by s.sort_order, o.position, o.id`,
     params,
   );
@@ -796,7 +802,7 @@ function addDays(date: string, days: number): string {
 
 /**
  * Makes a draft invoice from a won opportunity (CRM5): one line with its name
- * and amount, the first active revenue account and the standard GST code
+ * and amount, the resolved customer or Sales account and the standard GST code
  * (no tax if there isn't one), dated today and due on the customer's payment
  * terms, or in 20 days if they have none (RC1). A prospect
  * becomes a customer. Making it again returns the same invoice.
@@ -828,10 +834,7 @@ export async function makeInvoiceFromOpportunity(
   const contact = await tx.query<{ is_customer: boolean }>("select is_customer from contacts where id = $1", [locked.contactId]);
   if (!contact.rows[0]?.is_customer) await updateContact(tx, locked.contactId, { isCustomer: true });
   const today = todayIsoDate();
-  const account = await tx.query<{ code: string }>(
-    "select code from accounts where is_active and account_class = 'revenue' order by code limit 1",
-  );
-  if (!account.rows[0]) throw new ValidationError("There's no active revenue account to invoice to.");
+  const accountCode = await opportunityRevenue(tx, locked.contactId);
   const foreign = locked.currencyCode !== tx.baseCurrency;
   if (!foreign && typedRate != null) throw new ValidationError(`This opportunity is in ${tx.baseCurrency}, so its invoice has no exchange rate.`);
   const taxCode = await tx.query<{ code: string }>(
@@ -852,7 +855,7 @@ export async function makeInvoiceFromOpportunity(
       dueDate: (await dueDateFromTerms(tx, locked.contactId, today)) ?? addDays(today, 20),
       amountsMode: gst ? "exclusive" : "no_tax",
       reference: locked.name.slice(0, 100),
-      lines: [{ description: locked.name, quantity: "1", unitPrice: locked.amount, accountCode: account.rows[0].code, taxCode: gst }],
+      lines: [{ description: locked.name, quantity: "1", unitPrice: locked.amount, accountCode, taxCode: gst }],
       ...(typedRate != null ? { exchangeRate: typedRate } : {}),
     },
     { foreignCurrency: true, feature: "CRM invoices" },
@@ -873,7 +876,7 @@ export async function makeInvoiceFromOpportunity(
 /**
  * Makes a draft sales order from a won opportunity instead of an invoice
  * (CRM5b): one line
- * with its name and amount, the first active revenue account and the same
+ * with its name and amount, the resolved customer or Sales account and the same
  * tax code an invoice would get (EX15), dated today, in the company's
  * currency with no rate (SO10). A prospect becomes a customer. Making it
  * again returns the same sales order; an opportunity with an invoice can't
@@ -891,8 +894,7 @@ export async function makeSalesOrderFromOpportunity(tx: OrgTx, idInput: unknown)
   const contact = await tx.query<{ is_customer: boolean }>("select is_customer from contacts where id = $1", [locked.contactId]);
   if (!contact.rows[0]?.is_customer) await updateContact(tx, locked.contactId, { isCustomer: true });
   const today = todayIsoDate();
-  const account = await tx.query<{ code: string }>("select code from accounts where is_active and account_class = 'revenue' order by code limit 1");
-  if (!account.rows[0]) throw new ValidationError("There's no active revenue account to sell to.");
+  const accountCode = await opportunityRevenue(tx, locked.contactId);
   const taxCode = await tx.query<{ code: string }>(
     `select code from tax_codes where is_active and category = 'standard' and available_on in ('sales', 'both') and effective_from <= $1
         and (effective_to is null or effective_to >= $1) order by id limit 1`,
@@ -906,7 +908,7 @@ export async function makeSalesOrderFromOpportunity(tx: OrgTx, idInput: unknown)
     orderDate: today,
     amountsMode: gst ? "exclusive" : "no_tax",
     reference: locked.name.slice(0, 100),
-    lines: [{ description: locked.name, quantity: "1", unitPrice: locked.amount, accountCode: account.rows[0].code, taxCode: gst }],
+    lines: [{ description: locked.name, quantity: "1", unitPrice: locked.amount, accountCode, taxCode: gst }],
   });
   if (salesOrder.currencyCode !== locked.currencyCode) {
     throw new ConflictError(`This opportunity is in ${locked.currencyCode}, but ${locked.contactName}'s sales orders are in ${salesOrder.currencyCode}.`);

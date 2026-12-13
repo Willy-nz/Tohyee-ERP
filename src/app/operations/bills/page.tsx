@@ -1,5 +1,6 @@
 "use client";
 
+import { useDocumentList } from "@/components/document-list-controls";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
@@ -31,12 +32,13 @@ const FILTERS: Filter[] = [
 /** Which count belongs on which tab. */
 const COUNT_KEYS: Record<string, string> = { all: "all", drafts: "draft", approved: "approved", awaiting: "awaitingPayment", voided: "voided" };
 
-function BillList({ organisationId, filter, search, sort, onSort }: { organisationId: string; filter: Filter; search: string; sort: ListSortState; onSort: (next: ListSortState) => void }) {
+function BillList({ organisationId, filter, search, visible, sort, onSort }: { organisationId: string; filter: Filter; search: string; visible: (name: string) => boolean; sort: ListSortState; onSort: (next: ListSortState) => void }) {
   const { status } = filter;
   const awaitingPayment = filter.awaitingPayment ? "true" : null;
   const list = useApiData<BillPage>("/api/bills", { organisationId, status, awaitingPayment, search: search || null, ...sortQuery(sort) });
   const columns = listColumns(useCustomFields(organisationId).data, "document", ["bill"]);
   const [more, setMore] = useState<BillPage | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [moreError, setMoreError] = useState<string | null>(null);
 
   const bills = [...(list.data?.bills ?? []), ...(more?.bills ?? [])];
@@ -45,7 +47,9 @@ function BillList({ organisationId, filter, search, sort, onSort }: { organisati
   const nextOffset = more ? more.nextOffset : (list.data?.nextOffset ?? null);
 
   async function loadMore() {
-    if (!nextBeforeId && nextOffset === null) return;
+    if (loadingMore || (!nextBeforeId && nextOffset === null)) return;
+    setLoadingMore(true);
+    setMoreError(null);
     try {
       const page = await api<BillPage>("/api/bills", {
         query: { organisationId, status, awaitingPayment, search: search || null, beforeId: nextBeforeId, ...sortQuery(sort), offset: nextOffset },
@@ -53,6 +57,8 @@ function BillList({ organisationId, filter, search, sort, onSort }: { organisati
       setMore((current) => ({ bills: [...(current?.bills ?? []), ...page.bills], nextBeforeId: page.nextBeforeId, nextOffset: page.nextOffset }));
     } catch (caught) {
       setMoreError(errorMessage(caught));
+    } finally {
+      setLoadingMore(false);
     }
   }
 
@@ -74,13 +80,13 @@ function BillList({ organisationId, filter, search, sort, onSort }: { organisati
             <tr>
               <SortableHeading column="number" label="Supplier's invoice number" sort={sort} onSort={onSort} />
               <SortableHeading column="contact" label="Supplier" sort={sort} onSort={onSort} />
-              <SortableHeading column="date" label="Date" sort={sort} onSort={onSort} />
-              <SortableHeading column="due" label="Due" sort={sort} onSort={onSort} />
-              {columns.map((field) => (
+              {visible("Date") ? <SortableHeading column="date" label="Date" sort={sort} onSort={onSort} /> : null}
+              {visible("Due") ? <SortableHeading column="due" label="Due" sort={sort} onSort={onSort} /> : null}
+              {visible("Custom fields") && columns.map((field) => (
                 <th key={field.id}>{field.label}</th>
               ))}
               <th>Status</th>
-              <th>Payment</th>
+              {visible("Payment") ? <th>Payment</th> : null}
               <SortableHeading column="total" label="Total" sort={sort} onSort={onSort} numeric />
               <th className={ui.num}>Amount due</th>
             </tr>
@@ -92,15 +98,15 @@ function BillList({ organisationId, filter, search, sort, onSort }: { organisati
                   <Link href={`/operations/bills/${bill.id}`}>{bill.supplierInvoiceNumber ?? "(no number yet)"}</Link>
                 </td>
                 <td>{bill.contactName}</td>
-                <td>{formatDate(bill.billDate)}</td>
-                <td>{formatDate(bill.dueDate)}</td>
-                {columns.map((field) => (
+                {visible("Date") ? <td>{formatDate(bill.billDate)}</td> : null}
+                {visible("Due") ? <td>{formatDate(bill.dueDate)}</td> : null}
+                {visible("Custom fields") && columns.map((field) => (
                   <CustomValueCell key={field.id} field={field} values={bill.customFields} />
                 ))}
                 <td>
                   <BillStatusBadge status={bill.status} />
                 </td>
-                <td>{bill.paidStatus ? <PaidStatusBadge status={bill.paidStatus} /> : null}</td>
+                {visible("Payment") ? <td>{bill.paidStatus ? <PaidStatusBadge status={bill.paidStatus} /> : null}</td> : null}
                 <td className={ui.num}>
                   <Money value={bill.total} />
                 </td>
@@ -112,7 +118,7 @@ function BillList({ organisationId, filter, search, sort, onSort }: { organisati
       </div>
       {nextBeforeId || nextOffset !== null ? (
         <div>
-          <Button variant="secondary" onClick={() => void loadMore()}>
+          <Button variant="secondary" disabled={loadingMore} onClick={() => void loadMore()}>
             Load older bills
           </Button>
         </div>
@@ -124,6 +130,7 @@ function BillList({ organisationId, filter, search, sort, onSort }: { organisati
 function Bills({ organisationId }: { organisationId: string }) {
   const router = useRouter();
   const params = useSearchParams();
+  const { controls, visible } = useDocumentList(organisationId, "bills");
   // The list shown is in the address (?show=), so the menus can open "Awaiting payment".
   const filter = FILTERS.find((entry) => entry.slug === params.get("show")) ?? FILTERS[0];
   const [search, setSearch] = useState("");
@@ -146,11 +153,14 @@ function Bills({ organisationId }: { organisationId: string }) {
           </button>
         ))}
       </div>
-      <ListSearch label="Search bills" placeholder="Supplier or their invoice number" onSearch={setSearch} />
+      <div className={ui.actions}>
+        <ListSearch label="Search bills" placeholder="Supplier or their invoice number" onSearch={setSearch} />
+        {controls}
+      </div>
       <p className={ui.muted}>
         Need more filters, or want to keep this one? <Link href={savedSearchFromList("bill", { status: filter.status, awaitingPayment: filter.awaitingPayment, sort, search })}>Save this view</Link>
       </p>
-      <BillList key={`${filter.label}:${search}:${sort?.column}:${sort?.direction}`} organisationId={organisationId} filter={filter} search={search} sort={sort} onSort={setSort} />
+      <BillList visible={visible} key={`${organisationId}:${filter.label}:${search}:${sort?.column}:${sort?.direction}`} organisationId={organisationId} filter={filter} search={search} sort={sort} onSort={setSort} />
     </div>
   );
 }
@@ -166,7 +176,7 @@ export default function BillsPage() {
           {can("bookkeeper") ? <Button onClick={() => router.push("/operations/bills/new")}>New bill</Button> : null}
         </>}</OrganisationActions>} />
       <Suspense fallback={null}>
-        <RequireOrganisation>{(organisationId) => <Bills organisationId={organisationId} />}</RequireOrganisation>
+        <RequireOrganisation>{(organisationId) => <Bills key={organisationId} organisationId={organisationId} />}</RequireOrganisation>
       </Suspense>
     </Page>
   );

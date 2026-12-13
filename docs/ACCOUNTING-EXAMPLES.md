@@ -6241,7 +6241,7 @@ GST, an expected close date and a **stage**: New, Screening, Meeting,
 Proposal, Won or Lost (since CRMS1 these are the organisation's starting stages, which
 an admin can change, and "Won" means any Closed won stage). Stages change freely until an opportunity has made an invoice.
 A **won opportunity can make a draft invoice** for its company: one line with
-the opportunity's name and amount, the first active revenue account and the
+the opportunity's name and amount, the revenue account from CRM5c and the
 standard GST code, dated today and due on the customer's payment terms (in
 20 days if they have none, RC1), which is then edited and
 approved like any other. Making it marks a prospect as a customer too. An
@@ -6281,6 +6281,12 @@ when approved.
   prospect too); nothing is posted until the draft is approved. Making the
   invoice again returns the same invoice; an opportunity that isn't Won
   can't make one; once it has an invoice its stage can't change.
+- **CRM5c** (following common practice, not yet reviewed) If Mānuka Vets
+  has active revenue account 4200 as its sales default, the 2,400.00 draft
+  in CRM5 or CRM5b uses 4200. The total stays 2,760.00. Without that
+  default use active 4000 Sales, or the sole active revenue account.
+  If the choice is ambiguous, ask for a customer default before creating
+  either draft. No account is chosen by its position in the list.
 - **CRM5b** A won opportunity can make a **draft sales order** instead
   (ERP software's opportunity to sales order): for Mānuka Vets,
   dated today, one line "Memorial pendants 2027" 1 × 2,400.00 to 4000

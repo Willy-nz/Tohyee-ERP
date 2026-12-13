@@ -719,7 +719,7 @@ export function OpportunityForm({
         <Field label="Stage">
           <select
             value={stage?.key ?? ""}
-            disabled={Boolean(opportunity?.invoiceId)}
+            disabled={Boolean(opportunity?.invoiceId || opportunity?.salesOrderId)}
             // A new stage brings its own probability and forecast category (CRMS5).
             onChange={(event) => set({ stage: event.target.value, probability: "", forecastCategory: "" })}
           >
@@ -874,7 +874,7 @@ export function OpportunityCard({
   return (
     <div
       className={ui.crmCard}
-      draggable={editable && !opportunity.invoiceId}
+      draggable={editable && !opportunity.invoiceId && !opportunity.salesOrderId}
       onDragStart={(event) => {
         event.dataTransfer.setData("text/plain", opportunity.id);
         onDragStart?.();
@@ -899,7 +899,7 @@ export function OpportunityCard({
       <CardValues setup={customSetup} values={opportunity.customFields} />
       {error ? <Notice tone="error">{error}</Notice> : null}
       <div className={ui.actions}>
-        {editable && !opportunity.invoiceId && stages ? (
+        {editable && !opportunity.invoiceId && !opportunity.salesOrderId && stages ? (
           <select
             aria-label={`Stage of ${opportunity.name}`}
             value={opportunity.stage}
@@ -941,19 +941,31 @@ export function PipelinePage({ organisationId }: { organisationId: string }) {
   const adding = useSearchParams().get("new") === "1";
   const setAdding = (open: boolean) => router.replace(open ? "/crm/pipeline?new=1" : "/crm/pipeline", { scroll: false });
   const [over, setOver] = useState<OpportunityStage | null>(null);
-  const opportunities = useApiData<{ opportunities: Opportunity[] }>("/api/crm/opportunities", { organisationId });
+  const [term, setTerm] = useState("");
+  const [search, setSearch] = useState("");
+  const [stageType, setStageType] = useState("");
+  const [mine, setMine] = useState(false);
+  const [limits, setLimits] = useState<Record<string,number>>({});
+  const opportunities = useApiData<{ opportunities: Opportunity[] }>("/api/crm/opportunities", {
+    organisationId, search: search || null, stageType: stageType || null, mine,
+  });
   const stages = useStages(organisationId);
   const customSetup = useCustomFields(organisationId);
   const team = useTeam(organisationId);
   const { error, run } = useBusy();
   const all = opportunities.data?.opportunities ?? [];
   const baseCurrency = useBaseCurrency();
-  const total = (stage: OpportunityStage) => totalAmounts(all.filter((o) => o.stage === stage), baseCurrency);
-  const columns = (stages.data?.stages ?? []).filter((stage) => stage.isActive || all.some((o) => o.stage === stage.key));
+  const grouped = new Map<string, Opportunity[]>();
+  for (const card of all) {
+    const group = grouped.get(card.stage);
+    if (group) group.push(card);
+    else grouped.set(card.stage, [card]);
+  }
+  const columns = (stages.data?.stages ?? []).filter((stage) => (stage.isActive || grouped.has(stage.key)) && (!stageType || stage.type === stageType));
   function drop(stage: OpportunityStage, id: string) {
     const card = all.find((o) => o.id === id);
     setOver(null);
-    if (!card || card.stage === stage || card.invoiceId) return;
+    if (!card || card.stage === stage || card.invoiceId || card.salesOrderId) return;
     void run(async () => {
       await api(`/api/crm/opportunities/${id}`, { method: "PATCH", body: { organisationId, stage } });
       opportunities.reload();
@@ -976,11 +988,25 @@ export function PipelinePage({ organisationId }: { organisationId: string }) {
       {error ? <Notice tone="error">{error}</Notice> : null}
       {opportunities.error ? <Notice tone="error">{opportunities.error}</Notice> : null}
       {stages.error ? <Notice tone="error">{stages.error}</Notice> : null}
-      <p className={ui.muted}>Amounts exclude GST.</p>
+      <form className={ui.actions} style={{justifyContent:"flex-start",flexWrap:"wrap"}}
+        onSubmit={event => { event.preventDefault(); setSearch(term.trim()); setLimits({}); }}>
+        <input type="search" value={term} aria-label="Search pipeline" placeholder="Deal, company or person" maxLength={100}
+          onChange={event => { setTerm(event.target.value); if (!event.target.value) setSearch(""); }} />
+        <Button size="small" type="submit" variant="secondary">Search</Button>
+        <select aria-label="Deal status" value={stageType} onChange={event => {setStageType(event.target.value); setLimits({});}}>
+          <option value="">All stages</option><option value="open">Open</option><option value="won">Won</option><option value="lost">Lost</option>
+        </select>
+        <label className={ui.checkbox}><input type="checkbox" checked={mine} onChange={event => {setMine(event.target.checked); setLimits({});}} />My deals</label>
+        {term || search || mine || stageType ? <Button size="small" variant="secondary" onClick={() => {
+          setTerm(""); setSearch(""); setMine(false); setStageType(""); setLimits({});
+        }}>Clear filters</Button> : null}
+      </form>
+      <p className={ui.muted}>{opportunities.loading ? "Loading…" : opportunities.data ? `${all.length} deals · Totals include all matching deals and exclude GST.` : null}</p>
       <div className={ui.crmBoard}>
         {columns.map((column) => {
           const stage = column.key;
-          const cards = all.filter((o) => o.stage === stage);
+          const cards = grouped.get(stage) ?? [];
+          const limit = limits[stage] ?? 30;
           return (
             <section
               key={stage}
@@ -999,10 +1025,10 @@ export function PipelinePage({ organisationId }: { organisationId: string }) {
               <header className={ui.crmColumnHeader}>
                 <StageBadge name={column.isActive ? column.name : `${column.name} (archived)`} type={column.type} />
                 <span className={ui.muted}>
-                  {cards.length} · {total(stage)}
+                  {cards.length} · {totalAmounts(cards, baseCurrency)}
                 </span>
               </header>
-              {cards.map((opportunity) => (
+              {cards.slice(0, limit).map((opportunity) => (
                 <OpportunityCard
                   key={`${opportunity.id}:${opportunity.updatedAt}`}
                   organisationId={organisationId}
@@ -1013,6 +1039,10 @@ export function PipelinePage({ organisationId }: { organisationId: string }) {
                   stages={stageChoices(stages.data, opportunity.recordTypeId, opportunity.stage)}
                 />
               ))}
+              {cards.length > limit ? <Button size="small" variant="secondary"
+                onClick={() => setLimits(current => ({...current, [stage]: limit + 30}))}>
+                Show more ({cards.length - limit} remaining)
+              </Button> : null}
             </section>
           );
         })}

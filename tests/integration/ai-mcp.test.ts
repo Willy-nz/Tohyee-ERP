@@ -361,6 +361,7 @@ describeWithDatabase("connect your own AI (MCP)", () => {
         "rainfall",
         "read_ai_upload",
         "read_bill_inbox_item",
+        "list_accounting_reviews",
         "reconciliation_summary",
         "run_analytics_query",
         "run_custom_report",

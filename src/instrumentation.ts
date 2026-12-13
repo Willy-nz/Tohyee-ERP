@@ -279,6 +279,11 @@ export async function register() {
     startAiKeyEndingEmails();
   }
 
+  if (process.env.TOHYEE_REVIEW_SCHEDULER !== "off") {
+    const { startReviewWorker } = await import("@/lib/ai/review-worker");
+    startReviewWorker();
+  }
+
   if (process.env.TOHYEE_ANALYTICS_SCHEDULER !== "off") {
     try {
       const { startAnalyticsScheduler } = await import("@/lib/analytics/scheduler");

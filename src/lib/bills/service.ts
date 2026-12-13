@@ -1,3 +1,4 @@
+import { documentFilters, type DocumentFilters } from "@/lib/document-search";
 import { getGstRegistration, isRegisteredOn, registrationRefusal } from "@/lib/tax/registration";
 import { openingAmounts, openingLineDescription, type OpeningLine } from "@/lib/import/opening-gst";
 import { parseAccountCodeInput } from "@/lib/accounts/service";
@@ -15,7 +16,6 @@ import { dueDateFromSupplierTerms } from "@/lib/customers/service";
 import { parseIsoDate } from "@/lib/dates";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
-import { listSearchPattern } from "@/lib/lists/search";
 import { listSort } from "@/lib/lists/sort";
 import { assertSameRequest, requestHash } from "@/lib/idempotency";
 import {
@@ -1011,27 +1011,27 @@ const BILL_SORT_COLUMNS: Record<string, string> = { number: "b.supplier_invoice_
  */
 export async function listBills(
   tx: OrgTx,
-  filters: { status?: unknown; awaitingPayment?: unknown; contactId?: unknown; search?: unknown; beforeId?: unknown; limit?: unknown; sort?: unknown; direction?: unknown; offset?: unknown } = {},
+  filters: DocumentFilters & { status?: unknown; awaitingPayment?: unknown; contactId?: unknown; beforeId?: unknown; limit?: unknown; sort?: unknown; direction?: unknown; offset?: unknown } = {},
 ): Promise<{ bills: BillSummary[]; nextBeforeId: string | null; nextOffset: number | null }> {
   const status =
     filters.status == null || filters.status === "" ? null : requireOneOf(filters.status, "status", BILL_STATUSES);
   const awaitingPayment = optionalBoolean(filters.awaitingPayment, "awaitingPayment") ?? false;
   const contactId = optionalId(filters.contactId, "contactId");
-  const search = listSearchPattern(filters.search);
   // Sorted by a column, the list pages by position; otherwise newest first, paged from the last id.
   const sort = listSort(filters, BILL_SORT_COLUMNS);
   const beforeId = sort ? null : optionalId(filters.beforeId, "beforeId");
   const limitRaw = Number(filters.limit ?? 50);
   const limit = Number.isInteger(limitRaw) && limitRaw > 0 && limitRaw <= 200 ? limitRaw : 50;
+  const extra = documentFilters("bill", filters);
   const result = await tx.query<BillRow>(
     `select ${SUMMARY_COLUMNS} from ${SUMMARY_FROM}
       where ($1::text is null or b.status = $1) and ($2::bigint is null or b.id < $2)
         and (not $3::boolean or (b.status = 'approved' and paid.amount_paid + credited.amount_credited < b.total))
         and ($4::bigint is null or b.contact_id = $4)
-        and ($5::text is null or b.supplier_invoice_number ilike $5 or c.name ilike $5)
+        ${extra.sql}
       order by ${sort ? `${sort.orderBy}, ` : ""}b.id desc
       limit ${limit + 1}${sort ? ` offset ${sort.offset}` : ""}`,
-    [status, beforeId, awaitingPayment, contactId, search],
+    [status, beforeId, awaitingPayment, contactId, ...extra.params],
   );
   const rows = result.rows.slice(0, limit);
   return {

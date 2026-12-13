@@ -75,6 +75,7 @@ export const SCREEN_COVERAGE: Record<string, ScreenCoverage> = {
   "PUT /api/ai/action-approval-settings": {"person": "AI keys and AI settings are set by a person, never by an AI."},
   "POST /api/ai/action-requests/[requestId]/decide": {"person": "A person approves or declines what the AI asked for; the AI can't approve itself."},
   "PUT /api/ai/journal-void-settings": {"person": "AI keys and AI settings are set by a person, never by an AI."},
+  "POST /api/ai/reviews": {"person": "Only the person who owns the review queue can change its schedules or request a run."},
   "POST /api/ai/tokens/[tokenId]/revoke": {"person": "AI keys and AI settings are set by a person, never by an AI."},
   "POST /api/ai/organisation-stop": {"person": "Only a human organisation owner or admin can stop or reopen AI for these books."},
   "POST /api/ai/tokens": {"person": "AI keys and AI settings are set by a person, never by an AI."},

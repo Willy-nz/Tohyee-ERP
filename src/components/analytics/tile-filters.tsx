@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { DateInput } from "@/components/date-input";
-import { useApiData } from "@/components/hooks";
+import { useValueSearch } from "@/components/analytics/use-value-search";
 import { Button, ui } from "@/components/ui";
 import { booleanText } from "@/lib/analytics/display";
 import { valueLabel } from "@/lib/analytics/value-labels";
@@ -188,8 +188,8 @@ function ValuePicker({
   chosen: string[];
   onChange: (values: string[]) => void;
 }) {
-  const values = useApiData<{ values: string[]; type?: string }>("/api/analytics/values", { organisationId, table, field });
-  const [search, setSearch] = useState("");
+  const values = useValueSearch({ organisationId, table, field });
+  const { search, setSearch } = values;
   const [open, setOpen] = useState(false);
   const menu = useRef<HTMLDetailsElement>(null);
   // Coded values in words; the filter keeps the code.
@@ -219,20 +219,21 @@ function ValuePicker({
     <details ref={menu} className={styles.picker} onToggle={(event) => setOpen(event.currentTarget.open)}>
       <summary aria-label={`${label}: ${summary}`}>{summary}</summary>
       <div className={styles.pickerList} role="group" aria-label={label}>
-        {all.length > 12 ? <input type="search" aria-label={`Find ${label.toLowerCase()}`} placeholder="Find a value…" value={search} onChange={(event) => setSearch(event.target.value)} /> : null}
+        {values.capped || all.length > 12 ? <input type="search" aria-label={`Find ${label.toLowerCase()}`} placeholder="Find a value…" value={search} onChange={(event) => setSearch(event.target.value)} /> : null}
         {values.error ? <p className={ui.muted}>{values.error}</p> : !values.data ? <p className={ui.muted}>Loading…</p> : null}
+        {chosen.length >= 200 ? <p>Maximum 200 values selected.</p> : null}
         {listed.map((value) => (
           <label key={value} className={ui.checkbox}>
             <input
               type="checkbox"
-              checked={chosen.includes(value)}
+              disabled={chosen.length >= 200 && !chosen.includes(value)} checked={chosen.includes(value)}
               onChange={(event) => onChange(event.target.checked ? [...chosen, value] : chosen.filter((entry) => entry !== value))}
             />{" "}
             {show(value) || "(empty)"}
           </label>
         ))}
-        {values.data && all.length >= 500 ? <p className={ui.muted}>Showing the first 500 values.</p> : null}
-        {values.data && all.length === 0 ? <p className={ui.muted}>This column has no values yet.</p> : null}
+        {values.data && all.length >= 500 ? <p className={ui.muted}>Showing up to 500 values. Search to narrow the list.</p> : null}
+        {values.data && all.length === 0 ? <p className={ui.muted}>{search ? "No matching values." : "This column has no values yet."}</p> : null}
       </div>
     </details>
   );

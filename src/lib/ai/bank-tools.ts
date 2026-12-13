@@ -1,7 +1,9 @@
+import { myReviews } from "@/lib/ai/reviews";
+import { bankPosition } from "@/lib/ai/bank-position";
 import { MAX_RECODE, planRecode, recodeBankTransactions } from "@/lib/bank/recode";
 import { randomBytes } from "node:crypto";
 import { BANK_ACCOUNT_CODE, BANK_ACCOUNT_ID, accountFromArgs } from "@/lib/ai/account-ref";
-import { boundedLimit, CURSOR, cursorOf, limitInput, pageAfter, pageByOffset, positionOf } from "@/lib/ai/limits";
+import { boundedLimit, CURSOR, cursorOf, limitInput, pageAfter, pageByOffset } from "@/lib/ai/limits";
 import { type AiTool, DATE, type JsonSchema, schema, type ToolContext } from "@/lib/ai/tools";
 import { getStatementLine, listBankAccounts, listStatementLines, type StatementLine } from "@/lib/bank/accounts";
 import {
@@ -449,7 +451,7 @@ export const BANK_READ_TOOLS: readonly AiTool[] = [
     title: "Bank statement lines",
     level: "read",
     description:
-      `Statement lines on one bank or card account (accountId or accountCode): unreconciled lines oldest first (the order to work through them), otherwise newest first. Filter by status, dates and text or an exact amount (e.g. "-46.00"). At most ${MAX_LINES} a page.`,
+      `Statement lines on one bank or card account (accountId or accountCode): unreconciled lines oldest first (the order to work through them), otherwise newest first. Filter by status, dates and text or an exact amount (e.g. "-46.00"). At most ${MAX_LINES} a page. After posting, restart without a cursor to verify and report remaining unreconciled lines.`,
     inputSchema: schema({
       accountId: BANK_ACCOUNT_ID,
       accountCode: BANK_ACCOUNT_CODE,
@@ -464,17 +466,19 @@ export const BANK_READ_TOOLS: readonly AiTool[] = [
     async run(tx, args) {
       const account = await accountFromArgs(tx, args, { bank: true });
       const limit = boundedLimit(args.limit, 50, MAX_LINES);
-      const start = positionOf(cursorOf(args, "offset"));
+      const position = bankPosition(cursorOf(args, "offset"));
       const result = await listStatementLines(tx, account.id, {
         status: args.status ?? "unreconciled",
         from: args.from,
         to: args.to,
         search: args.search,
-        limit,
-        offset: start,
+        limit: limit + 1,
+        ...position,
       });
-      const more = start + result.lines.length < result.total;
-      return { lines: result.lines.map(lineSummary), total: result.total, more, nextCursor: more ? String(start + result.lines.length) : null };
+      const more = result.lines.length > limit;
+      const lines = result.lines.slice(0, limit);
+      const last = lines[lines.length - 1];
+      return { lines: lines.map(lineSummary), total: result.total, more, nextCursor: more ? `${last.date}:${last.id}` : null };
     },
   },
   {
@@ -550,6 +554,18 @@ export const BANK_READ_TOOLS: readonly AiTool[] = [
     inputSchema: schema({ ruleId: ID("bank rule") }, ["ruleId"]),
     async run(tx, args) {
       return { rule: ruleSummary(await getBankRule(tx, args.ruleId)) };
+    },
+  },
+  {
+    name: "list_accounting_reviews",
+    title: "My accounting checks",
+    level: "read",
+    description: "Your saved checks for unreconciled bank lines, draft invoices and bills, and previous month close. Returns upcoming schedules, queued requests, retries and the ten most recent results per check, newest first. These are snapshots. Verify current records before acting. No posting, scheduling or settings changes.",
+    inputSchema: schema({ limit: limitInput(3, 3), cursor: CURSOR }),
+    async run(tx, args) {
+      const queue = await myReviews(tx);
+      const page = pageAfter(queue.items, (item) => item.kind, args.cursor, boundedLimit(args.limit, 3, 3));
+      return { ...queue, items: page.rows, more: page.more, nextCursor: page.nextCursor };
     },
   },
   {

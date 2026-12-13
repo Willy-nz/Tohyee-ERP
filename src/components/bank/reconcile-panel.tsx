@@ -30,12 +30,12 @@ import type { Account } from "@/lib/accounts/service";
 import type { BankAccount, StatementLine } from "@/lib/bank/accounts";
 import type { LineConfidence } from "@/lib/bank/confident";
 import type { LineSuggestions, TransferCandidate } from "@/lib/bank/reconcile";
-import type { BillSummary } from "@/lib/bills/service";
+import { useOutstanding } from "@/components/bank/use-outstanding";
 import { api, errorMessage, newIdempotencyKey } from "@/lib/client/api";
 import type { Contact } from "@/lib/contacts/service";
 import { formatDate, formatMoney } from "@/lib/format";
 import { AMOUNTS_MODE_LABELS, AMOUNTS_MODES, type AmountsMode, calculateInvoice } from "@/lib/invoices/amounts";
-import type { InvoiceSummary } from "@/lib/invoices/service";
+
 import { isDecimalString } from "@/lib/money/decimal";
 import { isRateText } from "@/lib/money/fx";
 import type { TaxCode } from "@/lib/tax/codes";
@@ -442,31 +442,14 @@ function PaymentsForm({
   const noun = moneyIn ? "invoice" : "bill";
   const [contactId, setContactId] = useState("");
   const [amounts, setAmounts] = useState<Record<string, string>>({});
-  const invoices = useApiData<{ invoices: InvoiceSummary[] }>(moneyIn && contactId ? "/api/invoices" : null, {
-    organisationId,
-    contactId,
-    awaitingPayment: "true",
-    limit: "200",
-  });
-  const bills = useApiData<{ bills: BillSummary[] }>(!moneyIn && contactId ? "/api/bills" : null, {
-    organisationId,
-    contactId,
-    awaitingPayment: "true",
-    limit: "200",
-  });
+  const [findDocument, setFindDocument] = useState("");
   // A line pays documents in its own currency (MC5): a USD line pays USD invoices and bills, at a rate.
   const base = line.currencyCode ?? current?.baseCurrency;
   const foreign = line.currencyCode !== lookups.baseCurrency;
   const [rate, setRate] = useState(line.suggestedRate?.rate ?? "");
-  const documents = moneyIn
-    ? (invoices.data?.invoices ?? [])
-        .filter((invoice) => invoice.currencyCode === base)
-        .map((invoice) => ({ id: invoice.id, number: invoice.invoiceNumber ?? "Invoice", date: invoice.invoiceDate, amountDue: invoice.amountDue ?? "0" }))
-    : (bills.data?.bills ?? [])
-        .filter((bill) => bill.currencyCode === base)
-        .map((bill) => ({ id: bill.id, number: bill.supplierInvoiceNumber, date: bill.billDate, amountDue: bill.amountDue ?? "0" }));
-  const loading = contactId !== "" && (moneyIn ? invoices.loading : bills.loading);
-  const loadError = moneyIn ? invoices.error : bills.error;
+  const { documents, loading, loadError } = useOutstanding(organisationId, contactId, moneyIn, base);
+  const shownDocuments = documents.filter(doc => amounts[doc.id]?.trim() ||
+    [doc.number, doc.date, doc.amountDue].join(" ").toLowerCase().includes(findDocument.trim().toLowerCase()));
   const options = contacts.filter((contact) => !contact.isArchived && (moneyIn ? contact.isCustomer : contact.isSupplier));
 
   const entered = Object.entries(amounts).filter(([, amount]) => amount.trim() !== "");
@@ -538,6 +521,7 @@ function PaymentsForm({
           value={contactId}
           onChange={(event) => {
             setContactId(event.target.value);
+            setFindDocument("");
             setAmounts({});
           }}
         >
@@ -558,6 +542,9 @@ function PaymentsForm({
       ) : null}
       {documents.length > 0 ? (
         <form onSubmit={submitChosen} style={{ display: "grid", gap: 10 }} autoComplete="off">
+          <Field label={`Find ${noun} by number, date or amount`} hint={`Showing ${shownDocuments.length} of ${documents.length}. Entered payments stay visible.`}>
+            <input type="search" value={findDocument} onChange={event => setFindDocument(event.target.value)} />
+          </Field>
           <div className={ui.tableWrap}>
             <table className={ui.table}>
               <thead>
@@ -571,7 +558,7 @@ function PaymentsForm({
                 </tr>
               </thead>
               <tbody>
-                {documents.map((document) => (
+                {shownDocuments.map((document) => (
                   <tr key={document.id}>
                     <td>
                       <Link href={`/operations/${moneyIn ? "invoices" : "bills"}/${document.id}`}>{document.number}</Link>
@@ -1302,7 +1289,7 @@ export function ReconcilePanel({
       </p>
       {confident.error ? <Notice tone="error">{confident.error}</Notice> : null}
       {can("bookkeeper") && confident.data ? (
-        <OkAllBar organisationId={organisationId} accountId={account.id} confidences={confident.data.lines} lines={lines} onDone={finished} />
+        <OkAllBar key={account.id} ticked={tickedLines.map(line => line.id)} organisationId={organisationId} accountId={account.id} confidences={confident.data.lines} lines={lines} onDone={finished} />
       ) : null}
       {canReconcile && coded !== null && tickedLines.length === 0 ? (
         <Notice tone="success">

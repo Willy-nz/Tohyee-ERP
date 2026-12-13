@@ -1,5 +1,6 @@
 "use client";
 
+import { useDocumentList } from "@/components/document-list-controls";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
@@ -32,7 +33,7 @@ const FILTERS: Filter[] = [
 /** Which count belongs on which tab. */
 const COUNT_KEYS: Record<string, string> = { all: "all", drafts: "draft", approved: "approved", awaiting: "awaitingPayment", voided: "voided" };
 
-function InvoiceList({ organisationId, filter, search, sort, onSort }: { organisationId: string; filter: Filter; search: string; sort: ListSortState; onSort: (next: ListSortState) => void }) {
+function InvoiceList({ organisationId, filter, search, visible, sort, onSort }: { organisationId: string; filter: Filter; search: string; visible: (name: string) => boolean; sort: ListSortState; onSort: (next: ListSortState) => void }) {
   const { status } = filter;
   const awaitingPayment = filter.awaitingPayment ? "true" : null;
   const list = useApiData<InvoicePage>("/api/invoices", { organisationId, status, awaitingPayment, search: search || null, ...sortQuery(sort) });
@@ -40,6 +41,7 @@ function InvoiceList({ organisationId, filter, search, sort, onSort }: { organis
   const showSalesperson = useSalespeople(organisationId).data?.advancedFeatures ?? false;
   const columns = listColumns(useCustomFields(organisationId).data, "document", ["invoice"]);
   const [more, setMore] = useState<InvoicePage | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [moreError, setMoreError] = useState<string | null>(null);
 
   const invoices = [...(list.data?.invoices ?? []), ...(more?.invoices ?? [])];
@@ -48,7 +50,9 @@ function InvoiceList({ organisationId, filter, search, sort, onSort }: { organis
   const nextOffset = more ? more.nextOffset : (list.data?.nextOffset ?? null);
 
   async function loadMore() {
-    if (!nextBeforeId && nextOffset === null) return;
+    if (loadingMore || (!nextBeforeId && nextOffset === null)) return;
+    setLoadingMore(true);
+    setMoreError(null);
     try {
       const page = await api<InvoicePage>("/api/invoices", {
         query: { organisationId, status, awaitingPayment, search: search || null, beforeId: nextBeforeId, ...sortQuery(sort), offset: nextOffset },
@@ -56,6 +60,8 @@ function InvoiceList({ organisationId, filter, search, sort, onSort }: { organis
       setMore((current) => ({ invoices: [...(current?.invoices ?? []), ...page.invoices], nextBeforeId: page.nextBeforeId, nextOffset: page.nextOffset }));
     } catch (caught) {
       setMoreError(errorMessage(caught));
+    } finally {
+      setLoadingMore(false);
     }
   }
 
@@ -77,15 +83,15 @@ function InvoiceList({ organisationId, filter, search, sort, onSort }: { organis
             <tr>
               <SortableHeading column="number" label="Number" sort={sort} onSort={onSort} />
               <SortableHeading column="contact" label="Customer" sort={sort} onSort={onSort} />
-              <SortableHeading column="date" label="Date" sort={sort} onSort={onSort} />
-              <SortableHeading column="due" label="Due" sort={sort} onSort={onSort} />
-              <th>Reference</th>
-              {showSalesperson ? <th>Salesperson</th> : null}
-              {columns.map((field) => (
+              {visible("Date") ? <SortableHeading column="date" label="Date" sort={sort} onSort={onSort} /> : null}
+              {visible("Due") ? <SortableHeading column="due" label="Due" sort={sort} onSort={onSort} /> : null}
+              {visible("Reference") ? <th>Reference</th> : null}
+              {visible("Salesperson") && showSalesperson ? <th>Salesperson</th> : null}
+              {visible("Custom fields") && columns.map((field) => (
                 <th key={field.id}>{field.label}</th>
               ))}
               <th>Status</th>
-              <th>Payment</th>
+              {visible("Payment") ? <th>Payment</th> : null}
               <SortableHeading column="total" label="Total" sort={sort} onSort={onSort} numeric />
               <th className={ui.num}>Amount due</th>
             </tr>
@@ -97,17 +103,17 @@ function InvoiceList({ organisationId, filter, search, sort, onSort }: { organis
                   <Link href={`/operations/invoices/${invoice.id}`}>{invoice.invoiceNumber ?? `Draft #${invoice.id}`}</Link>
                 </td>
                 <td>{invoice.contactName}</td>
-                <td>{formatDate(invoice.invoiceDate)}</td>
-                <td>{formatDate(invoice.dueDate)}</td>
-                <td className={ui.muted}>{invoice.reference}</td>
-                {showSalesperson ? <td>{invoice.salespersonName ?? ""}</td> : null}
-                {columns.map((field) => (
+                {visible("Date") ? <td>{formatDate(invoice.invoiceDate)}</td> : null}
+                {visible("Due") ? <td>{formatDate(invoice.dueDate)}</td> : null}
+                {visible("Reference") ? <td className={ui.muted}>{invoice.reference}</td> : null}
+                {visible("Salesperson") && showSalesperson ? <td>{invoice.salespersonName ?? ""}</td> : null}
+                {visible("Custom fields") && columns.map((field) => (
                   <CustomValueCell key={field.id} field={field} values={invoice.customFields} />
                 ))}
                 <td>
                   <InvoiceStatusBadge status={invoice.status} />
                 </td>
-                <td>{invoice.paidStatus ? <PaidStatusBadge status={invoice.paidStatus} /> : null}</td>
+                {visible("Payment") ? <td>{invoice.paidStatus ? <PaidStatusBadge status={invoice.paidStatus} /> : null}</td> : null}
                 <td className={ui.num}>
                   <Money value={invoice.total} />
                 </td>
@@ -119,7 +125,7 @@ function InvoiceList({ organisationId, filter, search, sort, onSort }: { organis
       </div>
       {nextBeforeId || nextOffset !== null ? (
         <div>
-          <Button variant="secondary" onClick={() => void loadMore()}>
+          <Button variant="secondary" disabled={loadingMore} onClick={() => void loadMore()}>
             Load older invoices
           </Button>
         </div>
@@ -131,6 +137,7 @@ function InvoiceList({ organisationId, filter, search, sort, onSort }: { organis
 function Invoices({ organisationId }: { organisationId: string }) {
   const router = useRouter();
   const params = useSearchParams();
+  const { controls, visible } = useDocumentList(organisationId, "invoices");
   // The list shown is in the address (?show=), so the menus can open "Awaiting payment".
   const filter = FILTERS.find((entry) => entry.slug === params.get("show")) ?? FILTERS[0];
   const [search, setSearch] = useState("");
@@ -161,11 +168,14 @@ function Invoices({ organisationId }: { organisationId: string }) {
           </button>
         ))}
       </div>
-      <ListSearch label="Search invoices" placeholder="Number, customer or reference" onSearch={setSearch} />
+      <div className={ui.actions}>
+        <ListSearch label="Search invoices" placeholder="Number, customer or reference" onSearch={setSearch} />
+        {controls}
+      </div>
       <p className={ui.muted}>
         Need more filters, or want to keep this one? <Link href={savedSearchFromList("invoice", { status: filter.status, awaitingPayment: filter.awaitingPayment, sort, search })}>Save this view</Link>
       </p>
-      <InvoiceList key={`${filter.label}:${search}:${sort?.column}:${sort?.direction}`} organisationId={organisationId} filter={filter} search={search} sort={sort} onSort={setSort} />
+      <InvoiceList visible={visible} key={`${organisationId}:${filter.label}:${search}:${sort?.column}:${sort?.direction}`} organisationId={organisationId} filter={filter} search={search} sort={sort} onSort={setSort} />
     </div>
   );
 }
@@ -176,7 +186,7 @@ export default function InvoicesPage() {
     <Page>
       <PageHeader title="Invoices" actions={<OrganisationActions>{({ can }) => can("bookkeeper") ? <Button onClick={() => router.push("/operations/invoices/new")}>New invoice</Button> : null}</OrganisationActions>} />
       <Suspense fallback={null}>
-        <RequireOrganisation>{(organisationId) => <Invoices organisationId={organisationId} />}</RequireOrganisation>
+        <RequireOrganisation>{(organisationId) => <Invoices key={organisationId} organisationId={organisationId} />}</RequireOrganisation>
       </Suspense>
     </Page>
   );
