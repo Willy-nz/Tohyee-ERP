@@ -52,6 +52,7 @@ describeWithDatabase("income tax: tax depreciation and Investment Boost", () => 
     await expect(as((tx) => setTaxDetails(tx, machineId, { method: "low_value", newAsset: true, investmentBoost: true, version: 0 }))).rejects.toThrow("Investment Boost is only for assets depreciated");
     await expect(as((tx) => setTaxDetails(tx, machineId, { method: "not_depreciable", newAsset: true, investmentBoost: true, version: 0 }))).rejects.toThrow("straight line at IRD's 0% building rate");
     await expect(as((tx) => setTaxDetails(tx, machineId, { method: "dv", version: 0 }))).rejects.toThrow("rate");
+    await expect(as((tx) => setTaxDetails(tx, deskId, { method: "low_value", availableOn: "2025-04-01", version: 0 }))).rejects.toThrow("year of acquisition");
     // Only owners and admins, through the API.
     const cookie = await sessionCookieFor(bookkeeper);
     const refused = await assetRoute.PUT(

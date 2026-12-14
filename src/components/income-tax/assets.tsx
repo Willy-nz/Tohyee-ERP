@@ -53,7 +53,7 @@ function TaxDetailsForm({ organisationId, asset, onSaved }: { organisationId: st
           </select>
         </Field>
         {depreciating ? (
-          <Field label="IRD rate %" hint="From IRD's depreciation rate finder. Buildings are 0%.">
+          <Field label="IRD rate %" hint="Check the IRD rate for the asset and year. Most long-life buildings have a 0% rate from the 2025 income year.">
             <input inputMode="decimal" value={form.rate} onChange={(event) => set("rate", event.target.value)} required />
           </Field>
         ) : null}
@@ -87,7 +87,7 @@ function TaxDetailsForm({ organisationId, asset, onSaved }: { organisationId: st
           </div>
         </>
       ) : null}
-      {form.method === "low_value" ? <p className={ui.muted}>Assets bought together from one supplier at the same depreciation rate don&apos;t count as low-value.</p> : null}
+      {form.method === "low_value" ? <p className={ui.muted}>Use the original tax cost before Investment Boost. Check the combined $1,000 limit for same-rate items bought together from one supplier. Exclude parts of another depreciable asset.</p> : null}
       <Button type="submit" size="small">
         Save tax details
       </Button>
@@ -152,7 +152,7 @@ export function TaxAssets({ organisationId, assets, incomeYear, onSaved }: { org
                         {year ? <Money value={year.depreciationClaimed} blankZero /> : null}
                       </td>
                       <td data-label="Recovered or (loss)" className={ui.num}>
-                        {result ? <Money value={result} blankZero /> : null}
+                        {year?.lossForReview ? <span>Review loss of <Money value={year.lossForReview} /> (excluded)</span> : result ? <Money value={result} blankZero /> : null}
                       </td>
                       <td data-label="Closing ATV" className={ui.num}>
                         {year ? <Money value={year.closingAtv} /> : null}

@@ -241,7 +241,7 @@ const TAX_DETAILS: JsonSchema = {
   type: "object",
   additionalProperties: false,
   description:
-    "Its tax depreciation and Investment Boost, as on the Income tax page (owners and admins). On an edit, fields left out keep what's saved. Investment Boost is only for new (or new to New Zealand) assets bought and first available for use on or after 22 May 2025, depreciated by diminishing value or straight line.",
+    "Its tax depreciation and Investment Boost, as on the Income tax page (owners and admins). On an edit, fields left out keep what's saved. Investment Boost is only for new (or new to New Zealand) assets first available for business use in New Zealand on or after 22 May 2025, depreciated by diminishing value or straight line.",
   properties: {
     method: { type: "string", enum: [...TAX_DEPRECIATION_METHODS], description: "Tax method: dv, sl, low_value (1,000.00 or less) or not_depreciable." },
     rate: { type: "string", description: "IRD's rate as a %, e.g. \"20\" (dv and sl only)." },

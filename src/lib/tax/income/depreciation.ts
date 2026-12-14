@@ -57,6 +57,8 @@ export type TaxAssetYear = {
   depreciationClaimed: string;
   recovered: string;
   loss: string;
+  /** NZT7: excluded from the automatic deduction until the asset and disposal are checked. */
+  lossForReview?: string;
   closingAtv: string;
   disposed: boolean;
 };
@@ -99,6 +101,10 @@ export function taxDepreciationYears(input: TaxAssetInput, throughYear: number):
         if (cmp(proceeds, atv) > 0) recovered = min(sub(proceeds, atv), sub(input.cost, atv));
         else loss = sub(atv, proceeds);
       }
+      // The register uses a 0% rate for long-life buildings. An ordinary
+      // building sale cannot generate the usual disposal loss (IR260).
+      const review = input.rate !== null && cmp(input.rate, ZERO_DECIMAL) === 0 && cmp(loss, ZERO_DECIMAL) > 0;
+      const businessLoss = money(share(loss, input.businessUsePercent));
       rows.push({
         incomeYear: year,
         months: 0,
@@ -108,7 +114,8 @@ export function taxDepreciationYears(input: TaxAssetInput, throughYear: number):
         boostClaimed: "0.00",
         depreciationClaimed: "0.00",
         recovered: money(share(recovered, input.businessUsePercent)),
-        loss: money(share(loss, input.businessUsePercent)),
+        loss: review ? "0.00" : businessLoss,
+        ...(review ? { lossForReview: businessLoss } : {}),
         closingAtv: "0.00",
         disposed: true,
       });

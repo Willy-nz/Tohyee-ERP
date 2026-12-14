@@ -74,16 +74,20 @@ function lastDayOfMonth(year: number, month: number): string {
 /** The due dates for an income year (numbered by the year it ends in, e.g. 2027 for 2026-27). */
 export function rdDeadlines(incomeYear: number, yearEndMonth: number): RdDeadlines {
   if (yearEndMonth !== 3) return { supported: false, note: UNSUPPORTED_NOTE };
+  if (incomeYear < 2023) return { supported: false, note: "Check historical R&D dates and special extensions with IRD for years before 2023." };
+  // TAA 68CB changed on 1 April 2025. A following-year variation can
+  // cross the change even when the initial application predates it.
+  const approval = (year: number) => year < 2025 ? `${year}-05-07` : lastDayOfMonth(year, 6);
   const y = incomeYear;
   const incomeTaxReturn = `${y}-07-07`;
   const rows: Array<[RdDeadlineKind, string, string, string]> = [
     ["criteria_methodologies", "Criteria and methodologies approval (significant performers only)", lastDayOfMonth(y - 1, 9), "TAA 68CC(3); IR1240 p 19, p 113; IRD due dates page"],
     ["exceed_maximum", "Approval to exceed the $120 million maximum", `${y}-05-07`, "IR1240 p 73"],
-    ["general_approval", "General approval application, including supporting activity in the year before", lastDayOfMonth(y, 6), "TAA 68CB(2B); IR1240 p 19, p 108, p 119; IRD due dates page"],
-    ["material_change_variation", "Variation for a material change to an approved activity", lastDayOfMonth(y, 6), "TAA 68CB(7); IR1240 p 111"],
+    ["general_approval", "General approval application, including supporting activity in the year before", approval(y), "TAA 68CB(2B); IR1240 p 19, p 108, p 119; IRD due dates page"],
+    ["material_change_variation", "Variation for a material change to an approved activity", approval(y), "TAA 68CB(7); IR1240 p 111"],
     ["income_tax_return", "Income tax return, without a tax agent's extension", incomeTaxReturn, "IR1060"],
     ["supplementary_return", "R&D supplementary return (30 days after the income tax return's due date)", addDays(incomeTaxReturn, 30), "TAA 33E; IR1240 p 9, p 103; IR1060; IRD due dates page"],
-    ["following_year_variation", "Variation to add supporting activity done in the following year", lastDayOfMonth(y + 1, 6), "TAA 68CB(7B); IR1240 p 119"],
+    ["following_year_variation", "Variation to add supporting activity done in the following year", approval(y + 1), "TAA 68CB(7B); IR1240 p 119"],
     ["last_filing", "Latest the income tax return can be filed for the credit to count", `${y + 1}-07-07`, "LY 3(2)(a); IR1240 p 103"],
   ];
   return {

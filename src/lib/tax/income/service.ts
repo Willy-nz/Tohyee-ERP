@@ -903,6 +903,12 @@ export async function buildIncomeTax(tx: OrgTx, input: { incomeYear?: unknown; t
         : `There's nothing in the overall budget from ${shortDate(amounts.budgetFrom)} to ${shortDate(end)}, so this year's figures are actuals only so far.`,
     );
   }
+  for (const asset of taxAssets) {
+    if (asset.year?.lossForReview) notes.push(`${asset.assetNumber} ${asset.name}: ${asset.year.lossForReview} loss excluded on a 0% depreciation rate. Ordinary building sale losses generally cannot be deducted. Check the asset and any exception before entering a manual adjustment.`);
+    if (asset.details?.method === "low_value" && incomeYearOf(asset.purchaseDate, endMonth) !== incomeYearOf(asset.details.availableOn, endMonth)) {
+      notes.push(`${asset.assetNumber} ${asset.name}: review this existing low-value write-off. The asset first became available after its acquisition year. Correct the tax details before relying on the calculation.`);
+    }
+  }
   if (fromAssets.notSetUp.length > 0) {
     const shown = fromAssets.notSetUp.slice(0, 10).join(", ") + (fromAssets.notSetUp.length > 10 ? ` and ${fromAssets.notSetUp.length - 10} more` : "");
     notes.push(`These fixed assets have no tax details, so their book depreciation stands in for tax depreciation: ${shown}. Give them tax details under Tax depreciation.`);

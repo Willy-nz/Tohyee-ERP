@@ -255,3 +255,13 @@ describe("deadlines (RD24, RD25, RD41)", () => {
     expect(reminder).toMatchObject({ remindFrom: "2028-06-07", text: "R&D supplementary return for 2027-28 due Sunday 6 Aug 2028 (on time if received Monday 7 Aug 2028)" });
   });
 });
+
+it("NZT9 uses the R&D deadline in force for each application", () => {
+  const dates = rdDeadlines(2024, 3);
+  if (!dates.supported) throw new Error("expected 2024 dates");
+  const by = Object.fromEntries(dates.deadlines.map(d => [d.kind, d.dueDate]));
+  expect(by.general_approval).toBe("2024-05-07");
+  expect(by.material_change_variation).toBe("2024-05-07");
+  expect(by.following_year_variation).toBe("2025-06-30");
+  expect(rdDeadlines(2021, 3).supported).toBe(false);
+});

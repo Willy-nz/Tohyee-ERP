@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { dec } from "@/lib/money/decimal";
 import {
+  accountAdjustment,
   endOfYearTaxDue,
   incomeYearLabel,
   incomeYearDates,
@@ -404,4 +405,15 @@ describe("TXF8: rates carried forward are flagged", () => {
     // The tax itself is still worked out on the last checked rates.
     expect(taxOn(dec("71000"), "individual", 2028)).toEqual(taxOn(dec("71000"), "individual", 2027));
   });
+});
+
+it("NZT8 keeps account adjustments separate from GST, including refunds", () => {
+  const adjust = (amount: string, treatment: WorkpaperAccount["treatment"], percent: string | null = null) =>
+    accountAdjustment(account("6200", "Expense", "expense", amount, treatment, percent));
+  expect(adjust("200", "entertainment_50")).toEqual(dec("100.00"));
+  expect(adjust("-200", "entertainment_50")).toEqual(dec("-100.00"));
+  expect(adjust("200", "business_use", "0")).toEqual(dec("200.00"));
+  expect(adjust("200", "business_use", "75")).toEqual(dec("50.00"));
+  expect(adjust("200", "not_deductible")).toEqual(dec("200"));
+  expect(accountAdjustment(account("4000", "Exclusion", "income", "200", "not_taxable"))).toEqual(dec("-200"));
 });

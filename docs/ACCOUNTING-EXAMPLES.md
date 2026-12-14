@@ -1643,11 +1643,11 @@ INV-0001 (115.00, I1); supplier Kauri Supplies.
   access key whose owner is now an admin works as Make and post. Audited as
   the page's changes are.
 - **AIF8** (the Income tax page's rules, ITX11 and ITX14)
-  Claude registers a new machine costing 100,000.00, bought 1 June 2025, with
+  Claude registers a new machine costing 100,000.00, bought 1 May 2025 and first available 1 June 2025, with
   taxDetails SL 20%, new, Investment Boost: the answer shows the 2026 income
   year's boost **20,000.00** and depreciation **13,333.33** (ITX14 for 10
   months). Investment Boost is refused, and nothing is registered, when the
-  asset isn't ticked as new, was bought or first available before 22 May
+  asset isn't ticked as new, was first available before 22 May
   2025, or is low-value or not depreciable. update_fixed_asset changes tax
   details with taxDetails.version from get_fixed_asset; fields left out keep
   what's saved.
@@ -26562,3 +26562,21 @@ and AGT13 are not tested.
   test, but registration must continue into the election year. Exclude
   partnerships and unconfirmed GST settings. Confirm business history and
   the election with IRD (IRD, Ratio option).
+- **NZT6** A March-balance business acquires an $800 desk on 1 August
+  2024. If first available on 1 April 2025, it misses the acquisition-year
+  test for an immediate low-value deduction (EE 38). Check combined cost
+  for same-rate items acquired together from the same supplier.
+- **NZT7** A commercial building costing $500,000 receives a $100,000
+  Boost and no annual depreciation. An ordinary sale the next year at
+  $350,000 does not give an automatic $50,000 tax loss (IR260). On a
+  zero-rate asset hold the shortfall for review, as a rate alone cannot
+  establish a building or an exception. A $430,000 sale still recovers
+  $30,000. Manually adjust any independently verified deductible loss.
+- **NZT8** $200 of GST-exclusive qualifying business entertainment with
+  50% deductibility adds back $100. Where all $30 of GST was claimed
+  and a debit adjustment applies, check $15 separately. The treatment
+  does not post GST or decide fringe benefit tax.
+- **NZT9** For a 31 March balance date, the general approval deadline
+  was 7 May 2024. The change effective 1 April 2025 moved it to 30 June
+  2025 for 2025 applications, including a following-year variation for
+  2024. Review earlier special extensions separately (TAA 68CB).

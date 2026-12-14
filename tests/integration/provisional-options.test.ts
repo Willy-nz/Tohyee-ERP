@@ -94,9 +94,9 @@ describeWithDatabase("income tax: provisional tax options", () => {
     await expect(as((tx) => setProvisionalOption(tx, { incomeYear: 2027, option: "ratio", ratioPercent: "8", version }))).rejects.toThrow("monthly or two-monthly");
     await as((tx) => updateOrganisationSettings(tx, { gstPeriodMonths: 2, gstPeriodEndMonth: 3 }));
     const choose = () => as((tx) => setProvisionalOption(tx, { incomeYear: 2027, option: "ratio", ratioPercent: "8", version }));
-    await as((tx) => tx.query("update organisation_settings set gst_registration_confirmed_at = null where id = true"));
+    await as((tx) => tx.query("update organisation_settings set gst_registration_confirmed_at = null, gst_registration_confirmed_by = null where id = true"));
     await expect(choose()).rejects.toThrow("Confirm GST");
-    await as((tx) => tx.query("update organisation_settings set gst_registration_confirmed_at = now(), gst_registered_from = '2025-04-01' where id = true"));
+    await as((tx) => tx.query("update organisation_settings set gst_registration_confirmed_at = now(), gst_registration_confirmed_by = 'owner@example.com', gst_registered_from = '2025-04-01' where id = true"));
     await expect(choose()).rejects.toThrow("part of the 2025");
     await as((tx) => tx.query("update organisation_settings set gst_registered_from = '2025-03-31', gst_registered_until = '2026-03-31' where id = true"));
     await expect(choose()).rejects.toThrow("registration ended");

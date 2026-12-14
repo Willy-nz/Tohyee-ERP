@@ -220,6 +220,9 @@ export async function setTaxDetails(
   }
   if (method === "low_value") {
     if (cmp(dec(taxCost), LOW_VALUE_LIMIT) > 0) throw new ValidationError("A low-value write-off is only for assets costing 1,000.00 or less (excluding GST when registered).");
+    if (incomeYearOf(availableOn, endMonth) !== incomeYearOf(row.purchase_date, endMonth)) {
+      throw new ValidationError("The low-value write-off requires use or availability in the year of acquisition (EE 38). Check the depreciation method.");
+    }
     if (row.purchase_date < LOW_VALUE_FROM) throw new ValidationError("The 1,000.00 low-value limit applies to assets bought from 17 March 2021.");
   }
   let openingYear: number | null = null;
