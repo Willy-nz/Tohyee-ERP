@@ -58,13 +58,56 @@ export function iconPalette(colour: string | null) {
   return { rotation: `${Math.round(degrees)}deg`, saturation: Math.min(1, chroma / 145) };
 }
 
-/** Preserve the organisation hue while keeping black nav labels legible. */
+const NAV_INK = "#1a1a2e";
+
+function hsl(hex: string) {
+  const [r, g, b] = channels(hex).map((value) => value / 255);
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const lightness = (max + min) / 2;
+  const spread = max - min;
+  if (spread === 0) return { hue: 0, saturation: 0, lightness };
+  const saturation = spread / (1 - Math.abs(2 * lightness - 1));
+  const hue = max === r ? ((g - b) / spread) % 6 : max === g ? (b - r) / spread + 2 : (r - g) / spread + 4;
+  return { hue: (hue * 60 + 360) % 360, saturation, lightness };
+}
+
+function fromHsl(hue: number, saturation: number, lightness: number) {
+  const chroma = (1 - Math.abs(2 * lightness - 1)) * saturation;
+  const x = chroma * (1 - Math.abs(((hue / 60) % 2) - 1));
+  const base = lightness - chroma / 2;
+  const [r, g, b] = hue < 60 ? [chroma, x, 0] : hue < 120 ? [x, chroma, 0] : hue < 180 ? [0, chroma, x]
+    : hue < 240 ? [0, x, chroma] : hue < 300 ? [x, 0, chroma] : [chroma, 0, x];
+  return "#" + [r, g, b].map((value) =>
+    Math.min(255, Math.max(0, Math.round((value + base) * 255))).toString(16).padStart(2, "0"),
+  ).join("");
+}
+
+/** The light top bar: the organisation's hue, lightened until the dark nav
+ * labels are legible. Lightness goes up and saturation stays, so a deep
+ * brand gives a clear tint (mixing with white gave a greyed, washed one). */
 export function navigationColour(value: unknown) {
   const colour = brandHex(value);
   if (!colour || colour === "#2455ce") return "#4ea8de";
-  for (let step = 0; step < 10; step++) {
-    const candidate = blend(colour, 255, step / 10);
-    if (contrast(candidate, "#1a1a2e") >= 6) return candidate;
+  const { hue, saturation, lightness } = hsl(colour);
+  for (let step = 0; step <= 50; step++) {
+    const candidate = fromHsl(hue, saturation, lightness + (1 - lightness) * (step / 50));
+    if (contrast(candidate, NAV_INK) >= 6) return candidate;
   }
   return "#ffffff";
+}
+
+/** The dark-mode top bar: the organisation's colour, darkened until white
+ * nav labels are legible, so the bar doesn't glare against a dark page. */
+export function navigationDarkColour(value: unknown) {
+  const colour = brandHex(value) ?? "#2455ce";
+  for (let step = 0; step <= 50; step++) {
+    const candidate = blend(colour, 0, step / 50);
+    if (contrast(candidate, "#ffffff") >= 7 && contrast(candidate, "#0b1018") >= 1.25) return candidate;
+  }
+  for (let step = 0; step <= 50; step++) {
+    const candidate = blend(colour, 0, step / 50);
+    if (contrast(candidate, "#ffffff") >= 7) return candidate;
+  }
+  return "#1d2635";
 }

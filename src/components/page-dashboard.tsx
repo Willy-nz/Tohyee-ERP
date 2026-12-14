@@ -82,7 +82,8 @@ export function useDashboardPreferences({
   };
 }
 
-function DashboardGreeting({ title, actions }: { title: string; actions: ReactNode }) {
+/** The business Home heading: the date and the greeting. Also used while a Home is loading or just starting, so the heading doesn't change style once the cards arrive. */
+export function DashboardGreeting({ title, actions }: { title: string; actions?: ReactNode }) {
   const date = useLocalDateLabel();
   const split = title.indexOf(", ");
   return (
@@ -93,7 +94,7 @@ function DashboardGreeting({ title, actions }: { title: string; actions: ReactNo
           {split < 0 ? title : <>{title.slice(0, split + 1)} <span>{title.slice(split + 2)}</span></>}
         </h1>
       </div>
-      <div className={ui.actions}>{actions}</div>
+      {actions ? <div className={ui.actions}>{actions}</div> : null}
     </header>
   );
 }
