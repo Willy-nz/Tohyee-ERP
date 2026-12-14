@@ -179,7 +179,14 @@ export default function InvoicesPage() {
   const router = useRouter();
   return (
     <Page>
-      <PageHeader title="Invoices" actions={<OrganisationActions>{({ can }) => can("bookkeeper") ? <Button onClick={() => router.push("/operations/invoices/new")}>New invoice</Button> : null}</OrganisationActions>} />
+      <PageHeader title="Invoices" actions={<OrganisationActions>{({ can }) => can("bookkeeper") ? (
+        <>
+          <Button onClick={() => router.push("/operations/invoices/new")}>New invoice</Button>
+          <Link className={`${ui.button} ${ui.secondary}`} href="/operations/repeating-invoices">Repeating invoices</Link>
+          <Link className={`${ui.button} ${ui.secondary}`} href="/operations/credit-notes">Credit notes</Link>
+          <Link className={`${ui.button} ${ui.secondary}`} href="/operations/customer-statements">Customer statements</Link>
+        </>
+      ) : null}</OrganisationActions>} />
       <Suspense fallback={null}>
         <RequireOrganisation>{(organisationId) => <Invoices key={organisationId} organisationId={organisationId} />}</RequireOrganisation>
       </Suspense>

@@ -118,6 +118,8 @@ export function businessMark(href?: string, fallback?: string): BusinessMark | u
 }
 
 export function BusinessIcon({ name, size = 28 }: { name: BusinessMark; size?: number }) {
+  // Keep the original illustration legible without competing with the link label.
+  const pixels = size <= 28 ? Math.min(size, 19) : Math.round(size * 0.75);
   const index = businessMarks[name];
   const tools = index >= 64;
   const columns = tools ? 4 : 8;
@@ -125,12 +127,12 @@ export function BusinessIcon({ name, size = 28 }: { name: BusinessMark; size?: n
   const position = (coordinate: number) => `${100 * coordinate / (columns - 1)}%`;
   return (
     <span aria-hidden="true" data-business-icon={name} style={{
-      display: "inline-block", flex: "none", width: size, height: size,
+      display: "inline-block", flex: "none", width: pixels, height: pixels,
       backgroundImage: tools ? "url(/illustrations/business-tools-071.webp)" : "url(/illustrations/business-071.webp)",
       backgroundSize: `${columns * 100}% ${columns * 100}%`,
       backgroundPosition: `${position(cell % columns)} ${position(Math.floor(cell / columns))}`,
       backgroundRepeat: "no-repeat",
-      filter: "hue-rotate(var(--icon-rotation, 0deg)) saturate(var(--icon-saturation, 1))",
+      filter: "hue-rotate(var(--icon-rotation, 0deg)) saturate(var(--icon-saturation, 1)) saturate(.48) contrast(.91)",
     }} />
   );
 }

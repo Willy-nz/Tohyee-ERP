@@ -64,3 +64,15 @@ test("business menu artwork always follows the active organisation palette", () 
     expect(mark, link.href).toBeDefined();
   }
 });
+
+test("Purchases prioritises routine work without losing or restoring filtered destinations", () => {
+  const purchases = MENUS.find(menu => menu.label === "Purchases")!;
+  const [layout] = businessMenus([purchases]);
+  expect(layout.groups).toHaveLength(1);
+  expect(links(layout).slice(0, 5).map(link => link.label)).toEqual([
+    "Purchases overview", "Bills", "Purchase orders", "Expense claims", "Suppliers",
+  ]);
+  expect(destinations(layout)).toEqual(destinations(purchases));
+  const limited = { ...purchases, groups: purchases.groups.slice(1) };
+  expect(destinations(businessMenus([limited])[0])).toEqual(destinations(limited));
+});

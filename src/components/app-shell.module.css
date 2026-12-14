@@ -973,6 +973,8 @@
   --accent-soft: color-mix(in srgb, var(--accent) 9%, var(--surface));
   --accent-soft-text: var(--accent);
   --bg: var(--surface);
+  --panel-edge: 1px solid var(--border);
+  --cut-shadow: none;
   background: var(--bg);
 }
 :global(html[data-theme="dark"]) .shell[data-business] {
@@ -1044,124 +1046,71 @@
 }
 }
 
-/* Cel artwork and ink are limited to the business shell. */
+
+/* Compact business navigation. Keep the organisation colour contrast-tested against white. */
 @media screen {
-  .shell[data-business] {
-    --ink: #1a1a2e;
-    --frame: var(--text);
-    --cut: var(--ink);
-    --cut-shadow: 3px 3px 0 var(--cut);
-    --panel-edge: 2px solid var(--frame);
-    /* The top bar: a tint of the organisation's colour under dark labels. */
-    --nav-bar: var(--nav-fill, #4ea8de);
-    --nav-ink: var(--ink);
-    --nav-edge: var(--ink);
-    --nav-hover: white;
-    --nav-hover-ink: var(--ink);
-    --nav-chip: white;
-    --nav-new: var(--brand-light, #2455ce);
-    --nav-new-ink: white;
-  }
-  /* Dark mode: the bar goes deep with white labels, outlines soften from pure
-     white, and the cut shadow is black so it still reads as a shadow. */
-  :global(html[data-theme="dark"]) .shell[data-business] {
-    --frame: color-mix(in srgb, var(--text) 42%, var(--surface));
-    --cut: #000;
-    --nav-bar: var(--nav-fill-dark, #2250c2);
-    --nav-ink: white;
-    --nav-edge: #000;
-    --nav-hover: rgb(255 255 255 / 18%);
-    --nav-hover-ink: white;
-    --nav-chip: rgb(0 0 0 / 28%);
-    --nav-new: white;
-    --nav-new-ink: var(--ink);
-  }
-  @media (prefers-color-scheme: dark) {
-    :global(html:not([data-theme="light"])) .shell[data-business] {
-      --frame: color-mix(in srgb, var(--text) 42%, var(--surface));
-      --cut: #000;
-      --nav-bar: var(--nav-fill-dark, #2250c2);
-      --nav-ink: white;
-      --nav-edge: #000;
-      --nav-hover: rgb(255 255 255 / 18%);
-      --nav-hover-ink: white;
-      --nav-chip: rgb(0 0 0 / 28%);
-      --nav-new: white;
-      --nav-new-ink: var(--ink);
-    }
-  }
-  .shell[data-business] .topRow .brandText { font-weight: 900; letter-spacing: -.045em; text-transform: uppercase; }
-  .shell[data-business] .dropdown,
-  .shell[data-business] .dropdown[data-columns] {
-    border: var(--panel-edge);
-    border-radius: 9px;
-    box-shadow: var(--cut-shadow);
-  }
-  /* One heading style in the menus: a column heading and a section heading under it read the same. */
-  .shell[data-business] :is(.dropdownHeading, .dropdownSubheading, .phoneHeading, .phoneSubheading) {
-    color: var(--text);
-    font-weight: 800;
-    text-transform: uppercase;
-  }
   .shell[data-business] .topbar {
-    background: var(--nav-bar);
-    border-bottom: 2px solid var(--nav-edge);
-    box-shadow: none;
+    background: var(--brand-light);
+    border: none;
+    box-shadow: inset 0 -1px rgb(0 0 0 / 12%);
   }
-  .shell[data-business] .topRow :is(.brand, .orgMeta, .menuButton, .aiLink, .aiLink svg, :where(.desktopOnly) .appLauncherButton, .iconButton, .kbd, .orgPicker select) {
-    color: var(--nav-ink);
+  :global(html[data-theme="dark"]) .shell[data-business] .topbar { background: var(--nav-fill-dark); }
+  @media (prefers-color-scheme: dark) {
+    :global(html:not([data-theme="light"])) .shell[data-business] .topbar { background: var(--nav-fill-dark); }
+  }
+  .shell[data-business] .topRow :is(.brand, .orgMeta, .menuButton, .aiLink, .aiLink svg, :where(.desktopOnly) .appLauncherButton, .iconButton, .searchButton, .kbd, .orgPicker select) {
+    color: white;
     border-color: transparent;
-    background-color: transparent;
+    background: transparent;
   }
-  .shell[data-business] .topRow .divider { background: var(--nav-ink); }
-  .shell[data-business] .topRow .orgPicker select { --text-muted: var(--nav-ink); font-weight: 700; }
-  .shell[data-business] .topRow .orgPicker option { background: var(--surface); color: var(--text); }
-  .shell[data-business] .topRow :is(.avatar, .orgInitial) {
-    color: var(--ink);
-    background: white;
-    border: 2px solid var(--nav-edge);
-    border-radius: 6px;
-    box-shadow: 2px 2px 0 var(--nav-edge);
-  }
-  /* The one main action on the bar takes the organisation's colour, like the main button on a page. */
-  .shell[data-business] .topRow .newButton {
-    color: var(--nav-new-ink);
-    background: var(--nav-new);
-    border: 2px solid var(--nav-edge);
-    border-radius: 6px;
-    box-shadow: 2px 2px 0 var(--nav-edge);
-    font-weight: 750;
-  }
-  /* Search keeps its frame, so it reads as somewhere to type. */
-  .shell[data-business] .topRow .searchButton {
-    color: var(--nav-ink);
-    background: var(--nav-chip);
-    border: 2px solid var(--nav-edge);
-    border-radius: 6px;
+  .shell[data-business] .topRow .orgPicker select {
+    --text-muted: white;
+    background-color: rgb(0 0 0 / 14%);
+    border-radius: 5px;
     font-weight: 600;
   }
-  .shell[data-business] .topRow .searchButton .kbd { border-color: currentColor; opacity: .8; }
-  .shell[data-business] .topRow .menuButton { position: relative; height: 40px; font-weight: 700; }
+  .shell[data-business] .topRow .orgPicker option { color: var(--text); background: var(--surface); }
+  .shell[data-business] .topRow .divider { background: rgb(255 255 255 / 24%); }
+  .shell[data-business] .topRow :is(.avatar, .orgInitial, .newButton) {
+    color: var(--brand-light);
+    background: white;
+    box-shadow: none;
+  }
+  .shell[data-business] .topRow .menuButton { position: relative; height: 40px; font-weight: 550; }
   .shell[data-business] .topRow .menuButtonActive::after {
     display: block;
-    bottom: 0;
     height: 3px;
-    background: var(--nav-ink);
+    background: white;
+    bottom: -7px;
   }
-  .shell[data-business] .topRow :is(.menuButton, .aiLink, :where(.desktopOnly) .appLauncherButton, .iconButton, .orgPicker select):is(:hover, [aria-expanded="true"]),
+  .shell[data-business] .topRow .menuButton > svg { display: none; }
+  .shell[data-business] .topRow :is(.menuButton, .aiLink, :where(.desktopOnly) .appLauncherButton, .iconButton, .searchButton, .orgPicker select):is(:hover, [aria-expanded="true"]),
   .shell[data-business] .topRow .desktopOnly .appLauncher[open] .appLauncherButton {
-    background-color: var(--nav-hover);
-    color: var(--nav-hover-ink);
+    background: rgb(0 0 0 / 22%);
+    color: white;
   }
-  .shell[data-business] .topRow :is(.menuButton, .aiLink):is(:hover, [aria-expanded="true"]) svg { color: var(--nav-hover-ink); }
-  .shell[data-business] .topRow .searchButton:hover { background: var(--nav-hover); color: var(--nav-hover-ink); }
-  .shell[data-business] .topRow .newButton:is(:hover, [aria-expanded="true"]) { filter: brightness(.92); }
-  .shell[data-business] .topRow :is(.newButton, .searchButton):active { transform: translate(2px, 2px); box-shadow: none; }
   .shell[data-business] .topRow :is(.brand,.orgPicker select,:where(.desktopOnly) .appLauncherButton,.menuButton,.searchButton,.aiLink,.newButton,.iconButton,.avatarButton):focus-visible {
-    outline: 2px solid var(--nav-ink);
+    outline: 2px solid white;
     outline-offset: 2px;
-    box-shadow: 0 0 0 2px var(--nav-bar);
+    box-shadow: 0 0 0 2px var(--brand-light);
   }
   .shell[data-business] .topRow .noticeDot { box-shadow: 0 0 0 1px white; }
-  .shell[data-business] .topRow :where(.desktopOnly) .appLauncherButton { width: 36px; height: 36px; }
+  .shell[data-business] .topRow .desktopOnly .appLauncherButton { width: 36px; height: 36px; }
+  .shell[data-business] .dropdown[data-columns] {
+    border: var(--panel-edge);
+    border-radius: 8px;
+    box-shadow: 0 5px 16px rgb(18 45 74 / 15%);
+    padding: 8px;
+  }
+  .shell[data-business] .dropdown[data-columns="1"] { width: min(295px, 100vw - 24px); }
+  .shell[data-business] .dropdown[aria-label="Purchases"] .dropdownHeading {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .shell[data-business] .dropdownLink { gap: 10px; font-weight: 450; }
+  .shell[data-business] .dropdownSection { padding-top: 5px; }
+  .shell[data-business] .dropdownSubheading { font-weight: 600; letter-spacing: normal; }
 }

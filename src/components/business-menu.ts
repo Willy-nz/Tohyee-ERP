@@ -4,6 +4,17 @@ import { menuSections, type Menu, type MenuGroup } from "./navigation";
  * sections accessible when the menu grows. Search uses the original groups. */
 export function businessMenus(menus: Menu[]): Menu[] {
   return menus.map(menu => {
+    if (menu.label === "Purchases") {
+      const order = ["/operations/purchases", "/operations/bills", "/operations/purchase-orders",
+        "/operations/expense-claims", "/operations/contacts?type=suppliers"];
+      const links = menu.groups.flatMap(group => group.links);
+      const primary = order.flatMap(href => links.filter(link => link.href === href));
+      const rest = links.filter(link => !order.includes(link.href));
+      return { ...menu, groups: [{ heading: menu.label, links: [
+        ...primary.map(link => ({ ...link, section: undefined })),
+        ...rest.map(link => ({ ...link, section: "More purchases" })),
+      ] }] };
+    }
     if (menu.label !== "Sales" || !menu.groups.some(g => g.heading === "Documents")) return menu;
     const sections = menu.groups.flatMap(group => menuSections(group).map(section => ({
       heading: section.heading === "Customers" ? group.heading : section.heading ?? group.heading,

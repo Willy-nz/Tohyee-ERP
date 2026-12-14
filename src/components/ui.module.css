@@ -1888,97 +1888,45 @@
 }
 
 @media screen {
-  :global([data-business]) .pageTitle,
-  :global([data-business]) .cardTitle {
-    font-weight: 850;
-    letter-spacing: -.035em;
-  }
-  .welcome { display: grid; justify-items: start; gap: 9px; min-width: 0; }
-  /* The date chip takes the top bar's tint: a fixed yellow fought with most brand colours. */
-  .dateStamp {
-    background: var(--nav-fill, #4ea8de);
-    color: #1a1a2e;
-    border: 2px solid #1a1a2e;
-    border-radius: 4px;
-    box-shadow: 2px 2px 0 var(--cut, #1a1a2e);
-    padding: 2px 7px;
-    font-size: .75rem;
-    font-weight: 800;
-    text-transform: uppercase;
-  }
-  :global([data-business]) .welcome .pageTitle {
-    font-size: clamp(1.5rem, 2.6vw, 2.375rem);
-    text-transform: uppercase;
-    font-weight: 900;
-  }
-  /* The name is one solid colour. An outline drawn on the text also outlines the inside joins of a
-     heavy variable font's letters (a line through every W, A and M), which looked like a misprint. */
-  :global([data-business]) .welcome .pageTitle span { color: var(--accent); }
-  :global([data-business]) :is(.card, .crmCard, .crmColumn) {
+  .welcome { display: grid; justify-items: start; gap: 3px; min-width: 0; }
+  .dateStamp { color: var(--text-muted); font-size: .85rem; }
+  :global([data-business]) .pageTitle { font-size: 1.4rem; font-weight: 650; letter-spacing: -.018em; }
+  :global([data-business]) .cardTitle { font-weight: 600; }
+  :global([data-business]) :is(.card, .crmCard, .tableWrap) {
     border: var(--panel-edge);
-    border-radius: 9px;
-    box-shadow: var(--cut-shadow);
-    background: var(--surface);
-  }
-  :global([data-business]) .button {
-    border: var(--panel-edge);
-    border-radius: 7px;
-    font-weight: 750;
-    white-space: normal;
-    transition: transform 80ms ease, box-shadow 80ms ease;
-  }
-  /* The main button is the organisation's colour, not a fixed red (red reads as "delete"). */
-  :global([data-business]) .button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--ink); }
-  :global([data-business]) .button.primary:hover:not(:disabled) { background: var(--accent-hover); }
-  :global([data-business]) .button { box-shadow: 2px 2px 0 var(--cut); }
-  :global([data-business]) .button:hover:not(:disabled) { box-shadow: var(--cut-shadow); }
-  :global([data-business]) .button:active:not(:disabled) { transform: translate(2px, 2px); box-shadow: none; }
-  :global([data-business]) .button:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
-  :global([data-business]) .button:disabled { box-shadow: none; }
-  :global([data-business]) .table:not(.statement) thead th {
-    border-bottom: 2px solid var(--text);
-    font-weight: 750;
-    color: var(--text);
-  }
-  :global([data-business]) .num { font-variant-numeric: tabular-nums; }
-}
-
-/* List pages get the same frame as Home: one outline and one hard shadow for tables, fields and tabs. */
-@media screen {
-  :global([data-business]) .tableWrap {
-    border: var(--panel-edge);
-    border-radius: 9px;
-    box-shadow: var(--cut-shadow);
-  }
-  /* A table inside a card already sits in a frame. */
-  :global([data-business]) :is(.card, .crmCard) .tableWrap {
-    border: 1px solid var(--border);
-    border-radius: 7px;
+    border-radius: 8px;
     box-shadow: none;
   }
-  :global([data-business]) .table:not(.statement) thead th:first-child { border-top-left-radius: 7px; }
-  :global([data-business]) .table:not(.statement) thead th:last-child { border-top-right-radius: 7px; }
-  :global([data-business]) :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), select, textarea) {
-    border: 2px solid var(--frame);
-    border-radius: 7px;
+  :global([data-business]) .button {
+    border-radius: 5px;
+    box-shadow: none;
+    font-weight: 550;
+    font-size: .875rem;
+    white-space: normal;
   }
-  :global([data-business]) :is(input, select, textarea):hover:not(:disabled):not(:focus) { border-color: var(--frame); }
-  :global([data-business]) :is(input, select, textarea):is(:focus, :focus-visible) { border-color: var(--accent); }
-  :global([data-business]) :is(input, select, textarea):disabled { border-color: var(--border-strong); }
-  :global([data-business]) .tabs { gap: 6px; border-bottom: 2px solid var(--frame); }
+  :global([data-business]) .button.primary { background: var(--accent); color: var(--accent-text); }
+  :global([data-business]) .button.primary:hover:not(:disabled) { background: var(--accent-hover); }
+  :global([data-business]) .button.secondary { color: var(--link); border: 1px solid var(--border-strong); }
+  :global([data-business]) .button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  :global([data-business]) .table:not(.statement) thead th {
+    background: var(--surface-sunken);
+    color: var(--text-muted);
+    font-weight: 600;
+    border-bottom: 1px solid var(--border);
+  }
+  :global([data-business]) .num { font-variant-numeric: tabular-nums; }
+  :global([data-business]) .tabs { gap: 0; border-bottom: 1px solid var(--border); }
   :global([data-business]) .tab {
-    margin-bottom: -2px;
-    border: 2px solid transparent;
-    border-bottom: 0;
-    border-radius: 7px 7px 0 0;
-    font-weight: 700;
+    font-weight: 500;
+    color: var(--link);
+    border: 0;
+    border-bottom: 3px solid transparent;
+    border-radius: 0;
+    padding: 9px 14px;
   }
   :global([data-business]) .tab:hover { background: var(--accent-soft); }
-  :global([data-business]) .tabActive {
-    border-color: var(--frame);
-    background: var(--surface);
-    box-shadow: inset 0 3px 0 var(--accent);
-    color: var(--text);
-    font-weight: 800;
-  }
+  :global([data-business]) .tabActive { color: var(--text); border-bottom-color: var(--accent); font-weight: 650; }
+}
+@media screen and (pointer: fine) {
+  :global([data-business]) .button:not(.small) { min-height: 34px; padding: 5px 12px; }
 }
