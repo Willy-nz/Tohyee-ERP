@@ -343,6 +343,14 @@ What it adds to the web app:
   photo**. The photo's time goes with it; where it was taken only when you
   tick "Add where I am".
 
+- **Share photos to Tohyee** (apps from 0.76). In your gallery, select one
+  or more photos and tap **Share** › **Tohyee**. Tohyee opens and asks
+  before adding them to **Files for the AI** in the organisation that's
+  open; you can type an order number or a name first. Up to 20 pictures at
+  a time. Nothing is attached to a job: you or your AI choose where each
+  photo belongs afterwards. Bookkeepers and above. The app asks for no
+  storage permission.
+
 Also: Android's back button closes an open dialog or goes back a page;
 links to other websites open in the phone's browser.
 

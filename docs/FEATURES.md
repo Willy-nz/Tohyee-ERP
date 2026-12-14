@@ -3774,7 +3774,10 @@ that something happened.
   (pods and irrigator shifts, pond readings, effluent checks and servicing,
   your safety actions, the LINZ key; from `GET /api/app/reminders`,
   scheduled on the phone for two weeks, no push server), and the phone's
-  **camera and photo picker** into the same photo path, and **the app
+  **camera and photo picker** into the same photo path, **Share › Tohyee
+  from the gallery** (AIW22-AIW24: up to 20 pictures go to Files for the
+  AI in the open organisation after the person confirms, with an optional
+  note; signed in, so no key; nothing is attached to a job), and **the app
   updates itself**: once a day it asks GitHub whether a newer release is
   out and offers it; Update the app downloads that release's APK, checks
   it against the release's `.sha256`, and opens Android's installer, which

@@ -26,6 +26,18 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!-- In Android's share menu for pictures (AIW22): the gallery's
+                 Share › Tohyee hands one or several to TohyeeSharePlugin,
+                 which a signed-in page then adds to Files for the AI.
+                 Android lends each picture for the share, so the app asks
+                 for no storage permission. -->
+            <intent-filter android:label="@string/share_label">
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+
         </activity>
 
         <provider

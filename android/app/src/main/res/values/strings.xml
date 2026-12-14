@@ -2,6 +2,8 @@
 <resources>
     <string name="app_name">Tohyee</string>
     <string name="title_activity_main">Tohyee</string>
+    <!-- The app's name in Android's share menu for pictures. -->
+    <string name="share_label">Tohyee</string>
     <string name="package_name">io.github.willy_nz.tohyee</string>
     <string name="custom_url_scheme">io.github.willy_nz.tohyee</string>
     <!-- Tractor mode's recording notice (@capacitor-community/background-geolocation). -->

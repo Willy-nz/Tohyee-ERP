@@ -19771,6 +19771,38 @@ instead, and the AI looks at each one there.
   as farm photos are sent. A JPG of 1 MB or less, and any PNG, goes up as it
   is. Picking 40 at once shows "Adding 3 of 40…" as they go.
 
+### Photos shared from the Android app (AIW22-AIW24, by Claude on 15 Dec 2026 when the owner said "Do an android version"; following common practice, not yet reviewed)
+
+Tested in `tests/unit/native-share.test.ts`, and on an emulator by
+`.github/workflows/android-app.yml`. Not yet tried on a real Android phone.
+The iPhone's Share Sheet shortcut sends photos with a key; the Android app
+is already signed in, so it needs none.
+
+- **AIW22 Share › Tohyee.** In her phone's gallery Jess selects 3 photos of
+  wax impressions and taps Share › Tohyee. Tohyee opens on the page she was
+  on and asks "Add 3 photos to Files for the AI? They go to Glimmers By
+  Jess." She types "order 1263" and taps Add them: "Sending 2 of 3…", then
+  "3 photos added to Files for the AI in Glimmers By Jess." Each is in
+  Files for the AI with the note "order 1263", named
+  shared-20261215-101502-1.jpg to -3.jpg, sent as the Files screen sends a
+  picked photo (AIW21). No job is changed: she or her AI attaches each one
+  afterwards (AIW20). Not now deletes the app's copies and adds nothing.
+- **AIW23 What the app takes.** Only pictures, only from another app, at
+  most 20 a share and 25 MB each. Sharing 23 photos offers 20 and says "3
+  items were left out". A JPG or PNG is kept as it is; a HEIC or WebP photo
+  is saved as a JPG (Android 9 or later; on Android 7 and 8 it's left out).
+  Tohyee isn't offered when text, a PDF or a video is shared. The app asks
+  for no storage permission: Android lends it each picture for the share.
+  A page can't point the app at a file.
+- **AIW24 Who and where.** The photos go to the organisation that's open,
+  under the person's own sign-in, by the Files screen's own route, so the
+  same rule applies: bookkeepers and above. A viewer sees "Only bookkeepers
+  and above can add files for the AI in Glimmers By Jess." and nothing is
+  sent. If the second of 3 fails (no signal), the first stays added, and
+  Try again sends the other 2, not all 3. Shared before signing in, or
+  before an address is saved, the photos wait in the app until a signed-in
+  page asks for them; closing the app drops them.
+
 ## The AI's Analytics reports (AIA1-AIA9, by Claude on 5 Nov 2026 when the owner said "Yes buddy you can do it. You are ai and you know what you need."; not yet reviewed)
 
 Tested in `tests/integration/ai-analytics-dashboards.test.ts` and

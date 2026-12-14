@@ -10,7 +10,7 @@
  */
 
 /** The plugins the app is built with (android/, package.json's devDependencies). */
-export type NativePluginName = "App" | "BackgroundGeolocation" | "Camera" | "LocalNotifications" | "TohyeeServer" | "TohyeeUpdate";
+export type NativePluginName = "App" | "BackgroundGeolocation" | "Camera" | "LocalNotifications" | "TohyeeServer" | "TohyeeShare" | "TohyeeUpdate";
 
 type PluginProxy = Record<string, unknown>;
 
@@ -83,6 +83,8 @@ export type NativeFeatures = {
   changeAddress: boolean;
   /** The app can fetch and install its own newer release (apps from 0.50). */
   appUpdate: boolean;
+  /** The app is in Android's share menu for pictures (apps from 0.76). */
+  share: boolean;
 };
 
 export function nativeFeatures(win?: WindowLike): NativeFeatures {
@@ -94,6 +96,7 @@ export function nativeFeatures(win?: WindowLike): NativeFeatures {
     camera: app && hasNativeMethod("Camera", "takePhoto", win),
     changeAddress: app && hasNativeMethod("TohyeeServer", "clear", win),
     appUpdate: app && hasNativeMethod("TohyeeUpdate", "install", win),
+    share: app && hasNativeMethod("TohyeeShare", "take", win),
   };
 }
 

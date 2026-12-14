@@ -7,6 +7,7 @@ import { useWorkspace } from "@/components/workspace";
 import { inNativeApp, type NativeFeatures, nativeFeatures, nativePlugin } from "@/lib/native/bridge";
 import { cancelReminders, refreshDeviceReminders, tappedPath } from "@/lib/native/notifications";
 import { AppUpdatePrompt } from "@/components/app-update";
+import { SharedPhotos } from "@/components/shared-photos";
 
 /*
  * The Android app's part of every signed-in page. Nothing happens in a browser: the component renders nothing
@@ -19,6 +20,7 @@ import { AppUpdatePrompt } from "@/components/app-update";
  *   the screen, gets its connection back, and every 30 minutes.
  *
  * - Once a day it asks whether a newer app is out, and offers it (AppUpdatePrompt).
+ * - Pictures shared to the app from another app are offered to Files for the AI (SharedPhotos).
  *
  * Links to other websites already open in the phone's browser: the app
  * only shows the Tohyee server's own address (android/).
@@ -128,10 +130,15 @@ export function NativeAppSupport() {
     };
   }, [user.id, organisationIds]);
 
-  return <AppUpdatePrompt />;
+  return (
+    <>
+      <AppUpdatePrompt />
+      <SharedPhotos />
+    </>
+  );
 }
 
-const NO_FEATURES: NativeFeatures = { app: false, backgroundLocation: false, notifications: false, camera: false, changeAddress: false, appUpdate: false };
+const NO_FEATURES: NativeFeatures = { app: false, backgroundLocation: false, notifications: false, camera: false, changeAddress: false, appUpdate: false, share: false };
 
 /** What the Android app around this page can do; nothing before hydration and in a browser. */
 export function useNativeFeatures(): NativeFeatures {
