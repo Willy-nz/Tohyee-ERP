@@ -1,8 +1,8 @@
 "use client";
 
-import { PhonePhotoSetup } from "@/components/phone-photo-setup";
+import { AndroidPhotoHelp, PhonePhotoSetup } from "@/components/phone-photo-setup";
 import { InfoTip } from "@/components/info-tip";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Chart } from "@/components/analytics/chart";
 import { useApiData } from "@/components/hooks";
 import { Button, Card, Empty, Field, Notice, ui } from "@/components/ui";
@@ -11,9 +11,9 @@ import type { AiDashboard, DashboardWithData } from "@/lib/ai-workspace/dashboar
 import type { Dataset, QueryResult } from "@/lib/ai-workspace/datasets";
 import type { AiFile } from "@/lib/ai-workspace/files";
 import type { ChartKind } from "@/lib/analytics/chart-spec";
+import { addFileForAi } from "@/lib/client/ai-file-upload";
 import { api, errorMessage } from "@/lib/client/api";
 import { formatDateTime } from "@/lib/format";
-import { compressPhoto } from "@/lib/offline/photos";
 
 const TABS = [
   { key: "dashboards", label: "Dashboards" },
@@ -21,18 +21,6 @@ const TABS = [
   { key: "files", label: "Files for the AI" },
 ] as const;
 type Tab = (typeof TABS)[number]["key"];
-
-/** A JPG over 1 MB is taken to be a camera photo; logos, screenshots and PNGs go up as they are. */
-const isCameraPhoto = (file: File) => /\.jpe?g$/i.test(file.name) && file.size > 1_000_000;
-
-function readBase64(file: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result).replace(/^data:[^,]*,/, ""));
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(file);
-  });
-}
 
 function ResultTable({ result }: { result: QueryResult }) {
   if (result.rows.length === 0) return <Empty>No rows.</Empty>;
@@ -68,6 +56,12 @@ function Files({ organisationId }: { organisationId: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  // Photos shared to the Android app are added from its own prompt (AIW22): show them here as they land.
+  const reload = files.reload;
+  useEffect(() => {
+    window.addEventListener("tohyee:ai-files-changed", reload);
+    return () => window.removeEventListener("tohyee:ai-files-changed", reload);
+  }, [reload]);
   async function upload(list: FileList | null) {
     if (!list || list.length === 0) return;
     setBusy(true);
@@ -77,9 +71,7 @@ function Files({ organisationId }: { organisationId: string }) {
       const all = Array.from(list);
       for (const [index, file] of all.entries()) {
         if (all.length > 1) setMessage(`Adding ${index + 1} of ${all.length}…`);
-        // A camera photo goes up as a smaller copy (AIW21): quicker from a phone, and small enough for the AI to look at.
-        const content = isCameraPhoto(file) ? await compressPhoto(file) : file;
-        await api("/api/ai-workspace/files", { method: "POST", body: { organisationId, fileName: file.name, contentBase64: await readBase64(content), note: note || null } });
+        await addFileForAi(organisationId, file, note || null);
       }
       const photos = all.every((file) => /\.(jpe?g|png)$/i.test(file.name));
       const them = all.length === 1 ? "it" : "them";
@@ -118,6 +110,7 @@ function Files({ organisationId }: { organisationId: string }) {
         </div>
       ) : null}
       {can("bookkeeper") ? <PhonePhotoSetup key={organisationId} organisationId={organisationId} /> : null}
+      {can("bookkeeper") ? <AndroidPhotoHelp /> : null}
       {files.data && files.data.files.length === 0 ? <Empty>No files yet.</Empty> : null}
       {files.data && files.data.files.length > 0 ? (
         <div className={ui.tableWrap}>
@@ -321,6 +314,15 @@ function Dashboards({ organisationId }: { organisationId: string }) {
 /** What your AI keeps and makes (AIW3-AIW7): its dashboards and tables, and the files left for it. */
 export function AiWorkspace({ organisationId }: { organisationId: string }) {
   const [tab, setTab] = useState<Tab>("dashboards");
+  // A link ending #files opens on Files for the AI (the Android app's "Open Files for the AI", AIW22).
+  useEffect(() => {
+    const fromLink = () => {
+      if (window.location.hash === "#files") setTab("files");
+    };
+    fromLink();
+    window.addEventListener("hashchange", fromLink);
+    return () => window.removeEventListener("hashchange", fromLink);
+  }, []);
   return (
     <>
       <div className={ui.tabs} role="tablist" aria-label="AI workspace">

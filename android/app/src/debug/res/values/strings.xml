@@ -3,4 +3,5 @@
 <resources>
     <string name="app_name">Tohyee (test)</string>
     <string name="title_activity_main">Tohyee (test)</string>
+    <string name="share_label">Tohyee (test)</string>
 </resources>

@@ -1,6 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
+import { useNativeFeatures } from "@/components/native-app";
 import { Button, Field, Notice, ui } from "@/components/ui";
 import { api, errorMessage } from "@/lib/client/api";
 
@@ -59,6 +61,26 @@ export function PhonePhotoSetup({ organisationId }: { organisationId: string }) 
         <li>After the loop, Count items in Shortcut Input and Show Notification with the count. Try Photos → Share → Send to Tohyee, then refresh this page to preview the photos.</li>
       </ol>
       <p>Each picture can be up to 5 MB. An order reference is a note only. Nothing is attached to a job automatically.</p>
+    </details>
+  );
+}
+
+/** How photos come in from an Android phone (AIW22): the Tohyee app is in the gallery's share menu. No key: it uses the person's sign-in. */
+export function AndroidPhotoHelp() {
+  const native = useNativeFeatures();
+  return (
+    <details>
+      <summary>Send photos from Android</summary>
+      {native.app && !native.share ? <Notice tone="warning">This Tohyee app is older than 0.76, so it isn’t in the share menu yet. Update it in Get Tohyee on this device.</Notice> : null}
+      <ol>
+        <li>Open Tohyee in the Tohyee app for Android (0.76 or later) and sign in.</li>
+        <li>In your gallery, select one or more photos and tap <strong>Share</strong>, then <strong>Tohyee</strong>.</li>
+        <li>Tohyee opens and asks before adding them here. You can type an order number or a name first.</li>
+      </ol>
+      <p>
+        No key is needed: the app uses your sign-in, and the photos go to the organisation that’s open. Up to 20 pictures at a time. Nothing is attached to a job automatically.{" "}
+        {native.app ? null : <Link href="/get-tohyee">Get the Tohyee app for Android</Link>}
+      </p>
     </details>
   );
 }
