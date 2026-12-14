@@ -18,7 +18,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { type AppKey, AppSwitcher, availableApps, useTeamChatUnread } from "@/components/app-switcher";
-import { businessMenus } from "./business-menu";
+import { businessMenus, quickMenu } from "./business-menu";
 import { BusinessArtwork, DestinationArt } from "@/components/destination-art";
 import { BrandMark } from "@/components/brand-mark";
 import { CommandPalette } from "@/components/command-palette";
@@ -138,6 +138,7 @@ function MenuPanel({
   search,
   onNavigate,
   label,
+  compact = false,
   align = "start",
 }: {
   id: string;
@@ -146,9 +147,27 @@ function MenuPanel({
   search: URLSearchParams;
   onNavigate: () => void;
   label: string;
+  compact?: boolean;
   align?: "start" | "end";
 }) {
   const panel = useRef<HTMLDivElement>(null);
+  const [expanded, setExpanded] = useState(false);
+  const quick = compact ? quickMenu(label, groups, href => isCurrent(pathname, search, href)) : null;
+  const visible = quick ? [{ heading: label, links: quick.primary.map(link => ({ ...link, section: undefined })) }] : groups;
+  const renderLink = (link: MenuGroup["links"][number]) => {
+    const current = isCurrent(pathname, search, link.href);
+    return (
+      <Link
+        key={`${link.href}|${link.label}`}
+        href={link.href}
+        className={`${styles.dropdownLink} ${current ? styles.dropdownLinkActive : ""}`}
+        aria-current={current ? "page" : undefined}
+        onClick={onNavigate}
+      >
+        <DestinationArt href={link.href} /><span>{link.label}</span>
+      </Link>
+    );
+  };
   // Keep the panel inside the window: wide panels near the right edge shift left.
   useLayoutEffect(() => {
     const element = panel.current;
@@ -172,13 +191,14 @@ function MenuPanel({
     <div
       id={id}
       ref={panel}
-      data-columns={Math.min(groups.length, 4)}
+      data-quick={quick ? "" : undefined}
+      data-columns={Math.min(visible.length, 4)}
       className={`${styles.dropdown} ${align === "end" ? styles.dropdownEnd : ""}`}
-      style={{ gridTemplateColumns: `repeat(${Math.min(groups.length, 4)}, minmax(176px, auto))` }}
+      style={{ gridTemplateColumns: `repeat(${Math.min(visible.length, 4)}, minmax(176px, auto))` }}
       aria-label={label}
       role="group"
     >
-      {groups.map((group, groupIndex) => {
+      {visible.map((group, groupIndex) => {
         const headingId = `${id}-g${groupIndex}`;
         return (
           <div key={group.heading} className={styles.dropdownGroup} role="group" aria-labelledby={headingId}>
@@ -186,20 +206,7 @@ function MenuPanel({
               {group.heading}
             </div>
             {menuSections(group).map((section, sectionIndex) => {
-              const links = section.links.map((link) => {
-                const current = isCurrent(pathname, search, link.href);
-                return (
-                  <Link
-                    key={`${link.href}|${link.label}`}
-                    href={link.href}
-                    className={`${styles.dropdownLink} ${current ? styles.dropdownLinkActive : ""}`}
-                    aria-current={current ? "page" : undefined}
-                    onClick={onNavigate}
-                  >
-                    <DestinationArt href={link.href} /><span>{link.label}</span>
-                  </Link>
-                );
-              });
+              const links = section.links.map(renderLink);
               if (!section.heading) return <Fragment key={`s${sectionIndex}`}>{links}</Fragment>;
               // A sub-heading labels its own group, so screen readers announce it with its links.
               const sectionId = `${headingId}-s${sectionIndex}`;
@@ -212,6 +219,17 @@ function MenuPanel({
                 </div>
               );
             })}
+            {quick && (
+              <div className={styles.dropdownSection}>
+                <button type="button" className={styles.moreLinks} aria-expanded={expanded}
+                  aria-controls={`${id}-more`} onClick={() => setExpanded(value => !value)}>
+                  More {label.toLowerCase()} <Caret />
+                </button>
+                <div id={`${id}-more`} hidden={!expanded}>
+                  {expanded && quick.more.map(renderLink)}
+                </div>
+              </div>
+            )}
           </div>
         );
       })}
@@ -219,7 +237,7 @@ function MenuPanel({
   );
 }
 
-function DesktopMenus({ menus }: { menus: Menu[] }) {
+function DesktopMenus({ menus, compact }: { menus: Menu[]; compact: boolean }) {
   const pathname = usePathname();
   const search = useSearchParams();
   const [open, setOpen] = useState<string | null>(null);
@@ -269,7 +287,7 @@ function DesktopMenus({ menus }: { menus: Menu[] }) {
                 const last = event.key === "ArrowUp";
                 setOpen(menu.label);
                 requestAnimationFrame(() => {
-                  const links = document.getElementById(panelId)?.querySelectorAll("a[href]");
+                  const links = document.getElementById(panelId)?.querySelectorAll("a[href], button");
                   if (links?.length) (links[last ? links.length - 1 : 0] as HTMLElement).focus();
                 });
               }}
@@ -281,6 +299,7 @@ function DesktopMenus({ menus }: { menus: Menu[] }) {
             {isOpen ? (
               <MenuPanel
                 id={panelId}
+                compact={compact}
                 label={menu.label}
                 groups={menu.groups}
                 pathname={pathname}
@@ -928,7 +947,7 @@ function Shell({ app: layoutApp, children, warnings }: { app: AppKey; children: 
           <OrganisationPicker />
           <span className={styles.divider} aria-hidden />
           <Suspense fallback={<nav aria-label="Main" className={styles.menuBar} />}>
-            <DesktopMenus menus={displayedMenus} />
+            <DesktopMenus menus={displayedMenus} compact={business && app === "accounting"} />
           </Suspense>
           <Suspense fallback={<div className={styles.actions} />}>
             <TopBarActions newActions={newActions} notices={notices} onSearch={() => setPaletteOpen(true)} onSignOut={() => void signOut()} />

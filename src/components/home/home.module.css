@@ -262,15 +262,19 @@
   grid-template-rows: auto auto 1fr;
   overflow-wrap: anywhere;
 }
-.accountName a { font-size: 1rem; color: var(--text); font-weight: 600; }
+.accountName { gap: 0; }
+.accountName a { margin: 0 10px; font-size: 1rem; color: var(--text); font-weight: 600; }
 .accountName small { margin-inline-start: auto; color: var(--text-muted); }
-.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 108px), 1fr)); gap: 12px; }
-.pair > div { font-size: 1.3rem; line-height: 1.35; font-variant-numeric: tabular-nums; min-width: 0; }
-.pair > div > span, .difference > span { white-space: normal; overflow-wrap: anywhere; }
+/* Move a whole balance onto its own line before breaking any digits. */
+.pair { display: flex; flex-wrap: wrap; gap: 12px; }
+.pair > div { font-size: 1.3rem; line-height: 1.35; font-variant-numeric: tabular-nums; flex: 1 1 108px; min-width: min-content; max-width: 100%; overflow-wrap: break-word; }
+.pair > div > span { white-space: normal; overflow-wrap: break-word; }
+.difference > span { white-space: normal; overflow-wrap: anywhere; }
 .pair small { display: block; font-size: .8rem; color: var(--text-muted); margin-top: 3px; }
 .difference { font-size: .84rem; border-top: 1px solid var(--border); padding-top: 10px; align-items: start; }
-.bankActions { flex-wrap: wrap; margin-top: 4px; gap: 8px; }
+.bankActions { flex-wrap: wrap; margin: 0 -4px -4px; gap: 0; }
 .bankActions a {
+  margin: 4px;
   display: inline-flex;
   align-items: center;
   min-height: 34px;

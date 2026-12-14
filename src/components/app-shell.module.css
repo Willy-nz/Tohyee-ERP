@@ -1058,7 +1058,7 @@
   @media (prefers-color-scheme: dark) {
     :global(html:not([data-theme="light"])) .shell[data-business] .topbar { background: var(--nav-fill-dark); }
   }
-  .shell[data-business] .topRow :is(.brand, .orgMeta, .menuButton, .aiLink, .aiLink svg, :where(.desktopOnly) .appLauncherButton, .iconButton, .searchButton, .kbd, .orgPicker select) {
+  .shell[data-business] .topRow :is(.brand, .orgMeta, .aiLink, .aiLink svg, :where(.desktopOnly) .appLauncherButton, .iconButton, .searchButton, .kbd, .orgPicker select) {
     color: white;
     border-color: transparent;
     background: transparent;
@@ -1076,7 +1076,15 @@
     background: white;
     box-shadow: none;
   }
-  .shell[data-business] .topRow .menuButton { position: relative; height: 40px; font-weight: 550; }
+  .shell[data-business] .topRow .menuButton {
+    position: relative;
+    height: 40px;
+    font-weight: 550;
+    color: white;
+    background: transparent;
+  }
+  .shell[data-business] .topRow .menuButton:hover,
+  .shell[data-business] .topRow .menuButton[aria-expanded="true"] { background: rgb(0 0 0 / 22%); }
   .shell[data-business] .topRow .menuButtonActive::after {
     display: block;
     height: 3px;
@@ -1084,7 +1092,7 @@
     bottom: -7px;
   }
   .shell[data-business] .topRow .menuButton > svg { display: none; }
-  .shell[data-business] .topRow :is(.menuButton, .aiLink, :where(.desktopOnly) .appLauncherButton, .iconButton, .searchButton, .orgPicker select):is(:hover, [aria-expanded="true"]),
+  .shell[data-business] .topRow :is(.aiLink, :where(.desktopOnly) .appLauncherButton, .iconButton, .searchButton, .orgPicker select):is(:hover, [aria-expanded="true"]),
   .shell[data-business] .topRow .desktopOnly .appLauncher[open] .appLauncherButton {
     background: rgb(0 0 0 / 22%);
     color: white;
@@ -1103,14 +1111,33 @@
     padding: 8px;
   }
   .shell[data-business] .dropdown[data-columns="1"] { width: min(295px, 100vw - 24px); }
-  .shell[data-business] .dropdown[aria-label="Purchases"] .dropdownHeading {
+  .shell[data-business] .dropdown[data-quick] .dropdownHeading {
     position: absolute;
     clip-path: inset(50%);
     width: 1px;
     height: 1px;
     overflow: hidden;
   }
-  .shell[data-business] .dropdownLink { gap: 10px; font-weight: 450; }
+  .shell[data-business] .dropdownLink { gap: 0; font-weight: 450; }
+  .shell[data-business] .dropdownLink > :first-child { margin-inline-end: 10px; }
   .shell[data-business] .dropdownSection { padding-top: 5px; }
   .shell[data-business] .dropdownSubheading { font-weight: 600; letter-spacing: normal; }
 }
+
+.moreLinks {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 40px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.moreLinks:is(:hover, :focus-visible) { background: var(--accent-soft); }
+.moreLinks[aria-expanded="true"] svg { transform: rotate(180deg); }
