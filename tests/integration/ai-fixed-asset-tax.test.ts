@@ -116,7 +116,7 @@ describeWithDatabase("Full access AI: fixed asset types and Investment Boost (AI
       "on or after 22 May 2025",
     );
     await expect(
-      call(tokens.full, "register_fixed_asset", { ...machine, purchaseDate: "2025-05-01", taxDetails: { method: "sl", rate: "20", newAsset: true, investmentBoost: true, availableOn: "2025-06-01" } }),
+      call(tokens.full, "register_fixed_asset", { ...machine, purchaseDate: "2025-05-01", taxDetails: { method: "sl", rate: "20", newAsset: true, investmentBoost: true, availableOn: "2025-05-21" } }),
     ).rejects.toThrow("on or after 22 May 2025");
     await expect(call(tokens.full, "register_fixed_asset", { ...machine, taxDetails: { method: "not_depreciable", newAsset: true, investmentBoost: true } })).rejects.toThrow(
       "straight line at IRD's 0% building rate",
@@ -131,16 +131,16 @@ describeWithDatabase("Full access AI: fixed asset types and Investment Boost (AI
     const registered = (await call(tokens.full, "register_fixed_asset", {
       name: "Machine",
       typeId,
-      purchaseDate: "2025-06-01",
+      purchaseDate: "2025-05-01",
       cost: "100000.00",
-      taxDetails: { method: "sl", rate: "20", newAsset: true, investmentBoost: true },
+      taxDetails: { method: "sl", rate: "20", newAsset: true, investmentBoost: true, availableOn: "2025-06-01" },
       idempotencyKey: "aif8-machine",
     })) as { created: boolean; asset: { id: string; taxDetails: Json }; taxYear: Json };
     expect(registered.created).toBe(true);
     expect(registered.asset.taxDetails).toMatchObject({ method: "sl", rate: "20", taxCost: "100000.00", businessUsePercent: "100", availableOn: "2025-06-01", newAsset: true, investmentBoost: true, version: 1 });
     expect(registered.taxYear).toMatchObject({ incomeYear: 2026, months: 10, investmentBoost: "20000.00", depreciation: "13333.33", closingAtv: "66666.67" });
     // Sent again: nothing more is registered or changed.
-    expect(await call(tokens.full, "register_fixed_asset", { name: "Machine", typeId, purchaseDate: "2025-06-01", cost: "100000.00", taxDetails: { method: "sl", rate: "20", newAsset: true, investmentBoost: true }, idempotencyKey: "aif8-machine" })).toMatchObject({
+    expect(await call(tokens.full, "register_fixed_asset", { name: "Machine", typeId, purchaseDate: "2025-05-01", cost: "100000.00", taxDetails: { method: "sl", rate: "20", newAsset: true, investmentBoost: true, availableOn: "2025-06-01" }, idempotencyKey: "aif8-machine" })).toMatchObject({
       created: false,
       asset: { id: registered.asset.id, taxDetails: { version: 1 } },
     });

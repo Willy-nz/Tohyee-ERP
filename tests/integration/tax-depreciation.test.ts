@@ -52,6 +52,7 @@ describeWithDatabase("income tax: tax depreciation and Investment Boost", () => 
     await expect(as((tx) => setTaxDetails(tx, machineId, { method: "low_value", newAsset: true, investmentBoost: true, version: 0 }))).rejects.toThrow("Investment Boost is only for assets depreciated");
     await expect(as((tx) => setTaxDetails(tx, machineId, { method: "not_depreciable", newAsset: true, investmentBoost: true, version: 0 }))).rejects.toThrow("straight line at IRD's 0% building rate");
     await expect(as((tx) => setTaxDetails(tx, machineId, { method: "dv", version: 0 }))).rejects.toThrow("rate");
+    await expect(as((tx) => setTaxDetails(tx, deskId, { method: "low_value", availableOn: "2025-04-01", version: 0 }))).rejects.toThrow("year of acquisition");
     // Only owners and admins, through the API.
     const cookie = await sessionCookieFor(bookkeeper);
     const refused = await assetRoute.PUT(
@@ -114,5 +115,16 @@ describeWithDatabase("income tax: tax depreciation and Investment Boost", () => 
     expect(saved.details).toMatchObject({ method: "sl", rate: "0", investmentBoost: true });
     const assets = await as((tx) => listTaxAssets(tx, 2027));
     expect(assets.find((asset) => asset.assetId === buildingId)?.year).toMatchObject({ investmentBoost: "100000.00", depreciation: "0.00", closingAtv: "400000.00" });
+  });
+
+  it("NZT1 allows an earlier purchase first available on 22 May 2025", async () => {
+    const id = (await as(async (tx) => {
+      const typeId = (await tx.query<{ type_id: string }>("select type_id::text from fixed_assets where id = $1", [machineId])).rows[0].type_id;
+      return createFixedAsset(tx, { idempotencyKey: key("asset"), name: "New press", typeId, purchaseDate: "2025-05-08", cost: "10000.00" });
+    })).asset.id;
+    const details = { method: "sl", rate: "20", newAsset: true, investmentBoost: true, version: 0 };
+    await expect(as((tx) => setTaxDetails(tx, id, { ...details, availableOn: "2025-05-21" }))).rejects.toThrow("on or after 22 May 2025");
+    const saved = await as((tx) => setTaxDetails(tx, id, { ...details, availableOn: "2025-05-22" }));
+    expect(saved.year).toMatchObject({ investmentBoost: "2000.00", depreciation: "1466.67" });
   });
 });

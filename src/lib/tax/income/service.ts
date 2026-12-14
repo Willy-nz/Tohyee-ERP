@@ -567,7 +567,7 @@ export type IncomeTaxReport =
       interest: {
         rit: string;
         ritTyped: boolean;
-        soFar: { asAt: string; amount: string; periods: InterestPeriod[] };
+        soFar: { asAt: string; amount: string | null; periods: InterestPeriod[] };
         /** If the remaining instalments and end-of-year tax are paid on their dates; null without an end-of-year date. */
         ifPaidOnTime: string | null;
         option: ProvisionalOption;
@@ -814,8 +814,8 @@ export async function buildIncomeTax(tx: OrgTx, input: { incomeYear?: unknown; t
 
   // Use-of-money interest, an estimate (ITX44-ITX48): on IRD's RIT once typed, Tohyee's figure before then.
   const interestRit = typed.assessedRit !== null ? dec(typed.assessedRit) : dec(paper.rit);
-  // Under each option (TXF15-TXF17); null for AIM, where Tohyee works nothing out.
-  const due =
+  // NZT4: never display a missing interest calculation as zero.
+  const due = provisionalOption.option === "ratio" && provisional.kind !== "schedule" ? null :
     optionRequirements({
       option: provisionalOption.option,
       rit: interestRit,
@@ -823,15 +823,19 @@ export async function buildIncomeTax(tx: OrgTx, input: { incomeYear?: unknown; t
       // Each instalment's own share: a caught-up shortfall is already required by its own earlier date (ITX6).
       standardInstalments: provisional.kind === "schedule" ? provisional.instalments.map((entry) => ({ due: entry.onTimeBy.date, amount: dec(entry.ownAmount) })) : null,
       endOfYearDue: endOfYear.onTimeBy?.date ?? null,
-    }) ?? [];
+    });
+  const notWorkedOut = due !== null ? null : provisionalOption.option === "aim" ? AIM_NOTE
+    : provisionalOption.option === "ratio" ? "Confirm eligibility for the ratio option with IRD before estimating interest."
+    : provisionalOption.option === "estimation" ? "Check the instalment dates with IRD before estimating interest."
+    : "RIT is at least $60,000 and no standard schedule is available. Check the last four years and when taxable activity began. Interest may start before terminal tax.";
   // Interest counts what's confirmed or evidenced as paid towards this year, from IRD's effective date (the bank date
   // until that's known). Payments awaiting reconciliation and forecast assumptions aren't counted.
   const paidSoFar = cappedAllocations(payments.map(ruleItem))
     .filter((entry) => entry.status !== "forecast")
     .map((entry) => ({ date: effectiveDate(entry.payment), amount: entry.amount }));
-  const soFar = underpaymentInterest({ requirements: due, payments: paidSoFar.filter((payment) => payment.date <= today), asAt: today, today });
+  const soFar = underpaymentInterest({ requirements: due ?? [], payments: paidSoFar.filter((payment) => payment.date <= today), asAt: today, today });
   let ifPaidOnTime: string | null = null;
-  if (endOfYear.onTimeBy && provisionalOption.option !== "aim") {
+  if (endOfYear.onTimeBy && due !== null) {
     const endDate = endOfYear.onTimeBy.date;
     // The cash still needed by each later instalment, paid on its date.
     const scheduled: Array<{ date: string; amount: Decimal }> = [];
@@ -853,13 +857,12 @@ export async function buildIncomeTax(tx: OrgTx, input: { incomeYear?: unknown; t
   const interest = {
     rit: money(interestRit),
     ritTyped: typed.assessedRit !== null,
-    soFar: { asAt: today, amount: soFar.interest, periods: soFar.periods },
+    soFar: { asAt: today, amount: due === null ? null : soFar.interest, periods: soFar.periods },
     ifPaidOnTime,
-    usesLatestRateForFuture: true,
+    usesLatestRateForFuture: due !== null,
     ratesKnownTo: soFar.ratesKnownTo,
     option: provisionalOption.option,
-    /** Why there's no estimate (AIM through other software, TXF17), or null. */
-    notWorkedOut: provisionalOption.option === "aim" ? AIM_NOTE : null,
+    notWorkedOut,
   };
 
   // The IR10 once the income year has ended and the figures are all actuals (ITX24).
@@ -900,6 +903,12 @@ export async function buildIncomeTax(tx: OrgTx, input: { incomeYear?: unknown; t
         : `There's nothing in the overall budget from ${shortDate(amounts.budgetFrom)} to ${shortDate(end)}, so this year's figures are actuals only so far.`,
     );
   }
+  for (const asset of taxAssets) {
+    if (asset.year?.lossForReview) notes.push(`${asset.assetNumber} ${asset.name}: ${asset.year.lossForReview} loss excluded on a 0% depreciation rate. Ordinary building sale losses generally cannot be deducted. Check the asset and any exception before entering a manual adjustment.`);
+    if (asset.details?.method === "low_value" && incomeYearOf(asset.purchaseDate, endMonth) !== incomeYearOf(asset.details.availableOn, endMonth)) {
+      notes.push(`${asset.assetNumber} ${asset.name}: review this existing low-value write-off. The asset first became available after its acquisition year. Correct the tax details before relying on the calculation.`);
+    }
+  }
   if (fromAssets.notSetUp.length > 0) {
     const shown = fromAssets.notSetUp.slice(0, 10).join(", ") + (fromAssets.notSetUp.length > 10 ? ` and ${fromAssets.notSetUp.length - 10} more` : "");
     notes.push(`These fixed assets have no tax details, so their book depreciation stands in for tax depreciation: ${shown}. Give them tax details under Tax depreciation.`);
@@ -927,7 +936,8 @@ export async function buildIncomeTax(tx: OrgTx, input: { incomeYear?: unknown; t
     notes.push("Type the trust's credits in full: Tohyee takes off the share passed to beneficiaries with their income.");
   }
   if (type === "individual") notes.push("The ACC earners' levy, independent earner tax credit, Working for Families and student loan repayments aren't worked out.");
-  if (provisionalOption.option === "estimation") {
+  if (notWorkedOut) notes.push(notWorkedOut);
+  else if (provisionalOption.option === "estimation") {
     notes.push("On the estimation option IRD charges interest on the difference between what's paid by each instalment date and an equal share of the year's actual RIT, even when the estimate was paid in full; there's no $60,000 rule. The interest shown is an estimate; IRD works out what it charges.");
   } else if (provisionalOption.option === "ratio") {
     notes.push("On the ratio option, with the instalments paid in full and on time, IRD charges interest only on what's unpaid after the end-of-year tax date, and pays none on an overpayment. The interest shown is an estimate; IRD works out what it charges.");

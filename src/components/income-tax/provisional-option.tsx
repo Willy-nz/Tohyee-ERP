@@ -14,7 +14,7 @@ import type { Status } from "@/components/income-tax/shared";
 const OPTION_HINTS: Record<ProvisionalOption, string> = {
   standard: "Last year's residual income tax plus 5%, in instalments.",
   estimation: "Your own estimate of this year's residual income tax, which you can change up to the last instalment.",
-  ratio: "A percentage of your GST sales every two months. IRD gives you the percentage; choose it with IRD before the year starts.",
+  ratio: "Confirm you were in business and GST registered throughout last year and part of the year before. Apply to IRD before the year starts and use the percentage they supply.",
   aim: "Worked out by AIM accounting software. Tohyee isn't AIM software, so it shows no instalments or interest for AIM.",
 };
 

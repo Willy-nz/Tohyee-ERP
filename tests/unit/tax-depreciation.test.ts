@@ -91,3 +91,12 @@ describe("tax depreciation (ITX11-ITX17, from IRD's published rules, not yet rev
     ]);
   });
 });
+
+it("NZT7 holds zero-rate disposal losses for review and still recovers the Boost", () => {
+  const sold = (proceeds: string) => taxDepreciationYears(asset({
+    availableOn: "2025-05-22", method: "sl", rate: dec("0"), cost: dec("500000"), investmentBoost: true,
+    disposal: { date: "2026-05-22", proceeds: dec(proceeds) },
+  }), 2027)[1];
+  expect(sold("350000")).toMatchObject({ loss: "0.00", lossForReview: "50000.00", recovered: "0.00" });
+  expect(sold("430000")).toMatchObject({ loss: "0.00", recovered: "30000.00" });
+});

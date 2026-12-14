@@ -195,6 +195,10 @@ export function Workpaper({ organisationId, report, onSaved }: { organisationId:
           : `The ${report.budgetName ?? "overall budget"} for the whole year (nothing's happened yet).`
       }
     >
+      <p className={ui.muted}>Account treatments apply across income years. Use a manual adjustment for a one-year difference. These choices do not change GST returns.</p>
+      {report.accounts.some(account => account.treatment === "entertainment_50") ? (
+        <Notice tone="info">Check whether the 50% limit applies. If you claimed GST, review the annual entertainment GST debit adjustment separately. Check employee benefits for FBT.</Notice>
+      ) : null}
       {report.accounts.length === 0 ? (
         <Empty>No income or expenses for this year yet.</Empty>
       ) : (

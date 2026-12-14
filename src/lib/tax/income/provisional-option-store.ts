@@ -74,16 +74,20 @@ export async function getProvisionalOption(tx: OrgTx, incomeYear: number): Promi
  * knows: a 31 March balance date (the only dates checked), GST filed monthly or two-monthly, registered for GST for
  * the whole of last year, and last year's RIT from IRD within the limits when it's typed.
  */
-async function ratioRefusal(tx: OrgTx, incomeYear: number): Promise<string | null> {
+export async function ratioRefusal(tx: OrgTx, incomeYear: number): Promise<string | null> {
   const endMonth = await financialYearEndMonth(tx);
   if (endMonth !== 3) return "Tohyee has checked the ratio option's dates for a 31 March balance date only.";
-  const settings = await tx.query<{ gst_period_months: number | null }>("select gst_period_months from organisation_settings where id = true");
+  const settings = await tx.query<{ gst_period_months: number | null; entity_type: string | null }>("select gst_period_months, entity_type from organisation_settings where id = true");
+  if (settings.rows[0]?.entity_type === "partnership") return "A partnership cannot use the ratio option.";
   const months = settings.rows[0]?.gst_period_months ?? null;
   if (months !== 1 && months !== 2) return "The ratio option is only for GST filed monthly or two-monthly. Set the GST filing frequency under Settings if it's one of those.";
   const last = incomeYearDates(incomeYear - 1, endMonth);
   const registration = await getGstRegistration(tx);
+  if (!registration.confirmed) return "Confirm GST registration in Settings before using the ratio option.";
   const wholeYear = registration.registered && (registration.from === null || registration.from <= last.start) && (registration.until === null || registration.until >= last.end);
   if (!wholeYear) return `The ratio option needs GST registration for the whole of the ${incomeYear - 1} income year (${shortDate(last.start)} to ${shortDate(last.end)}).`;
+  if (registration.from === last.start) return `The ratio option also needs GST registration for part of the ${incomeYear - 2} income year.`;
+  if (registration.until === last.end) return "GST registration ended before the ratio year began.";
   const typed = await tx.query<{ assessed_rit: string | null }>("select assessed_rit::text from income_tax_years where income_year = $1", [incomeYear - 1]);
   const rit = typed.rows[0]?.assessed_rit ?? null;
   if (rit !== null && (cmp(dec(rit), RATIO_RIT_FROM) <= 0 || cmp(dec(rit), RATIO_RIT_TO) > 0)) {

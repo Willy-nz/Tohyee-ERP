@@ -2,6 +2,7 @@ import { addDays, monthEndOf } from "@/lib/financial-year";
 import { add, cmp, dec, type Decimal, divide, isNegative, mul, roundHalfUp, sub, toPlainString, ZERO_DECIMAL } from "@/lib/money/decimal";
 import {
   finishSchedule,
+  INTEREST_THRESHOLD,
   incomeYearDates,
   instalmentDate,
   instalmentDates,
@@ -146,7 +147,7 @@ export function ratioSchedule(input: { year: number; ratioPercent: Decimal; supp
 /**
  * What must be paid by when, for the interest estimate, under each option (TXF15-TXF17; IRD "Interest on provisional
  * tax"): standard as before (ITX45-ITX48); estimation, the year's RIT in equal shares by each instalment date with no
- * $60,000 rule; ratio, all of it by the end-of-year date; AIM, nothing Tohyee can work out (null).
+ * $60,000 rule; ratio, all of it by the end-of-year date; null for AIM or missing dates where instalment interest may apply.
  */
 export function optionRequirements(input: {
   option: ProvisionalOption;
@@ -157,9 +158,13 @@ export function optionRequirements(input: {
   endOfYearDue: string | null;
 }): Requirement[] | null {
   if (input.option === "aim") return null;
+  // NZT4: a new taxpayer can owe interest before terminal tax. Without
+  // instalments we cannot infer the business start date or four-year history.
+  if (input.option === "standard" && !input.standardInstalments?.length && cmp(input.rit, INTEREST_THRESHOLD) >= 0) return null;
   if (input.option === "standard") return requirements({ rit: input.rit, instalments: input.standardInstalments, endOfYearDue: input.endOfYearDue });
   if (!(cmp(input.rit, ZERO_DECIMAL) > 0)) return [];
-  if (input.option === "ratio" || input.instalmentDates.length === 0) return input.endOfYearDue ? [{ due: input.endOfYearDue, amount: input.rit }] : [];
+  if (input.option === "estimation" && !input.instalmentDates.length) return null;
+  if (input.option === "ratio") return input.endOfYearDue ? [{ due: input.endOfYearDue, amount: input.rit }] : [];
   const count = input.instalmentDates.length;
   const share = divide(input.rit, dec(String(count)), 2);
   return input.instalmentDates.map((due, index) => ({ due, amount: index === count - 1 ? sub(input.rit, mul(share, dec(String(count - 1)))) : share }));

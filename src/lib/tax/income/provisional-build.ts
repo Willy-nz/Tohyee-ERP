@@ -1,7 +1,7 @@
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { add, dec, type Decimal, ZERO_DECIMAL } from "@/lib/money/decimal";
 import { calculateGstReturn } from "@/lib/reports/gst-return";
-import { getProvisionalOption, type ProvisionalOptionSetting } from "@/lib/tax/income/provisional-option-store";
+import { getProvisionalOption, ratioRefusal, type ProvisionalOptionSetting } from "@/lib/tax/income/provisional-option-store";
 import { estimationSchedule, type RatioSupplies, ratioInstalmentPeriods, ratioSchedule } from "@/lib/tax/income/provisional-options";
 import type { Payment, ProvisionalSchedule, TaxpayerType } from "@/lib/tax/income/rules";
 
@@ -75,6 +75,8 @@ export async function provisionalForYear(
       return { setting, schedule: { ...schedule, notes: [...schedule.notes, told] } };
     }
     case "ratio": {
+      const refusal = await ratioRefusal(tx, input.incomeYear);
+      if (refusal) return { setting, schedule: { kind: "unknown", notes: [refusal, "Review your method with IRD. The saved election has not been changed."] } };
       const periods = ratioInstalmentPeriods(input.incomeYear, input.endMonth);
       const schedule = ratioSchedule({ year: input.incomeYear, ratioPercent: dec(setting.ratioPercent ?? "0"), supplies: await supplies(tx, periods, input.today), payments: input.payments, today: input.today });
       return {

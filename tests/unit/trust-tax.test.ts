@@ -120,3 +120,11 @@ describe("trust tax (TRU4-TRU11)", () => {
     expect(result.notes[0]).toContain("is more than the year's net income");
   });
 });
+
+it("NZT3 applies HC 35 only to a NZ resident minor", () => {
+  for (const jurisdiction of [null, "NZ", "New Zealand", "Australia"]) {
+    const beneficiary = person("10", "Child", "2016-03-15", { jurisdiction });
+    const result = trustTax({ ...base, netIncome: dec("2000"), allocations: [{ beneficiary, amount: dec("2000") }] });
+    expect(result.minorCorporateTax).toBe(jurisdiction === "Australia" ? "0.00" : "780.00");
+  }
+});

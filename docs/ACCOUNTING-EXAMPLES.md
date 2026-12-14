@@ -1643,11 +1643,11 @@ INV-0001 (115.00, I1); supplier Kauri Supplies.
   access key whose owner is now an admin works as Make and post. Audited as
   the page's changes are.
 - **AIF8** (the Income tax page's rules, ITX11 and ITX14)
-  Claude registers a new machine costing 100,000.00, bought 1 June 2025, with
+  Claude registers a new machine costing 100,000.00, bought 1 May 2025 and first available 1 June 2025, with
   taxDetails SL 20%, new, Investment Boost: the answer shows the 2026 income
   year's boost **20,000.00** and depreciation **13,333.33** (ITX14 for 10
   months). Investment Boost is refused, and nothing is registered, when the
-  asset isn't ticked as new, was bought or first available before 22 May
+  asset isn't ticked as new, was first available before 22 May
   2025, or is low-value or not depreciable. update_fixed_asset changes tax
   details with taxDetails.version from get_fixed_asset; fields left out keep
   what's saved.
@@ -13236,9 +13236,7 @@ no dates.
   to exceed the maximum Sun 7 May 2028 (on time Mon 8 May 2028); criteria
   and methodologies Thu 30 Sep 2027; following-year supporting variation Sat
   30 Jun 2029 (Mon 2 Jul 2029); last filing date for the credit Sat 7 Jul
-  2029 (Mon 9 Jul 2029). Weekends move to the next business day (IRD's due
-  dates page); **public holidays aren't checked**, as in payroll's IRD due
-  dates, and the report says so. Each date is worked from the date before
+  2029 (Mon 9 Jul 2029). Weekends and known national holidays move to the next business day (NZT2). Each date is worked from the date before
   it's moved (6 Aug is 30 days after 7 Jul whatever day 7 Jul is). All the
   dates are listed on the claim report for everyone who can see it.
 
@@ -14020,10 +14018,7 @@ here: net **2,590.50**; PAYE 589.72, student loan 197.28, KiwiSaver
   | twice a month | 16 Nov to 30 Nov 2026 | 5 Dec 2026 | Saturday: Monday **7 Dec 2026** |
   | twice a month | 16 Dec to 31 Dec 2026 | **15 Jan 2027** (not 5 Jan) | Friday |
 
-  A due date on a Saturday or Sunday shows the Monday after as "IRD accepts
-  payment by". Public holidays aren't checked (Tohyee has no list of them
-  yet), so the screen says "If that day is a public holiday, IRD accepts
-  payment on the next working day." The due date is shown, not enforced.
+  The next business day is shown alongside the due date (NZT2).
   For a twice-monthly payer, October 2026's pay runs on 14 Oct are in **1-15
   Oct 2026, due 20 Oct 2026**. If the frequency changes, a new payment for
   a period that overlaps one with active IRD payments but isn't the same
@@ -20570,8 +20565,8 @@ interest it charges.
 - **ITX47 What the screen shows.** For the year: interest so far to today
   on what's late, and what it'll be if the rest is paid on the end-of-year
   date, using IRD's RIT once typed and Tohyee's forecast before then.
-- **ITX48 Not provisional.** With last year's RIT 5,000.00 or less, there
-  are no instalments, so interest runs from the day after the end-of-year
+- **ITX48 Not provisional.** Outside the new liability rules (NZT4), with last year's RIT 5,000.00 or less, there
+  are no standard instalments, so interest runs from the day after the end-of-year
   date, as in ITX45.
 
 ## Income tax stage 9: the IR4's imputation return boxes (ITX49; from IRD's IR4 guide 2026, read by Claude 17 Oct 2026, not yet reviewed)
@@ -21030,7 +21025,7 @@ own tax on their beneficiary income is theirs, not the trust's.
   2025, 2026 and 2027 income years; the 2028 income year follows TRU4.
 - **TRU6 Disabled beneficiary trusts.** Trustee income is taxed at 33%,
   whatever the amount.
-- **TRU7 The minor beneficiary rule.** Beneficiary income of a person under 16
+- **TRU7 The minor beneficiary rule.** Beneficiary income of an NZ tax resident under 16
   at the end of the income year is taxed as if it were trustee income, at
   39%, when the trust was settled by a relative or guardian of theirs. Not
   when it's $1,000 or less for the year from this trust, when a disability
@@ -24989,7 +24984,7 @@ figures and names.
 - **TXF16 Ratio option.** Who can use it (s RC 16, RC 17;
   https://www.ird.govt.nz/income-tax/provisional-tax/provisional-tax-options/ratio-option):
   last year's RIT more than $5,000 and no more than $150,000; registered
-  for GST for the whole of last year; filing GST monthly or two-monthly;
+  for GST throughout last year and part of the year before (NZT5); filing GST monthly or two-monthly;
   not a partnership; a ratio between 0% and 100%. It's chosen with IRD
   before the income year starts (s RC 15), and IRD tells the taxpayer the
   ratio: last year's RIT ÷ last year's total taxable supplies, GST
@@ -26541,3 +26536,47 @@ pay run and approval-rule halves of AGT8 are not tested),
 `tests/integration/ai-oauth-organisations.test.ts` (an app's sign-in),
 `tests/integration/private-mail-ai.test.ts` (AGT7's mail). AGT7's farms
 and AGT13 are not tested.
+
+## NZ tax review, 14 December 2026 (following common practice, not yet reviewed)
+
+- **NZT1** A new $10,000 machine bought on 8 May 2025 and first available
+  for use in NZ on 22 May qualifies for a $2,000 Investment Boost if elected.
+  At 20% straight line, 11 months on $8,000 gives $1,466.67 depreciation.
+  First available 21 May instead gives no Boost. See Income Tax Act DI 4
+  and IRD Tax Information Bulletin Vol 37 No 7, August 2025.
+- **NZT2** Monthly PAYE for May 2025 falls due on Matariki, 20 June.
+  Payment on Monday 23 June is on time. For 16–31 March 2026 the fifth
+  of April is Sunday and the sixth is Easter Monday, so pay by 7 April.
+  Keep 15 January for the second half of December. Use the national
+  calendar for payment dates, separate from employment information filing.
+- **NZT3** A 10-year-old receiving $2,000 from a family trust with no
+  exclusions gives $780 of minor-rule tax if NZ resident. For a beneficiary
+  recorded as non-resident the minor rule gives $0. Check ordinary tax,
+  source and any dual residence separately (Income Tax Act HC 35(3)).
+- **NZT4** With prior RIT $0 and this year's RIT $60,000, a new business
+  can incur interest before terminal tax. Without a standard schedule,
+  activity history and start date, show no estimate. At $59,999 use the
+  terminal date under the standard option. See IRD, Interest on provisional tax.
+- **NZT5** For the 2027 March-balance ratio option a 1 April 2025 GST
+  start misses the earlier year. A 31 March 2025 start meets the start
+  test, but registration must continue into the election year. Exclude
+  partnerships and unconfirmed GST settings. Confirm business history and
+  the election with IRD (IRD, Ratio option).
+- **NZT6** A March-balance business acquires an $800 desk on 1 August
+  2024. If first available on 1 April 2025, it misses the acquisition-year
+  test for an immediate low-value deduction (EE 38). Check combined cost
+  for same-rate items acquired together from the same supplier.
+- **NZT7** A commercial building costing $500,000 receives a $100,000
+  Boost and no annual depreciation. An ordinary sale the next year at
+  $350,000 does not give an automatic $50,000 tax loss (IR260). On a
+  zero-rate asset hold the shortfall for review, as a rate alone cannot
+  establish a building or an exception. A $430,000 sale still recovers
+  $30,000. Manually adjust any independently verified deductible loss.
+- **NZT8** $200 of GST-exclusive qualifying business entertainment with
+  50% deductibility adds back $100. Where all $30 of GST was claimed
+  and a debit adjustment applies, check $15 separately. The treatment
+  does not post GST or decide fringe benefit tax.
+- **NZT9** For a 31 March balance date, the general approval deadline
+  was 7 May 2024. The change effective 1 April 2025 moved it to 30 June
+  2025 for 2025 applications, including a following-year variation for
+  2024. Review earlier special extensions separately (TAA 68CB).
