@@ -288,7 +288,8 @@ jobs:
             sleep 2
           done
           [ -n "$picture" ] || { echo "::error title=Share::The emulator's picture store didn't list the test picture."; exit 1; }
-          "$adb" shell am start -n io.github.willy_nz.tohyee.test/io.github.willy_nz.tohyee.MainActivity -a android.intent.action.SEND -t image/png --eu android.intent.extra.STREAM "content://media/external/images/media/${picture}" --grant-read-uri-permission > /dev/null
+          # A real share lends the picture through the intent's clip data; from adb the same lending needs it as the intent's data too.
+          "$adb" shell am start -n io.github.willy_nz.tohyee.test/io.github.willy_nz.tohyee.MainActivity -a android.intent.action.SEND -d "content://media/external/images/media/${picture}" -t image/png --eu android.intent.extra.STREAM "content://media/external/images/media/${picture}" --grant-read-uri-permission > /dev/null
           kept=""
           for i in $(seq 1 15); do
             sleep 2

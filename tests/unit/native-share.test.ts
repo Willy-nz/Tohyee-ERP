@@ -131,7 +131,9 @@ describe("what the app itself takes when another app shares to it", () => {
   it("AIW23: takes only pictures another app hands over, never its own files or a file path", () => {
     expect(plugin).toContain('"content".equals(uri.getScheme())');
     expect(plugin).toContain("authority.startsWith(context.getPackageName())");
-    expect(plugin).toContain('type.startsWith("image/")');
+    expect(plugin).toContain('type != null && !type.startsWith("image/")');
+    // A type the other app doesn't give is decided by the contents: JPG and PNG by their first bytes, anything else only if Android can read it as a picture.
+    expect(plugin).toContain("ImageDecoder.decodeBitmap(ImageDecoder.createSource(original)");
     expect(plugin).toContain("MAX_PICTURES = 20");
     expect(plugin).toContain("MAX_BYTES = 25L * 1024 * 1024");
   });

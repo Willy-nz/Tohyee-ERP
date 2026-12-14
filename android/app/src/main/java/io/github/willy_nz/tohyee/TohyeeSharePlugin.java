@@ -193,52 +193,70 @@ public class TohyeeSharePlugin extends Plugin {
     private static Picture copy(Context context, ContentResolver resolver, File folder, Uri uri) {
         File file = null;
         try {
-            if (!"content".equals(uri.getScheme())) return null;
+            if (!"content".equals(uri.getScheme())) return leftOut("it isn't lent by another app");
             String authority = uri.getAuthority();
             // Never this app's own files, whoever asks.
-            if (authority == null || authority.startsWith(context.getPackageName())) return null;
+            if (authority == null || authority.startsWith(context.getPackageName())) return leftOut("it's one of Tohyee's own files");
+            // What the other app calls it; some don't say, so the contents decide below.
             String type = resolver.getType(uri);
-            if (type == null || !type.startsWith("image/")) return null;
-            boolean jpeg = "image/jpeg".equals(type) || "image/jpg".equals(type);
-            boolean png = "image/png".equals(type);
-            file = new File(folder, UUID.randomUUID() + (png ? ".png" : ".jpg"));
-            if (jpeg || png) {
-                try (InputStream in = resolver.openInputStream(uri); OutputStream out = new FileOutputStream(file)) {
-                    if (in == null) throw new IllegalStateException("The picture couldn't be opened.");
-                    byte[] buffer = new byte[64 * 1024];
-                    long total = 0;
-                    int read;
-                    while ((read = in.read(buffer)) != -1) {
-                        total += read;
-                        if (total > MAX_BYTES) throw new IllegalStateException("The picture is over 25 MB.");
-                        out.write(buffer, 0, read);
-                    }
-                    if (total == 0) throw new IllegalStateException("The picture is empty.");
+            if (type != null && !type.startsWith("image/")) return leftOut("it's " + type + ", not a picture");
+            file = new File(folder, UUID.randomUUID() + ".jpg");
+            byte[] start = new byte[4];
+            int started = 0;
+            try (InputStream in = resolver.openInputStream(uri); OutputStream out = new FileOutputStream(file)) {
+                if (in == null) throw new IllegalStateException("it couldn't be opened");
+                byte[] buffer = new byte[64 * 1024];
+                long total = 0;
+                int read;
+                while ((read = in.read(buffer)) != -1) {
+                    for (int i = 0; i < read && started < start.length; i++) start[started++] = buffer[i];
+                    total += read;
+                    if (total > MAX_BYTES) throw new IllegalStateException("it's over 25 MB");
+                    out.write(buffer, 0, read);
                 }
-                return new Picture(file, png ? "image/png" : "image/jpeg");
+                if (total == 0) throw new IllegalStateException("it's empty");
             }
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return null;
-            Bitmap bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(resolver, uri), (decoder, info, source) -> {
-                decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
-                int width = info.getSize().getWidth();
-                int height = info.getSize().getHeight();
-                int longest = Math.max(width, height);
-                if (longest > MAX_SIDE) {
-                    float scale = MAX_SIDE / (float) longest;
-                    decoder.setTargetSize(Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale)));
+            boolean jpeg = started >= 3 && (start[0] & 0xff) == 0xff && (start[1] & 0xff) == 0xd8 && (start[2] & 0xff) == 0xff;
+            boolean png = started == 4 && (start[0] & 0xff) == 0x89 && start[1] == 'P' && start[2] == 'N' && start[3] == 'G';
+            if (jpeg) return new Picture(file, "image/jpeg");
+            if (png) {
+                File named = new File(folder, UUID.randomUUID() + ".png");
+                if (!file.renameTo(named)) throw new IllegalStateException("it couldn't be kept");
+                return new Picture(named, "image/png");
+            }
+            // Any other picture type (HEIC, WebP) is saved as a JPG.
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) throw new IllegalStateException("this Android only shares JPG and PNG pictures to Tohyee");
+            File original = file;
+            file = new File(folder, UUID.randomUUID() + ".jpg");
+            try {
+                Bitmap bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(original), (decoder, info, source) -> {
+                    decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
+                    int width = info.getSize().getWidth();
+                    int height = info.getSize().getHeight();
+                    int longest = Math.max(width, height);
+                    if (longest > MAX_SIDE) {
+                        float scale = MAX_SIDE / (float) longest;
+                        decoder.setTargetSize(Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale)));
+                    }
+                });
+                try (OutputStream out = new FileOutputStream(file)) {
+                    if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 90, out)) throw new IllegalStateException("it couldn't be saved as a JPG");
+                } finally {
+                    bitmap.recycle();
                 }
-            });
-            try (OutputStream out = new FileOutputStream(file)) {
-                if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 90, out)) throw new IllegalStateException("The picture couldn't be saved as a JPG.");
             } finally {
-                bitmap.recycle();
+                if (!original.delete()) original.deleteOnExit();
             }
             return new Picture(file, "image/jpeg");
         } catch (Exception | OutOfMemoryError error) {
-            Logger.error("TohyeeShare", "A shared picture was left out: " + error.getMessage(), null);
             if (file != null && file.exists() && !file.delete()) file.deleteOnExit();
-            return null;
+            return leftOut(error.getClass().getSimpleName() + ": " + error.getMessage());
         }
+    }
+
+    private static Picture leftOut(String why) {
+        Logger.info("TohyeeShare", "A shared item was left out: " + why + ".");
+        return null;
     }
 
     /** Deletes every copy and forgets them. Runs on the worker. */
