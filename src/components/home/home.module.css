@@ -221,7 +221,8 @@
 /* The balance stays in the text colour: a red, amber or green brand accent on a money figure would read as a status. */
 /* On a phone the small tiles put the label and the figure side by side: no room for a picture between them. */
 @container (max-width: 467px) {
-  .grid > .tile:not(.mainStat) .tileTitle > :is(svg, [data-business-icon]) { display: none; }
+  /* !important: the illustrated icon sets its own display inline. */
+  .grid > .tile:not(.mainStat) .tileTitle > :is(svg, [data-business-icon]) { display: none !important; }
 }
 .stack .row { flex-wrap: wrap; }
 .stack .row > :last-child { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
@@ -251,11 +252,25 @@
     font-weight: 800;
     overflow-wrap: anywhere;
   }
-  :global([data-business]) .stack .tileTitle > :first-child {
-    text-transform: uppercase;
-    letter-spacing: -.025em;
+  /* One heading style for every panel on Home, the same as card headings elsewhere. "Needs attention" is
+     a bare heading and the others wrap a link, which is how they came to look different. */
+  :global([data-business]) .stack :is(h2.tileTitle, .tileTitle > :first-child) {
+    letter-spacing: -.035em;
     font-weight: 850;
     color: var(--text);
   }
+  :global([data-business]) .stack h2.tileTitle { margin: 0; }
 
+
+}
+
+/* Side by side, tasks and the journal sit beside the profit chart and both columns end on the same line
+   (the last panel of the shorter one grows). Bank accounts run the full width underneath: in the right
+   column they left a blank gap under the journal. */
+.full { grid-column: 1 / -1; }
+@media screen and (min-width: 1040px) {
+  :global([data-business]) .split { align-items: stretch; }
+  :global([data-business]) .stack:not(.full) { grid-auto-rows: max-content; }
+  :global([data-business]) .stack:not(.full):has(> :nth-child(2):last-child) { grid-template-rows: max-content 1fr; }
+  :global([data-business]) .stack:not(.full):has(> :only-child) { grid-template-rows: 1fr; }
 }

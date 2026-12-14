@@ -1894,12 +1894,13 @@
     letter-spacing: -.035em;
   }
   .welcome { display: grid; justify-items: start; gap: 9px; min-width: 0; }
+  /* The date chip takes the top bar's tint: a fixed yellow fought with most brand colours. */
   .dateStamp {
-    background: #ffd126;
+    background: var(--nav-fill, #4ea8de);
     color: #1a1a2e;
-    border: 2px solid currentColor;
+    border: 2px solid #1a1a2e;
     border-radius: 4px;
-    box-shadow: 2px 2px 0 currentColor;
+    box-shadow: 2px 2px 0 var(--cut, #1a1a2e);
     padding: 2px 7px;
     font-size: .75rem;
     font-weight: 800;
@@ -1910,11 +1911,9 @@
     text-transform: uppercase;
     font-weight: 900;
   }
-  :global([data-business]) .welcome .pageTitle span {
-    color: var(--nav-fill);
-    text-shadow: 2px 2px 0 var(--ink);
-    -webkit-text-stroke: 1px var(--ink);
-  }
+  /* The name is one solid colour. An outline drawn on the text also outlines the inside joins of a
+     heavy variable font's letters (a line through every W, A and M), which looked like a misprint. */
+  :global([data-business]) .welcome .pageTitle span { color: var(--accent); }
   :global([data-business]) :is(.card, .crmCard, .crmColumn) {
     border: var(--panel-edge);
     border-radius: 9px;
@@ -1924,13 +1923,14 @@
   :global([data-business]) .button {
     border: var(--panel-edge);
     border-radius: 7px;
-    box-shadow: 2px 2px 0 var(--ink);
     font-weight: 750;
     white-space: normal;
     transition: transform 80ms ease, box-shadow 80ms ease;
   }
-  :global([data-business]) .button.primary { background: #c42138; color: white; }
-  :global([data-business]) .button.primary:hover:not(:disabled) { background: #ab142a; }
+  /* The main button is the organisation's colour, not a fixed red (red reads as "delete"). */
+  :global([data-business]) .button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--ink); }
+  :global([data-business]) .button.primary:hover:not(:disabled) { background: var(--accent-hover); }
+  :global([data-business]) .button { box-shadow: 2px 2px 0 var(--cut); }
   :global([data-business]) .button:hover:not(:disabled) { box-shadow: var(--cut-shadow); }
   :global([data-business]) .button:active:not(:disabled) { transform: translate(2px, 2px); box-shadow: none; }
   :global([data-business]) .button:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
@@ -1941,4 +1941,44 @@
     color: var(--text);
   }
   :global([data-business]) .num { font-variant-numeric: tabular-nums; }
+}
+
+/* List pages get the same frame as Home: one outline and one hard shadow for tables, fields and tabs. */
+@media screen {
+  :global([data-business]) .tableWrap {
+    border: var(--panel-edge);
+    border-radius: 9px;
+    box-shadow: var(--cut-shadow);
+  }
+  /* A table inside a card already sits in a frame. */
+  :global([data-business]) :is(.card, .crmCard) .tableWrap {
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    box-shadow: none;
+  }
+  :global([data-business]) .table:not(.statement) thead th:first-child { border-top-left-radius: 7px; }
+  :global([data-business]) .table:not(.statement) thead th:last-child { border-top-right-radius: 7px; }
+  :global([data-business]) :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), select, textarea) {
+    border: 2px solid var(--frame);
+    border-radius: 7px;
+  }
+  :global([data-business]) :is(input, select, textarea):hover:not(:disabled):not(:focus) { border-color: var(--frame); }
+  :global([data-business]) :is(input, select, textarea):is(:focus, :focus-visible) { border-color: var(--accent); }
+  :global([data-business]) :is(input, select, textarea):disabled { border-color: var(--border-strong); }
+  :global([data-business]) .tabs { gap: 6px; border-bottom: 2px solid var(--frame); }
+  :global([data-business]) .tab {
+    margin-bottom: -2px;
+    border: 2px solid transparent;
+    border-bottom: 0;
+    border-radius: 7px 7px 0 0;
+    font-weight: 700;
+  }
+  :global([data-business]) .tab:hover { background: var(--accent-soft); }
+  :global([data-business]) .tabActive {
+    border-color: var(--frame);
+    background: var(--surface);
+    box-shadow: inset 0 3px 0 var(--accent);
+    color: var(--text);
+    font-weight: 800;
+  }
 }

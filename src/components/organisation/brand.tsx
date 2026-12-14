@@ -4,7 +4,7 @@ import { type CSSProperties, useEffect, useMemo, useState } from "react";
 import { useApiData } from "@/components/hooks";
 import { Button, Card, Field, Notice, ui } from "@/components/ui";
 import { api, errorMessage } from "@/lib/client/api";
-import { brandHex, brandPalette, iconPalette, navigationColour } from "@/lib/organisations/brand-colour";
+import { brandHex, brandPalette, iconPalette, navigationColour, navigationDarkColour } from "@/lib/organisations/brand-colour";
 import styles from "./brand.module.css";
 
 const changed = "tohyee:brand-changed";
@@ -16,6 +16,7 @@ function variables(colour: string | null): CSSProperties {
   const icons = iconPalette(colour);
   return {
     "--nav-fill": navigationColour(colour),
+    "--nav-fill-dark": navigationDarkColour(colour),
     "--icon-rotation": icons.rotation,
     "--icon-saturation": icons.saturation,
     "--brand-light": palette.light,

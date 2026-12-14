@@ -11,9 +11,9 @@ import { Money } from "@/components/books";
 import { useApiData } from "@/components/hooks";
 import { formatAmounts } from "@/components/crm-home";
 import { useModules } from "@/components/modules";
-import { DashboardTileSlots, PageDashboardFrame, StartingCardsNote, useDashboardPreferences } from "@/components/page-dashboard";
+import { DashboardGreeting, DashboardTileSlots, PageDashboardFrame, StartingCardsNote, useDashboardPreferences } from "@/components/page-dashboard";
 import { useWorkspace } from "@/components/workspace";
-import { Notice, PageHeader, ui } from "@/components/ui";
+import { Notice, ui } from "@/components/ui";
 import type { BankAccount } from "@/lib/bank/accounts";
 import { addDays, monthLabel } from "@/lib/financial-year";
 import { formatDate } from "@/lib/format";
@@ -325,9 +325,9 @@ export function HomeTiles({ organisationId }: { organisationId: string }) {
   const jobsExist = useApiData<{ jobs: JobSummary[] }>("/api/jobs", { organisationId }).data?.jobs.length ?? 0;
   const offered = HOME_TILES.filter((tile) => (tile.id === "jobs" ? jobsExist > 0 || dashboard.tiles.includes("jobs") : tile.id === "sales_pipeline" ? modules?.crm === true || dashboard.tiles.includes("sales_pipeline") : true));
   const tileOptions = [...offered, ...pinOptions];
-  if (home.error) return <><PageHeader title={greeting} /><Notice tone="error">{home.error}</Notice></>;
+  if (home.error) return <><DashboardGreeting title={greeting} /><Notice tone="error">{home.error}</Notice></>;
   const summary = home.data;
-  if (!summary) return <><PageHeader title={greeting} /><div className={styles.loading} role="status" aria-label="Loading financial summary"><span>Loading financial summary…</span><div className={styles.skeleton} /></div></>;
+  if (!summary) return <><DashboardGreeting title={greeting} /><div className={styles.loading} role="status" aria-label="Loading financial summary"><span>Loading financial summary…</span><div className={styles.skeleton} /></div></>;
   const chartRows = summary.profitByMonth.map((point) => ({ month: point.monthStart, netProfit: point.netProfit }));
   return (
     <>
@@ -379,6 +379,8 @@ export function HomeTiles({ organisationId }: { organisationId: string }) {
               rows={chartRows}
             />
           </section>
+        </div>
+        <div className={`${styles.stack} ${styles.full}`}>
           <BankHealth organisationId={organisationId} currency={summary.currencyCode} />
         </div>
       </div>

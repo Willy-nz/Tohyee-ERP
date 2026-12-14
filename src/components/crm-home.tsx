@@ -4,9 +4,9 @@ import { useGreeting } from "@/components/use-greeting";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { useApiData } from "@/components/hooks";
-import { DashboardCardChooser, PageDashboardFrame, useDashboardPreferences } from "@/components/page-dashboard";
+import { DashboardCardChooser, DashboardGreeting, PageDashboardFrame, useDashboardPreferences } from "@/components/page-dashboard";
 import { BusinessIcon, type BusinessMark } from "./business-icon";
-import { Badge, Card, Empty, Notice, PageHeader, ui } from "@/components/ui";
+import { Badge, Card, Empty, Notice, ui } from "@/components/ui";
 import dashboardStyles from "./crm-dashboard.module.css";
 import { useWorkspace } from "@/components/workspace";
 import type { CurrencyAmount } from "@/lib/crm/dashboard";
@@ -312,7 +312,7 @@ export function CrmHomeDashboard({ organisationId, cards }: { organisationId: st
       {dashboard.error ? <Notice tone="error">{dashboard.error}</Notice> : null}
       {sales.data && !sales.data.glance.started ? (
         <>
-          <PageHeader title={greeting} />
+          <DashboardGreeting title={greeting} />
           <Glance data={sales.data} canWrite={canCrm("write")} />
           <GettingStarted data={sales.data} />
         </>

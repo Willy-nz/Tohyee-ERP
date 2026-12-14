@@ -44,4 +44,21 @@ Still open, for the owner to decide:
 
 Not looked at: keyboard and focus order, 200% zoom, print, restricted roles, several currencies, CRM with data, the live Analytics editor.
 
+## Browser review of 0.71.0, 14 Dec 2026
+
+Run in Chrome against the same made-up organisation, at 1440, 1024 and 390 px, light and dark, with the berry accent (#a3195b). The cel look was applied to Home and the top bar but not to list pages, and several parts disagreed with each other. Changed in 0.72.0:
+
+- **The greeting name** was drawn with a text outline. On a heavy variable font that also outlines the joins inside each letter (a line through every W, A and M). It is one solid accent colour now.
+- **List pages** (tables, fields, search, tabs) take the panel outline and hard shadow. A table inside a card keeps a thin border, so frames don't nest.
+- **The top bar tint** is made by raising lightness and keeping saturation. Mixing with white greyed deep brands (berry became dusty pink). Search is framed again and New takes the brand colour.
+- **Dark mode** has its own bar: the brand colour darkened until white labels pass 7:1. Panel outlines are a mid grey rather than pure white, and the cut shadow is black.
+- **Main buttons** were a fixed red (#c42138), which reads as "delete" and ignored the brand. They use the accent.
+- **Headings**: Home panel headings match card headings (heavy, sentence case; capitals would break terms such as myIR). Menu column and section headings share one style.
+- **The date chip** uses the bar tint instead of a fixed yellow.
+- **Home layout**: Bank accounts runs full width under the two columns, and the shorter column's last panel grows so both end level.
+- **Phone tiles**: the rule hiding tile pictures lost to the illustrated icon's inline display. It has `!important` now.
+- **CRM Home** uses the greeting heading before any sales data exists, and so do the loading and error states of both Homes.
+
+Not looked at: keyboard and focus order, 200% zoom, print, restricted roles, several currencies, CRM with data, the live Analytics editor, and every form page (fields changed everywhere in the business apps; only Invoices, the AI page and organisation settings were looked at).
+
 [Continuation prompt, review findings and test plan](business-handoff.md)
