@@ -177,7 +177,7 @@
   .activity .row { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
 }
 @container (max-width: 467px) {
-  .grid > .tile:not(.mainStat) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px 12px; }
+  .grid > .tile:not(.mainStat):not(:has(.pair)) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px 12px; }
   .grid > .tile:not(.mainStat) .figure { text-align: right; }
   .grid > .tile:not(.mainStat) > :last-child { grid-column: 1 / -1; }
 }
@@ -230,47 +230,66 @@
 :global([data-business]) .profit { --chart-1: var(--accent); }
 
 @media screen {
-  :global([data-business]) .stack > .tile,
-  :global([data-business]) .grid:has(> .tile):not(:has(> :not(.tile))) {
+  :global([data-business]) :is(.stack, .grid) > .tile {
     border: var(--panel-edge);
-    border-radius: 9px;
-    box-shadow: var(--cut-shadow);
-  }
-  :global([data-business]) .grid:has(> .tile):not(:has(> :not(.tile))) {
-    gap: 0;
+    border-radius: 8px;
     background: var(--surface);
-  }
-  :global([data-business]) .grid > .tile { border: var(--panel-edge); box-shadow: var(--cut-shadow); }
-  :global([data-business]) .grid:not(:has(> :not(.tile))) > .tile {
-    border: 1px solid var(--border);
-    border-radius: 7px;
     box-shadow: none;
-    background: var(--surface);
   }
   :global([data-business]) .grid > .tile .figure {
+    font-size: 1.35rem;
     font-variant-numeric: tabular-nums;
-    font-weight: 800;
+    font-weight: 500;
     overflow-wrap: anywhere;
   }
-  /* One heading style for every panel on Home, the same as card headings elsewhere. "Needs attention" is
-     a bare heading and the others wrap a link, which is how they came to look different. */
   :global([data-business]) .stack :is(h2.tileTitle, .tileTitle > :first-child) {
-    letter-spacing: -.035em;
-    font-weight: 850;
+    font-weight: 600;
     color: var(--text);
   }
   :global([data-business]) .stack h2.tileTitle { margin: 0; }
-
-
 }
-
-/* Side by side, tasks and the journal sit beside the profit chart and both columns end on the same line
-   (the last panel of the shorter one grows). Bank accounts run the full width underneath: in the right
-   column they left a blank gap under the journal. */
-.full { grid-column: 1 / -1; }
-@media screen and (min-width: 1040px) {
-  :global([data-business]) .split { align-items: stretch; }
-  :global([data-business]) .stack:not(.full) { grid-auto-rows: max-content; }
-  :global([data-business]) .stack:not(.full):has(> :nth-child(2):last-child) { grid-template-rows: max-content 1fr; }
-  :global([data-business]) .stack:not(.full):has(> :only-child) { grid-template-rows: 1fr; }
+.accounts, .accountsGrid, .accountCard { display: grid; min-width: 0; gap: 14px; }
+.accountHeading, .accountName, .difference, .bankActions { display: flex; gap: 10px; align-items: center; }
+.accountHeading, .difference { justify-content: space-between; }
+.accountHeading h2 { font-size: 1.1rem; font-weight: 650; margin: 0; }
+.accountsGrid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 324px), 1fr)); }
+.accountsGrid > p { grid-column: 1 / -1; }
+.accountCard {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 18px;
+  grid-template-rows: auto auto 1fr;
+  overflow-wrap: anywhere;
 }
+.accountName { gap: 0; }
+.accountName a { margin: 0 10px; font-size: 1rem; color: var(--text); font-weight: 600; }
+.accountName small { margin-inline-start: auto; color: var(--text-muted); }
+/* Move a whole balance onto its own line before breaking any digits. */
+.pair { display: flex; flex-wrap: wrap; gap: 12px; }
+.pair > div { font-size: 1.3rem; line-height: 1.35; font-variant-numeric: tabular-nums; flex: 1 1 108px; min-width: min-content; max-width: 100%; overflow-wrap: break-word; }
+.pair > div > span { white-space: normal; overflow-wrap: break-word; }
+.difference > span { white-space: normal; overflow-wrap: anywhere; }
+.pair small { display: block; font-size: .8rem; color: var(--text-muted); margin-top: 3px; }
+.difference { font-size: .84rem; border-top: 1px solid var(--border); padding-top: 10px; align-items: start; }
+.bankActions { flex-wrap: wrap; margin: 0 -4px -4px; gap: 0; }
+.bankActions a {
+  margin: 4px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 6px 10px;
+  font-size: .84rem;
+  border-radius: 5px;
+  font-weight: 550;
+}
+.bankActions .reconcile { background: var(--accent); color: var(--accent-text); }
+.bankActions .reconcile:hover { background: var(--accent-hover); }
+.bankActions .review { border: 1px solid var(--border-strong); color: var(--text); }
+.bankActions .review:hover { background: var(--surface-hover); }
+@media (pointer: coarse) { .bankActions a { min-height: 44px; } }
+
+.grid .pair { gap: 8px; }
+.grid .pair > div { font-size: 1.15rem; }
+.accountsGrid .accountCard { align-content: start; }
+.accountCard .bankActions { align-self: end; }

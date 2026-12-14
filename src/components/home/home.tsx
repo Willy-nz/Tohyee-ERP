@@ -14,9 +14,12 @@ import { useModules } from "@/components/modules";
 import { DashboardGreeting, DashboardTileSlots, PageDashboardFrame, StartingCardsNote, useDashboardPreferences } from "@/components/page-dashboard";
 import { useWorkspace } from "@/components/workspace";
 import { Notice, ui } from "@/components/ui";
+import type { UsageAccount } from "@/lib/bank/mixed-use";
+import { currencyMinorUnits } from "@/lib/money/currency";
 import type { BankAccount } from "@/lib/bank/accounts";
 import { addDays, monthLabel } from "@/lib/financial-year";
-import { formatDate } from "@/lib/format";
+import { abs, dec, isZero, sub, toFixedString } from "@/lib/money/decimal";
+import { formatDate, formatDateTime, formatMoney } from "@/lib/format";
 import { parseAnalyticsTileReference } from "@/lib/dashboard/analytics-tile-reference";
 import { defaultsNote } from "@/lib/dashboard/defaults";
 import { jobsAtAGlance } from "@/lib/dashboard/home-cards";
@@ -69,12 +72,14 @@ function CashInBankTile({ summary }: { summary: HomeSummary }) {
 export function AmountsDueTile({
   title,
   due,
+  footer,
   note,
   href,
 }: {
   title: string;
   due: AmountsDue;
-  note: ReactNode;
+  footer?: string;
+  note?: ReactNode;
   href: string;
 }) {
   return (
@@ -82,10 +87,18 @@ export function AmountsDueTile({
       <div className={styles.tileTitle}>
         <Link href={href}>{title}</Link><TileIcon name={href.endsWith("=aged") ? "sales" : "receipt"} />
       </div>
-      <div className={styles.figure}>
-        <Money value={due.total} />
-      </div>
-      <div className={ui.muted}>{note}</div>
+      {note !== undefined ? (
+        <>
+          <div className={styles.figure}><Money value={due.total} /></div>
+          <div className={ui.muted}>{note}</div>
+        </>
+      ) : (
+        <div className={styles.pair}>
+          <div><Money value={due.total} /><small>{due.count} awaiting payment</small></div>
+          <div><Money value={due.overdueTotal} /><small>{due.overdueCount} overdue</small></div>
+        </div>
+      )}
+      {footer ? <small className={ui.muted}>{footer}</small> : null}
     </section>
   );
 }
@@ -123,9 +136,8 @@ function HomeTile({ tile, summary }: { tile: HomeTileId; summary: HomeSummary })
   if (tile === "owed_to_you") {
     return (
       <AmountsDueTile
-        title="Owed to you"
+        title="Invoices owed to you"
         due={summary.owedToYou}
-        note={summary.owedToYou.overdueCount > 0 ? <span className={styles.bad}><Money value={summary.owedToYou.overdueTotal} /> overdue</span> : "Nothing overdue"}
         href="/operations/reports?report=aged"
       />
     );
@@ -136,7 +148,7 @@ function HomeTile({ tile, summary }: { tile: HomeTileId; summary: HomeSummary })
       <AmountsDueTile
         title="Bills to pay"
         due={summary.billsToPay}
-        note={summary.billsToPay.overdueCount > 0 ? <><span className={styles.bad}><Money value={summary.billsToPay.overdueTotal} /> overdue</span> · {week}</> : week}
+        footer={week}
         href="/operations/reports?report=payables"
       />
     );
@@ -269,25 +281,68 @@ export function bankAccountsForHome(accounts: BankAccount[]): { shown: BankAccou
 /** Bank health uses the same source as Banking; a failed feed never changes a balance. */
 export function BankHealth({ organisationId, currency }: { organisationId: string; currency: string }) {
   const banks = useApiData<{ bankAccounts: BankAccount[] }>("/api/bank-accounts", { organisationId });
+  const usage = useApiData<{ accounts: UsageAccount[] }>("/api/bank-accounts/usage", { organisationId });
   const list = banks.data ? bankAccountsForHome(banks.data.bankAccounts) : null;
   return (
-    <section className={styles.tile} aria-label="Bank accounts">
-      <div className={styles.tileTitle}><h2>Bank accounts</h2><Link href="/operations/bank-accounts">View all</Link></div>
-      <p className={ui.muted}>Balances in Tohyee · {currency}</p>
+    <section className={styles.accounts} aria-label="Bank accounts">
+      <div className={styles.accountHeading}><h2>Bank accounts</h2><Link href="/operations/bank-accounts">View all</Link></div>
       {banks.error ? <Notice tone="error">{banks.error}</Notice> : !list ? <p role="status">Loading bank accounts…</p> : list.total === 0 ? <p className={ui.muted}>No bank accounts yet.</p> : (
-        <div className={styles.banks}>
-          {list.shown.map((account) => {
+        <div className={styles.accountsGrid}>
+          {list.shown.map(account => {
             const href = `/operations/bank-accounts/${account.id}`;
-            const feed = feedOf(account);
-            const feeds = feed ? [feed] : [];
-            const failed = feeds.some((feed) => feed.lastSyncStatus === "failed");
-            // The balance and what's left to reconcile lead; the feed is only mentioned when it needs someone.
-            return (
-              <div key={account.id} className={styles.bank}>
-                <div className={styles.row}><span><Link href={href}>{account.name}</Link>{account.accountType === "credit_card" ? <small className={styles.activityMeta}>Credit card</small> : null}</span><span><Money value={account.ledgerBalance} /></span></div>
-                {failed ? <p className={styles.bad}><span aria-hidden="true">⚠</span> Bank feed needs reconnecting</p> : null}
-                <Link href={account.unreconciledCount || account.lastLineDate ? href : `${href}?tab=import`}>{account.unreconciledCount ? `Reconcile ${account.unreconciledCount} ${account.unreconciledCount === 1 ? "item" : "items"}` : account.lastLineDate ? "All reconciled" : "No statement yet: import one"}</Link>
+            const details = usage.data?.accounts.find(entry => entry.accountId === account.id);
+            const failed = feedOf(account)?.lastSyncStatus === "failed";
+            const heading = (
+              <div className={styles.accountName}>
+                <BusinessIcon name={account.accountType === "credit_card" ? "card" : "banking"} size={21} />
+                <Link href={href}>{account.name}</Link>
+                <small>{account.statementCurrency || currency}</small>
               </div>
+            );
+            // Until usage is known, never compare a personal statement to the business ledger.
+            if (details?.usage !== "business") {
+              return (
+                <article key={account.id} className={styles.accountCard}>
+                  {heading}
+                  <p className={ui.muted}>{details?.usageLabel ?? (usage.error || usage.data ? "Account details unavailable" : "Loading account…")}</p>
+                  {failed ? <p className={styles.bad}>Bank feed needs reconnecting</p> : null}
+                  <div className={styles.bankActions}>
+                    <Link className={details?.toReview ? styles.reconcile : styles.review} href={href}>
+                      {details?.toReview ? `Review ${details.toReview} ${details.toReview === 1 ? "item" : "items"}` : "View account"}
+                    </Link>
+                  </div>
+                </article>
+              );
+            }
+            const scale = currencyMinorUnits(account.statementCurrency || currency);
+            const books = account.isForeign ? account.foreignBalance : account.ledgerBalance;
+            const statement = account.statementBalance;
+            const gap = statement != null && books != null ? abs(sub(dec(statement), dec(books))) : null;
+            const hasLines = Boolean(account.lastLineDate || account.unreconciledCount);
+            const count = account.unreconciledCount;
+            return (
+              <article key={account.id} className={styles.accountCard}>
+                {heading}
+                <div className={styles.pair}>
+                  <div>{statement == null ? "—" : formatMoney(statement, scale)}
+                    <small>Statement balance{account.statementBalanceAt ? ` · ${formatDateTime(account.statementBalanceAt)}` : ""}</small>
+                  </div>
+                  <div>{books == null ? "—" : formatMoney(books, scale)}<small>Balance in Tohyee</small></div>
+                </div>
+                <div className={styles.difference}>
+                  <span>Balance difference</span>
+                  {gap ? formatMoney(toFixedString(gap, scale), scale) : "—"}
+                </div>
+                {failed ? <p className={styles.bad}>Bank feed needs reconnecting</p> : null}
+                {account.needsOpeningBalance ? <p className={ui.muted}>Opening balance needed</p> : null}
+                <div className={styles.bankActions}>
+                  <Link className={count ? styles.reconcile : styles.review} href={hasLines ? href : `${href}?tab=import`}>
+                    {count ? `Reconcile ${count} ${count === 1 ? "item" : "items"}` : !hasLines ? "No statement yet: import one" :
+                      gap && !isZero(gap) ? "Review difference" : account.needsOpeningBalance ? "Review balance" : "All reconciled"}
+                  </Link>
+                  {hasLines ? <Link className={styles.review} href={`${href}?tab=lines`}>Statement lines</Link> : null}
+                </div>
+              </article>
             );
           })}
           {list.total > HOME_BANK_ACCOUNT_LIMIT ? (
@@ -325,15 +380,17 @@ export function HomeTiles({ organisationId }: { organisationId: string }) {
   const jobsExist = useApiData<{ jobs: JobSummary[] }>("/api/jobs", { organisationId }).data?.jobs.length ?? 0;
   const offered = HOME_TILES.filter((tile) => (tile.id === "jobs" ? jobsExist > 0 || dashboard.tiles.includes("jobs") : tile.id === "sales_pipeline" ? modules?.crm === true || dashboard.tiles.includes("sales_pipeline") : true));
   const tileOptions = [...offered, ...pinOptions];
-  if (home.error) return <><DashboardGreeting title={greeting} /><Notice tone="error">{home.error}</Notice></>;
+  if (home.error) return <><DashboardGreeting organisation={current?.displayName} title={greeting} /><Notice tone="error">{home.error}</Notice></>;
   const summary = home.data;
-  if (!summary) return <><DashboardGreeting title={greeting} /><div className={styles.loading} role="status" aria-label="Loading financial summary"><span>Loading financial summary…</span><div className={styles.skeleton} /></div></>;
+  if (!summary) return <><DashboardGreeting organisation={current?.displayName} title={greeting} /><div className={styles.loading} role="status" aria-label="Loading financial summary"><span>Loading financial summary…</span><div className={styles.skeleton} /></div></>;
   const chartRows = summary.profitByMonth.map((point) => ({ month: point.monthStart, netProfit: point.netProfit }));
   return (
     <>
       {dashboard.error ? <Notice tone="error">{dashboard.error}</Notice> : null}
       <PageDashboardFrame
         title={greeting}
+        organisation={current?.displayName}
+        overview={<BankHealth organisationId={organisationId} currency={summary.currencyCode} />}
         hidden={dashboard.hidden}
         onToggleHidden={() => dashboard.setHidden(!dashboard.hidden)}
         customise={
@@ -380,9 +437,7 @@ export function HomeTiles({ organisationId }: { organisationId: string }) {
             />
           </section>
         </div>
-        <div className={`${styles.stack} ${styles.full}`}>
-          <BankHealth organisationId={organisationId} currency={summary.currencyCode} />
-        </div>
+
       </div>
     </>
   );

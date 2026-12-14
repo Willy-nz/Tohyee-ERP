@@ -4,7 +4,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
 import { BusinessIcon, businessMark, businessMarks, type BusinessMark } from "@/components/business-icon";
-import { businessMenus } from "@/components/business-menu";
+import { businessMenus, quickMenu } from "@/components/business-menu";
 import { ANALYTICS_MENUS, CRM_MENUS, NEW_ACTIONS, MENUS, menuSections, type Menu } from "@/components/navigation";
 import { iconForDestination } from "@/components/navigation-art";
 
@@ -63,4 +63,31 @@ test("business menu artwork always follows the active organisation palette", () 
     const mark = businessMark(link.href, iconForDestination(link.href));
     expect(mark, link.href).toBeDefined();
   }
+});
+
+test("Purchases prioritises routine work without losing or restoring filtered destinations", () => {
+  const purchases = MENUS.find(menu => menu.label === "Purchases")!;
+  const [layout] = businessMenus([purchases]);
+  expect(layout.groups).toHaveLength(1);
+  expect(links(layout).slice(0, 5).map(link => link.label)).toEqual([
+    "Purchases overview", "Bills", "Purchase orders", "Expense claims", "Suppliers",
+  ]);
+  expect(destinations(layout)).toEqual(destinations(purchases));
+  const limited = { ...purchases, groups: purchases.groups.slice(1) };
+  expect(destinations(businessMenus([limited])[0])).toEqual(destinations(limited));
+});
+
+test("short desktop menus preserve filtered destinations and surface the current page", () => {
+  for (const menu of businessMenus(MENUS.filter(m => ["Sales", "Purchases"].includes(m.label)))) {
+    const split = quickMenu(menu.label, menu.groups, () => false)!;
+    expect(split.primary).toHaveLength(5);
+    expect(destinations({ ...menu, groups: [{ heading: "", links: [...split.primary, ...split.more] }] }))
+      .toEqual(destinations(menu));
+    const current = split.more.at(-1)!;
+    const active = quickMenu(menu.label, menu.groups, href => href === current.href)!;
+    expect(active.primary.map(link => link.href)).toContain(current.href);
+    expect(active.more.map(link => link.href)).not.toContain(current.href);
+    expect(quickMenu(menu.label, [{ heading: "", links: split.more }], () => false)).toBeNull();
+  }
+  expect(quickMenu("Reports", sales.groups, () => false)).toBeNull();
 });

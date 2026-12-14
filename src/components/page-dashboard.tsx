@@ -83,16 +83,13 @@ export function useDashboardPreferences({
 }
 
 /** The business Home heading: the date and the greeting. Also used while a Home is loading or just starting, so the heading doesn't change style once the cards arrive. */
-export function DashboardGreeting({ title, actions }: { title: string; actions?: ReactNode }) {
+export function DashboardGreeting({ title, actions, organisation }: { title: string; organisation?: string; actions?: ReactNode }) {
   const date = useLocalDateLabel();
-  const split = title.indexOf(", ");
   return (
     <header className={ui.pageHeader}>
       <div className={ui.welcome}>
-        {date ? <span className={ui.dateStamp}>{date}</span> : null}
-        <h1 className={ui.pageTitle}>
-          {split < 0 ? title : <>{title.slice(0, split + 1)} <span>{title.slice(split + 2)}</span></>}
-        </h1>
+        <h1 className={ui.pageTitle}>{organisation || title}</h1>
+        <div className={ui.dateStamp}>{organisation ? title : null}{date ? `${organisation ? " · " : ""}${date}` : null}</div>
       </div>
       {actions ? <div className={ui.actions}>{actions}</div> : null}
     </header>
@@ -101,6 +98,7 @@ export function DashboardGreeting({ title, actions }: { title: string; actions?:
 
 export function PageDashboardFrame({
   title,
+  organisation,
   overview,
   hidden,
   onToggleHidden,
@@ -108,6 +106,7 @@ export function PageDashboardFrame({
   customise,
 }: {
   title?: string;
+  organisation?: string;
   overview?: ReactNode;
   hidden: boolean;
   onToggleHidden: () => void;
@@ -130,7 +129,7 @@ export function PageDashboardFrame({
     ];
     return (
       <>
-        <DashboardGreeting title={title} actions={
+        <DashboardGreeting organisation={organisation} title={title} actions={
           hidden ? (
             <button className={ui.linkButton} type="button" onClick={onToggleHidden}>Show dashboard</button>
           ) : <MoreMenu text="Dashboard options" items={items} />
