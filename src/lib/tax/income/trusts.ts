@@ -23,6 +23,8 @@ export type Beneficiary = {
   name: string;
   kind: "person" | "company";
   dateOfBirth: string | null;
+  /** TRU25 records a foreign jurisdiction when not resident in NZ. */
+  jurisdiction?: string | null;
   /** The trust was settled by a relative or guardian of theirs (TRU2, TRU7). */
   settledByRelative: boolean;
   /** A disability allowance or child disability allowance is paid for them (TRU7). */
@@ -135,7 +137,11 @@ export function trustTax(input: {
       reason = "Taxed to the beneficiary. No date of birth, so treated as 16 or older.";
       notes.push(`${beneficiary.name} has no date of birth, so they're treated as 16 or older.`);
     } else if (ageOn(beneficiary.dateOfBirth, input.yearEnd) < 16) {
-      if (!minorRuleApplies) reason = input.kind === "deceased_estate" ? "Under 16, but the minor beneficiary rule doesn't apply to a deceased estate." : "Under 16, but the minor beneficiary rule doesn't apply to a disabled beneficiary trust.";
+      const residence = beneficiary.jurisdiction?.trim().toUpperCase();
+      if (residence && !["NZ", "NZL", "NEW ZEALAND"].includes(residence)) {
+        reason = "Recorded as non-resident. The NZ minor beneficiary rule does not apply (HC 35).";
+        notes.push(`${beneficiary.name}: confirm non-residence for this year, any dual residence and the NZ source of income before relying on these figures.`);
+      } else if (!minorRuleApplies) reason = input.kind === "deceased_estate" ? "Under 16, but the minor beneficiary rule doesn't apply to a deceased estate." : "Under 16, but the minor beneficiary rule doesn't apply to a disabled beneficiary trust.";
       else if (!beneficiary.settledByRelative) reason = "Under 16, but the trust wasn't settled by a relative or guardian of theirs.";
       else if (beneficiary.disabilityAllowance) reason = "Under 16, but a disability allowance is paid for them.";
       else if (fromMaoriAuthority) reason = "Under 16, but the income comes from a Māori authority distribution.";

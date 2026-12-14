@@ -1,7 +1,7 @@
 import { addDays } from "@/lib/financial-year";
 import { incomeYearDates as rdIncomeYearDates, incomeYearOf as rdIncomeYearOf } from "@/lib/rd/amounts";
 import { add, cmp, dec, type Decimal, divide, isNegative, isPositive, isZero, mul, roundHalfUp, sub, toFixedString, truncate, toPlainString, ZERO_DECIMAL } from "@/lib/money/decimal";
-import { publicHolidayYear } from "@/lib/payroll/leave/public-holiday-dates";
+import { onTimeBy, type OnTimeBy } from "@/lib/tax/payment-dates";
 import { type Beneficiary, type TrustKind, type TrustTax, trustTax } from "@/lib/tax/income/trusts";
 import { type BeneficiaryYear, type TrustClass, type TrustReturn, trusteeAfterCredits, trustReturn } from "@/lib/tax/income/trust-return";
 
@@ -38,7 +38,7 @@ export const NOT_REVIEWED_NOTE =
   "These figures follow IRD's published rules as Tohyee reads them. They haven't been reviewed by an accountant yet, so check them before relying on them.";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
 
 /** "7 Feb 2027". */
 export function shortDate(date: string): string {
@@ -46,10 +46,7 @@ export function shortDate(date: string): string {
   return `${day} ${MONTHS[month - 1]} ${year}`;
 }
 
-export function weekdayName(date: string): string {
-  const [year, month, day] = date.split("-").map(Number);
-  return WEEKDAYS[new Date(Date.UTC(year, month - 1, day)).getUTCDay()];
-}
+export { onTimeBy, weekdayName, type OnTimeBy } from "@/lib/tax/payment-dates";
 
 /**
  * An income year's dates for a balance date at the end of `endMonth` (ITX41,
@@ -135,41 +132,6 @@ export function taxOn(income: Decimal, type: TaxpayerType, year: number): Decima
     tax = add(tax, mul(sub(top, from), dec(band.rate)));
   }
   return roundHalfUp(tax, 2);
-}
-
-// --- Working days -----------------------------------------------------------
-
-/** National public holidays for a year, with those that fall on a weekend moved to the next free weekday. Null when the year isn't on Tohyee's list. */
-function holidaysIn(year: number): Set<string> | null {
-  const data = publicHolidayYear(year);
-  if (!data) return null;
-  const days = new Set(data.national.map((holiday) => holiday.date));
-  for (const holiday of [...data.national].sort((a, b) => a.date.localeCompare(b.date))) {
-    if (!holiday.transfer || !isWeekend(holiday.date)) continue;
-    let moved = holiday.date;
-    while (isWeekend(moved) || days.has(moved)) moved = addDays(moved, 1);
-    days.add(moved);
-  }
-  return days;
-}
-
-function isWeekend(date: string): boolean {
-  const day = weekdayName(date);
-  return day === "Saturday" || day === "Sunday";
-}
-
-export type OnTimeBy = { date: string; holidaysChecked: boolean };
-
-/** The date a payment due on `date` is on time by: the next business day when it's a weekend or national public holiday (ITX10). */
-export function onTimeBy(date: string): OnTimeBy {
-  let day = date;
-  let holidaysChecked = true;
-  for (;;) {
-    const holidays = holidaysIn(Number(day.slice(0, 4)));
-    if (!holidays) holidaysChecked = false;
-    if (!isWeekend(day) && !holidays?.has(day)) return { date: day, holidaysChecked };
-    day = addDays(day, 1);
-  }
 }
 
 // --- Due dates ---------------------------------------------------------------
@@ -392,7 +354,7 @@ export function standardSchedule(input: {
     return {
       kind: "not_provisional",
       notes: [
-        `The RIT for ${label(1)} is ${moneyText(lastYear.amount)}, which isn't more than 5,000.00, so no provisional tax instalments are due under the standard option. This year's tax is all due as end-of-year tax; voluntary payments before then can reduce interest.`,
+        `The RIT for ${label(1)} is ${moneyText(lastYear.amount)}, which isn't more than 5,000.00, so no provisional tax instalments are due under the standard option. Check the new provisional liability rules if this year's RIT reaches $60,000 and you started a taxable activity.`,
         ...estimateNote,
       ],
     };
@@ -744,7 +706,7 @@ export function workpaper(input: {
     const years: BeneficiaryYear[] =
       input.trust?.years ??
       (input.trust?.allocations ?? []).map(({ beneficiary, amount }) => ({
-        beneficiary: { ...beneficiary, irdNumber: null, jurisdiction: null, tin: null },
+        beneficiary: { ...beneficiary, irdNumber: null, jurisdiction: beneficiary.jurisdiction ?? null, tin: null },
         amount,
         trusteePaysTax: false,
         otherIncome: ZERO_DECIMAL,

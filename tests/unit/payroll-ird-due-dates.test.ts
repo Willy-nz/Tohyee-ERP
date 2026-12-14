@@ -76,3 +76,9 @@ describe("IRD payroll periods and due dates (PPAY4, PPAY9)", () => {
     ]);
   });
 });
+
+it("NZT2 rolls past Matariki and Easter Monday without moving the statutory date", () => {
+  expect(irdPeriodContaining("2025-05-12", "monthly")).toMatchObject({ dueDate: "2025-06-20", payBy: "2025-06-23" });
+  expect(irdPeriodContaining("2026-03-18", "twice_monthly")).toMatchObject({ dueDate: "2026-04-05", payBy: "2026-04-07" });
+  expect(irdPeriodContaining("2026-12-18", "twice_monthly").payBy).toBe("2027-01-15");
+});

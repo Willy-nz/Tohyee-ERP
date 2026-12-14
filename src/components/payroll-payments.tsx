@@ -1,5 +1,6 @@
 "use client";
 
+import { coveredYears } from "@/lib/payroll/leave/public-holiday-dates";
 import { useModules } from "@/components/modules";
 
 import { DateInput } from "@/components/date-input";
@@ -208,13 +209,13 @@ export function PayRunWagePayments({ organisationId, payRunId }: { organisationI
   );
 }
 
-const PUBLIC_HOLIDAY_NOTE = "If that day is a public holiday, IRD accepts payment on the next working day. Tohyee doesn't check public holidays yet.";
+const PUBLIC_HOLIDAY_NOTE = `Payment dates allow for weekends and national holidays (${coveredYears()}). Check holidays outside those years with IRD.`;
 
 function DueDate({ period }: { period: IrdPeriodSummary }) {
   return (
     <>
       {period.dueWeekday} {formatDate(period.dueDate)}
-      {period.payBy !== period.dueDate ? <span className={ui.muted}> · IRD accepts payment by Monday {formatDate(period.payBy)}</span> : null}
+      {period.payBy !== period.dueDate ? <span className={ui.muted}> · IRD accepts payment by {formatDate(period.payBy)}</span> : null}
     </>
   );
 }

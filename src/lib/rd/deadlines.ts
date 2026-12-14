@@ -1,3 +1,5 @@
+import { onTimeBy as paymentDeadline } from "@/lib/tax/payment-dates";
+import { coveredYears } from "@/lib/payroll/leave/public-holiday-dates";
 import { addDays } from "@/lib/financial-year";
 import { incomeYearLabel } from "@/lib/rd/amounts";
 
@@ -13,7 +15,7 @@ import { incomeYearLabel } from "@/lib/rd/amounts";
  *   supplementary return "due within 30 days after your income tax return due
  *   date" (31 March: 6 August); "If a due date falls on a weekend or public
  *   holiday, it will be considered on time if we receive your application on
- *   the next business day." Public holidays aren't checked here.
+ *   the next business day." National holidays are checked for the years held.
  * - TAA 68CB(2B), (7), (7B); TAA 33E; LY 3(2)(a); IR1240 p 19, p 73, p 103,
  *   p 111, p 119; IR1060 (the income tax return's 7 July date without an
  *   agent), as cited in RD24.
@@ -35,7 +37,7 @@ export type RdDeadline = {
   label: string;
   dueDate: string;
   dueWeekday: string;
-  /** The due date, or the Monday after when it falls on a weekend. */
+  /** The due date, or the next business day after a weekend or known holiday. */
   onTimeBy: string;
   onTimeByWeekday: string;
   source: string;
@@ -44,7 +46,7 @@ export type RdDeadline = {
 export type RdDeadlines = { supported: true; deadlines: RdDeadline[]; note: string } | { supported: false; note: string };
 
 export const RD_DEADLINES_NOTE =
-  "These are the dates without a tax agent. If you have a tax agent or an extension of time, your income tax return, R&D supplementary return and last filing date are later; check with your agent. A date on a weekend is on time on the next business day; public holidays aren't checked.";
+  `These are the dates without a tax agent. If you have a tax agent or an extension of time, your income tax return, R&D supplementary return and last filing date are later; check with your agent. Dates allow for weekends and national holidays (${coveredYears()}). Check holidays outside those years.`;
 
 const UNSUPPORTED_NOTE = "Tohyee works these dates out only for a 31 March balance date; see IRD's R&D tax incentive due dates page.";
 
@@ -57,11 +59,6 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 function weekday(date: string): number {
   const [year, month, day] = date.split("-").map(Number);
   return new Date(Date.UTC(year, month - 1, day)).getUTCDay();
-}
-
-function nextBusinessDay(date: string): string {
-  const day = weekday(date);
-  return day === 6 ? addDays(date, 2) : day === 0 ? addDays(date, 1) : date;
 }
 
 /** "Wednesday 30 Jun 2027". */
@@ -93,7 +90,7 @@ export function rdDeadlines(incomeYear: number, yearEndMonth: number): RdDeadlin
     supported: true,
     note: RD_DEADLINES_NOTE,
     deadlines: rows.map(([kind, label, dueDate, source]) => {
-      const onTimeBy = nextBusinessDay(dueDate);
+      const onTimeBy = paymentDeadline(dueDate).date;
       return { kind, label, dueDate, dueWeekday: WEEKDAYS[weekday(dueDate)], onTimeBy, onTimeByWeekday: WEEKDAYS[weekday(onTimeBy)], source };
     }),
   };

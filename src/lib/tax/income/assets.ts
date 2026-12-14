@@ -214,8 +214,8 @@ export async function setTaxDetails(
     }
     if (!depreciating) throw new ValidationError(`Investment Boost is only for assets depreciated by diminishing value or straight line, not ${TAX_DEPRECIATION_METHOD_LABELS[method].toLowerCase()}.`);
     if (!newAsset) throw new ValidationError("Investment Boost is only for new assets (or new to New Zealand): tick that it's new.");
-    if (row.purchase_date < INVESTMENT_BOOST_FROM || availableOn < INVESTMENT_BOOST_FROM) {
-      throw new ValidationError("Investment Boost is only for assets bought and first available for use on or after 22 May 2025.");
+    if (availableOn < INVESTMENT_BOOST_FROM) {
+      throw new ValidationError("Investment Boost is only for assets first available for use in New Zealand on or after 22 May 2025.");
     }
   }
   if (method === "low_value") {
@@ -232,7 +232,7 @@ export async function setTaxDetails(
     if (cmp(dec(openingAtv), dec(taxCost)) > 0) throw new ValidationError("The opening adjusted tax value can't be more than the tax cost.");
     if (incomeYearDates(openingYear, endMonth).end < availableOn) throw new ValidationError("The opening adjusted tax value is for an income year before the asset was available for use.");
     if (investmentBoost && openingYear === incomeYearOf(availableOn, endMonth)) {
-      throw new ValidationError("With an opening adjusted tax value for the year it was bought, the Investment Boost is already in it: start from the next year, or leave the opening value out.");
+      throw new ValidationError("With an opening adjusted tax value for the year it became available, the Investment Boost is already in it: start from the next year, or leave the opening value out.");
     }
   }
   const version = versionOf(input.version);

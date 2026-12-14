@@ -86,7 +86,7 @@ export function InterestCard({ report }: { report: Supported }) {
     >
       {interest.notWorkedOut ? <Notice tone="warning">{interest.notWorkedOut}</Notice> : null}
       <div className={ui.statRow}>
-        <Stat label={`So far, to ${formatDate(interest.soFar.asAt)}`} value={<Money value={interest.soFar.amount} />} />
+        <Stat label={`So far, to ${formatDate(interest.soFar.asAt)}`} value={interest.soFar.amount === null ? <span className={ui.muted}>Not worked out</span> : <Money value={interest.soFar.amount} />} />
         <Stat label="If everything's paid on its due date" value={interest.ifPaidOnTime === null ? <span className={ui.muted}>Not worked out</span> : <Money value={interest.ifPaidOnTime} />} />
       </div>
       {interest.soFar.periods.length > 0 ? (

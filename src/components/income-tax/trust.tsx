@@ -136,6 +136,10 @@ function BeneficiaryForm({ organisationId, beneficiary, onDone, onCancel }: { or
   async function save(event: FormEvent) {
     event.preventDefault();
     setError(null);
+    if (overseas && (!jurisdiction.trim() || ["NZ", "NZL", "NEW ZEALAND"].includes(jurisdiction.trim().toUpperCase()))) {
+      setError("Enter a foreign tax jurisdiction or clear the non-resident option.");
+      return;
+    }
     const body = { organisationId, name, kind, dateOfBirth: kind === "person" ? dateOfBirth || null : null, settledByRelative, disabilityAllowance: kind === "person" && disabilityAllowance,
       corporateRule,
       irdNumber: irdNumber.trim(),
@@ -173,11 +177,11 @@ function BeneficiaryForm({ organisationId, beneficiary, onDone, onCancel }: { or
         </Field>
       </div>
       <label className={ui.checkbox}>
-        <input type="checkbox" checked={overseas} onChange={(event) => setOverseas(event.target.checked)} /> Resident for tax outside New Zealand
+        <input type="checkbox" checked={overseas} onChange={(event) => setOverseas(event.target.checked)} /> Non-resident for NZ tax purposes
       </label>
       {overseas ? (
         <div className={ui.inlineForm}>
-          <Field label="Country">
+          <Field label="Country" hint="This treats the beneficiary as non-resident for all years. Check dual residence or changes of residence separately.">
             <input value={jurisdiction} maxLength={100} onChange={(event) => setJurisdiction(event.target.value)} />
           </Field>
           <Field label="Tax number there" hint="Blank if the country doesn't issue them.">

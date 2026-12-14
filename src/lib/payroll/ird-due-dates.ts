@@ -1,3 +1,4 @@
+import { onTimeBy } from "@/lib/tax/payment-dates";
 import { parseIsoDate } from "@/lib/dates";
 import { ValidationError } from "@/lib/errors";
 
@@ -17,8 +18,7 @@ import { ValidationError } from "@/lib/errors";
  * IRD, "When to pay" (https://www.ird.govt.nz/managing-my-tax/make-a-payment/when-to-pay,
  * last updated 1 Apr 2026): "For due dates that fall on a weekend or public
  * holiday, we need to receive your payment on or before the next working
- * day." Only weekends are moved here: Tohyee has no list of public holidays
- * yet, so the screens say so.
+ * day." Use the shared calendar for known national holidays.
  */
 
 export type IrdPaymentFrequency = "monthly" | "twice_monthly";
@@ -33,7 +33,7 @@ export type IrdPeriod = {
   /** IRD's due date. */
   dueDate: string;
   dueWeekday: string;
-  /** The due date, or the Monday after when it falls on a weekend. */
+  /** The due date, or the next working day after a weekend or known national holiday. */
   payBy: string;
 };
 
@@ -58,11 +58,6 @@ function weekday(date: string): number {
   return new Date(Date.UTC(year, month - 1, day)).getUTCDay();
 }
 
-function addDays(date: string, days: number): string {
-  const { year, month, day } = parts(date);
-  return iso(year, month, day + days);
-}
-
 function dueDateFor(frequency: IrdPaymentFrequency, start: string): string {
   const { year, month, day } = parts(start);
   if (frequency === "monthly" || day === 16) {
@@ -77,7 +72,7 @@ function period(frequency: IrdPaymentFrequency, start: string): IrdPeriod {
   const end = frequency === "twice_monthly" && day === 1 ? iso(year, month, 15) : iso(year, month, lastDayOfMonth(year, month));
   const dueDate = dueDateFor(frequency, start);
   const dueDay = weekday(dueDate);
-  const payBy = dueDay === 6 ? addDays(dueDate, 2) : dueDay === 0 ? addDays(dueDate, 1) : dueDate;
+  const payBy = onTimeBy(dueDate).date;
   return { frequency, start, end, dueDate, dueWeekday: WEEKDAYS[dueDay], payBy };
 }
 

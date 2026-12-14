@@ -93,6 +93,14 @@ describeWithDatabase("income tax: provisional tax options", () => {
     await as((tx) => updateOrganisationSettings(tx, { gstPeriodMonths: 6, gstPeriodEndMonth: 3 }));
     await expect(as((tx) => setProvisionalOption(tx, { incomeYear: 2027, option: "ratio", ratioPercent: "8", version }))).rejects.toThrow("monthly or two-monthly");
     await as((tx) => updateOrganisationSettings(tx, { gstPeriodMonths: 2, gstPeriodEndMonth: 3 }));
+    const choose = () => as((tx) => setProvisionalOption(tx, { incomeYear: 2027, option: "ratio", ratioPercent: "8", version }));
+    await as((tx) => tx.query("update organisation_settings set gst_registration_confirmed_at = null where id = true"));
+    await expect(choose()).rejects.toThrow("Confirm GST");
+    await as((tx) => tx.query("update organisation_settings set gst_registration_confirmed_at = now(), gst_registered_from = '2025-04-01' where id = true"));
+    await expect(choose()).rejects.toThrow("part of the 2025");
+    await as((tx) => tx.query("update organisation_settings set gst_registered_from = '2025-03-31', gst_registered_until = '2026-03-31' where id = true"));
+    await expect(choose()).rejects.toThrow("registration ended");
+    await as((tx) => tx.query("update organisation_settings set gst_registered_until = null where id = true"));
     // Not registered for all of last year: refused.
     await as((tx) => tx.query("update organisation_settings set gst_registered_from = '2025-06-01' where id = true"));
     await expect(as((tx) => setProvisionalOption(tx, { incomeYear: 2027, option: "ratio", ratioPercent: "8", version }))).rejects.toThrow("whole of the 2026 income year");
@@ -142,7 +150,7 @@ describeWithDatabase("income tax: provisional tax options", () => {
     expect(built.provisional.kind).toBe("other_software");
     expect(built.provisional.notes[0]).toContain("Your AIM software works out these instalments; Tohyee doesn't");
     expect(built.dueDates.some((entry) => entry.key.startsWith("instalment"))).toBe(false);
-    expect(built.interest).toMatchObject({ option: "aim", ifPaidOnTime: null, soFar: { amount: "0.00" } });
+    expect(built.interest).toMatchObject({ option: "aim", ifPaidOnTime: null, soFar: { amount: null } });
     expect(built.interest.notWorkedOut).toContain("AIM");
     // The next year is standard again unless chosen.
     expect((await option(2028)).option).toBe("standard");

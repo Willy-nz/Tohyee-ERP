@@ -99,3 +99,10 @@ describe("provisional tax options (TXF15, TXF16)", () => {
     expect(schedule.total).toBe("1040.00");
   });
 });
+
+it("NZT4 avoids a terminal-only estimate when a new liability could apply", () => {
+  const dates = { option: "standard" as const, instalmentDates: [], standardInstalments: null, endOfYearDue: "2028-02-07" };
+  expect(optionRequirements({ ...dates, rit: dec("60000") })).toBeNull();
+  expect(optionRequirements({ ...dates, rit: dec("59999") })).toEqual([{ due: dates.endOfYearDue, amount: dec("59999") }]);
+  expect(optionRequirements({ ...dates, option: "estimation", rit: dec("12000") })).toBeNull();
+});
