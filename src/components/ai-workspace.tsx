@@ -1,5 +1,6 @@
 "use client";
 
+import { PhonePhotoSetup } from "@/components/phone-photo-setup";
 import { InfoTip } from "@/components/info-tip";
 import { useState } from "react";
 import { Chart } from "@/components/analytics/chart";
@@ -116,6 +117,7 @@ function Files({ organisationId }: { organisationId: string }) {
           </Field>
         </div>
       ) : null}
+      {can("bookkeeper") ? <PhonePhotoSetup key={organisationId} organisationId={organisationId} /> : null}
       {files.data && files.data.files.length === 0 ? <Empty>No files yet.</Empty> : null}
       {files.data && files.data.files.length > 0 ? (
         <div className={ui.tableWrap}>
@@ -132,7 +134,13 @@ function Files({ organisationId }: { organisationId: string }) {
             <tbody>
               {files.data.files.map((file) => (
                 <tr key={file.id}>
-                  <td data-label="File">{file.fileName}</td>
+                  <td data-label="File">
+                    {can("bookkeeper") && ["image/jpeg", "image/png"].includes(file.contentType) ? (
+                      <a href={`/api/ai-workspace/files/${file.id}?organisationId=${encodeURIComponent(organisationId)}`} target="_blank" rel="noopener noreferrer">
+                        {file.fileName.startsWith("phone-") ? `Preview photo #${file.id}` : file.fileName}
+                      </a>
+                    ) : file.fileName}
+                  </td>
                   <td data-label="What it is">{file.note ?? ""}</td>
                   <td data-label="Added">
                     {formatDateTime(file.uploadedAt)} · {file.uploadedByEmail}
