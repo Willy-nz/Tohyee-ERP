@@ -1,0 +1,28 @@
+.gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  gap: 6px;
+}
+.gallery img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 8px;
+  background: var(--surface-sunken);
+}
+.fileList { min-width: 0; overflow-x: auto; }
+.fileList summary {
+  padding: 12px 0;
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--link);
+}
+.add { display: grid; gap: 6px; text-align: center; }
+.add button {
+  min-height: 46px;
+  border: 1px dashed var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.add label { font-size: var(--text-xs); }

@@ -663,3 +663,100 @@
 .printLink:hover {
   border-color: var(--accent);
 }
+
+/* Workshop job drawer */
+.drawerHead { padding-top: max(16px, env(safe-area-inset-top)); }
+.drawerHead > div { min-width: 0; overflow-wrap: anywhere; }
+.drawerTitle { margin-bottom: 4px; font-size: 1.25rem; }
+.drawerBody {
+  background: var(--surface-sunken);
+  overscroll-behavior: contain;
+  padding-bottom: calc(24px + env(safe-area-inset-bottom));
+}
+.drawerBody > div { gap: 12px; }
+.drawerBody p { margin: 0; overflow-wrap: anywhere; }
+.closeJob, .removeJob {
+  cursor: pointer;
+  border: 0;
+  min-height: 44px;
+  background: transparent;
+  color: var(--text-muted);
+}
+.closeJob {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  border-radius: 50%;
+  background: var(--surface-sunken);
+}
+.removeJob { font-size: var(--text-sm); text-decoration: underline; }
+.removeJob:hover { color: var(--danger-text); }
+.progressBox, .jobOptions, .jobFiles > section {
+  min-width: 0;
+  padding: 0 16px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: none;
+}
+.progressTitle, .stageDate summary, .jobOptions summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  font-weight: 600;
+}
+.progressTitle { justify-content: space-between; }
+.progressTitle h3 { margin: 0; font-size: 1rem; }
+.progressTitle span, .jobOptions summary span {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+  font-weight: 400;
+}
+.progressBox .steps { padding-bottom: 8px; }
+.progressBox .step { position: relative; min-height: 48px; }
+.progressBox .step:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  left: 8px;
+  top: 50%;
+  height: 100%;
+  width: 2px;
+  background: var(--border);
+}
+.progressBox .dot { z-index: 1; width: 14px; height: 14px; }
+.progressBox .dotNext { box-shadow: 0 0 0 4px var(--accent-soft); }
+.progressBox .dotNext + span .stepName { color: var(--text); font-weight: 600; }
+.progressBox .stepWhen { display: block; font-size: var(--text-xs); }
+.progressBox .step button { min-height: 40px; }
+.stageDate { border-top: 1px solid var(--border); }
+.stageDate summary, .jobOptions summary { cursor: pointer; list-style: none; }
+.stageDate summary::-webkit-details-marker, .jobOptions summary::-webkit-details-marker { display: none; }
+.stageDate summary { font-size: var(--text-sm); }
+.stageDate summary span { color: var(--link); }
+.stageDate summary span, .jobOptions summary span {
+  margin-left: auto;
+  max-width: 55%;
+  overflow-wrap: anywhere;
+}
+.stageDate summary::after, .jobOptions summary::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border: solid var(--text-muted);
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-2px) rotate(45deg);
+  margin-left: 4px;
+}
+.stageDate[open] summary::after, .jobOptions[open] summary::after { transform: rotate(225deg); }
+.editFields { display: grid; gap: 14px; padding: 4px 0 12px; }
+.checkRow { display: flex; align-items: center; min-height: 46px; gap: 10px; cursor: pointer; }
+.checkRow input[type="checkbox"] { width: 19px; height: 19px; accent-color: var(--accent); }
+.jobFiles { min-width: 0; }
+.jobFiles > section { padding: 4px 14px 14px; }
+.jobFiles [role="tablist"] { gap: 0; }
+.jobFiles [role="tab"] { flex: 1 1 auto; padding: 8px 4px; min-height: 44px; font-size: var(--text-sm); }
+@media (max-width: 380px) {
+  .drawerBody { padding-inline: 10px; }
+  .jobFiles > section { padding-inline: 8px; }
+}

@@ -563,15 +563,15 @@ function JobDrawer({ organisationId, jobId, canEdit, onClose, onChanged }: { org
       <aside className={styles.drawer} role="dialog" aria-modal="true" aria-label={job ? jobTitle(job) : "Job"}>
         <div className={styles.drawerHead}>
           <div>
-            <h2 className={styles.drawerTitle}>{job ? (job.orderName ? `${job.orderName} · ${job.contactName ?? ""}` : (job.contactName ?? "Job")) : "…"}</h2>
+            <h2 className={styles.drawerTitle}>{job ? ([job.orderName, job.contactName].filter(Boolean).join(" · ") || "Job") : "…"}</h2>
             <div className={styles.muted}>{job ? job.description : ""}</div>
           </div>
-          <Button size="small" variant="secondary" onClick={onClose}>
-            Close
-          </Button>
+          <button type="button" className={styles.closeJob} aria-label="Close job" onClick={onClose}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+          </button>
         </div>
         <div className={styles.drawerBody}>
-          <JobCard organisationId={organisationId} jobId={jobId} canEdit={canEdit} onChanged={onChanged} />
+          <JobCard key={jobId} organisationId={organisationId} jobId={jobId} canEdit={canEdit} onChanged={onChanged} />
         </div>
       </aside>
     </>
@@ -635,97 +635,108 @@ function JobCard({ organisationId, jobId, canEdit, onChanged }: { organisationId
       {job.dueOn ? <p>{job.dueFrom === "promised" ? `Promised by ${formatDate(job.dueOn)}` : `Due by ${formatDate(job.dueOn)}, from the usual turnaround`}</p> : null}
       {job.note ? <p>{job.note}</p> : null}
       {job.status === "removed" ? <Notice tone="info">{`Removed: ${job.removedReason ?? ""}`}</Notice> : null}
-      <ol className={styles.steps}>
-        {job.stages.map((entry) => (
-          <li key={entry.stage} className={`${styles.step} ${entry.on ? "" : styles.stepTodo}`}>
-            <span className={`${styles.dot} ${entry.on ? styles.dotDone : entry.stage === job.waitingOn ? styles.dotNext : ""}`} aria-hidden="true" />
-            <span>
-              <span className={styles.stepName}>{STAGE_WORDS[entry.stage]}</span>{" "}
-              <span className={styles.stepWhen}>{entry.on ? (entry.dateUnknown ? `date unknown (by ${formatDate(entry.on)})` : `${formatDate(entry.on)}${entry.how === "recorded" ? ", recorded" : ""}`) : entry.stage === job.waitingOn && job.state === "open" ? "next" : ""}</span>
-            </span>
-            {canEdit && job.status === "active" && recordable(entry.stage) && !onKit(entry.stage) ? (
-              entry.how === "recorded" ? (
-                <Button size="small" variant="secondary" disabled={busy} onClick={() => act("/undo-stage", { stage: entry.stage })}>
-                  Undo
-                </Button>
-              ) : entry.stage === job.waitingOn || entry.on ? (
-                <Button size="small" variant={entry.stage === job.waitingOn ? "primary" : "secondary"} disabled={busy} onClick={() => act("/stage", unknownDay ? { stage: entry.stage, dateUnknown: true } : { stage: entry.stage, on })}>
-                  {entry.on ? "Correct the day" : "Record"}
-                </Button>
+      <section className={styles.progressBox} aria-label="Job progress">
+        <div className={styles.progressTitle}>
+          <h3>Progress</h3>
+          <span>{job.stages.filter((step) => step.on).length} of {job.stages.length} complete</span>
+        </div>
+        <ol className={styles.steps}>
+          {job.stages.map((entry) => (
+            <li key={entry.stage} className={`${styles.step} ${entry.on ? "" : styles.stepTodo}`}>
+              <span className={`${styles.dot} ${entry.on ? styles.dotDone : entry.stage === job.waitingOn && job.state === "open" ? styles.dotNext : ""}`} aria-hidden="true" />
+              <span>
+                <span className={styles.stepName}>{STAGE_WORDS[entry.stage]}</span>{" "}
+                <span className={styles.stepWhen}>{entry.on ? (entry.dateUnknown ? `date unknown (by ${formatDate(entry.on)})` : `${formatDate(entry.on)}${entry.how === "recorded" ? ", recorded" : ""}`) : entry.stage === job.waitingOn && job.state === "open" ? "Next" : ""}</span>
+              </span>
+              {canEdit && job.status === "active" && recordable(entry.stage) && !onKit(entry.stage) ? (
+                entry.how === "recorded" ? (
+                  <Button size="small" variant="secondary" disabled={busy} onClick={() => act("/undo-stage", { stage: entry.stage })}>
+                    Undo
+                  </Button>
+                ) : entry.stage === job.waitingOn || entry.on ? (
+                  <Button size="small" variant={entry.stage === job.waitingOn ? "primary" : "secondary"} disabled={busy} onClick={() => act("/stage", unknownDay ? { stage: entry.stage, dateUnknown: true } : { stage: entry.stage, on })}>
+                    {entry.on ? "Edit date" : "Record"}
+                  </Button>
+                ) : (
+                  <span />
+                )
               ) : (
                 <span />
-              )
-            ) : (
-              <span />
-            )}
-          </li>
-        ))}
-      </ol>
+              )}
+            </li>
+          ))}
+        </ol>
+        {canEdit && job.status === "active" && job.stages.some(({ stage, how, on: day }) => recordable(stage) && !onKit(stage) && how !== "recorded" && (day || stage === job.waitingOn)) ? (
+          <details className={styles.stageDate}>
+            <summary>Stage date <span>{unknownDay ? "Unknown" : on === todayInBrowser() ? "Today" : on ? formatDate(on) : "Choose date"}</span></summary>
+            <DateInput aria-label="Stage date" value={on} disabled={unknownDay} onChange={(event) => setOn(event.target.value)} />
+            <label className={styles.checkRow}>
+              <input type="checkbox" checked={unknownDay} onChange={(event) => setUnknownDay(event.target.checked)} />
+              Date unknown
+            </label>
+          </details>
+        ) : null}
+      </section>
+      <div className={styles.jobFiles}>
+        <RecordExtrasPanel organisationId={organisationId} recordType="workshop_job" recordId={job.id} />
+      </div>
       {canEdit && job.status === "active" ? (
-        <div className={ui.row}>
-          <Field label="Day for a stage you record">
-            <DateInput value={on} disabled={unknownDay} onChange={(event) => setOn(event.target.value)} />
-          </Field>
-          <Field label="Day not known" hint="It happened; nobody knows when.">
-            <select value={unknownDay ? "yes" : "no"} onChange={(event) => setUnknownDay(event.target.value === "yes")}>
-              <option value="no">No</option>
-              <option value="yes">Yes</option>
-            </select>
-          </Field>
-          <Field label="Metal">
-            <input defaultValue={job.metal ?? ""} maxLength={60} onBlur={(event) => (event.target.value.trim() !== (job.metal ?? "") ? act("", { metal: event.target.value.trim() === "" ? null : event.target.value.trim() }, "PATCH") : undefined)} />
-          </Field>
-          {job.kind === "piece" ? (
-            <Field label="Plated">
-              <select value={job.plated ? "yes" : "no"} disabled={busy} onChange={(event) => act("", { plated: event.target.value === "yes" }, "PATCH")}>
-                <option value="no">No</option>
-                <option value="yes">Yes</option>
-              </select>
+        <details className={styles.jobOptions}>
+          <summary>Job details <span>{job.metal || (job.kind === "kit" ? "Impression kit" : "Metal, finish & dates")}</span></summary>
+          <div className={styles.editFields}>
+            <Field label="Metal">
+              <input defaultValue={job.metal ?? ""} maxLength={60} onBlur={(event) => (event.target.value.trim() !== (job.metal ?? "") ? act("", { metal: event.target.value.trim() === "" ? null : event.target.value.trim() }, "PATCH") : undefined)} />
             </Field>
-          ) : null}
-          <Field label="Promised by" hint="Leave empty to use the usual turnaround.">
-            <DateInput value={job.promisedOn ?? ""} onChange={(event) => act("", { promisedOn: event.target.value === "" ? null : event.target.value }, "PATCH")} />
-          </Field>
-          {job.kind === "piece" ? (
-            <>
-              <Field label="Sides" hint="For the casting note.">
-                <select value={job.sides ?? ""} disabled={busy} onChange={(event) => act("", { sides: event.target.value === "" ? null : event.target.value }, "PATCH")}>
-                  <option value="">Not said</option>
-                  <option value="single">Single-sided</option>
-                  <option value="double">Double-sided</option>
+            {job.kind === "piece" ? (
+              <Field label="Plated">
+                <select value={job.plated ? "yes" : "no"} disabled={busy} onChange={(event) => act("", { plated: event.target.value === "yes" }, "PATCH")}>
+                  <option value="no">No</option>
+                  <option value="yes">Yes</option>
                 </select>
               </Field>
-              <Field label="Distinguishing features" hint="What tells this wax from the others.">
-                <input defaultValue={job.features ?? ""} maxLength={500} onBlur={(event) => (event.target.value.trim() !== (job.features ?? "") ? act("", { features: event.target.value.trim() === "" ? null : event.target.value.trim() }, "PATCH") : undefined)} />
-              </Field>
-              <Field label="To finish" hint="Stones, stamps, sizes.">
-                <input defaultValue={job.finishNote ?? ""} maxLength={500} onBlur={(event) => (event.target.value.trim() !== (job.finishNote ?? "") ? act("", { finishNote: event.target.value.trim() === "" ? null : event.target.value.trim() }, "PATCH") : undefined)} />
-              </Field>
-              {(
-                [
-                  ["stones", "Stones set"],
-                  ["stamps", "Stamps"],
-                  ["engravings", "Engravings"],
-                ] as const
-              ).map(([field, label]) => (
-                <Field key={field} label={label} hint="Charged on top.">
-                  <input
-                    inputMode="numeric"
-                    size={4}
-                    defaultValue={String(job[field])}
-                    onBlur={(event) => (event.target.value.trim() !== String(job[field]) && /^\d{1,2}$/.test(event.target.value.trim()) ? act("", { [field]: Number(event.target.value.trim()) }, "PATCH") : undefined)}
-                  />
+            ) : null}
+            <Field label="Promised by" hint="Blank uses the usual turnaround.">
+              <DateInput value={job.promisedOn ?? ""} onChange={(event) => act("", { promisedOn: event.target.value === "" ? null : event.target.value }, "PATCH")} />
+            </Field>
+            {job.kind === "piece" ? (
+              <>
+                <Field label="Sides" hint="For the casting note.">
+                  <select value={job.sides ?? ""} disabled={busy} onChange={(event) => act("", { sides: event.target.value === "" ? null : event.target.value }, "PATCH")}>
+                    <option value="">Not said</option>
+                    <option value="single">Single-sided</option>
+                    <option value="double">Double-sided</option>
+                  </select>
                 </Field>
-              ))}
-            </>
-          ) : null}
-          <Field label="Rush" hint="Sorts first on the board.">
-            <select value={job.rushMarked ? "yes" : "no"} disabled={busy} onChange={(event) => act("", { rush: event.target.value === "yes" }, "PATCH")}>
-              <option value="no">No</option>
-              <option value="yes">Yes</option>
-            </select>
-          </Field>
-        </div>
+                <Field label="Distinguishing features" hint="What tells this wax from the others.">
+                  <input defaultValue={job.features ?? ""} maxLength={500} onBlur={(event) => (event.target.value.trim() !== (job.features ?? "") ? act("", { features: event.target.value.trim() === "" ? null : event.target.value.trim() }, "PATCH") : undefined)} />
+                </Field>
+                <Field label="To finish" hint="Stones, stamps, sizes.">
+                  <input defaultValue={job.finishNote ?? ""} maxLength={500} onBlur={(event) => (event.target.value.trim() !== (job.finishNote ?? "") ? act("", { finishNote: event.target.value.trim() === "" ? null : event.target.value.trim() }, "PATCH") : undefined)} />
+                </Field>
+                {(
+                  [
+                    ["stones", "Stones set"],
+                    ["stamps", "Stamps"],
+                    ["engravings", "Engravings"],
+                  ] as const
+                ).map(([field, label]) => (
+                  <Field key={field} label={label} hint="Charged on top.">
+                    <input
+                      inputMode="numeric"
+                      size={4}
+                      defaultValue={String(job[field])}
+                      onBlur={(event) => (event.target.value.trim() !== String(job[field]) && /^\d{1,2}$/.test(event.target.value.trim()) ? act("", { [field]: Number(event.target.value.trim()) }, "PATCH") : undefined)}
+                    />
+                  </Field>
+                ))}
+              </>
+            ) : null}
+            <label className={styles.checkRow}>
+              <input type="checkbox" checked={job.rushMarked} disabled={busy} onChange={(event) => act("", { rush: event.target.checked }, "PATCH")} />
+              Rush order
+            </label>
+          </div>
+        </details>
       ) : null}
       {canEdit && job.status === "active" && job.kind === "piece" && job.state !== "cancelled" && job.stages.some((entry) => entry.stage === "sent_to_casting" && entry.on) ? (
         again ? (
@@ -812,13 +823,12 @@ function JobCard({ organisationId, jobId, canEdit, onChanged }: { organisationId
           </table>
         </div>
       ) : null}
-      <RecordExtrasPanel organisationId={organisationId} recordType="workshop_job" recordId={job.id} title="Photos, notes and history" />
       {canEdit && job.status === "active" ? (
         reason === null ? (
           <div>
-            <Button size="small" variant="secondary" onClick={() => setReason("")}>
+            <button type="button" className={styles.removeJob} onClick={() => setReason("")}>
               Remove this job
-            </Button>
+            </button>
           </div>
         ) : (
           <div className={ui.row}>
