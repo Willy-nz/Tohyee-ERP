@@ -1,5 +1,7 @@
 "use client";
 
+import { useModules } from "@/components/modules";
+import { AiFiles } from "@/components/ai-files";
 import { InfoTip } from "@/components/info-tip";
 import Link from "next/link";
 import { type FormEvent, type ReactNode, useRef, useState } from "react";
@@ -318,6 +320,7 @@ function AiConnect({ organisationId }: { organisationId: string }) {
   }
 
   const nameInput = useRef<HTMLInputElement>(null);
+  const keyForm = useRef<HTMLDetailsElement>(null);
   /** Fills the form with a stopped key's name and choices; the person still presses Create a key (and ticks the Full access box again). */
   function renew(item: AiAccessToken) {
     setName(item.name);
@@ -326,6 +329,7 @@ function AiConnect({ organisationId }: { organisationId: string }) {
     setFullConfirmed(false);
     setEnds("default");
     setStatus({ tone: "success", text: `The form below has “${item.name}” and what it could do. Check it and make the key.` });
+    if (keyForm.current) keyForm.current.open = true;
     nameInput.current?.focus();
     nameInput.current?.scrollIntoView({ block: "center" });
   }
@@ -350,8 +354,8 @@ function AiConnect({ organisationId }: { organisationId: string }) {
       {status ? <Notice tone={status.tone}>{status.text}</Notice> : null}
       {keys.error ? <Notice tone="error">{keys.error}</Notice> : null}
 
-      {role === "owner" || role === "admin" ? <OrganisationAiStop key={organisationId} organisationId={organisationId} onChanged={keys.reload} /> : null}
-      <Card title="Connect your AI">
+
+      <Card title="Connect an app">
         {keys.data && signInUrl ? (
           <>
             <CopyBox label="MCP address" value={signInUrl} />
@@ -373,8 +377,10 @@ function AiConnect({ organisationId }: { organisationId: string }) {
         <AddToConnectedApp organisationId={organisationId} ceiling={ceiling} onAdded={() => keys.reload()} />
       </Card>
 
-      <Card title="Keys">
+      <Card title="Personal keys">
         {newToken ? <NewKey token={newToken} onDone={() => setNewToken(null)} /> : null}
+        <details ref={keyForm} className={styles.disclosure}>
+          <summary>Create a key</summary>
         <form className={ui.inlineForm} onSubmit={(event) => void create(event)}>
           <Field label="Name">
             <input ref={nameInput} placeholder="Claude on my laptop" value={name} maxLength={100} onChange={(event) => setName(event.target.value)} required />
@@ -446,10 +452,13 @@ function AiConnect({ organisationId }: { organisationId: string }) {
             the bookkeeper role or higher.
           </Notice>
         ) : null}
+        </details>
         {keys.data && atKeyLimit ? <p className={ui.muted}>You have {keys.data.maxActiveKeys} keys, the most you can have here. Revoke one to make another.</p> : null}
         <AccessList items={keyList} role={role} empty="No keys yet." endedLabel="Revoked and ended keys" onRevoke={(item) => void revoke(item)} onRenew={atKeyLimit ? undefined : renew} onMove={(item) => void move(item)} />
       </Card>
 
+      <details className={styles.disclosure}>
+        <summary>Agent accounts</summary>
       <AgentAccounts
         agents={agents}
         onChanged={() => {
@@ -458,6 +467,7 @@ function AiConnect({ organisationId }: { organisationId: string }) {
         }}
       />
 
+      </details>
       <div className={styles.more}>
         <More title="Set up Claude Desktop with a key">
           <ol className={styles.steps}>
@@ -513,10 +523,7 @@ function AiConnect({ organisationId }: { organisationId: string }) {
             </div>
           ))}
           <Notice tone="info">
-            <strong>It never deletes.</strong> At every level, your AI can&apos;t delete, void, archive, roll back or remove anything, not even a draft.
-            Those stay with people, in Tohyee. Only Full access records refunds you pay or receive, and it can undo a bank reconciliation it made itself in the
-            last 24 hours, which reverses what it posted for that line on the line&apos;s date. Anything an approval rule covers waits for a person. Payroll
-            isn&apos;t included, nor are users, roles, keys, lock dates or server settings.
+            Full access includes some actions that reverse or remove records. Check your approval rules under Controls before granting access.
           </Notice>
         </More>
 
@@ -592,26 +599,52 @@ function JournalVoidLimit({ organisationId }: { organisationId: string }) {
   );
 }
 
+const SECTIONS = [
+  ["files", "Files"],
+  ["activity", "Activity"],
+  ["apps", "Connections"],
+  ["controls", "Controls"],
+] as const;
+
+function AiHome({ organisationId }: { organisationId: string }) {
+  const { current, can } = useWorkspace();
+  const [section, setSection] = useState<(typeof SECTIONS)[number][0]>("files");
+  const [revision, setRevision] = useState(0);
+  const modules = useModules(organisationId);
+  const controls = section === "controls";
+  return (
+    <div className={ui.stack}>
+      <nav className={styles.sections} aria-label="AI sections">
+        {SECTIONS.map(([id, label]) => (
+          <button key={id} type="button" aria-pressed={section === id} onClick={() => setSection(id)}>{label}</button>
+        ))}
+      </nav>
+      {current?.role === "owner" || current?.role === "admin" ? (
+        <OrganisationAiStop compact={!controls} organisationId={organisationId} onChanged={() => setRevision((value) => value + 1)} />
+      ) : null}
+      <AiApprovals organisationId={organisationId} compact={!controls} />
+      {section === "files" && (can("viewer") ? <AiFiles organisationId={organisationId} /> : <p>Ask your organisation’s admin for access to AI files.</p>)}
+      {section === "activity" ? (
+        <>
+          <ReviewPanel organisationId={organisationId} />
+          <MyAiChanges organisationId={organisationId} />
+          {!can("viewer") ? <p>Accounting activity requires viewer access.</p> : null}
+        </>
+      ) : null}
+      {section === "apps" ? <AiConnect key={revision} organisationId={organisationId} /> : null}
+      {controls ? <JournalVoidLimit organisationId={organisationId} /> : null}
+      {section === "files" && modules?.farming ? <Link href="/operations/farming/notebook">Farm notebook</Link> : null}
+    </div>
+  );
+}
+
 export default function AiPage() {
   return (
     <Page>
-      <PageHeader title="AI" />
+      <PageHeader title="AI" actions={<Link href="/operations/ai/workspace">Dashboards and data</Link>} />
       <RequireOrganisation>
-        {(organisationId) => (
-          <>
-            <AiConnect key={organisationId} organisationId={organisationId} />
-            <AiApprovals key={`approvals-${organisationId}`} organisationId={organisationId} />
-            <ReviewPanel key={`reviews-${organisationId}`} organisationId={organisationId} />
-            <MyAiChanges key={`changes-${organisationId}`} organisationId={organisationId} />
-            <JournalVoidLimit key={`void-${organisationId}`} organisationId={organisationId} />
-          </>
-        )}
+        {(organisationId) => <AiHome key={organisationId} organisationId={organisationId} />}
       </RequireOrganisation>
-      <p className={ui.muted}>
-        Chat with your AI in its own app. What it makes here, and the files you leave for it, are in{" "}
-        <Link href="/operations/ai/workspace">AI dashboards and data</Link>; what it knows about the farm is in the{" "}
-        <Link href="/operations/farming/notebook">farm notebook</Link>.
-      </p>
     </Page>
   );
 }

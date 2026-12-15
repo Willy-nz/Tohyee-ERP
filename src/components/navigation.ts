@@ -152,6 +152,7 @@ export const MENUS: Menu[] = [
           { href: "/operations/workshop", label: "Dashboard" },
           { href: "/operations/workshop/board", label: "Board" },
           { href: "/operations/workshop/jobs", label: "Job list" },
+          { href: "/operations/workshop/photos", label: "Photos & files" },
         ],
       },
       {
