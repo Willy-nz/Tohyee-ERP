@@ -17,6 +17,7 @@ import { SPLIT_METHODS, SPLIT_WORDS, type SplitMethod } from "@/lib/workshop/cos
 import type { CostLine, CostSplit, JobCost, WorkInProgress } from "@/lib/workshop/costs";
 import type { Job, JobBatchLine, JobEvent, JobProduct, StatusTag, WorkshopSettings } from "@/lib/workshop/jobs";
 import styles from "./workshop.module.css";
+import { inJobWindow, matchesJob as matches, type JobWindow } from "@/lib/workshop/job-filters";
 import { BATCH_WORDS, type BatchKind, PRODUCT_KIND_WORDS, PRODUCT_KINDS, RECORDED_STAGES, type RecordedStage, type Stage, STAGE_WORDS, STAGES, WAITING_WORDS, STATUS_TAG_STAGES, STATUS_TAG_WORDS, byUrgency, JOB_PURPOSES, JOB_PURPOSE_WORDS, type JobUrgency, type UrgencyLevel, URGENCY_LEVELS, URGENCY_WORDS } from "@/lib/workshop/rules";
 
 /*
@@ -32,9 +33,9 @@ export type BatchDetail = Batch & { items: BatchItem[]; money: BatchMoney };
 type View = "dashboard" | "board" | "list" | "batches" | "costs" | "setup";
 type Costs = { setUp: false } | { setUp: true; workInProgress: WorkInProgress; lines: CostLine[]; splits: CostSplit[] };
 const VIEWS: View[] = ["dashboard", "board", "list", "batches", "costs", "setup"];
-const VIEW_WORDS: Record<View, string> = { dashboard: "Dashboard", board: "Board", list: "List", batches: "Casting and plating", costs: "Costs", setup: "Set-up" };
+const VIEW_WORDS: Record<View, string> = { dashboard: "Overview", board: "Board", list: "Jobs", batches: "Batches", costs: "Costs", setup: "Settings" };
 /** What the list is narrowed to: set from the dashboard's figures, or by hand. */
-type ListFilter = { state: "open" | "done" | "cancelled"; stage: Stage | ""; only: "" | "late" | "redo" | "away" | "customer" };
+type ListFilter = { range?: JobWindow; state: "open" | "done" | "cancelled"; stage: Stage | ""; only: "" | "late" | "redo" | "away" | "customer" };
 const ALL_OPEN: ListFilter = { state: "open", stage: "", only: "" };
 
 const jobTitle = (job: Pick<Job, "orderName" | "description">) => (job.orderName ? `${job.orderName} · ${job.description}` : job.description);
@@ -42,10 +43,14 @@ const sendableTo = (job: Job): BatchKind | null => (job.waitingOn === "sent_to_c
 const daysWords = (days: number | null) => (days === null ? "" : days === 0 ? "today" : `${days} day${days === 1 ? "" : "s"}`);
 const isAway = (job: Job) => job.waitingOn === "casting_received" || job.waitingOn === "plating_received";
 const waitingOnCustomer = (job: Job) => job.waitingOn === "impression_received" && (job.kind === "kit" ? job.reached === "kit_sent" : job.stages.some((entry) => entry.stage === "kit_sent" && entry.on !== null));
-const matches = (job: Job, search: string) => {
-  const words = search.trim().toLowerCase();
-  return words === "" || [job.orderName, job.contactName, job.description, job.metal].some((text) => text?.toLowerCase().includes(words));
-};
+// Refresh the data in place so editing a job keeps the board position and filters.
+function useJobRefresh(changes: number, reload: () => void) {
+  const previous = useRef(changes);
+  useEffect(() => {
+    if (previous.current !== changes) reload();
+    previous.current = changes;
+  }, [changes, reload]);
+}
 
 export type WorkshopView = View;
 
@@ -57,28 +62,31 @@ export function Workshop({ organisationId, view: firstView = "dashboard" }: { or
   const [view, setView] = useState<View>(firstView);
   const [filter, setFilter] = useState<ListFilter>(ALL_OPEN);
   const [openJob, setOpenJob] = useState<string | null>(null);
+  const [batchId, setBatchId] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
   // Bumped when a job changes in the panel, so the view behind it reads again.
   const [changes, setChanges] = useState(0);
   if (settings.error) return <Notice tone="error">{settings.error}</Notice>;
   if (!settings.data) return null;
   if (!settings.data.settings.enabled) return <Empty picture="inspect">Workshop is turned off for this organisation. An admin can turn it on in Settings › Modules.</Empty>;
   const show = (next: ListFilter) => {
+    setSearch("");
     setFilter(next);
     setView("list");
   };
   return (
-    <div className={ui.stack}>
+    <div className={`${ui.stack} ${styles.workshop}`}>
       <div className={styles.tabs} role="tablist" aria-label="Workshop">
         {VIEWS.map((name) => (
-          <button key={name} type="button" role="tab" aria-selected={view === name} className={`${styles.tab} ${view === name ? styles.tabOn : ""}`} onClick={() => setView(name)}>
+          <button key={name} type="button" role="tab" aria-selected={view === name} className={`${styles.tab} ${view === name ? styles.tabOn : ""}`} onClick={() => { setView(name); setBatchId(null); }}>
             {VIEW_WORDS[name]}
           </button>
         ))}
       </div>
-      {view === "dashboard" ? <Dashboard key={changes} organisationId={organisationId} onShow={show} onOpen={setOpenJob} onBatches={() => setView("batches")} /> : null}
-      {view === "board" ? <Board key={changes} organisationId={organisationId} canEdit={canEdit} onOpen={setOpenJob} /> : null}
-      {view === "list" ? <JobList key={changes} organisationId={organisationId} canEdit={canEdit} filter={filter} onFilter={setFilter} onOpen={setOpenJob} /> : null}
-      {view === "batches" ? <Batches organisationId={organisationId} canEdit={canEdit} /> : null}
+      {view === "dashboard" ? <Dashboard key={changes} organisationId={organisationId} onShow={show} onOpen={setOpenJob} onBatches={(id) => { setBatchId(id); setView("batches"); }} onCosts={() => setView("costs")} /> : null}
+      {view === "board" ? <Board changes={changes} search={search} setSearch={setSearch} organisationId={organisationId} canEdit={canEdit} onOpen={setOpenJob} /> : null}
+      {view === "list" ? <JobList changes={changes} search={search} setSearch={setSearch} organisationId={organisationId} canEdit={canEdit} filter={filter} onFilter={setFilter} onOpen={setOpenJob} /> : null}
+      {view === "batches" ? <Batches initialBatch={batchId} onJobs={() => show(ALL_OPEN)} organisationId={organisationId} canEdit={canEdit} /> : null}
       {view === "costs" ? <CostsView organisationId={organisationId} canEdit={canEdit} /> : null}
       {view === "setup" ? <SetUp organisationId={organisationId} canEdit={canEdit} canAdmin={can("admin")} settings={settings.data.settings} onChanged={settings.reload} /> : null}
       {openJob ? <JobDrawer organisationId={organisationId} jobId={openJob} canEdit={canEdit} onClose={() => setOpenJob(null)} onChanged={() => setChanges((count) => count + 1)} /> : null}
@@ -88,21 +96,22 @@ export function Workshop({ organisationId, view: firstView = "dashboard" }: { or
 
 // Dashboard (WKB6-WKB8) -----------------------------------------------------------------------
 
-function Dashboard({ organisationId, onShow, onOpen, onBatches }: { organisationId: string; onShow: (filter: ListFilter) => void; onOpen: (jobId: string) => void; onBatches: () => void }) {
+function Dashboard({ organisationId, onShow, onOpen, onBatches, onCosts }: { organisationId: string; onShow: (filter: ListFilter) => void; onOpen: (jobId: string) => void; onBatches: (id: string) => void; onCosts: () => void }) {
   const loaded = useApiData<{ summary: WorkshopSummary }>("/api/workshop/summary", { organisationId });
   if (loaded.error) return <Notice tone="error">{loaded.error}</Notice>;
   const summary = loaded.data?.summary;
   if (!summary) return null;
   if (summary.active === 0 && summary.finishedByWeek.every((week) => week.jobs === 0)) {
-    return <Empty picture="inspect">No jobs yet. Jobs are made from the shop&apos;s orders as they come in, or add one by hand from the List.</Empty>;
+    return <div className={styles.panel}><h2 className={styles.panelTitle}>No jobs yet</h2><span>Shop orders will appear here. You can also start a job in Jobs.</span><Button onClick={() => onShow(ALL_OPEN)}>Open jobs</Button></div>;
   }
   const kpis: Array<{ label: string; value: number; filter: ListFilter; tone?: "alert" | "warn" }> = [
     { label: "Open jobs", value: summary.active, filter: ALL_OPEN },
     { label: "Late", value: summary.late, filter: { ...ALL_OPEN, only: "late" }, tone: summary.late > 0 ? "alert" : undefined },
+    { label: "Due today", value: summary.dueToday, filter: { ...ALL_OPEN, range: { kind: "due", today: summary.today } } },
     { label: "To redo", value: summary.toRedo, filter: { ...ALL_OPEN, only: "redo" }, tone: summary.toRedo > 0 ? "warn" : undefined },
-    { label: "Waiting on customers", value: summary.waitingOnCustomer, filter: { ...ALL_OPEN, only: "customer" } },
-    { label: "Away at casting or plating", value: summary.away, filter: { ...ALL_OPEN, only: "away" } },
-    { label: "Finished, last 7 days", value: summary.doneThisWeek, filter: { state: "done", stage: "", only: "" } },
+    { label: "With customers", value: summary.waitingOnCustomer, filter: { ...ALL_OPEN, only: "customer" } },
+    { label: "Casting or plating", value: summary.away, filter: { ...ALL_OPEN, only: "away" } },
+    { label: "Sent · last 7 days", value: summary.doneThisWeek, filter: { range: { kind: "finished", today: summary.today }, state: "done", stage: "", only: "" } },
   ];
   const most = Math.max(1, ...summary.byStage.map((entry) => entry.jobs));
   return (
@@ -115,20 +124,19 @@ function Dashboard({ organisationId, onShow, onOpen, onBatches }: { organisation
           </button>
         ))}
         {summary.workInProgress !== null ? (
-          <div className={styles.kpi} style={{ cursor: "default" }}>
+          <button type="button" className={`${styles.kpi} ${styles.wipTile}`} onClick={onCosts}>
             <span className={styles.kpiValue}>
               <Money value={summary.workInProgress} />
             </span>
             <span className={styles.kpiLabel}>Work in progress</span>
-          </div>
+          </button>
         ) : null}
       </div>
       <div className={styles.columns}>
         <div className={ui.stack}>
           <section className={styles.panel}>
             <div className={styles.panelHead}>
-              <h2 className={styles.panelTitle}>Where the open jobs are</h2>
-              <span className={styles.muted}>What each is waiting on</span>
+              <h2 className={styles.panelTitle}>Open jobs by next stage</h2>
             </div>
             <div className={styles.stageBars}>
               {summary.byStage.map((entry) => (
@@ -153,7 +161,7 @@ function Dashboard({ organisationId, onShow, onOpen, onBatches }: { organisation
         <div className={ui.stack}>
           <section className={styles.panel}>
             <div className={styles.panelHead}>
-              <h2 className={styles.panelTitle}>Needs a look</h2>
+              <h2 className={styles.panelTitle}>Needs attention</h2>
               <span className={styles.muted}>{summary.attention.length === 0 ? "" : `${summary.attention.length} job${summary.attention.length === 1 ? "" : "s"}`}</span>
             </div>
             {summary.attention.length === 0 ? (
@@ -174,8 +182,7 @@ function Dashboard({ organisationId, onShow, onOpen, onBatches }: { organisation
           </section>
           <section className={styles.panel}>
             <div className={styles.panelHead}>
-              <h2 className={styles.panelTitle}>Away now</h2>
-              <span className={styles.muted}>Casting and plating batches</span>
+              <h2 className={styles.panelTitle}>Batches away</h2>
             </div>
             {summary.batchesAway.length === 0 ? (
               <p className={styles.muted}>Nothing is away.</p>
@@ -183,7 +190,7 @@ function Dashboard({ organisationId, onShow, onOpen, onBatches }: { organisation
               <ul className={styles.rows}>
                 {summary.batchesAway.map((batch) => (
                   <li key={batch.batchId}>
-                    <button type="button" className={styles.rowButton} onClick={onBatches}>
+                    <button type="button" className={styles.rowButton} onClick={() => onBatches(batch.batchId)}>
                       <span className={styles.rowTitle}>{`${BATCH_WORDS[batch.kind]}, sent ${formatDate(batch.sentOn)}`}</span>
                       <span className={styles.muted}>{daysWords(batch.days)}</span>
                       <span className={styles.rowWhy}>{`${batch.back} of ${batch.pieces} back`}</span>
@@ -204,9 +211,11 @@ function Dashboard({ organisationId, onShow, onOpen, onBatches }: { organisation
 /** How long a finished job stays in the board's last column. */
 const DONE_SHOWN_DAYS = 14;
 
-function Board({ organisationId, canEdit, onOpen }: { organisationId: string; canEdit: boolean; onOpen: (jobId: string) => void }) {
+function Board({ changes, search, setSearch, organisationId, canEdit, onOpen }: { changes: number; search: string; setSearch: (value: string) => void; organisationId: string; canEdit: boolean; onOpen: (jobId: string) => void }) {
   const jobs = useApiData<{ jobs: Job[] }>("/api/workshop/jobs", { organisationId, state: "all" });
-  const [search, setSearch] = useState("");
+  useJobRefresh(changes, jobs.reload);
+  const [hideEmpty, setHideEmpty] = useState(false);
+  const [guide, setGuide] = useState(false);
   const [show, setShow] = useState<"all" | "piece" | "kit">("all");
   const [over, setOver] = useState<string | null>(null);
   const [moving, setMoving] = useState<string | null>(null);
@@ -228,7 +237,7 @@ function Board({ organisationId, canEdit, onOpen }: { organisationId: string; ca
     fit();
     window.addEventListener("resize", fit);
     return () => window.removeEventListener("resize", fit);
-  }, [hasJobs, error]);
+  }, [hasJobs, error, hideEmpty, guide]);
   const columnName = (stage: Stage) => (stage === "invoiced" ? "New" : STAGE_WORDS[stage]);
   // A column and its name along the top both take a dropped card.
   const dropOn = (stage: Stage) => ({
@@ -261,30 +270,31 @@ function Board({ organisationId, canEdit, onOpen }: { organisationId: string; ca
   };
   return (
     <div className={ui.stack}>
-      <div className={styles.tools}>
-        <Field label="Find">
-          <input type="search" value={search} maxLength={100} placeholder="Order, customer or piece" onChange={(event) => setSearch(event.target.value)} />
-        </Field>
-        <Field label="Show">
-          <select value={show} onChange={(event) => setShow(event.target.value as typeof show)}>
-            <option value="all">Pieces and kits</option>
-            <option value="piece">Pieces</option>
-            <option value="kit">Kits</option>
-          </select>
-        </Field>
-        <span className={styles.grow} />
-        <span className={styles.muted}>{canEdit ? "Drag a card to move it, or use Move to on the card." : ""}</span>
+      <div className={styles.findRow}>
+        <input type="search" aria-label="Search board" value={search} maxLength={100} placeholder="Order, customer, item or invoice" onChange={(event) => setSearch(event.target.value)} />
+        <select aria-label="Job type" value={show} onChange={(event) => setShow(event.target.value as typeof show)}>
+          <option value="all">All types</option>
+          <option value="piece">Pieces</option>
+          <option value="kit">Kits</option>
+        </select>
       </div>
-      <UrgencyKey />
+      <div className={styles.boardOptions}>
+        <label className={styles.checkRow}><input type="checkbox" checked={hideEmpty} onChange={(event) => setHideEmpty(event.target.checked)} /> Hide empty stages</label>
+        <details className={styles.legend} onToggle={(event) => setGuide(event.currentTarget.open)}>
+          <summary>Board guide</summary>
+          <UrgencyKey />
+          {canEdit ? <p>Drag a job to a stage or use Move to on its card. Finished jobs stay here for {DONE_SHOWN_DAYS} days.</p> : null}
+        </details>
+      </div>
       {error ? <Notice tone="error">{error}</Notice> : null}
       {jobs.error ? <Notice tone="error">{jobs.error}</Notice> : null}
-      {jobs.data && shown.length === 0 ? <Empty picture="inspect">{search.trim() === "" ? "No open jobs." : "Nothing matches."}</Empty> : null}
+      {jobs.data && shown.length === 0 ? <Empty picture="inspect">{search.trim() || show !== "all" ? "No matching jobs." : "No current jobs."}</Empty> : null}
       {shown.length > 0 ? (
         // The stages along the top are the way across the board (and somewhere to drop a card), so nobody
         // scrolls to the foot of a long column to reach the next one. The board is as tall as the window:
         // each column scrolls by itself.
         <nav className={styles.stageStrip} aria-label="Stages">
-          {columns.map((column) => (
+          {columns.filter((column) => !hideEmpty || column.jobs.length > 0).map((column) => (
             <button
               key={column.stage}
               type="button"
@@ -300,7 +310,7 @@ function Board({ organisationId, canEdit, onOpen }: { organisationId: string; ca
       ) : null}
       {shown.length > 0 ? (
         <div className={styles.board} ref={boardRef} style={boardHeight ? { height: boardHeight } : undefined}>
-          {columns.map((column) => (
+          {columns.filter((column) => !hideEmpty || column.jobs.length > 0).map((column) => (
             <section
               key={column.stage}
               id={`workshop-column-${column.stage}`}
@@ -381,6 +391,7 @@ function BoardCard({ organisationId, job, canEdit, moving, onOpen, onMove }: { o
           <img className={styles.thumb} alt="" loading="lazy" src={`/api/records/workshop-job/${job.id}/attachments/${job.photoId}?organisationId=${encodeURIComponent(organisationId)}`} />
         ) : null}
       </div>
+      {job.state === "open" && job.waitingOn ? <div className={styles.nextStage}><span>{WAITING_WORDS[job.waitingOn]}</span>{job.dueOn ? <span>Due {formatDate(job.dueOn)}</span> : null}</div> : null}
       <div className={styles.cardFoot}>
         {job.kind === "kit" ? <Badge tone="blue">Kit</Badge> : null}
         {job.metal ? <Badge tone="neutral">{job.plated ? `${job.metal}, plated` : job.metal}</Badge> : null}
@@ -418,35 +429,45 @@ function BoardCard({ organisationId, job, canEdit, moving, onOpen, onMove }: { o
 
 // List (WK10) ---------------------------------------------------------------------------------
 
-function JobList({ organisationId, canEdit, filter, onFilter, onOpen }: { organisationId: string; canEdit: boolean; filter: ListFilter; onFilter: (filter: ListFilter) => void; onOpen: (jobId: string) => void }) {
-  const [search, setSearch] = useState("");
+function JobList({ changes, search, setSearch, organisationId, canEdit, filter, onFilter, onOpen }: { changes: number; search: string; setSearch: (value: string) => void; organisationId: string; canEdit: boolean; filter: ListFilter; onFilter: (filter: ListFilter) => void; onOpen: (jobId: string) => void }) {
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const jobs = useApiData<{ jobs: Job[] }>("/api/workshop/jobs", { organisationId, state: filter.state });
+  useJobRefresh(changes, jobs.reload);
   const [picked, setPicked] = useState<string[]>([]);
   const [adding, setAdding] = useState(false);
   const list = (jobs.data?.jobs ?? []).filter(
     (job) =>
       matches(job, search) &&
+      inJobWindow(job, filter.range) &&
       (filter.stage === "" || job.waitingOn === filter.stage) &&
       (filter.only === "" || (filter.only === "late" ? job.late : filter.only === "redo" ? job.redo !== null : filter.only === "away" ? isAway(job) : waitingOnCustomer(job))),
   );
   if (filter.state === "open") list.sort(byUrgency);
-  const pickedJobs = list.filter((job) => picked.includes(job.id));
+  const pickedJobs = (jobs.data?.jobs ?? []).filter((job) => filter.state === "open" && picked.includes(job.id) && sendableTo(job) !== null);
   const pickedKind = pickedJobs.length > 0 ? sendableTo(pickedJobs[0]) : null;
+  const mixed = pickedJobs.some((job) => sendableTo(job) !== pickedKind);
+  const activeFilters = [
+    filter.state === "done" ? "Finished" : filter.state === "cancelled" ? "Cancelled" : "",
+    filter.range?.kind === "due" ? "Due today" : filter.range ? "Last 7 days" : "",
+    filter.stage ? WAITING_WORDS[filter.stage] : "",
+    filter.only ? { late: "Late", redo: "Redo", customer: "With customers", away: "Away" }[filter.only] : "",
+  ].filter(Boolean);
   const toggle = (job: Job) => {
     const kind = sendableTo(job);
     if (!kind) return;
-    // A batch is one kind: picking a piece for the other kind starts again.
+    if (!picked.includes(job.id) && pickedKind && pickedKind !== kind) return;
     if (picked.includes(job.id)) setPicked(picked.filter((id) => id !== job.id));
-    else setPicked(pickedKind && pickedKind !== kind ? [job.id] : [...picked, job.id]);
+    else setPicked([...picked, job.id]);
   };
   return (
     <div className={ui.stack}>
-      <div className={styles.tools}>
-        <Field label="Find">
-          <input type="search" value={search} maxLength={100} placeholder="Order, customer or piece" onChange={(event) => setSearch(event.target.value)} />
-        </Field>
+      <div className={styles.findRow}>
+        <input type="search" value={search} aria-label="Search jobs" maxLength={100} placeholder="Order, customer, item or invoice" onChange={(event) => setSearch(event.target.value)} />
+        <Button variant="secondary" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(!filtersOpen)}>Filters{activeFilters.length ? ` (${activeFilters.length})` : ""}</Button>
+      </div>
+      {filtersOpen ? <div className={styles.tools}>
         <Field label="Show">
-          <select value={filter.state} onChange={(event) => onFilter({ state: event.target.value as ListFilter["state"], stage: "", only: "" })}>
+          <select value={filter.state} onChange={(event) => { setPicked([]); onFilter({ state: event.target.value as ListFilter["state"], stage: "", only: "" }); }}>
             <option value="open">Open</option>
             <option value="done">Finished</option>
             <option value="cancelled">Cancelled</option>
@@ -475,6 +496,10 @@ function JobList({ organisationId, canEdit, filter, onFilter, onOpen }: { organi
             </Field>
           </>
         ) : null}
+      </div> : null}
+      <div className={styles.listActions}>
+        <span aria-live="polite">{jobs.data ? `${list.length} ${list.length === 1 ? "job" : "jobs"}` : "Loading…"}{activeFilters.length ? " · " + activeFilters.join(" · ") : ""}</span>
+        {search || activeFilters.length ? <button type="button" className={styles.reset} onClick={() => { setSearch(""); onFilter(ALL_OPEN); }}>Reset</button> : null}
         <span className={styles.grow} />
         {canEdit && !adding ? (
           <Button size="small" onClick={() => setAdding(true)}>
@@ -493,8 +518,14 @@ function JobList({ organisationId, canEdit, filter, onFilter, onOpen }: { organi
         />
       ) : null}
       {jobs.error ? <Notice tone="error">{jobs.error}</Notice> : null}
-      {canEdit && pickedKind ? (
-        <SendBatch
+      {canEdit && mixed ? <Notice tone="error">The jobs changed. Deselect the casting or plating pieces before sending a batch.</Notice> : null}
+      {canEdit && pickedKind && !mixed ? (
+        <div className={ui.stack}>
+          <div className={styles.batchSelection}>
+            <strong>{pickedJobs.length} selected for {BATCH_WORDS[pickedKind].toLowerCase()}</strong>
+            {pickedJobs.map((job) => <button key={job.id} type="button" onClick={() => toggle(job)} aria-label={`Deselect ${jobTitle(job)}`}>{jobTitle(job)} ×</button>)}
+          </div>
+        <SendBatch key={pickedKind}
           organisationId={organisationId}
           kind={pickedKind}
           jobs={pickedJobs}
@@ -504,10 +535,11 @@ function JobList({ organisationId, canEdit, filter, onFilter, onOpen }: { organi
             jobs.reload();
           }}
         />
+        </div>
       ) : null}
-      {jobs.data && list.length === 0 ? <Empty picture="inspect">{filter.state === "open" && filter.stage === "" && filter.only === "" && search.trim() === "" ? "No open jobs." : "Nothing matches."}</Empty> : null}
+      {jobs.data && list.length === 0 ? <Empty picture="inspect">{!filter.range && filter.state === "open" && filter.stage === "" && filter.only === "" && search.trim() === "" ? "No open jobs." : "Nothing matches."}</Empty> : null}
       {list.length > 0 ? (
-        <div className={ui.tableWrap}>
+        <div className={`${ui.tableWrap} ${styles.jobTable}`}>
           <table className={`${ui.table} ${ui.stackOnPhone}`}>
             <thead>
               <tr>
@@ -515,15 +547,15 @@ function JobList({ organisationId, canEdit, filter, onFilter, onOpen }: { organi
                 <th>Job</th>
                 <th>Customer</th>
                 <th>{filter.state === "open" ? "Waiting on" : "Reached"}</th>
-                <th>For</th>
-                <th>Promised</th>
+                <th>{filter.state === "open" ? "At stage" : "Date"}</th>
+                <th>Due</th>
               </tr>
             </thead>
             <tbody>
               {list.map((job) => (
                 <tr key={job.id} className={`${styles.rowLevel} ${LEVEL_CLASS[job.urgency.level]}`}>
                   {canEdit && filter.state === "open" ? (
-                    <td data-label="Batch">{sendableTo(job) ? <input type="checkbox" aria-label={`Send ${jobTitle(job)} in a batch`} checked={picked.includes(job.id)} onChange={() => toggle(job)} /> : null}</td>
+                    <td data-label="Batch">{sendableTo(job) ? <input type="checkbox" aria-label={`Send ${jobTitle(job)} in a batch`} disabled={!picked.includes(job.id) && !!pickedKind && sendableTo(job) !== pickedKind} checked={picked.includes(job.id)} onChange={() => toggle(job)} /> : null}</td>
                   ) : null}
                   <td data-label="Job">
                     <Button size="small" variant="secondary" onClick={() => onOpen(job.id)}>
@@ -532,8 +564,8 @@ function JobList({ organisationId, canEdit, filter, onFilter, onOpen }: { organi
                     {job.kind === "kit" ? <Badge tone="blue">Kit</Badge> : null} {urgencyWords(job.urgency) ? <span className={styles.why}>{urgencyWords(job.urgency)}</span> : null}
                   </td>
                   <td data-label="Customer">{job.contactName ?? "—"}</td>
-                  <td data-label={filter.state === "open" ? "Waiting on" : "Reached"}>{job.waitingOn ? STAGE_WORDS[job.waitingOn] : job.reached ? STAGE_WORDS[job.reached] : "—"}</td>
-                  <td data-label="For">{job.state === "open" ? daysWords(job.daysAtStage) || "—" : job.reachedOn ? formatDate(job.reachedOn) : "—"}</td>
+                  <td data-label={filter.state === "open" ? "Waiting on" : "Reached"}>{job.waitingOn ? WAITING_WORDS[job.waitingOn] : job.reached ? STAGE_WORDS[job.reached] : "—"}</td>
+                  <td data-label={filter.state === "open" ? "At stage" : "Date"}>{job.state === "open" ? daysWords(job.daysAtStage) || "—" : job.reachedOn ? formatDate(job.reachedOn) : "—"}</td>
                   <td data-label="Due">{job.dueOn ? formatDate(job.dueOn) : "—"}</td>
                 </tr>
               ))}
@@ -920,12 +952,14 @@ function SendBatch({ organisationId, kind, jobs, onCancel, onSent }: { organisat
   const [sentOn, setSentOn] = useState(todayInBrowser());
   const [finish, setFinish] = useState("");
   const [etaOn, setEtaOn] = useState("");
+  const [draftFor, setDraftFor] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [cantGo, setCantGo] = useState<string[]>([]);
   const [key] = useState(() => newIdempotencyKey("workshop-batch"));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const jobIds = jobs.map((job) => job.id);
+  const changed = draftFor !== null && draftFor !== jobIds.join(",");
   const run = async (work: () => Promise<void>) => {
     setBusy(true);
     setError(null);
@@ -941,6 +975,7 @@ function SendBatch({ organisationId, kind, jobs, onCancel, onSent }: { organisat
     run(async () => {
       const drafted = await api<{ note: string; cantGo: string[] }>("/api/workshop/batches/draft-note", { method: "POST", body: { organisationId, kind, jobIds } });
       setNote(drafted.note);
+      setDraftFor(jobIds.join(","));
       setCantGo(drafted.cantGo);
     });
   const send = () =>
@@ -949,10 +984,11 @@ function SendBatch({ organisationId, kind, jobs, onCancel, onSent }: { organisat
       onSent();
     });
   return (
-    <Card title={`${BATCH_WORDS[kind]} batch: ${jobs.length} piece${jobs.length === 1 ? "" : "s"}`} description="The pieces you've ticked go away together. Draft the note to go with them, change it if you need to, then save.">
+    <Card title={`${BATCH_WORDS[kind]} batch`} description="Check the selected pieces and dates before marking them sent.">
       <div className={ui.stack}>
         {error ? <Notice tone="error">{error}</Notice> : null}
         {cantGo.length > 0 ? <Notice tone="info">{cantGo.join(" ")}</Notice> : null}
+        {changed ? <Notice tone="info">The selection changed. Draft the note again to match the selected pieces. This replaces your edits.</Notice> : null}
         <div className={ui.row}>
           <Field label="Day sent">
             <DateInput value={sentOn} onChange={(event) => setSentOn(event.target.value)} />
@@ -982,7 +1018,7 @@ function SendBatch({ organisationId, kind, jobs, onCancel, onSent }: { organisat
           <Button size="small" variant="secondary" disabled={busy} onClick={draft}>
             {note === null ? "Draft the note" : "Draft it again"}
           </Button>
-          <Button size="small" disabled={busy} onClick={send}>
+          <Button size="small" disabled={busy || changed} onClick={send}>
             Save as sent
           </Button>
           <Button size="small" variant="secondary" onClick={onCancel}>
@@ -994,30 +1030,44 @@ function SendBatch({ organisationId, kind, jobs, onCancel, onSent }: { organisat
   );
 }
 
-function Batches({ organisationId, canEdit }: { organisationId: string; canEdit: boolean }) {
+function Batches({ organisationId, canEdit, initialBatch, onJobs }: { organisationId: string; canEdit: boolean; initialBatch: string | null; onJobs: () => void }) {
   const batches = useApiData<{ batches: Batch[] }>("/api/workshop/batches", { organisationId });
-  const [open, setOpen] = useState<string | null>(null);
-  const list = batches.data?.batches ?? [];
+  const [open, setOpen] = useState<string | null>(initialBatch);
+  const [status, setStatus] = useState("all");
+  const [query, setQuery] = useState("");
+  const batchesList = batches.data?.batches ?? [];
+  const list = batchesList.filter((batch) =>
+    (status === "all" || (status === "back" ? batch.allBack : !batch.allBack)) &&
+    [batch.contactName, BATCH_WORDS[batch.kind], batch.sentOn, formatDate(batch.sentOn), batch.finish ? BATCH_FINISH_WORDS[batch.finish] : ""].join(" ").toLowerCase().includes(query.trim().toLowerCase())
+  );
+  const first = list.find((batch) => batch.id === initialBatch);
+  const visible = first ? [first, ...list.filter((batch) => batch.id !== first.id)] : list;
   return (
-    <Card title="Casting and plating batches" description="Pieces sent away together, the latest first. To send a batch, tick pieces on the Jobs list.">
+    <Card title="Casting & plating" actions={canEdit ? <Button size="small" onClick={onJobs}>Select jobs for a batch</Button> : undefined}>
       <div className={ui.stack}>
-        <ToPay organisationId={organisationId} />
+        <div className={styles.findRow}>
+          <input type="search" aria-label="Search batches" placeholder="Supplier, process or date" value={query} onChange={(event) => setQuery(event.target.value)} />
+          <select aria-label="Return status" value={status} onChange={(event) => setStatus(event.target.value)}>
+            <option value="all">All batches</option>
+            <option value="away">Still away</option>
+            <option value="back">All back</option>
+          </select>
+        </div>
         {batches.error ? <Notice tone="error">{batches.error}</Notice> : null}
-        {batches.data && list.length === 0 ? <Empty picture="inspect">No batches yet.</Empty> : null}
-        {list.map((batch) => (
-          <div key={batch.id} className={ui.stack}>
-            <div className={ui.row}>
-              <Button size="small" variant="secondary" onClick={() => setOpen(open === batch.id ? null : batch.id)}>
-                {`${BATCH_WORDS[batch.kind]}, sent ${formatDate(batch.sentOn)}`}
-              </Button>
-              {batch.contactName ? <span>{batch.contactName}</span> : null}
-              {batch.finish ? <span>{BATCH_FINISH_WORDS[batch.finish]}</span> : null}
+        {batches.data && list.length === 0 ? <Empty picture="inspect">{batchesList.length ? "No matching batches." : "No batches yet. Select pieces in Jobs to send them together."}</Empty> : null}
+        {visible.map((batch) => (
+          <div key={batch.id} className={styles.batchRow}>
+            <button type="button" className={styles.batchHead} aria-expanded={open === batch.id} onClick={() => setOpen(open === batch.id ? null : batch.id)}>
+              <span>
+                <strong>{BATCH_WORDS[batch.kind]} · {formatDate(batch.sentOn)}</strong>
+                <span className={styles.muted}>{[batch.contactName, batch.finish ? BATCH_FINISH_WORDS[batch.finish] : "", batch.etaOn && !batch.allBack ? "Due " + formatDate(batch.etaOn) : ""].filter(Boolean).join(" · ")}</span>
+              </span>
               <Badge tone={batch.allBack ? "green" : "amber"}>{batch.allBack ? "All back" : `${batch.back} of ${batch.pieces} back`}</Badge>
-              {batch.etaOn && !batch.allBack ? <span>{`Due back ${formatDate(batch.etaOn)}`}</span> : null}
-            </div>
+            </button>
             {open === batch.id ? <BatchCard organisationId={organisationId} batchId={batch.id} canEdit={canEdit} onChanged={batches.reload} /> : null}
           </div>
         ))}
+        <ToPay organisationId={organisationId} />
       </div>
     </Card>
   );
@@ -1155,7 +1205,7 @@ function BatchCard({ organisationId, batchId, canEdit, onChanged }: { organisati
           "No bill yet, and no usual rate covers this batch (Workshop set-up)."
         )}
       </p>
-      {batch.note ? <pre>{batch.note}</pre> : null}
+      {batch.note ? <details className={styles.fold}><summary>Batch note</summary><pre>{batch.note}</pre></details> : null}
       <div className={ui.tableWrap}>
       <table className={`${ui.table} ${ui.stackOnPhone}`}>
         <thead>
@@ -1198,11 +1248,11 @@ function BatchCard({ organisationId, batchId, canEdit, onChanged }: { organisati
       </div>
       {editable ? (
         <div className={ui.row}>
-          <Field label="Day they came back">
+          <Field label="Return date">
             <DateInput value={receivedOn} onChange={(event) => setReceivedOn(event.target.value)} />
           </Field>
           <Button size="small" disabled={busy || items.length === 0} onClick={save}>
-            Save
+            {items.length ? `Save changes (${items.length})` : "Save changes"}
           </Button>
           {batch.back === 0 ? (
             reason === null ? (
@@ -1345,6 +1395,7 @@ function RatesCard({ organisationId, canAdmin }: { organisationId: string; canAd
 }
 
 function SetUp({ organisationId, canEdit, canAdmin, settings, onChanged }: { organisationId: string; canEdit: boolean; canAdmin: boolean; settings: WorkshopSettings; onChanged: () => void }) {
+  const [productSearch, setProductSearch] = useState("");
   const products = useApiData<{ products: JobProduct[] }>("/api/workshop/products", { organisationId });
   const accounts = useAccounts(organisationId);
   const [wipCode, setWipCode] = useState(settings.costing?.wip.code ?? "");
@@ -1397,128 +1448,149 @@ function SetUp({ organisationId, canEdit, canAdmin, settings, onChanged }: { org
       onChanged();
     });
   const list = products.data?.products ?? [];
+  const filteredProducts = list.filter((product) => product.productKey.toLowerCase().includes(productSearch.trim().toLowerCase()));
   return (
     <div className={ui.stack}>
       {error ? <Notice tone="error">{error}</Notice> : null}
       {said ? <Notice tone="success">{said}</Notice> : null}
-      <Card
-        title="Costing"
-        description="What each job costs sits in a work in progress account until the piece is sent, then moves to cost of sales. Code the caster's and plater's bills to the work in progress account, then put each line on its batch under Costs. Costing is off until both accounts are chosen."
-      >
-        <div className={ui.stack}>
-          <div className={ui.row}>
-            <Field label="Work in progress account" hint="An asset account kept for this.">
-              {canAdmin ? (
-                <AccountSelect accounts={accounts.data?.accounts ?? []} value={wipCode} onChange={setWipCode} filter={(account) => account.accountClass === "asset"} placeholder="None" />
-              ) : (
-                <span>{settings.costing ? `${settings.costing.wip.code} · ${settings.costing.wip.name}` : "Not chosen"}</span>
-              )}
-            </Field>
-            <Field label="Cost of sales account" hint="An expense account.">
-              {canAdmin ? (
-                <AccountSelect accounts={accounts.data?.accounts ?? []} value={costCode} onChange={setCostCode} filter={(account) => account.accountClass === "expense"} placeholder="None" />
-              ) : (
-                <span>{settings.costing ? `${settings.costing.cost.code} · ${settings.costing.cost.name}` : "Not chosen"}</span>
-              )}
-            </Field>
-          </div>
-          {canAdmin ? (
-            <div>
-              <Button size="small" disabled={busy} onClick={saveAccounts}>
-                Save the accounts
-              </Button>
+      <details className={styles.fold}>
+        <summary>Turnaround times</summary>
+        <Card title="Usual turnaround" description="How long you tell customers a job takes. Each job gets a due day from it, and the board turns a job red once that day has passed. A day promised on a job itself is used instead. Leave empty for no due days.">
+          <div className={ui.stack}>
+            <div className={ui.row}>
+              <Field label="Weeks to make a piece" hint="From the day its impression arrives.">
+                <input inputMode="numeric" value={turnaround.pieceWeeks} disabled={!canAdmin} onChange={(event) => setTurnaround({ ...turnaround, pieceWeeks: event.target.value })} />
+              </Field>
+              <Field label="Weeks more when plated" hint="Added for a plated piece.">
+                <input inputMode="numeric" value={turnaround.platedExtraWeeks} disabled={!canAdmin} onChange={(event) => setTurnaround({ ...turnaround, platedExtraWeeks: event.target.value })} />
+              </Field>
+              <Field label="Working days to send a kit" hint="From the order, Monday to Friday.">
+                <input inputMode="numeric" value={turnaround.kitWorkingDays} disabled={!canAdmin} onChange={(event) => setTurnaround({ ...turnaround, kitWorkingDays: event.target.value })} />
+              </Field>
             </div>
-          ) : (
-            <p>An admin can change these.</p>
-          )}
-        </div>
-      </Card>
-      <Card title="Usual turnaround" description="How long you tell customers a job takes. Each job gets a due day from it, and the board turns a job red once that day has passed. A day promised on a job itself is used instead. Leave empty for no due days.">
-        <div className={ui.stack}>
-          <div className={ui.row}>
-            <Field label="Weeks to make a piece" hint="From the day its impression arrives.">
-              <input inputMode="numeric" value={turnaround.pieceWeeks} disabled={!canAdmin} onChange={(event) => setTurnaround({ ...turnaround, pieceWeeks: event.target.value })} />
-            </Field>
-            <Field label="Weeks more when plated" hint="Added for a plated piece.">
-              <input inputMode="numeric" value={turnaround.platedExtraWeeks} disabled={!canAdmin} onChange={(event) => setTurnaround({ ...turnaround, platedExtraWeeks: event.target.value })} />
-            </Field>
-            <Field label="Working days to send a kit" hint="From the order, Monday to Friday.">
-              <input inputMode="numeric" value={turnaround.kitWorkingDays} disabled={!canAdmin} onChange={(event) => setTurnaround({ ...turnaround, kitWorkingDays: event.target.value })} />
-            </Field>
+            {canAdmin ? (
+              <div>
+                <Button size="small" disabled={busy} onClick={saveTurnaround}>
+                  Save the turnaround
+                </Button>
+              </div>
+            ) : (
+              <p>An admin can change these.</p>
+            )}
           </div>
-          {canAdmin ? (
-            <div>
-              <Button size="small" disabled={busy} onClick={saveTurnaround}>
-                Save the turnaround
-              </Button>
-            </div>
-          ) : (
-            <p>An admin can change these.</p>
-          )}
-        </div>
-      </Card>
-      <RatesCard organisationId={organisationId} canAdmin={canAdmin} />
-      <Card title="Products" description="Which of the shop's products are pieces to make, which are kits, and which aren't jobs at all (a chain, an add-on). Taken from the name until you choose.">
-        <div className={ui.stack}>
-          {products.error ? <Notice tone="error">{products.error}</Notice> : null}
-          {products.data && list.length === 0 ? <Empty picture="inspect">No order lines have come in from a shop yet.</Empty> : null}
-          {list.length > 0 ? (
-            <div className={ui.tableWrap}>
-            <table className={`${ui.table} ${ui.stackOnPhone}`}>
-              <thead>
-                <tr>
-                  <th>Product</th>
-                  <th>Order lines</th>
-                  <th>Is</th>
-                </tr>
-              </thead>
-              <tbody>
-                {list.map((product) => (
-                  <tr key={product.productKey}>
-                    <td data-label="Product">{product.productKey}</td>
-                    <td data-label="Order lines">{product.lines}</td>
-                    <td data-label="Is">
-                      {canEdit ? (
-                        <select aria-label={`What ${product.productKey} is`} value={product.kind} disabled={busy} onChange={(event) => setKind(product.productKey, event.target.value)}>
-                          {PRODUCT_KINDS.map((kind) => (
-                            <option key={kind} value={kind}>
-                              {PRODUCT_KIND_WORDS[kind]}
-                            </option>
-                          ))}
-                        </select>
-                      ) : (
-                        PRODUCT_KIND_WORDS[product.kind]
-                      )}
-                      {product.chosen ? "" : " (from the name)"}
-                    </td>
+        </Card>
+      </details>
+      <details className={styles.fold}>
+        <summary>Shop products</summary>
+        <Card title="Products" description="Which of the shop's products are pieces to make, which are kits, and which aren't jobs at all (a chain, an add-on). Taken from the name until you choose.">
+          <div className={ui.stack}>
+            {products.error ? <Notice tone="error">{products.error}</Notice> : null}
+            {products.data && list.length === 0 ? <Empty picture="inspect">No order lines have come in from a shop yet.</Empty> : null}
+            {list.length > 0 ? <input type="search" aria-label="Find product" placeholder="Find a product" value={productSearch} onChange={(event) => setProductSearch(event.target.value)} /> : null}
+            {list.length > 0 && !filteredProducts.length ? <p>No matching products.</p> : null}
+            {filteredProducts.length > 0 ? (
+              <div className={ui.tableWrap}>
+              <table className={`${ui.table} ${ui.stackOnPhone}`}>
+                <thead>
+                  <tr>
+                    <th>Product</th>
+                    <th>Order lines</th>
+                    <th>Is</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {filteredProducts.map((product) => (
+                    <tr key={product.productKey}>
+                      <td data-label="Product">{product.productKey}</td>
+                      <td data-label="Order lines">{product.lines}</td>
+                      <td data-label="Is">
+                        {canEdit ? (
+                          <select aria-label={`What ${product.productKey} is`} value={product.kind} disabled={busy} onChange={(event) => setKind(product.productKey, event.target.value)}>
+                            {PRODUCT_KINDS.map((kind) => (
+                              <option key={kind} value={kind}>
+                                {PRODUCT_KIND_WORDS[kind]}
+                              </option>
+                            ))}
+                          </select>
+                        ) : (
+                          PRODUCT_KIND_WORDS[product.kind]
+                        )}
+                        {product.chosen ? "" : " (from the name)"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              </div>
+            ) : null}
+          </div>
+        </Card>
+      </details>
+      <details className={styles.fold}>
+        <summary>Order status tags</summary>
+        <StatusTags organisationId={organisationId} canEdit={canEdit} />
+      </details>
+      <details className={styles.fold}>
+        <summary>Casting & plating rates</summary>
+        <RatesCard organisationId={organisationId} canAdmin={canAdmin} />
+      </details>
+      <details className={styles.fold}>
+        <summary>Batch instructions</summary>
+        <Card title="Standing notes" description="What always goes at the top of the note with a casting or plating batch: your name, how you want pieces returned, anything the caster always needs to know.">
+          <div className={ui.stack}>
+            <Field label="Casting">
+              <textarea value={castingNote} rows={4} maxLength={2000} disabled={!canAdmin} onChange={(event) => setCastingNote(event.target.value)} />
+            </Field>
+            <Field label="Plating">
+              <textarea value={platingNote} rows={4} maxLength={2000} disabled={!canAdmin} onChange={(event) => setPlatingNote(event.target.value)} />
+            </Field>
+            {canAdmin ? (
+              <div>
+                <Button size="small" disabled={busy} onClick={saveNotes}>
+                  Save the notes
+                </Button>
+              </div>
+            ) : (
+              <p>An admin can change these.</p>
+            )}
+          </div>
+        </Card>
+      </details>
+      <details className={styles.fold}>
+        <summary>Costing accounts</summary>
+        <Card
+          title="Costing"
+          description="What each job costs sits in a work in progress account until the piece is sent, then moves to cost of sales. Code the caster's and plater's bills to the work in progress account, then put each line on its batch under Costs. Costing is off until both accounts are chosen."
+        >
+          <div className={ui.stack}>
+            <div className={ui.row}>
+              <Field label="Work in progress account" hint="An asset account kept for this.">
+                {canAdmin ? (
+                  <AccountSelect accounts={accounts.data?.accounts ?? []} value={wipCode} onChange={setWipCode} filter={(account) => account.accountClass === "asset"} placeholder="None" />
+                ) : (
+                  <span>{settings.costing ? `${settings.costing.wip.code} · ${settings.costing.wip.name}` : "Not chosen"}</span>
+                )}
+              </Field>
+              <Field label="Cost of sales account" hint="An expense account.">
+                {canAdmin ? (
+                  <AccountSelect accounts={accounts.data?.accounts ?? []} value={costCode} onChange={setCostCode} filter={(account) => account.accountClass === "expense"} placeholder="None" />
+                ) : (
+                  <span>{settings.costing ? `${settings.costing.cost.code} · ${settings.costing.cost.name}` : "Not chosen"}</span>
+                )}
+              </Field>
             </div>
-          ) : null}
-        </div>
-      </Card>
-      <StatusTags organisationId={organisationId} canEdit={canEdit} />
-      <Card title="Standing notes" description="What always goes at the top of the note with a casting or plating batch: your name, how you want pieces returned, anything the caster always needs to know.">
-        <div className={ui.stack}>
-          <Field label="Casting">
-            <textarea value={castingNote} rows={4} maxLength={2000} disabled={!canAdmin} onChange={(event) => setCastingNote(event.target.value)} />
-          </Field>
-          <Field label="Plating">
-            <textarea value={platingNote} rows={4} maxLength={2000} disabled={!canAdmin} onChange={(event) => setPlatingNote(event.target.value)} />
-          </Field>
-          {canAdmin ? (
-            <div>
-              <Button size="small" disabled={busy} onClick={saveNotes}>
-                Save the notes
-              </Button>
-            </div>
-          ) : (
-            <p>An admin can change these.</p>
-          )}
-        </div>
-      </Card>
+            {canAdmin ? (
+              <div>
+                <Button size="small" disabled={busy} onClick={saveAccounts}>
+                  Save the accounts
+                </Button>
+              </div>
+            ) : (
+              <p>An admin can change these.</p>
+            )}
+          </div>
+        </Card>
+      </details>
     </div>
   );
 }
@@ -1546,14 +1618,19 @@ function CostsView({ organisationId, canEdit }: { organisationId: string; canEdi
   if (costs.error) return <Notice tone="error">{costs.error}</Notice>;
   const data = costs.data;
   if (!data) return null;
-  if (!data.setUp) return <Empty picture="inspect">Costing isn&apos;t set up. An admin chooses the work in progress and cost of sales accounts under Set-up.</Empty>;
+  if (!data.setUp) return <Empty picture="inspect">Costing isn&apos;t set up. An admin chooses the work in progress and cost of sales accounts in Workshop settings.</Empty>;
   const wip = data.workInProgress;
   const tiesUp = /^-?0+(\.0+)?$/.test(wip.difference);
   return (
     <div className={ui.stack}>
       {error ? <Notice tone="error">{error}</Notice> : null}
+      <div className={styles.costSummary}>
+        <div><span>On jobs</span><strong><Money value={wip.onJobs} /></strong></div>
+        <div><span>Unallocated</span><strong><Money value={wip.notOnJobs} /></strong></div>
+        <div><span>Ledger balance</span><strong><Money value={wip.ledgerBalance} /></strong></div>
+      </div>
       <Card
-        title={`Bills to put on jobs (${data.lines.length})`}
+        title={`Unallocated bill lines (${data.lines.length})`}
         description={`Approved bill lines coded to ${wip.account.code} ${wip.account.name} that aren't on a job yet. Metal goes by weight across the pieces of that metal in a batch; freight, set-up and other flat charges go evenly per piece.`}
       >
         <div className={ui.stack}>
@@ -1563,6 +1640,8 @@ function CostsView({ organisationId, canEdit }: { organisationId: string; canEdi
           ))}
         </div>
       </Card>
+      <details className={styles.fold}>
+        <summary>Work in progress · {wip.jobs.length} jobs {tiesUp ? "" : "· Check balance"}</summary>
       <Card title="Work in progress" description="Each unsent job with the cost on it, and how that ties to the account in the ledger.">
         <div className={ui.stack}>
           <Field label="As at" hint="For a past day, it's worked out from what's on jobs now.">
@@ -1610,6 +1689,9 @@ function CostsView({ organisationId, canEdit }: { organisationId: string; canEdi
           )}
         </div>
       </Card>
+      </details>
+      <details className={styles.fold}>
+        <summary>Allocation history ({data.splits.length})</summary>
       <Card title="On jobs" description="Bill lines put on jobs, the latest first.">
         <div className={ui.stack}>
           {data.splits.length === 0 ? <Empty picture="inspect">Nothing yet.</Empty> : null}
@@ -1646,6 +1728,7 @@ function CostsView({ organisationId, canEdit }: { organisationId: string; canEdi
           ))}
         </div>
       </Card>
+      </details>
     </div>
   );
 }

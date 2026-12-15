@@ -760,3 +760,171 @@
   .drawerBody { padding-inline: 10px; }
   .jobFiles > section { padding-inline: 8px; }
 }
+
+/* Workshop views share one compact toolbar and a consistent reading order. */
+.workshop, .workshop > *, .workshop .panel, .workshop .columns > *,
+.workshop .kpi, .workshop .tabs, .workshop .board, .workshop .stageStrip {
+  min-width: 0;
+}
+.workshop .tabs { gap: 4px; scrollbar-width: thin; }
+.workshop .tab { min-height: 44px; font-size: var(--text-sm); }
+.workshop .tabOn { color: var(--accent); }
+.workshop .kpis { grid-template-columns: repeat(auto-fit, minmax(min(100%, 138px), 1fr)); }
+.workshop .kpi { align-content: start; gap: 5px; overflow-wrap: anywhere; }
+.workshop .kpi:hover { border-color: var(--accent); }
+.workshop .kpiValue { font-size: clamp(1.25rem, 2vw, 1.6rem); }
+.workshop .rowButton, .workshop .stageBar { min-height: 44px; }
+.workshop .rowTitle, .workshop .rowWhy, .workshop .cardOrder { overflow-wrap: anywhere; }
+.findRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.findRow > input[type="search"], .findRow > select, .findRow > button {
+  min-width: 0;
+  min-height: 44px;
+  max-width: 100%;
+}
+.findRow > select { width: auto; }
+.workshop .tools { align-items: end; padding: 12px; border-radius: 10px; background: var(--surface-sunken); }
+.workshop .tools > * { flex: 1 1 150px; min-width: 0; }
+.boardOptions, .listActions, .batchSelection, .nextStage {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  font-size: var(--text-sm);
+}
+.boardOptions, .nextStage { justify-content: space-between; }
+.boardOptions { margin-block: -10px; }
+.legend[open] { flex: 1 0 100%; }
+.legend summary, .reset {
+  padding: 10px 0;
+  border: none;
+  background: transparent;
+  font: inherit;
+  color: var(--link);
+  cursor: pointer;
+}
+.legend p { color: var(--text-muted); }
+.nextStage { color: var(--text-muted); font-size: var(--text-xs); }
+.nextStage span:last-child { font-variant-numeric: tabular-nums; }
+.workshop .columnHead { min-height: 42px; }
+.workshop .card { border-radius: 9px; }
+.workshop .cardWhat { font-weight: 600; overflow-wrap: anywhere; }
+.workshop .thumb { width: 54px; height: 54px; border-radius: 8px; }
+.listActions > span:first-child { color: var(--text-muted); overflow-wrap: anywhere; }
+.batchSelection { padding: 12px; border-radius: 10px; background: var(--accent-soft); }
+.batchSelection strong { width: 100%; }
+.batchSelection button {
+  max-width: 100%;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: 8px;
+  padding: 8px;
+  color: var(--link);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.jobTable td[data-label="Job"] button {
+  text-align: left;
+  padding: 4px 0;
+  min-height: 40px;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  color: var(--link);
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+}
+.jobTable td[data-label="Job"] button:hover { text-decoration: underline; }
+.batchRow, .fold {
+  min-width: 0;
+  padding-inline: 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.batchRow > div, .fold[open] { padding-bottom: 14px; }
+.batchHead, .fold > summary {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 0;
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  background: transparent;
+  border: none;
+  list-style: none;
+}
+.batchHead > span:first-child {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 400;
+}
+.batchHead[aria-expanded="true"], .fold[open] > summary { color: var(--link); }
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary::after, .batchHead::after {
+  content: "";
+  flex: 0 0 7px;
+  height: 7px;
+  margin-left: auto;
+  border: solid var(--text-muted);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+.fold[open] > summary::after, .batchHead[aria-expanded="true"]::after { transform: rotate(225deg); }
+.fold > section { border: 0; box-shadow: none; padding: 0; }
+.fold pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
+.costSummary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+  gap: 12px;
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.costSummary > div { display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+.costSummary span { color: var(--text-muted); font-size: var(--text-sm); }
+.costSummary strong { font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) {
+  .workshop .tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; border: 0; }
+  .workshop .tab { padding: 6px 2px; margin: 0; border: 0; border-radius: 8px; }
+  .workshop .tabOn { background: var(--accent-soft); }
+  .workshop .columns > div:last-child { grid-row: 1; }
+  .workshop .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .workshop .kpi { padding: 10px 8px; }
+  .workshop .kpiLabel { font-size: var(--text-xs); line-height: 1.3; }
+  .workshop .wipTile { grid-column: span 2; }
+  .workshop .stageChip { min-height: 42px; }
+  .workshop .board { scroll-snap-type: x proximity; }
+  .workshop .column { scroll-snap-align: start; }
+  .workshop .card select.move { min-height: 40px; max-width: 100%; }
+  .workshop .findRow > input { font-size: 16px; }
+  .workshop .batchHead { font-size: var(--text-sm); }
+  .workshop .jobTable tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    padding: 12px;
+    align-items: start;
+  }
+  .jobTable tbody tr td[data-label] { padding: 0; min-width: 0; overflow-wrap: anywhere; white-space: normal; }
+  .jobTable td[data-label="Job"], .jobTable td[data-label="Customer"] { grid-column: 1 / -1; }
+  .jobTable td[data-label="Job"] { grid-row: 1; }
+  .jobTable td[data-label="Customer"] { grid-row: 2; }
+  .jobTable td[data-label="Job"]::before, .jobTable td[data-label="Customer"]::before { display: none !important; }
+  .jobTable td[data-label="Batch"]:not(:empty) { grid-row: 4; grid-column: 2; }
+  .jobTable input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--accent); }
+  .workshop .costSummary > div { display: flex; justify-content: space-between; gap: 10px; }
+  .workshop .costSummary { grid-template-columns: 1fr; }
+}
