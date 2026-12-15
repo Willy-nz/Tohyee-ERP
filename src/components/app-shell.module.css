@@ -662,10 +662,7 @@
     display: inline-grid;
   }
 
-  .phoneMenuGlyph {
-    font-size: 1.05rem;
-    line-height: 1;
-  }
+  .phoneMenuButton { width: 40px; height: 44px; }
 
   .phoneMenu {
     position: fixed;
@@ -688,7 +685,42 @@
   }
 
   .phoneApps {
-    padding: 8px 0;
+    padding: 4px 0 12px;
+  }
+
+  .phoneMenu nav[aria-label="Main"] {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+
+  .phoneMenu nav[aria-label="Main"] > :last-child { border-bottom: none; }
+
+  .phoneSection[aria-expanded="true"] {
+    color: var(--accent);
+    border-bottom-color: transparent;
+  }
+
+  .phoneMore summary {
+    min-height: 44px;
+    padding: 0 12px 0 41px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 600;
+    font-size: .875rem;
+    color: var(--accent);
+    list-style: none;
+    cursor: pointer;
+  }
+
+  .phoneMore summary::-webkit-details-marker { display: none; }
+  .phoneMore[open] summary svg { transform: rotate(180deg); }
+  .phoneMore summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .phoneGroups .phoneLink { font-size: .9rem; }
+  .phoneGroups .phoneLink:not(.phoneLinkActive) svg { color: var(--text-muted); }
+  .phoneMenu .phoneFooter {
+    font-size: .875rem;
   }
 
   .phoneSection {
@@ -699,7 +731,7 @@
     border: 0;
     border-bottom: 1px solid var(--border);
     background: none;
-    padding: 14px 4px;
+    padding: 12px 14px;
     color: var(--text);
     font: inherit;
     font-size: 1rem;
@@ -727,9 +759,9 @@
 
   .phoneGroups {
     display: grid;
-    gap: 6px;
+    gap: 0;
     border-bottom: 1px solid var(--border);
-    padding: 6px 0 12px;
+    padding: 0 8px 8px 20px;
   }
 
   /* A menu drawn as a grid of apps (the Farm app's More). */
@@ -841,39 +873,52 @@
 }
 
 .appLauncherButton {
-  display: inline-grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border: 1px solid var(--border);
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0 8px;
   border-radius: var(--radius-sm);
-  background: var(--surface);
-  color: var(--text-muted);
+  color: var(--text);
+  font-size: .875rem;
+  font-weight: 600;
   cursor: pointer;
 }
-
-.appLauncherButton:hover {
-  border-color: var(--border-strong);
-  color: var(--text);
+.appLauncherButton:hover, .appLauncher[open] .appLauncherButton {
+  background: var(--accent-soft);
+  color: var(--accent);
 }
-
-.appLauncher[open] .appLauncherButton {
-  background: var(--surface-hover);
-  color: var(--text);
+.appLauncher[open] .launcherChevron { transform: rotate(180deg); }
+.currentApp, .switchApp, .launcherChevron { display: none; }
+@media (min-width: 1560px) {
+  .currentApp, .launcherChevron { display: block; }
 }
-
-.appLauncherGrid {
-  display: grid;
-  grid-template-columns: repeat(2, 4px);
-  gap: 2px;
+.phoneApps .appLauncher {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
 }
-
-.appLauncherGrid > span {
-  width: 4px;
-  height: 4px;
-  border-radius: 1px;
-  background: currentColor;
+.phoneApps .appLauncherButton {
+  padding: 0 14px;
+  min-height: 50px;
+  border-radius: var(--radius);
+  gap: 10px;
 }
+.phoneApps .appLauncherButton > svg:first-child { color: var(--accent); }
+.phoneApps .currentApp, .phoneApps .launcherChevron { display: block; }
+.phoneApps .switchApp { display: block; margin-left: auto; color: var(--accent); font-size: .8125rem; }
+.phoneApps .appLauncherPanel {
+  position: static;
+  width: auto;
+  max-height: none;
+  box-shadow: none;
+  border: none;
+  background: transparent;
+}
+.phoneApps .appLauncherDot { top: 12px; left: 25px; right: auto; }
 
 .appLauncherPanel {
   position: absolute;
@@ -925,10 +970,6 @@
 .sectionIdentity { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
 
 /* Unread team chat (TCH5): a dot on the apps button, the count beside Chat. */
-.appLauncherButton {
-  position: relative;
-}
-
 .appLauncherDot {
   position: absolute;
   top: 6px;

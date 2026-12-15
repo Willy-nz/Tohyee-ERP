@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Bell, Plus, Search } from "lucide-react";
+import { Bell, Menu as MenuIcon, Plus, Search, X } from "lucide-react";
 import { AppIcon } from "./app-icon";
 import { useBusinessBrand } from "@/components/organisation/brand";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -477,7 +477,9 @@ function PhoneMenu({ app, modules, menus, chatUnread, onSignOut }: { app: AppKey
     const returnFocus = trigger.current;
     document.body.style.overflow = "hidden";
     // Keep keyboard focus inside the open menu, and give it back to the button when it closes.
-    const focusable = () => Array.from(dialog.current?.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), select, input, [tabindex="0"]') ?? []);
+    const focusable = () => Array.from(dialog.current?.querySelectorAll<HTMLElement>(
+      'summary, a[href], button:not([disabled]), select, input, [tabindex="0"]',
+    ) ?? []).filter(element => element.getClientRects().length > 0);
     focusable()[0]?.focus();
     function onKey(event: KeyboardEvent) {
       if (event.key === "Escape") {
@@ -497,8 +499,12 @@ function PhoneMenu({ app, modules, menus, chatUnread, onSignOut }: { app: AppKey
         }
       }
     }
+    const desktop = window.matchMedia("(min-width: 1241px)");
+    const closeOnDesktop = () => { if (desktop.matches) setOpen(false); };
+    desktop.addEventListener("change", closeOnDesktop);
     document.addEventListener("keydown", onKey);
     return () => {
+      desktop.removeEventListener("change", closeOnDesktop);
       document.body.style.overflow = previous;
       document.removeEventListener("keydown", onKey);
       returnFocus?.focus();
@@ -508,6 +514,17 @@ function PhoneMenu({ app, modules, menus, chatUnread, onSignOut }: { app: AppKey
   function close() {
     setOpen(false);
     setExpanded(null);
+  }
+
+  function phoneLink(link: MenuGroup["links"][number]) {
+    const active = isCurrent(pathname, search, link.href);
+    return (
+      <Link key={link.href + "|" + link.label} href={link.href}
+        className={`${styles.phoneLink} ${active ? styles.phoneLinkActive : ""}`}
+        aria-current={active ? "page" : undefined} onClick={close}>
+        <DestinationArt href={link.href} /><span>{link.label}</span>
+      </Link>
+    );
   }
 
   return (
@@ -528,14 +545,12 @@ function PhoneMenu({ app, modules, menus, chatUnread, onSignOut }: { app: AppKey
           setOpen(true);
         }}
       >
-        <span aria-hidden className={styles.phoneMenuGlyph}>
-          {open ? "✕" : "☰"}
-        </span>
+        {open ? <X size={20} aria-hidden="true" /> : <MenuIcon size={20} aria-hidden="true" />}
       </button>
       {open ? (
         <div ref={dialog} className={styles.phoneMenu} style={{ top }} role="dialog" aria-modal="true" aria-label="Menu">
           <div className={styles.phoneApps}>
-            <AppSwitcher current={app} modules={modules} reportViewer={reportViewer} farmWorker={farmWorker} chatUnread={chatUnread} />
+            <AppSwitcher current={app} modules={modules} reportViewer={reportViewer} farmWorker={farmWorker} chatUnread={chatUnread} onNavigate={close} />
           </div>
           <nav aria-label="Main">
             {menus.map((menu) => {
@@ -552,6 +567,7 @@ function PhoneMenu({ app, modules, menus, chatUnread, onSignOut }: { app: AppKey
                   </Link>
                 );
               }
+              const quick = app === "accounting" ? quickMenu(menu.label, menu.groups, href => isCurrent(pathname, search, href)) : null;
               const isExpanded = expanded === menu.label || (expanded === null && inArea(pathname, menu));
               return (
                 <div key={menu.label}>
@@ -570,25 +586,23 @@ function PhoneMenu({ app, modules, menus, chatUnread, onSignOut }: { app: AppKey
                     <div className={styles.phoneAppGrid}>
                       <AppGrid groups={menu.groups} current={(href) => isCurrent(pathname, search, href)} onOpen={close} />
                     </div>
+                  ) : isExpanded && quick ? (
+                    <div className={styles.phoneGroups}>
+                      {quick.primary.map(phoneLink)}
+                      <details className={styles.phoneMore}>
+                        <summary>More {menu.label.toLowerCase()} <Caret /></summary>
+                        {quick.more.map(phoneLink)}
+                      </details>
+                    </div>
                   ) : isExpanded ? (
                     <div className={styles.phoneGroups}>
                       {menu.groups.map((group) => (
                         <div key={group.heading}>
-                          <div className={styles.phoneHeading}>{group.heading}</div>
+                          {group.heading !== menu.label ? <div className={styles.phoneHeading}>{group.heading}</div> : null}
                           {menuSections(group).map((section, sectionIndex) => (
                             <div key={`s${sectionIndex}`} className={section.heading ? styles.phoneSubsection : undefined}>
                               {section.heading ? <div className={styles.phoneSubheading}>{section.heading}</div> : null}
-                              {section.links.map((link) => (
-                                <Link
-                                  key={`${link.href}|${link.label}`}
-                                  href={link.href}
-                                  className={`${styles.phoneLink} ${isCurrent(pathname, search, link.href) ? styles.phoneLinkActive : ""}`}
-                                  aria-current={isCurrent(pathname, search, link.href) ? "page" : undefined}
-                                  onClick={close}
-                                >
-                                  <DestinationArt href={link.href} /><span>{link.label}</span>
-                                </Link>
-                              ))}
+                              {section.links.map(phoneLink)}
                             </div>
                           ))}
                         </div>

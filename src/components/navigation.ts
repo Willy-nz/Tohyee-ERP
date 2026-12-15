@@ -42,7 +42,7 @@ function section(heading: string, links: MenuLink[]): MenuLink[] {
 }
 
 export const MENUS: Menu[] = [
-  { label: "Home", href: "/operations", groups: [] },
+  { label: "Home", art: "home", href: "/operations", groups: [] },
   {
     label: "Sales",
     groups: [
@@ -144,7 +144,7 @@ export const MENUS: Menu[] = [
     // Its own menu while the module is on, like Payroll: the people who use it work in it all day.
     label: "Workshop",
     module: "workshop",
-    art: "jobs",
+    art: "workshop",
     groups: [
       {
         heading: "Jobs",
@@ -473,7 +473,7 @@ export const NEW_ACTIONS: MenuGroup[] = [
  */
 export const CRM_MENUS: Menu[] = (
   [
-    { label: "Home", href: "/crm", area: ["/crm"], groups: [] },
+    { label: "Home", art: "home", href: "/crm", area: ["/crm"], groups: [] },
     {
       label: "Contacts",
       area: ["/crm/companies", "/crm/people"],

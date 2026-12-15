@@ -60,6 +60,8 @@ describe("illustrated module navigation", () => {
   it("chooses a menu's artwork from where it leads, not its label", () => {
     const art = (menus: typeof MENUS, label: string) => iconForMenu(menus.find((menu) => menu.label === label)!);
     expect(art(MENUS, "Sales")).toBe("sales");
+    expect(art(MENUS, "Home")).toBe("home");
+    expect(art(MENUS, "Workshop")).toBe("workshop");
     expect(art(CRM_MENUS, "Sales")).toBe("pipeline");
     expect(art(CRM_MENUS, "More")).toBe("mail");
     expect(art(CRM_MENUS, "Contacts")).toBe("crm");
