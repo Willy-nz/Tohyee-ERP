@@ -257,7 +257,7 @@ export function RecordExtrasPanel({
           {data.attachments.length === 0 ? (
             workshop && data.canAdd ? null : <Empty>No files yet.</Empty>
           ) : (
-            <div>
+            <div style={{ minWidth: 0 }}>
               {workshop ? (
                 <div className={photoStyles.gallery}>
                   {data.attachments.filter((file) => ["image/jpeg", "image/png", "image/webp"].includes(file.contentType)).map((file) => {
