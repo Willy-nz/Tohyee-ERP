@@ -8,7 +8,7 @@ function row(job: Partial<Job>) {
   const html = renderToStaticMarkup(createElement(WorkshopJobList, {
     jobs: [{ id: "12", daysAtStage: null, state: "open", description: "Silver ring", orderName: "#107", ...job } as Job],
     organisationId: "1", onOpen: () => {}, onToggle: () => {}, picked: [], pickedKind: null,
-    canBatch: false, sendableTo: () => "casting",
+    canBatch: false, sendableTo: () => "casting" as const,
   }));
   expect(html).not.toContain("checkbox");
   return html;
