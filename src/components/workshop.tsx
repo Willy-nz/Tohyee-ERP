@@ -17,6 +17,7 @@ import { SPLIT_METHODS, SPLIT_WORDS, type SplitMethod } from "@/lib/workshop/cos
 import type { CostLine, CostSplit, JobCost, WorkInProgress } from "@/lib/workshop/costs";
 import type { Job, JobBatchLine, JobEvent, JobProduct, StatusTag, WorkshopSettings } from "@/lib/workshop/jobs";
 import styles from "./workshop.module.css";
+import { WorkshopJobList } from "./workshop-job-list";
 import { inJobWindow, matchesJob as matches, type JobWindow } from "@/lib/workshop/job-filters";
 import { BATCH_WORDS, type BatchKind, PRODUCT_KIND_WORDS, PRODUCT_KINDS, RECORDED_STAGES, type RecordedStage, type Stage, STAGE_WORDS, STAGES, WAITING_WORDS, STATUS_TAG_STAGES, STATUS_TAG_WORDS, byUrgency, JOB_PURPOSES, JOB_PURPOSE_WORDS, type JobUrgency, type UrgencyLevel, URGENCY_LEVELS, URGENCY_WORDS } from "@/lib/workshop/rules";
 
@@ -60,6 +61,16 @@ export function Workshop({ organisationId, view: firstView = "dashboard" }: { or
   const canEdit = can("bookkeeper");
   const settings = useApiData<{ settings: WorkshopSettings }>("/api/workshop/settings", { organisationId });
   const [view, setView] = useState<View>(firstView);
+  const tabs = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const bar = tabs.current;
+    const active = bar?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (!bar || !active) return;
+    const offset = active.getBoundingClientRect().left - bar.getBoundingClientRect().left;
+    if (offset < 0 || offset + active.offsetWidth > bar.clientWidth) {
+      bar.scrollLeft += offset - (bar.clientWidth - active.offsetWidth) / 2;
+    }
+  }, [view]);
   const [filter, setFilter] = useState<ListFilter>(ALL_OPEN);
   const [openJob, setOpenJob] = useState<string | null>(null);
   const [batchId, setBatchId] = useState<string | null>(null);
@@ -76,7 +87,7 @@ export function Workshop({ organisationId, view: firstView = "dashboard" }: { or
   };
   return (
     <div className={`${ui.stack} ${styles.workshop}`}>
-      <div className={styles.tabs} role="tablist" aria-label="Workshop">
+      <div ref={tabs} className={styles.tabs} role="tablist" aria-label="Workshop">
         {VIEWS.map((name) => (
           <button key={name} type="button" role="tab" aria-selected={view === name} className={`${styles.tab} ${view === name ? styles.tabOn : ""}`} onClick={() => { setView(name); setBatchId(null); }}>
             {VIEW_WORDS[name]}
@@ -460,10 +471,27 @@ function JobList({ changes, search, setSearch, organisationId, canEdit, filter, 
     else setPicked([...picked, job.id]);
   };
   return (
-    <div className={ui.stack}>
-      <div className={styles.findRow}>
-        <input type="search" value={search} aria-label="Search jobs" maxLength={100} placeholder="Order, customer, item or invoice" onChange={(event) => setSearch(event.target.value)} />
-        <Button variant="secondary" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(!filtersOpen)}>Filters{activeFilters.length ? ` (${activeFilters.length})` : ""}</Button>
+    <div className={`${ui.stack} ${styles.jobView}`}>
+      <div className={styles.jobActions}>
+        <h2 aria-live="polite">{jobs.data ? `${list.length} ${list.length === 1 ? "job" : "jobs"}` : "Loading…"}</h2>
+        {canEdit && !adding ? (
+          <Button onClick={() => setAdding(true)}>
+            <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M10 3v14M3 10h14" /></svg>
+            New job
+          </Button>
+        ) : null}
+      </div>
+      <div className={styles.jobSearch}>
+        <label>
+          <svg width="19" height="19" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8" fill="none" strokeLinecap="round" aria-hidden="true"><circle cx="10" cy="10" r="7" /><path d="m15.5 15.5 5 5" /></svg>
+          <input type="search" value={search} aria-label="Search orders, customers, items and invoices" maxLength={100} placeholder="Search jobs" onChange={(event) => setSearch(event.target.value)} />
+        </label>
+        <button type="button" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(!filtersOpen)}>
+          <svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" fill="none" aria-hidden="true">
+            <path d="M3 7h3m6 0h9M3 17h9m6 0h3" /><circle cx="9" cy="7" r="3" /><circle cx="15" cy="17" r="3" />
+          </svg>
+          Filters{activeFilters.length ? ` (${activeFilters.length})` : ""}
+        </button>
       </div>
       {filtersOpen ? <div className={styles.tools}>
         <Field label="Show">
@@ -497,16 +525,12 @@ function JobList({ changes, search, setSearch, organisationId, canEdit, filter, 
           </>
         ) : null}
       </div> : null}
-      <div className={styles.listActions}>
-        <span aria-live="polite">{jobs.data ? `${list.length} ${list.length === 1 ? "job" : "jobs"}` : "Loading…"}{activeFilters.length ? " · " + activeFilters.join(" · ") : ""}</span>
-        {search || activeFilters.length ? <button type="button" className={styles.reset} onClick={() => { setSearch(""); onFilter(ALL_OPEN); }}>Reset</button> : null}
-        <span className={styles.grow} />
-        {canEdit && !adding ? (
-          <Button size="small" onClick={() => setAdding(true)}>
-            New job
-          </Button>
-        ) : null}
-      </div>
+      {activeFilters.length || search ? (
+        <div className={styles.filterSummary}>
+          <span>{activeFilters.join(" · ")}</span>
+          <button type="button" className={styles.reset} onClick={() => { setSearch(""); onFilter(ALL_OPEN); }}>Clear filters</button>
+        </div>
+      ) : null}
       {adding ? (
         <AddJob
           organisationId={organisationId}
@@ -539,39 +563,16 @@ function JobList({ changes, search, setSearch, organisationId, canEdit, filter, 
       ) : null}
       {jobs.data && list.length === 0 ? <Empty picture="inspect">{!filter.range && filter.state === "open" && filter.stage === "" && filter.only === "" && search.trim() === "" ? "No open jobs." : "Nothing matches."}</Empty> : null}
       {list.length > 0 ? (
-        <div className={`${ui.tableWrap} ${styles.jobTable}`}>
-          <table className={`${ui.table} ${ui.stackOnPhone}`}>
-            <thead>
-              <tr>
-                {canEdit && filter.state === "open" ? <th aria-label="Send in a batch" /> : null}
-                <th>Job</th>
-                <th>Customer</th>
-                <th>{filter.state === "open" ? "Waiting on" : "Reached"}</th>
-                <th>{filter.state === "open" ? "At stage" : "Date"}</th>
-                <th>Due</th>
-              </tr>
-            </thead>
-            <tbody>
-              {list.map((job) => (
-                <tr key={job.id} className={`${styles.rowLevel} ${LEVEL_CLASS[job.urgency.level]}`}>
-                  {canEdit && filter.state === "open" ? (
-                    <td data-label="Batch">{sendableTo(job) ? <input type="checkbox" aria-label={`Send ${jobTitle(job)} in a batch`} disabled={!picked.includes(job.id) && !!pickedKind && sendableTo(job) !== pickedKind} checked={picked.includes(job.id)} onChange={() => toggle(job)} /> : null}</td>
-                  ) : null}
-                  <td data-label="Job">
-                    <Button size="small" variant="secondary" onClick={() => onOpen(job.id)}>
-                      {jobTitle(job)}
-                    </Button>{" "}
-                    {job.kind === "kit" ? <Badge tone="blue">Kit</Badge> : null} {urgencyWords(job.urgency) ? <span className={styles.why}>{urgencyWords(job.urgency)}</span> : null}
-                  </td>
-                  <td data-label="Customer">{job.contactName ?? "—"}</td>
-                  <td data-label={filter.state === "open" ? "Waiting on" : "Reached"}>{job.waitingOn ? WAITING_WORDS[job.waitingOn] : job.reached ? STAGE_WORDS[job.reached] : "—"}</td>
-                  <td data-label={filter.state === "open" ? "At stage" : "Date"}>{job.state === "open" ? daysWords(job.daysAtStage) || "—" : job.reachedOn ? formatDate(job.reachedOn) : "—"}</td>
-                  <td data-label="Due">{job.dueOn ? formatDate(job.dueOn) : "—"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <WorkshopJobList
+          jobs={list}
+          organisationId={organisationId}
+          onOpen={onOpen}
+          picked={picked}
+          pickedKind={pickedKind}
+          canBatch={canEdit && filter.state === "open"}
+          sendableTo={sendableTo}
+          onToggle={toggle}
+        />
       ) : null}
     </div>
   );
