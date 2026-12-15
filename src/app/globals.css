@@ -584,3 +584,10 @@ hr {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
 }
+
+/* Decorative vectors inherit the surrounding control's text and focus colours. */
+svg[data-app-icon] {
+  flex: none;
+  vertical-align: middle;
+  pointer-events: none;
+}

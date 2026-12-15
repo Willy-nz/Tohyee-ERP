@@ -9,18 +9,19 @@
 /* The farm being worked on stays in view. */
 .farmBar {
   position: sticky;
-  top: 0;
+  top: 57px;
   z-index: 5;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 12px;
-  margin: 0 -4px;
-  padding: 8px 4px;
-  background: var(--page-background, var(--background, var(--surface-sunken)));
+  padding: 8px 0;
+  background: var(--bg);
 }
 
 .farmPicker {
+  min-width: 0;
+  max-width: 100%;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -161,7 +162,7 @@
 
 .bigButtons {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 138px), 1fr));
   gap: 10px;
 }
 
@@ -169,14 +170,15 @@
   display: grid;
   place-items: center;
   gap: 4px;
-  min-height: 88px;
+  min-height: 78px;
   padding: 12px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: var(--surface);
   color: var(--text);
   font: inherit;
-  font-weight: 700;
+  font-weight: 600;
+  overflow-wrap: anywhere;
   text-align: center;
   text-decoration: none;
   cursor: pointer;
@@ -229,4 +231,11 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
+}
+
+.farmBar > * { width: 100%; min-width: 0; }
+.farmName { overflow-wrap: anywhere; }
+.bigButton > svg[data-app-icon] { color: var(--accent); }
+@media (max-height: 510px) {
+  .farmBar { position: static; }
 }

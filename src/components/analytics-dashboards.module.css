@@ -641,7 +641,7 @@
 @media screen {
   :global([data-business]) :is(.dashboardCard) {
     border: var(--panel-edge);
-    border-radius: 8px;
+    border-radius: var(--radius);
     box-shadow: var(--cut-shadow);
   }
   :global([data-business]) :is(.dashboardCard):focus-visible {

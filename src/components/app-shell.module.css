@@ -896,8 +896,8 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  min-height: 60px;
-  border-radius: 8px;
+  min-height: 48px;
+  border-radius: var(--radius-sm);
   padding: 8px 10px;
   color: var(--text);
   font-size: var(--text-base);
@@ -960,50 +960,50 @@
 }
 
 @media screen {
-/* The business apps share the same neutral surfaces and one navigation accent.
+/* The apps share the same neutral surfaces and one navigation accent.
    Keep the theme's status colours and chart series for their data meanings. */
-.shell[data-business] {
+.shell[data-app] {
   --accent: var(--brand-light);
   --accent-hover: var(--brand-light-hover);
   --radius: 10px;
   --radius-sm: 6px;
-  --shadow: none;
+  --shadow: var(--shadow-sm);
   --link: var(--accent);
   --focus-ring: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent);
   --accent-soft: color-mix(in srgb, var(--accent) 9%, var(--surface));
   --accent-soft-text: var(--accent);
-  --bg: var(--surface);
+  --accent-contrast: var(--accent-text);
   --panel-edge: 1px solid var(--border);
-  --cut-shadow: none;
+  --cut-shadow: var(--shadow-sm);
   background: var(--bg);
 }
-:global(html[data-theme="dark"]) .shell[data-business] {
+:global(html[data-theme="dark"]) .shell[data-app] {
   --accent: var(--brand-dark);
   --accent-hover: var(--brand-dark-hover);
 }
 @media (prefers-color-scheme: dark) {
-  :global(html:not([data-theme="light"])) .shell[data-business] {
+  :global(html:not([data-theme="light"])) .shell[data-app] {
     --accent: var(--brand-dark);
     --accent-hover: var(--brand-dark-hover);
   }
 }
-.shell[data-business] .content { padding-top: 18px; }
-.shell[data-business] .menuButtonActive { background: var(--accent-soft); color: var(--accent); }
-.shell[data-business] .menuButtonActive::after { display: none; }
-.shell[data-business] .dropdown {
+.shell[data-app] .content { padding-top: clamp(16px, 2vw, 28px); }
+.shell[data-app] .menuButtonActive { background: var(--accent-soft); color: var(--accent); }
+.shell[data-app] .menuButtonActive::after { display: none; }
+.shell[data-app] .dropdown {
   overflow-y: auto;
   overscroll-behavior: contain;
   max-height: calc(100dvh - 76px);
 }
-.shell[data-business] .menuButton[aria-expanded="true"] { background: var(--accent-soft); color: var(--accent); }
-.shell[data-business] .dropdown[data-columns] {
+.shell[data-app] .menuButton[aria-expanded="true"] { background: var(--accent-soft); color: var(--accent); }
+.shell[data-app] .dropdown[data-columns] {
   border-radius: 14px;
   padding: 12px;
   gap: 12px;
   background: var(--surface);
   box-shadow: 0 12px 32px rgb(0 0 0 / 12%), 0 2px 5px rgb(0 0 0 / 5%);
 }
-.shell[data-business] :is(.dropdownHeading, .dropdownSubheading, .phoneHeading, .phoneSubheading) {
+.shell[data-app] :is(.dropdownHeading, .dropdownSubheading, .phoneHeading, .phoneSubheading) {
   color: var(--text-muted);
   font-size: .75rem;
   font-weight: 650;
@@ -1013,7 +1013,7 @@
 }
 /* A column whose links all sit under sub-headings ("Ledger" over "Ledger", "Assets" over "Fixed assets") showed two
    headings stacked. The column heading stays for screen readers, which name the group by it. */
-.shell[data-business] .dropdownHeading:has(+ .dropdownSection) {
+.shell[data-app] .dropdownHeading:has(+ .dropdownSection) {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -1023,105 +1023,54 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
-.shell[data-business] .dropdownGroup { position: relative; }
-.shell[data-business] .dropdownLink { padding: 5px 9px; gap: 9px; }
-.shell[data-business] .dropdownSection { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border); }
-.shell[data-business] .dropdownGroup > .dropdownSection:nth-child(2) { margin: 0; padding: 0; border: 0; }
-.shell[data-business] .dropdownLink:is(:hover,:focus-visible) { background: var(--accent-soft); color: var(--text); }
+.shell[data-app] .dropdownGroup { position: relative; }
+.shell[data-app] .dropdownLink { padding: 5px 9px; gap: 9px; }
+.shell[data-app] .dropdownSection { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border); }
+.shell[data-app] .dropdownGroup > .dropdownSection:nth-child(2) { margin: 0; padding: 0; border: 0; }
+.shell[data-app] .dropdownLink:is(:hover,:focus-visible) { background: var(--accent-soft); color: var(--text); }
 @media (pointer: fine) {
-  .shell[data-business] .dropdownLink { min-height: 38px; }
+  .shell[data-app] .dropdownLink { min-height: 38px; }
 }
 @media (min-width: 601px) {
-  .shell[data-business] .dropdown[data-columns] {
+  .shell[data-app] .dropdown[data-columns] {
     --count: 1;
     width: min(calc(var(--count) * 248px + 16px), 100vw - 24px);
     grid-template-columns: repeat(var(--count), minmax(0, 1fr)) !important;
   }
-  .shell[data-business] .dropdown[data-columns="2"] { --count: 2; }
-  .shell[data-business] .dropdown:is([data-columns="3"],[data-columns="4"]) { --count: 3; }
-  .shell[data-business] .dropdownGroup + .dropdownGroup { border-inline-start: 1px solid var(--border); padding-inline-start: 10px; }
+  .shell[data-app] .dropdown[data-columns="2"] { --count: 2; }
+  .shell[data-app] .dropdown:is([data-columns="3"],[data-columns="4"]) { --count: 3; }
+  .shell[data-app] .dropdownGroup + .dropdownGroup { border-inline-start: 1px solid var(--border); padding-inline-start: 10px; }
 }
 @media (min-width: 880px) {
-  .shell[data-business] .dropdown[data-columns="4"] { --count: 4; }
+  .shell[data-app] .dropdown[data-columns="4"] { --count: 4; }
 }
 }
 
 
-/* Compact business navigation. Keep the organisation colour contrast-tested against white. */
+/* A single navigation surface for every workspace. */
 @media screen {
-  .shell[data-business] .topbar {
-    background: var(--brand-light);
-    border: none;
-    box-shadow: inset 0 -1px rgb(0 0 0 / 12%);
-  }
-  :global(html[data-theme="dark"]) .shell[data-business] .topbar { background: var(--nav-fill-dark); }
-  @media (prefers-color-scheme: dark) {
-    :global(html:not([data-theme="light"])) .shell[data-business] .topbar { background: var(--nav-fill-dark); }
-  }
-  .shell[data-business] .topRow :is(.brand, .orgMeta, .aiLink, .aiLink svg, :where(.desktopOnly) .appLauncherButton, .iconButton, .searchButton, .kbd, .orgPicker select) {
-    color: white;
-    border-color: transparent;
-    background: transparent;
-  }
-  .shell[data-business] .topRow .orgPicker select {
-    --text-muted: white;
-    background-color: rgb(0 0 0 / 14%);
-    border-radius: 5px;
-    font-weight: 600;
-  }
-  .shell[data-business] .topRow .orgPicker option { color: var(--text); background: var(--surface); }
-  .shell[data-business] .topRow .divider { background: rgb(255 255 255 / 24%); }
-  .shell[data-business] .topRow :is(.avatar, .orgInitial, .newButton) {
-    color: var(--brand-light);
-    background: white;
-    box-shadow: none;
-  }
-  .shell[data-business] .topRow .menuButton {
-    position: relative;
-    height: 40px;
-    font-weight: 550;
-    color: white;
-    background: transparent;
-  }
-  .shell[data-business] .topRow .menuButton:hover,
-  .shell[data-business] .topRow .menuButton[aria-expanded="true"] { background: rgb(0 0 0 / 22%); }
-  .shell[data-business] .topRow .menuButtonActive::after {
-    display: block;
-    height: 3px;
-    background: white;
-    bottom: -7px;
-  }
-  .shell[data-business] .topRow .menuButton > svg { display: none; }
-  .shell[data-business] .topRow :is(.aiLink, :where(.desktopOnly) .appLauncherButton, .iconButton, .searchButton, .orgPicker select):is(:hover, [aria-expanded="true"]),
-  .shell[data-business] .topRow .desktopOnly .appLauncher[open] .appLauncherButton {
-    background: rgb(0 0 0 / 22%);
-    color: white;
-  }
-  .shell[data-business] .topRow :is(.brand,.orgPicker select,:where(.desktopOnly) .appLauncherButton,.menuButton,.searchButton,.aiLink,.newButton,.iconButton,.avatarButton):focus-visible {
-    outline: 2px solid white;
-    outline-offset: 2px;
-    box-shadow: 0 0 0 2px var(--brand-light);
-  }
-  .shell[data-business] .topRow .noticeDot { box-shadow: 0 0 0 1px white; }
-  .shell[data-business] .topRow .desktopOnly .appLauncherButton { width: 36px; height: 36px; }
-  .shell[data-business] .dropdown[data-columns] {
-    border: var(--panel-edge);
-    border-radius: 8px;
-    box-shadow: 0 5px 16px rgb(18 45 74 / 15%);
-    padding: 8px;
-  }
-  .shell[data-business] .dropdown[data-columns="1"] { width: min(295px, 100vw - 24px); }
-  .shell[data-business] .dropdown[data-quick] .dropdownHeading {
+  .shell[data-app] .topbar { background: var(--surface); box-shadow: var(--shadow-sm); }
+  .shell[data-app] .topRow { gap: clamp(4px, .65vw, 12px); }
+  .shell[data-app] .menuButton { height: 36px; border-radius: var(--radius-sm); }
+  .shell[data-app] .menuButtonActive { font-weight: 650; }
+  .shell[data-app] .menuButton > .caret { display: none; }
+  .shell[data-app] .orgPicker select { font-size: .875rem; border-color: var(--border); }
+  .shell[data-app] .dropdownLink { font-size: .875rem; color: var(--text); }
+  .shell[data-app] .dropdownLink[aria-current="page"] { color: var(--accent); background: var(--accent-soft); }
+  .shell[data-app] .dropdownLink > svg { color: var(--text-muted); }
+  .shell[data-app] .dropdownLink:is(:hover, :focus-visible, [aria-current="page"]) > svg { color: var(--accent); }
+  .shell[data-app] .dropdown[data-columns="1"] { width: min(296px, 100vw - 24px); }
+  .shell[data-app] .dropdown[data-quick] .dropdownHeading {
     position: absolute;
     clip-path: inset(50%);
     width: 1px;
     height: 1px;
     overflow: hidden;
   }
-  .shell[data-business] .dropdownLink { gap: 0; font-weight: 450; }
-  .shell[data-business] .dropdownLink > :first-child { margin-inline-end: 10px; }
-  .shell[data-business] .dropdownSection { padding-top: 5px; }
-  .shell[data-business] .dropdownSubheading { font-weight: 600; letter-spacing: normal; }
+  .shell[data-app] .dropdownLink { gap: 0; font-weight: 500; }
+  .shell[data-app] .dropdownLink > :first-child { margin-inline-end: 10px; }
+  .shell[data-app] .dropdownSection { padding-top: 5px; }
+  .shell[data-app] .dropdownSubheading { font-weight: 600; letter-spacing: normal; }
 }
 
 .moreLinks {

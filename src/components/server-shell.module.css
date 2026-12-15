@@ -1,5 +1,7 @@
 .shell {
   min-height: 100vh;
+  --panel-edge: 1px solid var(--border);
+  --radius: 10px;
 }
 
 /* The same calm top bar as the books, with a "Server" tag so it's clear where you are. */
@@ -13,9 +15,8 @@
   gap: 8px 20px;
   min-height: 56px;
   border-bottom: 1px solid var(--border);
-  background: var(--topbar-bg);
-  backdrop-filter: saturate(1.6) blur(14px);
-  -webkit-backdrop-filter: saturate(1.6) blur(14px);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
   padding: 8px 20px;
 }
 

@@ -1,10 +1,9 @@
 "use client";
 
 import { BusinessIcon, type BusinessMark } from "../business-icon";
-import { BusinessArtwork } from "../destination-art";
 import { useGreeting } from "@/components/use-greeting";
 import Link from "next/link";
-import { type ReactNode, useContext, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Chart } from "@/components/analytics/chart";
 import { PinnedAnalyticsTile } from "@/components/analytics/pinned-tile";
 import { Money } from "@/components/books";
@@ -47,12 +46,8 @@ export function SectionTitle({ children }: { children: ReactNode }) {
   return <h2 className={styles.sectionTitle}>{children}</h2>;
 }
 
-/**
- * A tile's picture, in the business look only. These tiles are also on the
- * farm's Home, which keeps its own pictures and has none here.
- */
 function TileIcon({ name }: { name: BusinessMark }) {
-  return useContext(BusinessArtwork) ? <BusinessIcon name={name} /> : null;
+  return <BusinessIcon name={name} />;
 }
 
 function CashInBankTile({ summary }: { summary: HomeSummary }) {

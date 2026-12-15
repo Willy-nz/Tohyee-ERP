@@ -35,6 +35,7 @@
     "geographiclib-geodesic": "^2.2.0",
     "html-to-image": "^1.11.13",
     "imapflow": "^2.12.2",
+    "lucide-react": "1.92.0",
     "mssql": "^12.8.4",
     "mysql2": "^3.26.6",
     "next": "16.5.1",

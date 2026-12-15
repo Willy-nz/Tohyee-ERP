@@ -92,15 +92,15 @@
 }
 
 .grid2 {
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
 }
 
 .grid3 {
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
 }
 
 .grid4 {
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
 }
 
 /* How many a tab holds, after its name. */
@@ -545,7 +545,7 @@
 /* Stats / tiles */
 .statRow {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
   gap: 12px;
 }
 
@@ -1173,7 +1173,7 @@
 
 .recordHighlights {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
   gap: 8px 16px;
   margin: 0;
 }
@@ -1353,7 +1353,7 @@
 @media (max-width: 600px) {
   .pageHeading { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 10px; }
   .pageHeadingCopy { display: contents; }
-  .pageHeading > [aria-hidden="true"] { width: 32px !important; height: 32px !important; }
+  .pageHeading > [aria-hidden="true"] { width: 23px; height: 23px; }
   .pageHeading > [aria-hidden="true"] svg { width: 32px; height: 32px; }
 }
 
@@ -1871,62 +1871,68 @@
 }
 
 @media screen {
-  :global([data-business]) .page { gap: 16px; grid-template-columns: minmax(0, 1fr); }
-  :global([data-business]) .pageHeader { align-items: center; padding: 0; gap: 10px; }
-  :global([data-business]) .pageHeading { align-items: center; }
-  :global([data-business]) .pageTitle { font-family: var(--font); font-weight: 650; letter-spacing: -0.02em; font-size: 1.625rem; line-height: 1.25; overflow-wrap: anywhere; }
-  :global([data-business]) .card { padding: clamp(14px, 1.4vw, 20px); gap: 12px; }
-  :global([data-business]) .cardTitle { font-size: 1rem; }
-  :global([data-business]) .table:not(.statement) thead th { background: var(--bg); }
-  :global([data-business]) .table:not(.statement) :is(td, th) { padding: 8px 12px; height: 40px; }
-  :global([data-business]) .crmColumn { background: var(--surface-sunken); border-color: var(--border); }
-  :global([data-business]) .crmColumnHeader { padding: 6px 4px 10px; border-bottom: 2px solid var(--border-strong); }
-  :global([data-business]) .crmColumn:focus-within .crmColumnHeader { border-color: var(--accent); }
-  :global([data-business]) .table:not(.statement) tbody tr:focus-within { outline: 2px solid var(--accent); outline-offset: -2px; }
-  :global([data-business]) .crmCard { padding: 12px; border: 1px solid var(--border); }
-  :global([data-business]) .crmCard:focus-within { border-color: var(--accent); }
+  :global([data-app]) .page { gap: 16px; grid-template-columns: minmax(0, 1fr); }
+  :global([data-app]) .pageHeader { align-items: center; padding: 0; gap: 10px; }
+  :global([data-app]) .pageHeading { align-items: center; }
+  :global([data-app]) .pageTitle { font-family: var(--font); font-weight: 650; letter-spacing: -0.02em; font-size: 1.625rem; line-height: 1.25; overflow-wrap: anywhere; }
+  :global([data-app]) .card { padding: clamp(14px, 1.4vw, 20px); gap: 12px; }
+  :global([data-app]) .cardTitle { font-size: 1rem; }
+  :global([data-app]) .table:not(.statement) thead th { background: var(--bg); }
+  :global([data-app]) .table:not(.statement) :is(td, th) { padding: 8px 12px; height: 40px; }
+  :global([data-app]) .crmColumn { background: var(--surface-sunken); border-color: var(--border); }
+  :global([data-app]) .crmColumnHeader { padding: 6px 4px 10px; border-bottom: 2px solid var(--border-strong); }
+  :global([data-app]) .crmColumn:focus-within .crmColumnHeader { border-color: var(--accent); }
+  :global([data-app]) .table:not(.statement) tbody tr:focus-within { outline: 2px solid var(--accent); outline-offset: -2px; }
+  :global([data-app]) .crmCard { padding: 12px; border: 1px solid var(--border); }
+  :global([data-app]) .crmCard:focus-within { border-color: var(--accent); }
 }
 
 @media screen {
   .welcome { display: grid; justify-items: start; gap: 3px; min-width: 0; }
   .dateStamp { color: var(--text-muted); font-size: .85rem; }
-  :global([data-business]) .pageTitle { font-size: 1.4rem; font-weight: 650; letter-spacing: -.018em; }
-  :global([data-business]) .cardTitle { font-weight: 600; }
-  :global([data-business]) :is(.card, .crmCard, .tableWrap) {
+  :global([data-app]) .pageTitle { font-size: clamp(1.3rem, 1rem + .65vw, 1.65rem); }
+  :global([data-app]) .pageHeading { gap: 10px; }
+  :global([data-app]) .pageHeading > svg { color: var(--accent); }
+  :global([data-app]) .pageHeader { min-height: 40px; }
+  :global([data-app]) .cardTitle { letter-spacing: -.015em; }
+  :global([data-app]) .table:not(.statement) thead th { font-size: .8125rem; }
+  :global([data-app]) .badge { border-radius: var(--radius-sm); }
+  :global([data-app]) .cardTitle { font-weight: 600; }
+  :global([data-app]) :is(.card, .crmCard, .tableWrap) {
     border: var(--panel-edge);
-    border-radius: 8px;
-    box-shadow: none;
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-sm);
   }
-  :global([data-business]) .button {
-    border-radius: 5px;
+  :global([data-app]) .button {
+    border-radius: var(--radius-sm);
     box-shadow: none;
     font-weight: 550;
     font-size: .875rem;
     white-space: normal;
   }
-  :global([data-business]) .button.primary { background: var(--accent); color: var(--accent-text); }
-  :global([data-business]) .button.primary:hover:not(:disabled) { background: var(--accent-hover); }
-  :global([data-business]) .button.secondary { color: var(--link); border: 1px solid var(--border-strong); }
-  :global([data-business]) .button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  :global([data-business]) .table:not(.statement) thead th {
+  :global([data-app]) .button.primary { background: var(--accent); color: var(--accent-text); }
+  :global([data-app]) .button.primary:hover:not(:disabled) { background: var(--accent-hover); }
+  :global([data-app]) .button.secondary { color: var(--text); border: 1px solid color-mix(in srgb, var(--border-strong) 40%, var(--border)); }
+  :global([data-app]) .button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  :global([data-app]) .table:not(.statement) thead th {
     background: var(--surface-sunken);
     color: var(--text-muted);
     font-weight: 600;
     border-bottom: 1px solid var(--border);
   }
-  :global([data-business]) .num { font-variant-numeric: tabular-nums; }
-  :global([data-business]) .tabs { gap: 0; border-bottom: 1px solid var(--border); }
-  :global([data-business]) .tab {
+  :global([data-app]) .num { font-variant-numeric: tabular-nums; }
+  :global([data-app]) .tabs { gap: 0; border-bottom: 1px solid var(--border); }
+  :global([data-app]) .tab {
     font-weight: 500;
-    color: var(--link);
+    color: var(--text-muted);
     border: 0;
-    border-bottom: 3px solid transparent;
+    border-bottom: 2px solid transparent;
     border-radius: 0;
     padding: 9px 14px;
   }
-  :global([data-business]) .tab:hover { background: var(--accent-soft); }
-  :global([data-business]) .tabActive { color: var(--text); border-bottom-color: var(--accent); font-weight: 650; }
+  :global([data-app]) .tab:hover { background: var(--accent-soft); }
+  :global([data-app]) .tabActive { color: var(--text); border-bottom-color: var(--accent); font-weight: 650; }
 }
 @media screen and (pointer: fine) {
-  :global([data-business]) .button:not(.small) { min-height: 34px; padding: 5px 12px; }
+  :global([data-app]) .button:not(.small) { min-height: 36px; padding: 6px 14px; }
 }

@@ -186,10 +186,7 @@ function warm() {
           })
           .catch(function () {});
       });
-    }, Promise.resolve()).then(function () {
-      // The farm pictures aren't in the pages' HTML, so they're kept by name.
-      return cacheAssets(R.FARM_ICON_URLS.concat(R.SHARED_FARM_ICON_URLS || []));
-    });
+    }, Promise.resolve());
   });
 }
 

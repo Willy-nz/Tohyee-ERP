@@ -1,4 +1,6 @@
-// Row-major indices in the two transparent WebP sheets. Each cell is 128px.
+import { AppIcon } from "./app-icon";
+
+// Stable business destination IDs.
 export const businessMarks = {
   "chat": 0,
   "accounting": 1,
@@ -85,7 +87,7 @@ export const businessMarks = {
 export type BusinessMark = keyof typeof businessMarks;
 
 const destinations: Record<string, BusinessMark> = {
-  "/operations/workshop": "workshop", "/operations/supplier-payments": "transfer",
+  "/operations/workshop": "workshop", "/operations/workshop/photos": "photo", "/operations/supplier-payments": "transfer",
   "/operations/fixed-assets": "assets", "/operations/fixed-assets/depreciation": "depreciation",
   "/operations/reports/cash-flow-forecast": "forecast", "/crm/forecasts": "forecast",
   "/operations/budgets": "budget", "/operations/ledger-journals": "journals",
@@ -118,21 +120,5 @@ export function businessMark(href?: string, fallback?: string): BusinessMark | u
 }
 
 export function BusinessIcon({ name, size = 28 }: { name: BusinessMark; size?: number }) {
-  // Keep the original illustration legible without competing with the link label.
-  const pixels = size <= 28 ? Math.min(size, 19) : Math.round(size * 0.75);
-  const index = businessMarks[name];
-  const tools = index >= 64;
-  const columns = tools ? 4 : 8;
-  const cell = tools ? index - 64 : index;
-  const position = (coordinate: number) => `${100 * coordinate / (columns - 1)}%`;
-  return (
-    <span aria-hidden="true" data-business-icon={name} style={{
-      display: "inline-block", flex: "none", width: pixels, height: pixels,
-      backgroundImage: tools ? "url(/illustrations/business-tools-071.webp)" : "url(/illustrations/business-071.webp)",
-      backgroundSize: `${columns * 100}% ${columns * 100}%`,
-      backgroundPosition: `${position(cell % columns)} ${position(Math.floor(cell / columns))}`,
-      backgroundRepeat: "no-repeat",
-      filter: "hue-rotate(var(--icon-rotation, 0deg)) saturate(var(--icon-saturation, 1)) saturate(.48) contrast(.91)",
-    }} />
-  );
+  return <AppIcon name={name} size={size} />;
 }

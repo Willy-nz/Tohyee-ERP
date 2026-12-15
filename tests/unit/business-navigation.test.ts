@@ -1,5 +1,4 @@
 import { readFileSync } from "node:fs";
-import { iconPalette } from "@/lib/organisations/brand-colour";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
@@ -32,16 +31,13 @@ test("display grouping cannot restore filtered links or lose new sections", () =
 
 test("icons adapt to the theme and leave the accessible name to the link", () => {
   expect(Object.values(businessMarks).sort((a, b) => a - b)).toEqual(Array.from({ length: 80 }, (_, i) => i));
-  expect(iconPalette(null)).toEqual(iconPalette("#2455ce"));
-  expect(iconPalette("#992475").rotation).not.toBe("0deg");
-  expect(iconPalette("#888888").saturation).toBe(0);
   for (const name of Object.keys(businessMarks) as BusinessMark[]) {
     const html = renderToStaticMarkup(createElement(BusinessIcon, { name }));
     expect(html).toContain('aria-hidden="true"');
-    expect(html).toContain("var(--icon-rotation");
-    expect(html).toContain("var(--icon-saturation");
-    expect(html).toContain("url(/illustrations/");
-    expect(html).toContain(businessMarks[name] < 64 ? "business-071.webp" : "business-tools-071.webp");
+    expect(html).toContain("<svg");
+    expect(html).toContain('stroke="currentColor"');
+    expect(html).toContain('width="19"');
+    expect(html).not.toContain("url(");
   }
   expect(businessMark("/operations/farm", "farm")).toBeUndefined();
 });

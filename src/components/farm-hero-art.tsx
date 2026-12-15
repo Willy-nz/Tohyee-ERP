@@ -18,15 +18,15 @@ export function RainGaugeArt({ mm }: { mm: number | null }) {
   const clip = useId();
   return (
     <svg className={styles.art} viewBox="0 0 36 56" aria-hidden="true">
-      <path d="M8 4h20l-3 6v38a7 7 0 0 1-14 0V10Z" fill="rgb(255 255 255 / 0.08)" stroke="#cfe9e2" strokeWidth="1.6" strokeLinejoin="round" />
+      <path d="M8 4h20l-3 6v38a7 7 0 0 1-14 0V10Z" fill="rgb(255 255 255 / 0.08)" stroke="var(--text-muted)" strokeWidth="1.6" strokeLinejoin="round" />
       <clipPath id={clip}>
         <path d="M12 11h12v37a6 6 0 0 1-12 0Z" />
       </clipPath>
-      <rect x="12" y={54 - height} width="12" height={height} fill="#6fc3e8" clipPath={`url(#${clip})`} />
+      <rect x="12" y={54 - height} width="12" height={height} fill="var(--accent)" clipPath={`url(#${clip})`} />
       {[18, 28, 38].map((y) => (
-        <path key={y} d={`M24 ${y}h-4`} stroke="#cfe9e2" strokeWidth="1.2" strokeLinecap="round" />
+        <path key={y} d={`M24 ${y}h-4`} stroke="var(--text-muted)" strokeWidth="1.2" strokeLinecap="round" />
       ))}
-      {mm === null ? null : <path d="M30 20c2.2 3 3.4 4.8 3.4 6.3a3.4 3.4 0 0 1-6.8 0c0-1.5 1.2-3.3 3.4-6.3Z" fill="#6fc3e8" />}
+      {mm === null ? null : <path d="M30 20c2.2 3 3.4 4.8 3.4 6.3a3.4 3.4 0 0 1-6.8 0c0-1.5 1.2-3.3 3.4-6.3Z" fill="var(--accent)" />}
     </svg>
   );
 }
@@ -91,7 +91,7 @@ export function SoilCoreArt() {
         <circle cx="14" cy="33" r="1.2" fill="#6b4a33" />
         <circle cx="19" cy="43" r="1" fill="#9a7350" />
       </g>
-      <rect x="7" y="8" width="16" height="40" rx="3" fill="none" stroke="#cfe9e2" strokeWidth="1.4" />
+      <rect x="7" y="8" width="16" height="40" rx="3" fill="none" stroke="var(--text-muted)" strokeWidth="1.4" />
       <path d="M10 8V4m5 4V2m5 6V5" stroke="#7fc97f" strokeWidth="1.6" strokeLinecap="round" />
     </svg>
   );
@@ -112,17 +112,17 @@ export function FeedWedgeArt({ bars, average }: { bars: Array<{ name: string; co
   return (
     <svg className={styles.chart} viewBox={`0 0 ${width} 112`} aria-hidden="true">
       {bars.map((bar, i) => (
-        <rect key={`${bar.name}-${i}`} x={i * step + step * 0.12} y={y(bar.cover)} width={step * 0.76} height={floor - y(bar.cover)} rx={Math.min(3, step * 0.2)} fill={i === 0 ? "#bde5c5" : "#7fc9a0"} opacity={0.55 + 0.45 * (bar.cover / max)} />
+        <rect key={`${bar.name}-${i}`} x={i * step + step * 0.12} y={y(bar.cover)} width={step * 0.76} height={floor - y(bar.cover)} rx={Math.min(3, step * 0.2)} fill={i === 0 ? "var(--text)" : "var(--accent)"} opacity={0.55 + 0.45 * (bar.cover / max)} />
       ))}
-      <path d={`M0 ${floor}h${width}`} stroke="#cfe9e2" strokeWidth="1" opacity="0.5" />
-      {average !== null && average > 0 && average <= max ? <path d={`M0 ${y(average)}h${width}`} stroke="#ffe3af" strokeWidth="1.4" strokeDasharray="5 4" /> : null}
+      <path d={`M0 ${floor}h${width}`} stroke="var(--text-muted)" strokeWidth="1" opacity="0.5" />
+      {average !== null && average > 0 && average <= max ? <path d={`M0 ${y(average)}h${width}`} stroke="var(--text)" strokeWidth="1.4" strokeDasharray="5 4" /> : null}
       {bars.length ? (
-        <text x="2" y="108" fill="#d3e2dc" fontSize="12">
+        <text x="2" y="108" fill="var(--text-muted)" fontSize="12">
           {bars[0].name}
         </text>
       ) : null}
       {bars.length > 1 ? (
-        <text x={width - 2} y="108" fill="#d3e2dc" fontSize="12" textAnchor="end">
+        <text x={width - 2} y="108" fill="var(--text-muted)" fontSize="12" textAnchor="end">
           {bars[bars.length - 1].name}
         </text>
       ) : null}
@@ -168,17 +168,17 @@ export function HoursChartArt({ hours }: { hours: Array<{ at: string; temperatur
   return (
     <svg className={styles.chart} viewBox={`0 0 ${width} 100`} aria-hidden="true">
       {midnights.map((i) => (
-        <path key={i} d={`M${(i * step).toFixed(1)} ${top - 4}V${floor}`} stroke="#cfe9e2" strokeWidth="1" strokeDasharray="2 4" opacity="0.5" />
+        <path key={i} d={`M${(i * step).toFixed(1)} ${top - 4}V${floor}`} stroke="var(--text-muted)" strokeWidth="1" strokeDasharray="2 4" opacity="0.5" />
       ))}
-      {rains.map((mm, i) => (mm > 0 ? <rect key={i} x={(i * step + step * 0.15).toFixed(1)} y={(floor - (mm / wettest) * 30).toFixed(1)} width={(step * 0.7).toFixed(1)} height={((mm / wettest) * 30).toFixed(1)} fill="#6fc3e8" opacity="0.85" /> : null))}
-      <path d={`M0 ${floor}h${width}`} stroke="#cfe9e2" strokeWidth="1" opacity="0.5" />
-      {line.length > 1 ? <path d={`M${line.join("L")}`} fill="none" stroke="#ffe3af" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" /> : null}
+      {rains.map((mm, i) => (mm > 0 ? <rect key={i} x={(i * step + step * 0.15).toFixed(1)} y={(floor - (mm / wettest) * 30).toFixed(1)} width={(step * 0.7).toFixed(1)} height={((mm / wettest) * 30).toFixed(1)} fill="var(--accent)" opacity="0.85" /> : null))}
+      <path d={`M0 ${floor}h${width}`} stroke="var(--text-muted)" strokeWidth="1" opacity="0.5" />
+      {line.length > 1 ? <path d={`M${line.join("L")}`} fill="none" stroke="var(--text)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" /> : null}
       {known.length ? (
         <>
-          <text x="2" y="98" fill="#d3e2dc" fontSize="12">
+          <text x="2" y="98" fill="var(--text-muted)" fontSize="12">
             Now
           </text>
-          <text x={width - 2} y="98" fill="#d3e2dc" fontSize="12" textAnchor="end">
+          <text x={width - 2} y="98" fill="var(--text-muted)" fontSize="12" textAnchor="end">
             {`+${hours.length} h`}
           </text>
         </>
@@ -192,9 +192,9 @@ export function PipeArt() {
   return (
     <svg className={styles.art} viewBox="0 0 52 44" aria-hidden="true">
       <path d="M4 12h22a8 8 0 0 1 8 8v8" fill="none" stroke="#6fa8dc" strokeWidth="7" strokeLinecap="round" />
-      <path d="M4 12h22a8 8 0 0 1 8 8v8" fill="none" stroke="#cfe9e2" strokeWidth="1.2" strokeLinecap="round" opacity="0.6" />
+      <path d="M4 12h22a8 8 0 0 1 8 8v8" fill="none" stroke="var(--text-muted)" strokeWidth="1.2" strokeLinecap="round" opacity="0.6" />
       <path d="M22 30h24l-3 10H25Z" fill="#9aa9ad" stroke={INK} strokeWidth="1.2" strokeLinejoin="round" />
-      <path d="M25.5 33h17" stroke="#6fc3e8" strokeWidth="3" strokeLinecap="round" />
+      <path d="M25.5 33h17" stroke="var(--accent)" strokeWidth="3" strokeLinecap="round" />
     </svg>
   );
 }
@@ -205,8 +205,8 @@ export function CoverLevelArt({ cover, highest }: { cover: number | null; highes
   const height = Math.round(level * 36);
   return (
     <svg className={styles.art} viewBox="0 0 40 46" aria-hidden="true">
-      <rect x="6" y="4" width="28" height="38" rx="5" fill="rgb(255 255 255 / 0.08)" stroke="#cfe9e2" strokeWidth="1.3" />
-      <rect x="8" y={41 - height} width="24" height={height} rx="3" fill="#7fc9a0" />
+      <rect x="6" y="4" width="28" height="38" rx="5" fill="rgb(255 255 255 / 0.08)" stroke="var(--text-muted)" strokeWidth="1.3" />
+      <rect x="8" y={41 - height} width="24" height={height} rx="3" fill="var(--accent)" />
       {cover === null ? null : <path d="M11 9v-5m6 5V2m6 7V4m6 5V6" stroke="#7fc97f" strokeWidth="1.6" strokeLinecap="round" transform={`translate(0 ${32 - height})`} />}
     </svg>
   );

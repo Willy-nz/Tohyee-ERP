@@ -1,9 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { BusinessArtwork } from "./destination-art";
-import { BusinessIcon, businessMark } from "./business-icon";
-import { useContext, useEffect } from "react";
+import { useEffect } from "react";
 import { useApiData } from "@/components/hooks";
 import { IllustratedIcon } from "@/components/illustrated-icon";
 import type { Modules } from "@/components/modules";
@@ -13,8 +11,7 @@ import styles from "./app-shell.module.css";
 export type AppKey = "accounting" | "payroll" | "farm" | "crm" | "analytics" | "chat";
 
 function LauncherIcon({ app }: { app: AppKey }) {
-  const mark = useContext(BusinessArtwork) && businessMark(undefined, app);
-  return mark ? <BusinessIcon name={mark} size={40} /> : <IllustratedIcon name={app} />;
+  return <IllustratedIcon name={app} />;
 }
 
 const APPS: Array<{ key: AppKey; label: string; href: string }> = [

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { InfoTip } from "@/components/info-tip";
-import type { IllustratedIconName } from "@/components/illustrated-icon";
+import { IllustratedIcon, type IllustratedIconName } from "@/components/illustrated-icon";
 import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useState } from "react";
 import { AppGrid } from "@/components/app-grid";
@@ -80,7 +80,7 @@ function Workspace({ title, organisationId, linkedFarmId, render }: { title: str
   const { farm, stale, deciding, selectFarm } = useSelectedFarm(organisationId, farms.data?.farms ?? [], linkedFarmId);
   const active = (farms.data?.farms ?? []).filter((entry) => entry.isActive);
   return (
-    <div className={styles.workspace}>
+    <div className={styles.workspace} data-farm-workspace="">
       <div className={styles.farmBar}>
         <PageHeader
           title={title}
@@ -401,9 +401,11 @@ export function FarmMapTab({ organisationId, farm }: FarmContext) {
         actions={
           <>
             <button type="button" className={styles.bigButton} aria-pressed={measuring} onClick={() => setMeasuring(!measuring)}>
+              <IllustratedIcon name="cover-reading" size={32} />
               Measure
             </button>
             <Link className={styles.bigButton} href={`/operations/farm/tractor?farm=${farm.id}`}>
+              <IllustratedIcon name="tractor" size={32} />
               Tractor mode
             </Link>
           </>
@@ -574,24 +576,30 @@ export function PaddockCard({ organisationId, farm, status, hazards = [], plan =
       {canRecord ? (
         <div className={styles.actions}>
           <Link className={styles.bigButton} href={logHref("hazard")}>
+            <IllustratedIcon name="hazard" size={32} />
             Report a hazard
           </Link>
           <Link className={styles.bigButton} href={logHref("cover")}>
+            <IllustratedIcon name="cover-reading" size={32} />
             Add cover
           </Link>
           <Link className={styles.bigButton} href={logHref("photo")}>
+            <IllustratedIcon name="photo" size={32} />
             Add photo
           </Link>
           {status.inNow ? (
             <Link className={styles.bigButton} href={logHref("out", `&grazing=${status.inNow.grazingId}`)}>
+              <IllustratedIcon name="mob-out" size={32} />
               Mob out
             </Link>
           ) : (
             <Link className={styles.bigButton} href={logHref("in")}>
+              <IllustratedIcon name="mob-in" size={32} />
               Mob in
             </Link>
           )}
           <Link className={styles.bigButton} href={`/operations/farm/mobs?farm=${farm.id}`}>
+            <IllustratedIcon name="move-mob" size={32} />
             Move a mob
           </Link>
         </div>

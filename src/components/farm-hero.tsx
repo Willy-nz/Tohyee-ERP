@@ -1,14 +1,6 @@
 import type { ReactNode } from "react";
 import styles from "./farm-hero.module.css";
 
-/*
- * The dark panel a farm page opens with: what the page is about, the farm,
- * a few figures, and the page's own picture of how things stand. The look
- * began with the medicine cabinet; this is the same frame for the other
- * farm pages, so they read as one family. Purely how it looks: each page
- * still loads and records its own data.
- */
-
 export type HeroStat = { value: ReactNode; label: string; tone?: "attention" | "alert" };
 
 export function FarmHero({
@@ -22,19 +14,19 @@ export function FarmHero({
   label,
   children,
 }: {
-  /** Small capitals above the name: "Stock / mobs". */
+  /** Label above the name: "Stock / mobs". */
   eyebrow: string;
   /** Usually the farm's name. */
   title: string;
   stats?: HeroStat[];
   /** The page's main button, beside the figures. */
   action?: ReactNode;
-  /** Small capitals over the body: "On the farm now". */
+  /** Label over the body: "On the farm now". */
   heading: string;
   /** What tapping does, in small capitals at the right. */
   hint?: string;
-  /** Small capitals along the bottom edge. */
-  footer: string;
+  /** Label along the bottom edge. */
+  footer?: string;
   /** Read out for the whole panel. */
   label: string;
   children?: ReactNode;
@@ -64,12 +56,7 @@ export function FarmHero({
         </div>
         {children}
       </div>
-      <div className={styles.footer} aria-hidden="true">
-        <span className={styles.light} />
-        <span className={styles.footerLabel}>{footer}</span>
-        <span className={styles.rule} />
-        <span className={styles.footerLabel}>TOHYEE · FARM</span>
-      </div>
+      {footer ? <div className={styles.footer} aria-hidden="true">{footer}</div> : null}
     </section>
   );
 }

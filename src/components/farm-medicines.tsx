@@ -8,6 +8,7 @@ import { Choices } from "@/components/farm-log";
 import { useCanRecordFarmWork } from "@/components/farm-selector";
 import type { FarmContext } from "@/components/farm-workspace";
 import { useApiData } from "@/components/hooks";
+import { FarmHero, HeroEmpty } from "@/components/farm-hero";
 import { MedicineArt } from "@/components/medicine-art";
 import { QueuedWork, submitThroughQueue, useOfflineQueue } from "@/components/offline-queue";
 import { Badge, Button, Card, Field, FormError, Notice, RefreshProblem, ui } from "@/components/ui";
@@ -53,70 +54,54 @@ export function FarmMedicines({ organisationId, farm, farms }: FarmContext) {
       {data.error ? <Notice tone="error">{data.error}</Notice> : null}
       <RefreshProblem problem={data.refreshError} loadedAt={data.loadedAt} onRetry={reload} />
       <QueuedWork organisationId={organisationId} farmId={farm.id} kinds={["farm.medicine"]} title="Medicine stock on this device" onSynced={reload} />
-      <section className={styles.machine} aria-label={`${farm.name} medicine cabinet`}>
-        <header className={styles.marquee}>
-          <div className={styles.marqueeIdentity}>
-            <div className={styles.marqueeText}>
-              <span className={styles.marqueeEyebrow}>Farm supplies / medicine cabinet</span>
-              <h2>{farm.name}</h2>
-            </div>
-          </div>
-          <div className={styles.machineStats} aria-label="Cabinet summary">
-            <span className={styles.totalStat}><strong>{slots.length}</strong> products</span>
-            {low ? <span className={styles.attentionStat}><strong>{low}</strong> low or out</span> : null}
-            {expiring ? <span className={styles.expiryStat}><strong>{expiring}</strong> expiry alerts</span> : null}
-          </div>
-        </header>
-        <div className={styles.glass}>
-          <div className={styles.glassTop} aria-hidden="true">
-            <span>Stock on hand</span>
-            <span>SELECT A PRODUCT TO UPDATE</span>
-          </div>
-          {data.data && !slots.length ? (
-            <p className={styles.empty}>Nothing in the cabinet yet.{canManage ? " Start from the common list below." : " Ask a bookkeeper or owner to set it up."}</p>
-          ) : null}
-          <ul className={styles.shelves}>
-            {slots.map((entry, index) => (
-              <li key={entry.chemicalRecordId}>
-                <button
-                  type="button"
-                  className={`${styles.slot} ${chosen === entry.chemicalRecordId ? styles.chosen : ""} ${entry.badge === "out" ? styles.out : ""}`}
-                  onClick={() => setChosen(chosen === entry.chemicalRecordId ? null : entry.chemicalRecordId)}
-                  aria-pressed={chosen === entry.chemicalRecordId}
-                  aria-label={`${entry.name}, ${amount(entry)} on hand${entry.badge === "ok" || entry.badge === "none" ? "" : `, ${BADGE_LABELS[entry.badge]}`}${entry.expiry === "expired" ? ", expired" : entry.expiry === "soon" ? ", expires soon" : ""}. ${chosen === entry.chemicalRecordId ? "Close details" : "Open details"}`}
-                >
-                  <span className={styles.slotNumber} aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
-                  <span className={styles.picture}>
-                    {entry.photoFileId ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={fileUrl(organisationId, entry.photoFileId)} alt="" />
-                    ) : (
-                      <MedicineArt shape={MEDICINE_KINDS[entry.kind].shape} colour={MEDICINE_KINDS[entry.kind].colour} />
-                    )}
-                  </span>
-                  <span className={styles.coil} aria-hidden="true" />
-                  <span className={styles.name}>{entry.name}</span>
-                  <span className={styles.stockLabel}>On hand</span>
-                  <span className={styles.price}>{amount(entry)}</span>
-                  <span className={styles.badges}>
-                    {entry.badge === "low" ? <Badge tone="amber">{BADGE_LABELS.low}</Badge> : null}
-                    {entry.badge === "out" ? <Badge tone="red">{BADGE_LABELS.out}</Badge> : null}
-                    {entry.badge === "count" ? <Badge tone="red">{BADGE_LABELS.count}</Badge> : null}
-                    {entry.expiry === "expired" ? <Badge tone="red">Expired</Badge> : null}
-                    {entry.expiry === "soon" && entry.expiresOn ? <Badge tone="amber">Expires {shortDate(entry.expiresOn, todayInBrowser())}</Badge> : null}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-        <div className={styles.machineFooter} aria-hidden="true">
-          <span className={styles.machineLight} />
-          <span className={styles.machineFooterLabel}>STOCK CONTROL</span>
-          <span className={styles.tray} />
-          <span className={styles.machineFooterLabel}>TOHYEE · FARM</span>
-        </div>
-      </section>
+      <FarmHero
+        eyebrow="Medicine cabinet"
+        title={farm.name}
+        label={`${farm.name} medicine cabinet`}
+        heading="Stock on hand"
+        hint="Select a product to update"
+        stats={[
+          { value: slots.length, label: "products" },
+          ...(low ? [{ value: low, label: "low or out", tone: "attention" as const }] : []),
+          ...(expiring ? [{ value: expiring, label: "expiry alerts", tone: "alert" as const }] : []),
+        ]}
+      >
+        {data.data && !slots.length ? (
+          <HeroEmpty>Nothing in the cabinet yet.{canManage ? " Start from the common list below." : " Ask a bookkeeper or owner to set it up."}</HeroEmpty>
+        ) : null}
+        <ul className={styles.shelves}>
+          {slots.map((entry) => (
+            <li key={entry.chemicalRecordId}>
+              <button
+                type="button"
+                className={`${styles.slot} ${chosen === entry.chemicalRecordId ? styles.chosen : ""} ${entry.badge === "out" ? styles.out : ""}`}
+                onClick={() => setChosen(chosen === entry.chemicalRecordId ? null : entry.chemicalRecordId)}
+                aria-pressed={chosen === entry.chemicalRecordId}
+                aria-label={`${entry.name}, ${amount(entry)} on hand${entry.badge === "ok" || entry.badge === "none" ? "" : `, ${BADGE_LABELS[entry.badge]}`}${entry.expiry === "expired" ? ", expired" : entry.expiry === "soon" ? ", expires soon" : ""}. ${chosen === entry.chemicalRecordId ? "Close details" : "Open details"}`}
+              >
+                <span className={styles.picture}>
+                  {entry.photoFileId ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={fileUrl(organisationId, entry.photoFileId)} alt="" />
+                  ) : (
+                    <MedicineArt shape={MEDICINE_KINDS[entry.kind].shape} colour={MEDICINE_KINDS[entry.kind].colour} />
+                  )}
+                </span>
+                <span className={styles.name}>{entry.name}</span>
+                <span className={styles.stockLabel}>On hand</span>
+                <span className={styles.price}>{amount(entry)}</span>
+                <span className={styles.badges}>
+                  {entry.badge === "low" ? <Badge tone="amber">{BADGE_LABELS.low}</Badge> : null}
+                  {entry.badge === "out" ? <Badge tone="red">{BADGE_LABELS.out}</Badge> : null}
+                  {entry.badge === "count" ? <Badge tone="red">{BADGE_LABELS.count}</Badge> : null}
+                  {entry.expiry === "expired" ? <Badge tone="red">Expired</Badge> : null}
+                  {entry.expiry === "soon" && entry.expiresOn ? <Badge tone="amber">Expires {shortDate(entry.expiresOn, todayInBrowser())}</Badge> : null}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </FarmHero>
 
       {slot ? <SlotPanel key={slot.chemicalRecordId} organisationId={organisationId} farmId={farm.id} farms={farms} slot={slot} canManage={canManage} onDone={reload} onRemoved={() => (setChosen(null), reload())} onClose={() => setChosen(null)} /> : null}
 
