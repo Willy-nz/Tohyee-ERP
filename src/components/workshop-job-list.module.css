@@ -128,3 +128,13 @@
   }
   .urgency, .due { justify-self: start; margin: 0; }
 }
+
+.flags { font-size: .75rem; color: var(--link); }
+@container (min-width: 760px) {
+  .row:has(.pick) .openJob { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+  .urgency:not(:has(+ .due)), .stage + .due { grid-row: 1 / 3; }
+}
+@container (max-width: 759px) {
+  .openJob:not(:has(.due)) .stage { grid-column: 1 / -1; }
+  .stage > :nth-child(2) { white-space: nowrap; }
+}

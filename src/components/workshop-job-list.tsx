@@ -49,12 +49,18 @@ export function WorkshopJobList({ organisationId, jobs, onOpen, onToggle, picked
         const stage = open && job.waitingOn ? WAITING_WORDS[job.waitingOn] : job.reached ? STAGE_WORDS[job.reached] : null;
         const days = job.daysAtStage;
         const elapsed = days === null ? "" : days === 0 ? "Today" : `${days} day${days === 1 ? "" : "s"}`;
-        const { level, dueIn, why } = job.urgency;
+        const { level, dueIn, why, rush } = job.urgency;
         const attention = level === "slow" ? "Delayed" : level === "overdue" && dueIn !== null
           ? `${-dueIn} day${dueIn === -1 ? "" : "s"} overdue`
           : level === "rush" ? "Rush" : job.redo ? "Redo" : level === "soon" && dueIn !== null
             ? dueIn === 0 ? "Due today" : dueIn === 1 ? "Due tomorrow" : `Due in ${dueIn} days`
             : why;
+        const relativeDate = level === "soon" && !job.redo && (dueIn === 0 || dueIn === 1);
+        const flags = [
+          job.kind === "kit" && job.orderName && "Kit",
+          open && rush && level !== "rush" && "Rush",
+          open && job.redo && attention !== "Redo" && "Redo",
+        ].filter(Boolean).join(" · ");
         const batch = canBatch && open ? sendableTo(job) : null;
         const selected = picked.includes(job.id);
         const name = job.orderName || (job.kind === "kit" ? "Kit" : "Job") + " #" + job.id;
@@ -63,7 +69,8 @@ export function WorkshopJobList({ organisationId, jobs, onOpen, onToggle, picked
             <button type="button" className={styles.openJob} onClick={() => onOpen(job.id)}>
               <JobImage job={job} organisationId={organisationId} />
               <span className={styles.identity}>
-                <strong>{name}</strong>
+                <span><strong>{name}</strong>
+                {flags ? <span className={styles.flags}> · {flags}</span> : null}</span>
                 {job.contactName ? <span>{job.contactName}</span> : null}
               </span>
               <span className={styles.description}>{job.description}</span>
@@ -74,10 +81,12 @@ export function WorkshopJobList({ organisationId, jobs, onOpen, onToggle, picked
               </span>
               {attention && open ? (
                 <span className={styles.urgency} data-level={level} title={why ?? undefined}>
-                  {attention}
+                  {relativeDate && job.dueOn ? (
+                    <time dateTime={job.dueOn} title={formatDate(job.dueOn)}>{attention}</time>
+                  ) : attention}
                 </span>
               ) : null}
-              {job.dueOn ? (
+              {job.dueOn && !(open && relativeDate) ? (
                 <time className={styles.due} dateTime={job.dueOn}>
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
                     <rect x="3" y="5" width="18" height="16" rx="3" /><path d="M3 10h18M8 3v4m8-4v4" />
