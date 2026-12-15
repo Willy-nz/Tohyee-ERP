@@ -1,7 +1,6 @@
 "use client";
 
-import { AndroidPhotoHelp, PhonePhotoSetup } from "@/components/phone-photo-setup";
-import { InfoTip } from "@/components/info-tip";
+import { AiFiles } from "@/components/ai-files";
 import { useEffect, useState } from "react";
 import { Chart } from "@/components/analytics/chart";
 import { useApiData } from "@/components/hooks";
@@ -9,9 +8,7 @@ import { Button, Card, Empty, Field, Notice, ui } from "@/components/ui";
 import { useWorkspace } from "@/components/workspace";
 import type { AiDashboard, DashboardWithData } from "@/lib/ai-workspace/dashboards";
 import type { Dataset, QueryResult } from "@/lib/ai-workspace/datasets";
-import type { AiFile } from "@/lib/ai-workspace/files";
 import type { ChartKind } from "@/lib/analytics/chart-spec";
-import { addFileForAi } from "@/lib/client/ai-file-upload";
 import { api, errorMessage } from "@/lib/client/api";
 import { formatDateTime } from "@/lib/format";
 
@@ -46,115 +43,6 @@ function ResultTable({ result }: { result: QueryResult }) {
       </table>
       {result.truncated ? <p className={ui.muted}>Only the first rows are shown.</p> : null}
     </div>
-  );
-}
-
-function Files({ organisationId }: { organisationId: string }) {
-  const { can } = useWorkspace();
-  const files = useApiData<{ files: AiFile[] }>("/api/ai-workspace/files", { organisationId });
-  const [note, setNote] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
-  // Photos shared to the Android app are added from its own prompt (AIW22): show them here as they land.
-  const reload = files.reload;
-  useEffect(() => {
-    window.addEventListener("tohyee:ai-files-changed", reload);
-    return () => window.removeEventListener("tohyee:ai-files-changed", reload);
-  }, [reload]);
-  async function upload(list: FileList | null) {
-    if (!list || list.length === 0) return;
-    setBusy(true);
-    setError(null);
-    setMessage(null);
-    try {
-      const all = Array.from(list);
-      for (const [index, file] of all.entries()) {
-        if (all.length > 1) setMessage(`Adding ${index + 1} of ${all.length}…`);
-        await addFileForAi(organisationId, file, note || null);
-      }
-      const photos = all.every((file) => /\.(jpe?g|png)$/i.test(file.name));
-      const them = all.length === 1 ? "it" : "them";
-      setMessage(photos ? `Added. Ask your AI to look at ${them} and put ${them} where ${all.length === 1 ? "it belongs" : "they belong"}.` : `Added. Ask your AI to read ${them} and organise what's in ${them}.`);
-      setNote("");
-      files.reload();
-    } catch (caught) {
-      setError(errorMessage(caught));
-    } finally {
-      setBusy(false);
-    }
-  }
-  async function archive(id: string) {
-    try {
-      await api(`/api/ai-workspace/files/${id}?organisationId=${encodeURIComponent(organisationId)}`, { method: "DELETE" });
-      files.reload();
-    } catch (caught) {
-      setError(errorMessage(caught));
-    }
-  }
-  return (
-    <Card
-      title="Files for the AI"
-      description={<>Drop in spreadsheets, exports, notes and photos for your AI.{" "}<InfoTip label="Files for your AI">However they come: CSV, text, JSON or Excel, up to 10 MB. Your AI reads them and organises what it finds into its own tables. Your AI looks at JPG and PNG photos and puts them where they belong, such as a Workshop job or an Analytics report. Big camera photos go up as a smaller copy. Livestock it finds comes to you as suggestions to accept.</InfoTip></>}
-    >
-      {error ? <Notice tone="error">{error}</Notice> : null}
-      {message ? <Notice tone="success">{message}</Notice> : null}
-      {can("bookkeeper") ? (
-        <div className={ui.inlineForm}>
-          <Field label="What it is" hint="Optional, to help the AI">
-            <input value={note} maxLength={1000} onChange={(event) => setNote(event.target.value)} placeholder="e.g. Calving from the herd app, 2025" />
-          </Field>
-          <Field label="Files">
-            <input type="file" multiple accept=".csv,.tsv,.txt,.json,.md,.xml,.tab,.xlsx,.jpg,.jpeg,.png" disabled={busy} onChange={(event) => void upload(event.target.files)} />
-          </Field>
-        </div>
-      ) : null}
-      {can("bookkeeper") ? <PhonePhotoSetup key={organisationId} organisationId={organisationId} /> : null}
-      {can("bookkeeper") ? <AndroidPhotoHelp /> : null}
-      {files.data && files.data.files.length === 0 ? <Empty>No files yet.</Empty> : null}
-      {files.data && files.data.files.length > 0 ? (
-        <div className={ui.tableWrap}>
-          <table className={`${ui.table} ${ui.stackOnPhone}`}>
-            <thead>
-              <tr>
-                <th>File</th>
-                <th>What it is</th>
-                <th>Added</th>
-                <th className={ui.num}>Size</th>
-                {can("bookkeeper") ? <th /> : null}
-              </tr>
-            </thead>
-            <tbody>
-              {files.data.files.map((file) => (
-                <tr key={file.id}>
-                  <td data-label="File">
-                    {can("bookkeeper") && ["image/jpeg", "image/png"].includes(file.contentType) ? (
-                      <a href={`/api/ai-workspace/files/${file.id}?organisationId=${encodeURIComponent(organisationId)}`} target="_blank" rel="noopener noreferrer">
-                        {file.fileName.startsWith("phone-") ? `Preview photo #${file.id}` : file.fileName}
-                      </a>
-                    ) : file.fileName}
-                  </td>
-                  <td data-label="What it is">{file.note ?? ""}</td>
-                  <td data-label="Added">
-                    {formatDateTime(file.uploadedAt)} · {file.uploadedByEmail}
-                  </td>
-                  <td data-label="Size" className={ui.num}>
-                    {Math.max(1, Math.round(file.sizeBytes / 1024)).toLocaleString("en-NZ")} KB
-                  </td>
-                  {can("bookkeeper") ? (
-                    <td>
-                      <Button variant="secondary" size="small" onClick={() => void archive(file.id)}>
-                        Archive
-                      </Button>
-                    </td>
-                  ) : null}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : null}
-    </Card>
   );
 }
 
@@ -334,7 +222,7 @@ export function AiWorkspace({ organisationId }: { organisationId: string }) {
       </div>
       {tab === "dashboards" ? <Dashboards organisationId={organisationId} /> : null}
       {tab === "tables" ? <Tables organisationId={organisationId} /> : null}
-      {tab === "files" ? <Files organisationId={organisationId} /> : null}
+      {tab === "files" ? <AiFiles organisationId={organisationId} /> : null}
     </>
   );
 }

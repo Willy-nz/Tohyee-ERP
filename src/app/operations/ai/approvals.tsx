@@ -31,16 +31,18 @@ const words = (name: string) => name.replace(/([a-z])([A-Z])/g, "$1 $2").replace
  * voids, deletes and roll-backs", and what's waiting for a bookkeeper or
  * higher to approve or decline.
  */
-export function AiApprovals({ organisationId }: { organisationId: string }) {
+export function AiApprovals({ organisationId, compact = false }: { organisationId: string; compact?: boolean }) {
   const { can } = useWorkspace();
   const settings = useApiData<{ required: boolean }>("/api/ai/action-approval-settings", { organisationId });
   const requests = useApiData<Requests>(can("bookkeeper") ? "/api/ai/action-requests" : null, { organisationId });
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  if (settings.error || requests.error) return <Notice tone="error">{settings.error ?? requests.error}</Notice>;
   if (!settings.data) return null;
   const waiting = requests.data?.waiting ?? [];
   const decided = requests.data?.decided ?? [];
+  if (compact && !waiting.length && !message && !error) return null;
 
   async function setRequired(required: boolean) {
     setBusy("setting");
@@ -76,16 +78,18 @@ export function AiApprovals({ organisationId }: { organisationId: string }) {
 
   return (
     <Card
-      title="Voids, deletes and roll-backs by the AI"
-      description="At Full access an AI can void, delete, remove and roll back. It always shows what it will act on first. You can also have a person approve each one here before it happens."
+      title={compact ? "AI approvals" : "Approval rules"}
+      description={compact ? undefined : "Choose whether a person must approve voids, deletions and rollbacks before the AI can proceed."}
     >
       {error ? <Notice tone="error">{error}</Notice> : null}
       {message ? <Notice tone="success">{message}</Notice> : null}
+      {!compact ? <>
       <label>
         <input type="checkbox" checked={settings.data.required} disabled={!can("owner") || busy === "setting"} onChange={(event) => void setRequired(event.target.checked)} /> A person approves
         the AI&apos;s voids, deletes and roll-backs
       </label>
       {!can("owner") ? <p className={ui.muted}>An owner turns this on or off.</p> : null}
+      </> : null}
       {can("bookkeeper") && waiting.length ? (
         <>
           <h3 className={ui.cardTitle}>Waiting for a person</h3>
@@ -115,7 +119,7 @@ export function AiApprovals({ organisationId }: { organisationId: string }) {
           </ul>
         </>
       ) : null}
-      {can("bookkeeper") && decided.length ? (
+      {!compact && can("bookkeeper") && decided.length ? (
         <details>
           <summary>Decided lately</summary>
           <ul>

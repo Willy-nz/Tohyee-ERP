@@ -26,7 +26,7 @@ const ROUTES: Array<[string, IllustratedIconName]> = [
   ["/operations/payroll/groups", "team"], ["/operations/payroll/reports", "reports"],
   ["/operations/payroll/workforce-budget", "analytics"], ["/operations/payroll/pay-items", "price"],
   ["/operations/payroll", "payroll"],
-  ["/operations/workshop/board", "jobs"], ["/operations/workshop/jobs", "checklist"], ["/operations/workshop/batches", "scales"],
+  ["/operations/workshop/photos", "camera"], ["/operations/workshop/board", "jobs"], ["/operations/workshop/jobs", "checklist"], ["/operations/workshop/batches", "scales"],
   ["/operations/workshop/costs", "coins"], ["/operations/workshop/set-up", "form"], ["/operations/workshop", "analytics"],
   ["/operations/jobs/calendar", "calendar"], ["/operations/jobs/my-visits", "maps"], ["/operations/jobs", "jobs"],
   ["/operations/projects/staff-rates", "price"], ["/operations/projects", "jobs"],

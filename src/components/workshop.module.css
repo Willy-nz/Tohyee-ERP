@@ -790,7 +790,7 @@
 .findRow > select { width: auto; }
 .workshop .tools { align-items: end; padding: 12px; border-radius: 10px; background: var(--surface-sunken); }
 .workshop .tools > * { flex: 1 1 150px; min-width: 0; }
-.boardOptions, .listActions, .batchSelection, .nextStage {
+.boardOptions, .batchSelection, .nextStage {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -815,7 +815,6 @@
 .workshop .card { border-radius: 9px; }
 .workshop .cardWhat { font-weight: 600; overflow-wrap: anywhere; }
 .workshop .thumb { width: 54px; height: 54px; border-radius: 8px; }
-.listActions > span:first-child { color: var(--text-muted); overflow-wrap: anywhere; }
 .batchSelection { padding: 12px; border-radius: 10px; background: var(--accent-soft); }
 .batchSelection strong { width: 100%; }
 .batchSelection button {
@@ -828,18 +827,6 @@
   cursor: pointer;
   overflow-wrap: anywhere;
 }
-.jobTable td[data-label="Job"] button {
-  text-align: left;
-  padding: 4px 0;
-  min-height: 40px;
-  overflow-wrap: anywhere;
-  white-space: normal;
-  color: var(--link);
-  border: 0;
-  box-shadow: none;
-  background: transparent;
-}
-.jobTable td[data-label="Job"] button:hover { text-decoration: underline; }
 .batchRow, .fold {
   min-width: 0;
   padding-inline: 14px;
@@ -897,9 +884,8 @@
 .costSummary span { color: var(--text-muted); font-size: var(--text-sm); }
 .costSummary strong { font-variant-numeric: tabular-nums; }
 @media (max-width: 760px) {
-  .workshop .tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; border: 0; }
-  .workshop .tab { padding: 6px 2px; margin: 0; border: 0; border-radius: 8px; }
-  .workshop .tabOn { background: var(--accent-soft); }
+  .workshop .tabs { gap: 6px; }
+  .workshop .tab { padding-inline: 7px; }
   .workshop .columns > div:last-child { grid-row: 1; }
   .workshop .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
   .workshop .kpi { padding: 10px 8px; }
@@ -915,19 +901,49 @@
   .workshop .costSummary { grid-template-columns: 1fr; }
 }
 .newJobFields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 12px; }
-@media (max-width: 700px) {
-  .workshop .jobTable tbody tr {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 6px;
-    padding: 12px;
-    align-items: start;
-  }
-  .jobTable tbody tr td[data-label] { padding: 0; min-width: 0; overflow-wrap: anywhere; white-space: normal; }
-  .jobTable td[data-label="Job"], .jobTable td[data-label="Customer"] { grid-column: 1 / -1; }
-  .jobTable td[data-label="Job"] { grid-row: 1; }
-  .jobTable td[data-label="Customer"] { grid-row: 2; }
-  .jobTable td[data-label="Job"]::before, .jobTable td[data-label="Customer"]::before { display: none !important; }
-  .jobTable td[data-label="Batch"]:not(:empty) { grid-row: 4; grid-column: 2; }
-  .jobTable input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--accent); }
+
+.workshop .jobView { gap: 12px; min-width: 0; }
+.jobActions, .filterSummary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.jobActions h2 { margin: 0; font-size: 1.17rem; font-weight: 650; letter-spacing: -.02em; }
+.jobActions button, .jobSearch button {
+  display: inline-flex;
+  gap: 7px;
+  justify-content: center;
+  align-items: center;
+  border-radius: 9px;
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: .875rem;
+  font-weight: 600;
+}
+.jobSearch {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+.jobSearch label { position: relative; min-width: 0; }
+.jobSearch label svg { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--text-muted); }
+.jobSearch label input[type="search"], .jobSearch button {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  box-shadow: none;
+  height: 44px;
+  border-radius: 9px;
+}
+.jobSearch label input[type="search"] { min-width: 0; width: 100%; padding-left: 40px; font-size: 1rem; }
+.jobSearch button[aria-expanded="true"] { color: var(--link); border-color: var(--accent); background: var(--accent-soft); }
+.jobSearch label input[type="search"]:focus, .jobSearch button:focus-visible { box-shadow: var(--focus-ring); border-color: var(--accent); }
+.filterSummary { font-size: var(--text-sm); color: var(--text-muted); }
+.filterSummary button { flex: none; }
+@media (min-width: 960px) {
+  .workshop .jobView { grid-template-columns: minmax(0, 1fr) minmax(300px, 46%); align-items: center; }
+  .jobView > * { grid-column: 1 / -1; }
+  .jobView .jobActions { grid-column: 1; justify-content: flex-start; gap: 20px; }
+  .jobView .jobSearch { grid-column: 2; }
 }

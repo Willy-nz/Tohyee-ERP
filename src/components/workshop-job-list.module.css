@@ -1,0 +1,140 @@
+.jobs {
+  container-type: inline-size;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  list-style: none;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+.row { margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
+.row:first-child { border-radius: 13px 13px 0 0; }
+.row:last-child { border-radius: 0 0 13px 13px; }
+.row + .row { border-top: 1px solid var(--border); }
+.row[data-selected="true"] { background: var(--accent-soft); }
+.openJob {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1.45fr) minmax(0, 1fr) minmax(0, .8fr) 18px;
+  grid-template-areas: "picture identity stage urgency arrow" "picture description stage due arrow";
+  align-items: center;
+  gap: 5px 16px;
+  border: 0;
+  border-radius: inherit;
+  padding: 16px 18px;
+  background: transparent;
+  color: var(--text);
+  min-width: 0;
+  width: 100%;
+  height: auto;
+  line-height: 1.4;
+  font-size: .9375rem;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+@media (hover: hover) {
+  .row:not([data-selected="true"]) .openJob:hover { background: var(--surface-hover); }
+}
+.openJob:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.openJob:active { background: var(--accent-soft); }
+.picture {
+  grid-area: picture;
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--link);
+  overflow: hidden;
+}
+.picture img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.identity { grid-area: identity; display: flex; align-items: baseline; gap: 2px 10px; flex-wrap: wrap; font-weight: 600; }
+.identity strong { color: var(--link); font-weight: 700; }
+.description { grid-area: description; color: var(--text-muted); font-size: .875rem; }
+.stage { grid-area: stage; display: grid; font-size: .875rem; font-weight: 600; gap: 3px; }
+.stage > :nth-child(2) { font-weight: 400; color: var(--text-muted); font-size: .8125rem; }
+.urgency {
+  grid-area: urgency;
+  justify-self: end;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--warning-bg);
+  color: var(--warning-text);
+  font-weight: 650;
+  font-size: .75rem;
+}
+.urgency[data-level="overdue"] { color: var(--danger-text); background: var(--danger-bg); }
+.urgency[data-level="rush"] { color: var(--link); background: var(--accent-soft); }
+.due { grid-area: due; justify-self: end; color: var(--text-muted); display: flex; gap: 5px; align-items: center; font-size: .8125rem; }
+.due svg { flex: none; }
+.arrow { grid-area: arrow; color: var(--text-muted); }
+.pick {
+  justify-self: start;
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  padding-inline: 16px;
+  min-height: 44px;
+  font-size: .8125rem;
+  font-weight: 600;
+  cursor: pointer;
+  color: var(--link);
+}
+.pick input[type="checkbox"] { width: 19px; height: 19px; accent-color: var(--accent); margin: 0; }
+.pick:has(:disabled) { color: var(--text-muted); cursor: default; }
+
+@container (min-width: 920px) {
+  .jobs:has(.pick) .row { grid-template-columns: minmax(0, 1fr) 155px; }
+  .pick { align-self: center; padding-left: 0; }
+}
+@container (max-width: 759px) {
+  .openJob {
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+    grid-template-areas: "picture identity urgency" "picture description description" "stage stage due";
+    gap: 5px 12px;
+    padding: 16px;
+  }
+  .identity { gap: 2px 8px; }
+  .picture { align-self: start; }
+  .picture svg { width: 24px; height: 24px; }
+  .arrow { display: none; }
+  .urgency { max-width: 9.25rem; align-self: start; }
+  .stage, .due { margin-top: 6px; font-size: .8125rem; }
+  .stage { display: flex; flex-wrap: wrap; gap: 2px 6px; align-items: baseline; }
+  .stage > :nth-child(2)::before { content: "·"; margin-right: 6px; }
+  .row:has(.pick) .openJob { padding-bottom: 4px; }
+}
+@container (max-width: 460px) {
+  .openJob {
+    grid-template-columns: 38px minmax(0, 1fr) auto;
+    grid-template-areas: "picture identity urgency" "picture description description" "stage stage due";
+    gap: 5px 9px;
+    padding: 14px 12px;
+  }
+  .identity { display: grid; gap: 1px; }
+  .urgency { max-width: 7.75rem; text-align: center; }
+  .stage { font-size: .8125rem; }
+  .due { font-size: .75rem; }
+  .pick { padding-inline: 12px; }
+}
+@container (max-width: 315px) {
+  .openJob {
+    grid-template-columns: 36px minmax(0, 1fr);
+    grid-template-areas: "picture identity" "picture description" "stage stage" "urgency urgency" "due due";
+  }
+  .urgency, .due { justify-self: start; margin: 0; }
+}
+
+.flags { font-size: .75rem; color: var(--link); }
+@container (min-width: 760px) {
+  .row:has(.pick) .openJob { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+  .urgency:not(:has(+ .due)), .stage + .due { grid-row: 1 / 3; }
+}
+@container (max-width: 759px) {
+  .openJob:not(:has(.due)) .stage { grid-column: 1 / -1; }
+  .stage > :nth-child(2) { white-space: nowrap; }
+}

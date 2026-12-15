@@ -9,7 +9,7 @@ import type { AiEmergencyStatus } from "@/lib/ai/emergency-stop";
 
 const endpoint = "/api/ai/organisation-stop";
 
-export function OrganisationAiStop({ organisationId, onChanged }: { organisationId: string; onChanged: () => void }) {
+export function OrganisationAiStop({ organisationId, onChanged, compact = false }: { organisationId: string; compact?: boolean; onChanged: () => void }) {
   const status = useApiData<{ status: AiEmergencyStatus }>(endpoint, { organisationId });
   const stopped = status.data?.status.stopped;
   const confirm = useConfirm();
@@ -36,6 +36,7 @@ export function OrganisationAiStop({ organisationId, onChanged }: { organisation
     }
   }
 
+  if (compact && !stopped && !error && !status.error) return null;
   return (
     <Card title="AI access for this organisation">
       {error || status.error ? <Notice tone="error">{error ?? status.error}</Notice> : null}
