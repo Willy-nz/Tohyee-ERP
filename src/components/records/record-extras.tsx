@@ -257,7 +257,7 @@ export function RecordExtrasPanel({
           {data.attachments.length === 0 ? (
             workshop && data.canAdd ? null : <Empty>No files yet.</Empty>
           ) : (
-            <div className={ui.tableWrap}>
+            <div>
               {workshop ? (
                 <div className={photoStyles.gallery}>
                   {data.attachments.filter((file) => ["image/jpeg", "image/png", "image/webp"].includes(file.contentType)).map((file) => {
@@ -274,49 +274,51 @@ export function RecordExtrasPanel({
               ) : null}
               <FileListContainer className={workshop ? photoStyles.fileList : undefined}>
                 {workshop ? <summary>All files ({data.attachments.length})</summary> : null}
-              <table className={ui.table}>
-                <thead>
-                  <tr>
-                    <th>File</th>
-                    <th>Type</th>
-                    <th className={ui.num}>Size</th>
-                    <th>Added</th>
-                    <th />
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.attachments.map((file) => {
-                    const href = `${base}/attachments/${file.id}?organisationId=${encodeURIComponent(organisationId)}`;
-                    return (
-                      <tr key={file.id}>
-                        <td>
-                          <a href={href} target="_blank" rel="noopener">
-                            {file.fileName}
-                          </a>
-                        </td>
-                        <td>{fileTypeLabel(file.contentType)}</td>
-                        <td className={ui.num}>{formatFileSize(file.byteSize)}</td>
-                        <td className={ui.muted}>
-                          {personName(file, "createdBy")} · {formatDateTime(file.createdAt)}
-                          {file.filedFromPrivateMail ? <div>Filed from a private email</div> : null}
-                        </td>
-                        <td className={ui.num}>
-                          <span className={ui.actions} style={{ justifyContent: "flex-end" }}>
-                            <a className={ui.muted} href={`${href}&download=1`} download={file.fileName}>
-                              Download
-                            </a>
-                            {file.canRemove ? (
-                              <Button variant="secondary" size="small" disabled={busy} onClick={() => void removeFile(file.id, file.fileName)}>
-                                Remove
-                              </Button>
-                            ) : null}
-                          </span>
-                        </td>
+                <div className={ui.tableWrap}>
+                  <table className={ui.table}>
+                    <thead>
+                      <tr>
+                        <th>File</th>
+                        <th>Type</th>
+                        <th className={ui.num}>Size</th>
+                        <th>Added</th>
+                        <th />
                       </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                    </thead>
+                    <tbody>
+                      {data.attachments.map((file) => {
+                        const href = `${base}/attachments/${file.id}?organisationId=${encodeURIComponent(organisationId)}`;
+                        return (
+                          <tr key={file.id}>
+                            <td>
+                              <a href={href} target="_blank" rel="noopener">
+                                {file.fileName}
+                              </a>
+                            </td>
+                            <td>{fileTypeLabel(file.contentType)}</td>
+                            <td className={ui.num}>{formatFileSize(file.byteSize)}</td>
+                            <td className={ui.muted}>
+                              {personName(file, "createdBy")} · {formatDateTime(file.createdAt)}
+                              {file.filedFromPrivateMail ? <div>Filed from a private email</div> : null}
+                            </td>
+                            <td className={ui.num}>
+                              <span className={ui.actions} style={{ justifyContent: "flex-end" }}>
+                                <a className={ui.muted} href={`${href}&download=1`} download={file.fileName}>
+                                  Download
+                                </a>
+                                {file.canRemove ? (
+                                  <Button variant="secondary" size="small" disabled={busy} onClick={() => void removeFile(file.id, file.fileName)}>
+                                    Remove
+                                  </Button>
+                                ) : null}
+                              </span>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
               </FileListContainer>
             </div>
           )}
