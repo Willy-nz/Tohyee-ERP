@@ -2,6 +2,7 @@
 
 import { type ChangeEvent, type FormEvent, useId, useRef, useState } from "react";
 import { useApiData } from "@/components/hooks";
+import photoStyles from "./job-photos.module.css";
 import { Button, Card, Empty, Field, Notice, ui } from "@/components/ui";
 import { api, ApiError, errorMessage, newIdempotencyKey } from "@/lib/client/api";
 import { formatDateTime, personName } from "@/lib/format";
@@ -112,16 +113,20 @@ export function RecordExtrasPanel({
   recordType,
   recordId,
   title = "Notes, files and history",
+  onFilesChanged,
 }: {
   organisationId: string;
   recordType: RecordType;
   recordId: string;
   title?: string;
+  onFilesChanged?: () => void;
 }) {
   const confirm = useConfirm();
+  const FileListContainer = recordType === "workshop_job" ? "details" : "div";
   const base = `/api/records/${RECORD_TYPE_SLUGS[recordType]}/${encodeURIComponent(recordId)}`;
   const extras = useApiData<RecordExtras>(base, { organisationId });
-  const [tab, setTab] = useState<Tab>("notes");
+  const workshop = recordType === "workshop_job";
+  const [tab, setTab] = useState<Tab>(workshop ? "files" : "notes");
   const [noteText, setNoteText] = useState("");
   const [noteKey, setNoteKey] = useState(() => newIdempotencyKey("note"));
   const [status, setStatus] = useState<{ tone: "success" | "error"; text: string } | null>(null);
@@ -181,6 +186,7 @@ export function RecordExtrasPanel({
         : { tone: "success", text: `Attached ${added.join(", ")}.` },
     );
     extras.reload();
+    if (added.length > 0) onFilesChanged?.();
   }
 
   async function removeFile(id: string, name: string) {
@@ -190,6 +196,7 @@ export function RecordExtrasPanel({
       await api(`${base}/attachments/${id}`, { method: "DELETE", body: { organisationId } });
       setStatus({ tone: "success", text: `Removed ${name}.` });
       extras.reload();
+      onFilesChanged?.();
     } catch (caught) {
       setStatus({ tone: "error", text: errorMessage(caught) });
     } finally {
@@ -199,12 +206,14 @@ export function RecordExtrasPanel({
 
   const tabs: { key: Tab; label: string }[] = [
     { key: "notes", label: `Notes${data ? ` (${data.notes.length})` : ""}` },
-    { key: "files", label: `Files${data ? ` (${data.attachments.length})` : ""}` },
+    { key: "files", label: `${workshop ? "Photos & files" : "Files"}${data ? ` (${data.attachments.length})` : ""}` },
     { key: "history", label: "History" },
   ];
 
+  if (workshop) [tabs[0], tabs[1]] = [tabs[1], tabs[0]];
+
   return (
-    <Card title={title}>
+    <Card title={workshop ? undefined : title}>
       <div className={ui.tabs} role="tablist">
         {tabs.map((entry) => (
           <button
@@ -250,56 +259,75 @@ export function RecordExtrasPanel({
       {data && tab === "files" ? (
         <>
           {data.attachments.length === 0 ? (
-            <Empty>No files yet.</Empty>
+            workshop && data.canAdd ? null : <Empty>No files yet.</Empty>
           ) : (
-            <div className={ui.tableWrap}>
-              <table className={ui.table}>
-                <thead>
-                  <tr>
-                    <th>File</th>
-                    <th>Type</th>
-                    <th className={ui.num}>Size</th>
-                    <th>Added</th>
-                    <th />
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.attachments.map((file) => {
+            <div style={{ minWidth: 0 }}>
+              {workshop ? (
+                <div className={photoStyles.gallery}>
+                  {data.attachments.filter((file) => ["image/jpeg", "image/png", "image/webp"].includes(file.contentType)).map((file) => {
                     const href = `${base}/attachments/${file.id}?organisationId=${encodeURIComponent(organisationId)}`;
                     return (
-                      <tr key={file.id}>
-                        <td>
-                          <a href={href} target="_blank" rel="noopener">
-                            {file.fileName}
-                          </a>
-                        </td>
-                        <td>{fileTypeLabel(file.contentType)}</td>
-                        <td className={ui.num}>{formatFileSize(file.byteSize)}</td>
-                        <td className={ui.muted}>
-                          {personName(file, "createdBy")} · {formatDateTime(file.createdAt)}
-                          {file.filedFromPrivateMail ? <div>Filed from a private email</div> : null}
-                        </td>
-                        <td className={ui.num}>
-                          <span className={ui.actions} style={{ justifyContent: "flex-end" }}>
-                            <a className={ui.muted} href={`${href}&download=1`} download={file.fileName}>
-                              Download
-                            </a>
-                            {file.canRemove ? (
-                              <Button variant="secondary" size="small" disabled={busy} onClick={() => void removeFile(file.id, file.fileName)}>
-                                Remove
-                              </Button>
-                            ) : null}
-                          </span>
-                        </td>
-                      </tr>
+                      <a key={file.id} href={href} target="_blank" rel="noopener">
+                        {/* Authenticated attachment URLs need the user's session cookie. */}
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img alt={file.fileName} loading="lazy" src={href} />
+                      </a>
                     );
                   })}
-                </tbody>
-              </table>
+                </div>
+              ) : null}
+              <FileListContainer className={workshop ? photoStyles.fileList : undefined}>
+                {workshop ? <summary>All files ({data.attachments.length})</summary> : null}
+                <div className={ui.tableWrap}>
+                  <table className={ui.table}>
+                    <thead>
+                      <tr>
+                        <th>File</th>
+                        <th>Type</th>
+                        <th className={ui.num}>Size</th>
+                        <th>Added</th>
+                        <th />
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {data.attachments.map((file) => {
+                        const href = `${base}/attachments/${file.id}?organisationId=${encodeURIComponent(organisationId)}`;
+                        return (
+                          <tr key={file.id}>
+                            <td>
+                              <a href={href} target="_blank" rel="noopener">
+                                {file.fileName}
+                              </a>
+                            </td>
+                            <td>{fileTypeLabel(file.contentType)}</td>
+                            <td className={ui.num}>{formatFileSize(file.byteSize)}</td>
+                            <td className={ui.muted}>
+                              {personName(file, "createdBy")} · {formatDateTime(file.createdAt)}
+                              {file.filedFromPrivateMail ? <div>Filed from a private email</div> : null}
+                            </td>
+                            <td className={ui.num}>
+                              <span className={ui.actions} style={{ justifyContent: "flex-end" }}>
+                                <a className={ui.muted} href={`${href}&download=1`} download={file.fileName}>
+                                  Download
+                                </a>
+                                {file.canRemove ? (
+                                  <Button variant="secondary" size="small" disabled={busy} onClick={() => void removeFile(file.id, file.fileName)}>
+                                    Remove
+                                  </Button>
+                                ) : null}
+                              </span>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </FileListContainer>
             </div>
           )}
           {data.canAdd ? (
-            <div style={{ marginTop: 12 }}>
+            <div className={workshop ? photoStyles.add : undefined} style={workshop ? undefined : { marginTop: 12 }}>
               <input
                 id={fileId}
                 ref={fileInput}
@@ -310,10 +338,10 @@ export function RecordExtrasPanel({
                 style={{ display: "none" }}
               />
               <Button variant="secondary" disabled={busy} onClick={() => fileInput.current?.click()}>
-                {busy ? "Working…" : "Attach files"}
+                {busy ? "Working…" : workshop ? "＋  Add photos or files" : "Attach files"}
               </Button>{" "}
               <label htmlFor={fileId} className={ui.muted}>
-                PDF, JPG, PNG, HEIC, Word, Excel or CSV, up to 10 MB each.
+                {workshop ? "Up to 10 MB each" : "PDF, JPG, PNG, HEIC, Word, Excel or CSV, up to 10 MB each."}
               </label>
             </div>
           ) : null}
