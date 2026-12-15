@@ -113,11 +113,13 @@ export function RecordExtrasPanel({
   recordType,
   recordId,
   title = "Notes, files and history",
+  onFilesChanged,
 }: {
   organisationId: string;
   recordType: RecordType;
   recordId: string;
   title?: string;
+  onFilesChanged?: () => void;
 }) {
   const confirm = useConfirm();
   const FileListContainer = recordType === "workshop_job" ? "details" : "div";
@@ -184,6 +186,7 @@ export function RecordExtrasPanel({
         : { tone: "success", text: `Attached ${added.join(", ")}.` },
     );
     extras.reload();
+    if (added.length > 0) onFilesChanged?.();
   }
 
   async function removeFile(id: string, name: string) {
@@ -193,6 +196,7 @@ export function RecordExtrasPanel({
       await api(`${base}/attachments/${id}`, { method: "DELETE", body: { organisationId } });
       setStatus({ tone: "success", text: `Removed ${name}.` });
       extras.reload();
+      onFilesChanged?.();
     } catch (caught) {
       setStatus({ tone: "error", text: errorMessage(caught) });
     } finally {

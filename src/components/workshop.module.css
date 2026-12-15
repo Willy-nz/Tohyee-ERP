@@ -911,6 +911,11 @@
   .workshop .card select.move { min-height: 40px; max-width: 100%; }
   .workshop .findRow > input { font-size: 16px; }
   .workshop .batchHead { font-size: var(--text-sm); }
+  .workshop .costSummary > div { display: flex; justify-content: space-between; gap: 10px; }
+  .workshop .costSummary { grid-template-columns: 1fr; }
+}
+.newJobFields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 12px; }
+@media (max-width: 700px) {
   .workshop .jobTable tbody tr {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -925,6 +930,4 @@
   .jobTable td[data-label="Job"]::before, .jobTable td[data-label="Customer"]::before { display: none !important; }
   .jobTable td[data-label="Batch"]:not(:empty) { grid-row: 4; grid-column: 2; }
   .jobTable input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--accent); }
-  .workshop .costSummary > div { display: flex; justify-content: space-between; gap: 10px; }
-  .workshop .costSummary { grid-template-columns: 1fr; }
 }

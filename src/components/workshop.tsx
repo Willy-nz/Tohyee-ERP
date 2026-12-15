@@ -67,7 +67,7 @@ export function Workshop({ organisationId, view: firstView = "dashboard" }: { or
   // Bumped when a job changes in the panel, so the view behind it reads again.
   const [changes, setChanges] = useState(0);
   if (settings.error) return <Notice tone="error">{settings.error}</Notice>;
-  if (!settings.data) return null;
+  if (!settings.data) return <p role="status">Loading Workshop…</p>;
   if (!settings.data.settings.enabled) return <Empty picture="inspect">Workshop is turned off for this organisation. An admin can turn it on in Settings › Modules.</Empty>;
   const show = (next: ListFilter) => {
     setSearch("");
@@ -100,7 +100,7 @@ function Dashboard({ organisationId, onShow, onOpen, onBatches, onCosts }: { org
   const loaded = useApiData<{ summary: WorkshopSummary }>("/api/workshop/summary", { organisationId });
   if (loaded.error) return <Notice tone="error">{loaded.error}</Notice>;
   const summary = loaded.data?.summary;
-  if (!summary) return null;
+  if (!summary) return <p role="status">Loading overview…</p>;
   if (summary.active === 0 && summary.finishedByWeek.every((week) => week.jobs === 0)) {
     return <div className={styles.panel}><h2 className={styles.panelTitle}>No jobs yet</h2><span>Shop orders will appear here. You can also start a job in Jobs.</span><Button onClick={() => onShow(ALL_OPEN)}>Open jobs</Button></div>;
   }
@@ -603,15 +603,14 @@ function JobDrawer({ organisationId, jobId, canEdit, onClose, onChanged }: { org
           </button>
         </div>
         <div className={styles.drawerBody}>
-          <JobCard key={jobId} organisationId={organisationId} jobId={jobId} canEdit={canEdit} onChanged={onChanged} />
+          <JobCard detail={detail} key={jobId} organisationId={organisationId} jobId={jobId} canEdit={canEdit} onChanged={onChanged} />
         </div>
       </aside>
     </>
   );
 }
 
-function JobCard({ organisationId, jobId, canEdit, onChanged }: { organisationId: string; jobId: string; canEdit: boolean; onChanged: () => void }) {
-  const detail = useApiData<JobDetail>(`/api/workshop/jobs/${jobId}`, { organisationId });
+function JobCard({ organisationId, jobId, canEdit, onChanged, detail }: { organisationId: string; jobId: string; canEdit: boolean; onChanged: () => void; detail: ReturnType<typeof useApiData<JobDetail>> }) {
   const [on, setOn] = useState(todayInBrowser());
   const [unknownDay, setUnknownDay] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -649,7 +648,7 @@ function JobCard({ organisationId, jobId, canEdit, onChanged }: { organisationId
     }
   };
   if (detail.error) return <Notice tone="error">{detail.error}</Notice>;
-  if (!job) return null;
+  if (!job) return <p role="status">Loading job…</p>;
   const recordable = (stage: Stage): stage is RecordedStage => (RECORDED_STAGES as readonly string[]).includes(stage);
   // An impression for a piece that uses a kit is recorded on the kit, so every piece using it follows.
   const onKit = (stage: Stage) => job.kind === "piece" && job.kit !== null && (stage === "kit_sent" || stage === "impression_received");
@@ -710,7 +709,7 @@ function JobCard({ organisationId, jobId, canEdit, onChanged }: { organisationId
         ) : null}
       </section>
       <div className={styles.jobFiles}>
-        <RecordExtrasPanel organisationId={organisationId} recordType="workshop_job" recordId={job.id} />
+        <RecordExtrasPanel organisationId={organisationId} recordType="workshop_job" recordId={job.id} onFilesChanged={onChanged} />
       </div>
       {canEdit && job.status === "active" ? (
         <details className={styles.jobOptions}>
@@ -891,7 +890,7 @@ function AddJob({ organisationId, onDone }: { organisationId: string; onDone: (i
     try {
       const saved = await api<{ job: Job }>("/api/workshop/jobs", {
         method: "POST",
-        body: { organisationId, kind: form.kind, description: form.description.trim(), metal: form.metal.trim() || undefined, plated: form.plated === "yes", promisedOn: form.promisedOn || undefined, purpose: form.purpose || undefined, idempotencyKey: key },
+        body: { organisationId, kind: form.kind, description: form.description.trim(), metal: form.kind === "piece" ? form.metal.trim() || undefined : undefined, plated: form.kind === "piece" && form.plated === "yes", promisedOn: form.promisedOn || undefined, purpose: form.purpose || undefined, idempotencyKey: key },
       });
       onDone(saved.job.id);
     } catch (failure) {
@@ -901,18 +900,20 @@ function AddJob({ organisationId, onDone }: { organisationId: string; onDone: (i
     }
   };
   return (
-    <div className={ui.stack}>
+    <div className={`${ui.stack} ${styles.panel}`}>
+      <h2 className={styles.panelTitle}>New job</h2>
       {error ? <Notice tone="error">{error}</Notice> : null}
-      <Field label="What's being made" hint="For an order taken outside the shop. Jobs for shop orders are made on their own.">
+      <Field label="Job description" hint="Shop orders appear automatically.">
         <input value={form.description} maxLength={500} onChange={(event) => setForm({ ...form, description: event.target.value })} />
       </Field>
-      <div className={ui.row}>
-        <Field label="Kind">
+      <div className={styles.newJobFields}>
+        <Field label="Job type">
           <select value={form.kind} onChange={(event) => setForm({ ...form, kind: event.target.value })}>
             <option value="piece">A piece to make</option>
             <option value="kit">A kit</option>
           </select>
         </Field>
+        {form.kind === "piece" ? <>
         <Field label="Metal">
           <input value={form.metal} maxLength={60} onChange={(event) => setForm({ ...form, metal: event.target.value })} />
         </Field>
@@ -922,10 +923,11 @@ function AddJob({ organisationId, onDone }: { organisationId: string; onDone: (i
             <option value="yes">Yes</option>
           </select>
         </Field>
+        </> : null}
         <Field label="Promised by">
           <DateInput value={form.promisedOn} onChange={(event) => setForm({ ...form, promisedOn: event.target.value })} />
         </Field>
-        <Field label="What it's for" hint="When it isn't an order.">
+        <Field label="Purpose">
           <select value={form.purpose} onChange={(event) => setForm({ ...form, purpose: event.target.value })}>
             <option value="">An order</option>
             {JOB_PURPOSES.map((purpose) => (
@@ -1130,7 +1132,7 @@ function BatchCard({ organisationId, batchId, canEdit, onChanged }: { organisati
     }
   };
   if (detail.error) return <Notice tone="error">{detail.error}</Notice>;
-  if (!batch) return null;
+  if (!batch) return <p role="status">Loading batch…</p>;
   const row = (jobId: string) => rows[jobId] ?? { outcome: "", weightGrams: "", note: "" };
   const set = (jobId: string, change: Partial<Receiving[string]>) => setRows({ ...rows, [jobId]: { ...row(jobId), ...change } });
   const items = batch.items
