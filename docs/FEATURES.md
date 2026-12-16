@@ -3467,9 +3467,10 @@ that something happened.
   WKN6, WKE4-WKE5, tenant migration 0338). A piece **sent to the
   client** has a casting or plating nobody recorded back marked back, on
   the latest day it can have been (date unknown), so it no longer shows
-  as away; undoing "sent" puts it away again. An **invoice** shows each
-  line's workshop job and the stage it has reached, linked to the job
-  (WKF1-WKF3, WKI1-WKI2, tenant migration 0342).
+  as away; undoing "sent" puts it away again, and a person who knows the
+  day can record it. An **invoice** shows each line's workshop job and
+  the stage it has reached, linked to the job (WKF1-WKF4, WKI1-WKI2,
+  tenant migration 0342).
   **Costing** (WKC1-WKC12, tenant
   migration 0330): once an admin chooses a work in progress account and a
   cost of sales account, bill lines coded to work in progress are put on

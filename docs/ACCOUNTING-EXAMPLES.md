@@ -26389,7 +26389,7 @@ Tests: `tests/integration/workshop-board.test.ts`. Tenant migration 0338.
 Already there when the issue was written (its AI's tool list was a day
 old): the note fields, `purpose` and `remakes` on the AI's tools.
 
-## Workshop: sent means back, and the jobs on an invoice (WKF1-WKF3, WKI1-WKI2; built by Claude 16 Dec 2026 from the owner's request, following common practice, not yet reviewed)
+## Workshop: sent means back, and the jobs on an invoice (WKF1-WKF4, WKI1-WKI2; built by Claude 16 Dec 2026 from the owner's request, following common practice, not yet reviewed)
 
 - **WKF1 Sent to the client means back from casting.** #1192's 9ct
   necklace went to casting on 18 Nov and nobody recorded it coming back.
@@ -26403,18 +26403,32 @@ old): the note fields, `purpose` and `remakes` on the AI's tools.
   "date unknown (by 15 Dec)", with the note "Marked back when it was sent
   to the client; the day it came back isn't known." Its weight is left
   for a person to add. Plating is the same. It happens when the shop's
-  orders are next read, and when a person records the piece sent, the
-  board included. The batch leaves "still away" once every piece in it
-  is back.
+  orders are next read, when a person records the piece sent (the board
+  included), when an order is marked as sent in Tohyee (#1196, marked
+  sent on 10 Dec: back by 10 Dec), and when a status tag is said to mean
+  "sent to the client". The batch leaves "still away" once every piece
+  in it is back.
 - **WKF2 Only a piece that's really been sent.** A piece the shop has as
   sent that went to casting on or after that day (WKL7) is still being
-  made, so its casting stays away. A cancelled (refunded) job, a removed
-  job or batch, and a kit (it has no batches) are left alone.
+  made, so its casting stays away. So does one a person recorded as
+  sent on a day before its batch went: the days disagree, and a person
+  sorts that out. A cancelled (refunded) job, a removed job or batch,
+  and a kit (it has no batches) are left alone.
 - **WKF3 Sent undone.** If "sent to the client" is undone and the job is
   open again, a casting or plating marked back only because the piece
   was sent is away again, with any weight added kept. One a person
   recorded back, or one changed to redo when the piece was remade
-  (WKR3), is left as it is.
+  (WKR3), is left as it is. A piece open again because it's being made
+  again is different: it really was sent. #1197's plated necklace went
+  to casting on 18 Nov (never recorded back), was polished on 25 Nov,
+  plated, and sent on 30 Nov, so its casting was marked back by 25 Nov.
+  Replated as a remake on 5 Dec, it's open again, at plating; its
+  casting stays back.
+- **WKF4 A person who knows the day.** A casting or plating marked back
+  this way is a guess, so it can be recorded as one still away can:
+  #1192's necklace, recorded back, right, on 2 Dec with its weight, is
+  back on 2 Dec, no longer "date unknown", and the note is gone. After
+  that it's recorded as any other, and undoing "sent" leaves it back.
 - **WKI1 The jobs on an invoice.** INV-0047 for #1192 shows each line's
   workshop job and the stage it has reached, linked to the job:
   "Impression Kit only (no jewellery included) - No thanks" is a kit job

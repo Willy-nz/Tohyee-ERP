@@ -42,6 +42,12 @@ const ALL_OPEN: ListFilter = { state: "open", stage: "", only: "" };
 const jobTitle = (job: Pick<Job, "orderName" | "description">) => (job.orderName ? `${job.orderName} · ${job.description}` : job.description);
 const sendableTo = (job: Job): BatchKind | null => (job.waitingOn === "sent_to_casting" ? "casting" : job.waitingOn === "sent_to_plating" ? "plating" : null);
 const daysWords = (days: number | null) => (days === null ? "" : days === 0 ? "today" : `${days} day${days === 1 ? "" : "s"}`);
+/** A piece's "Back" in a batch: the day it came back (the latest it can have been when it was marked back because the piece was sent, WKF1), and why it's to redo. */
+function backWords(item: Pick<BatchItem, "receivedOn" | "receivedWhenSent" | "outcome" | "outcomeNote">): string {
+  if (!item.receivedOn) return "Away";
+  const day = item.receivedWhenSent ? `date unknown (by ${formatDate(item.receivedOn)}), sent to the client` : formatDate(item.receivedOn);
+  return item.outcome === "redo" ? `${day}, to redo${item.outcomeNote ? `: ${item.outcomeNote}` : ""}` : day;
+}
 const isAway = (job: Job) => job.waitingOn === "casting_received" || job.waitingOn === "plating_received";
 const waitingOnCustomer = (job: Job) => job.waitingOn === "impression_received" && (job.kind === "kit" ? job.reached === "kit_sent" : job.stages.some((entry) => entry.stage === "kit_sent" && entry.on !== null));
 // Refresh the data in place so editing a job keeps the board position and filters.
@@ -827,7 +833,7 @@ function JobCard({ organisationId, jobId, canEdit, onChanged, detail }: { organi
               <tr key={line.batchId}>
                 <td data-label="Batch">{BATCH_WORDS[line.kind]}</td>
                 <td data-label="Sent">{formatDate(line.sentOn)}</td>
-                <td data-label="Back">{line.receivedOn ? `${line.receivedWhenSent ? `date unknown (by ${formatDate(line.receivedOn)}), sent to the client` : formatDate(line.receivedOn)}${line.outcome === "redo" ? `, to redo${line.outcomeNote ? `: ${line.outcomeNote}` : ""}` : ""}` : "Away"}</td>
+                <td data-label="Back">{backWords(line)}</td>
                 <td data-label="Weight">{line.weightGrams ? `${line.weightGrams} g${line.weightSource === "photo" ? " (read from a photo)" : ""}` : "—"}</td>
               </tr>
             ))}
@@ -1241,14 +1247,14 @@ function BatchCard({ organisationId, batchId, canEdit, onChanged }: { organisati
               <td data-label="#">{item.position}</td>
               <td data-label="Piece">{`${jobTitle(item)}${item.contactName ? ` · ${item.contactName}` : ""}`}</td>
               <td data-label="Metal">{item.metal ?? "—"}</td>
-              <td data-label="Back">{item.receivedOn ? `${item.receivedWhenSent ? `date unknown (by ${formatDate(item.receivedOn)}), sent to the client` : formatDate(item.receivedOn)}${item.outcome === "redo" ? `, to redo${item.outcomeNote ? `: ${item.outcomeNote}` : ""}` : ""}` : "Away"}</td>
+              <td data-label="Back">{backWords(item)}</td>
               <td data-label="Weight (g)">{item.weightGrams ? `${item.weightGrams}${item.weightSource === "photo" ? " (from a photo)" : ""}` : "—"}</td>
               {editable ? (
                 <td data-label="Record">
                   <div className={ui.row}>
-                    {item.receivedOn ? null : (
+                    {item.receivedOn && !item.receivedWhenSent ? null : (
                       <select aria-label={`How ${jobTitle(item)} came back`} value={row(item.jobId).outcome} onChange={(event) => set(item.jobId, { outcome: event.target.value as Receiving[string]["outcome"] })}>
-                        <option value="">Still away</option>
+                        <option value="">{item.receivedWhenSent ? "Day not known" : "Still away"}</option>
                         <option value="back">Back, right</option>
                         <option value="redo">Back, to redo</option>
                       </select>

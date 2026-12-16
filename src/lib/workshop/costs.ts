@@ -300,9 +300,9 @@ async function moveBack(tx: OrgTx, accounts: CostingAccounts, rows: readonly Cos
  * been sent to the client (or cancelled) has its costs in cost of sales,
  * dated the day it was sent, or the bill's date when the bill came later;
  * any other job has them in work in progress. Run after anything that can
- * change where a job is at. Does nothing while costing isn't set up.
- * First, a piece sent to the client has its casting or plating marked back
- * (WKF1-WKF3), whether costing is set up or not.
+ * change where a job is at. First, whether costing is set up or not, a
+ * piece sent to the client has its casting or plating marked back
+ * (WKF1-WKF3).
  */
 export async function settleJobCosts(tx: OrgTx): Promise<{ moved: number; movedBack: number }> {
   if (!(await getJobSettings(tx)).enabled) return { moved: 0, movedBack: 0 };

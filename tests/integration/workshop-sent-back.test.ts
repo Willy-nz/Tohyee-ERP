@@ -7,6 +7,7 @@ import { getOrganisation } from "@/lib/organisations/registry";
 import { updateOrganisationSettings } from "@/lib/organisations/settings";
 import { connectStore, syncConnection, updateConnectionSettings } from "@/lib/sales-platforms/service";
 import { setSalesPlatformFetchForTests } from "@/lib/sales-platforms/shopify";
+import { markHeldOrderSent } from "@/lib/sales-platforms/when-sent";
 import { createTaxCode } from "@/lib/tax/codes";
 import { getBatch, listBatches, receiveBatch, sendBatch } from "@/lib/workshop/batches";
 import { invoiceJobs } from "@/lib/workshop/invoice-jobs";
@@ -39,8 +40,9 @@ const KIT_NAME = "Impression Kit only (no jewellery included) - No thanks";
 const NECKLACE_NAME = "9ct Solid Gold Impression Necklace - Round / 45cm";
 const kit = (id: number) => ({ id, name: KIT_NAME, sku: null, quantity: 1, variantId: 3101, originalTotal: "53.10", tax: GST("6.93") });
 const necklace = (id: number) => ({ id, name: NECKLACE_NAME, sku: null, quantity: 1, variantId: 3102, originalTotal: "1259.10", tax: GST("164.23") });
+const platedNecklace = (id: number) => ({ id, name: "Gold Plated Impression Necklace - Round / 45cm", sku: null, quantity: 1, variantId: 3103, originalTotal: "459.10", tax: GST("59.88") });
 
-/** A piece sent to the client is back from casting, and the jobs on an invoice (WKF1-WKF3, WKI1-WKI2 in docs/ACCOUNTING-EXAMPLES.md, following common practice, not yet reviewed). */
+/** A piece sent to the client is back from casting, and the jobs on an invoice (WKF1-WKF4, WKI1-WKI2 in docs/ACCOUNTING-EXAMPLES.md, following common practice, not yet reviewed). */
 describeWithDatabase("workshop: sent means back, and the jobs on an invoice", () => {
   let server: TestServer;
   let owner: SessionUser;
@@ -83,6 +85,7 @@ describeWithDatabase("workshop: sent means back, and the jobs on an invoice", ()
         newSalesWhenSentAccount: { code: "2350", name: "Income in advance" },
       }),
     );
+    w.connection = connection.id;
     sync = (at) => {
       setSalesPlatformFetchForTests(fakeShopifyStore(state));
       return syncConnection(record, connection.id, undefined, new Date(at));
@@ -96,6 +99,9 @@ describeWithDatabase("workshop: sent means back, and the jobs on an invoice", ()
     // Two pieces a person records as sent.
     state.orders.push(order(7194, "#1194", [necklace(8194)]));
     state.orders.push(order(7195, "#1195", [necklace(8195)]));
+    // One marked as sent in Tohyee, and a plated one that's replated after it's sent.
+    state.orders.push(order(7196, "#1196", [necklace(8196)]));
+    state.orders.push(order(7197, "#1197", [platedNecklace(8197)]));
     await sync("2026-11-03T01:00:00Z");
   });
   afterEach(() => setSalesPlatformFetchForTests(null));
@@ -167,6 +173,44 @@ describeWithDatabase("workshop: sent means back, and the jobs on an invoice", ()
     await run((tx) => recordJobStage(tx, other.id, { stage: "sent_to_client", on: "2026-11-30" }));
     await run((tx) => undoJobStage(tx, other.id, { stage: "sent_to_client" }));
     expect((await run((tx) => getJob(tx, other.id))).batches[0]).toMatchObject({ receivedOn: "2026-11-25", outcome: "back", receivedWhenSent: false });
+  });
+
+  it("WKF1 an order marked as sent in Tohyee: its piece's casting is back at once", async () => {
+    const piece = await byOrder("#1196", "piece");
+    await run((tx) => recordJobStage(tx, piece.id, { stage: "impression_received", on: "2026-11-10" }));
+    await run((tx) => sendBatch(tx, { kind: "casting", jobIds: [piece.id], sentOn: "2026-11-18" }));
+    await run((tx) => markHeldOrderSent(tx, w.connection, "7196", "2026-12-10"));
+    const sent = await run((tx) => getJob(tx, piece.id));
+    expect(sent).toMatchObject({ state: "done", reached: "sent_to_client", reachedOn: "2026-12-10" });
+    expect(sent.batches[0]).toMatchObject({ receivedOn: "2026-12-10", outcome: "back", receivedWhenSent: true });
+  });
+
+  it("WKF3 a piece sent, then replated as a remake: its casting, marked back when it was sent, stays back", async () => {
+    const piece = await byOrder("#1197", "piece");
+    expect(piece.plated).toBe(true);
+    await run((tx) => recordJobStage(tx, piece.id, { stage: "impression_received", on: "2026-11-10" }));
+    const casting = (await run((tx) => sendBatch(tx, { kind: "casting", jobIds: [piece.id], sentOn: "2026-11-18" }))).batch;
+    await run((tx) => recordJobStage(tx, piece.id, { stage: "polished", on: "2026-11-25" }));
+    const plating = (await run((tx) => sendBatch(tx, { kind: "plating", jobIds: [piece.id], sentOn: "2026-11-26" }))).batch;
+    await run((tx) => receiveBatch(tx, plating.id, { items: [{ jobId: piece.id, outcome: "back", receivedOn: "2026-11-28" }] }));
+    await run((tx) => recordJobStage(tx, piece.id, { stage: "sent_to_client", on: "2026-11-30" }));
+    const castingLine = async () => (await run((tx) => getJob(tx, piece.id))).batches.find((line) => line.batchId === casting.id);
+    // Back by the day it was polished.
+    expect(await castingLine()).toMatchObject({ receivedOn: "2026-11-25", outcome: "back", receivedWhenSent: true });
+
+    await run((tx) => sendBatch(tx, { kind: "plating", jobIds: [piece.id], sentOn: "2026-12-05", remakes: [{ jobId: piece.id, reason: "The plating wore through" }] }));
+    expect(await run((tx) => getJob(tx, piece.id))).toMatchObject({ state: "open", waitingOn: "plating_received" });
+    expect(await castingLine()).toMatchObject({ receivedOn: "2026-11-25", outcome: "back", receivedWhenSent: true });
+    expect((await run((tx) => listBatches(tx, { away: true }))).map((entry) => entry.id)).not.toContain(casting.id);
+  });
+
+  it("WKF4 a person who knows the day #1192's necklace came back records it over the guess", async () => {
+    await run((tx) => receiveBatch(tx, w.batch, { items: [{ jobId: w.necklace, outcome: "back", receivedOn: "2026-12-02", weightGrams: "4.1" }] }));
+    const detail = await run((tx) => getJob(tx, w.necklace));
+    expect(detail.batches[0]).toMatchObject({ receivedOn: "2026-12-02", outcome: "back", outcomeNote: null, receivedWhenSent: false, weightGrams: "4.100" });
+    expect(stageOf(detail, "casting_received")).toEqual({ stage: "casting_received", on: "2026-12-02", how: "worked_out" });
+    // Recorded by a person now, so it can't be recorded again.
+    await expect(run((tx) => receiveBatch(tx, w.batch, { items: [{ jobId: w.necklace, outcome: "back" }] }))).rejects.toThrow("recorded as back already");
   });
 
   it("WKI1, WKI2 INV for #1192 shows each line's job and the stage it has reached; a hand-added job naming the invoice is listed apart", async () => {

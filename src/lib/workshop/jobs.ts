@@ -949,6 +949,7 @@ export async function setStatusTag(tx: OrgTx, input: { tag: unknown; stage: unkn
   );
   await writeAuditEvent(tx, { eventType: "workshop.status_tag_set", entityType: "organisation", entityId: tx.organisationId, details: { tag: key, stage } });
   const jobsMoved = await applyShopStatus(tx);
+  await settleJobCosts(tx);
   const tag = (await listStatusTags(tx)).find((entry) => entry.key === key) ?? { tag: key, key, stage, chosen: true, orders: 0 };
   return { tag, jobsMoved };
 }
