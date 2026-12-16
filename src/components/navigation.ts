@@ -816,10 +816,19 @@ export function visibleMenus(app: AppKey, access: Access): Menu[] {
 }
 
 /** The All settings page's cards someone may see: their role and the organisation's modules decide. */
-export function visibleSettings(access: Access): MenuGroup[] {
+export function visibleSettings(access: Access, query = ""): MenuGroup[] {
   // The page is an Accounting page, so it's not offered while Accounting is off (MOD2).
   if (access.modules?.accounting === false || access.farmWorker) return [];
-  return filterGroups(SETTINGS, access);
+  const groups = filterGroups(SETTINGS, access);
+  const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (!terms.length) return groups;
+  return groups.map(group => ({
+    ...group,
+    links: group.links.filter(link => {
+      const name = `${group.heading} ${link.label}`.toLowerCase();
+      return terms.every(term => name.includes(term));
+    }),
+  })).filter(group => group.links.length > 0);
 }
 
 /** The "+ New" actions someone may start: the books for bookkeepers and up, the farm's quick records for anyone who may log. */
