@@ -816,7 +816,6 @@
 .workshop .cardWhat { font-weight: 600; overflow-wrap: anywhere; }
 .workshop .thumb { width: 54px; height: 54px; border-radius: 8px; }
 .batchSelection { padding: 12px; border-radius: 10px; background: var(--accent-soft); }
-.batchSelection strong { width: 100%; }
 .batchSelection button {
   max-width: 100%;
   border: 1px solid var(--border);
@@ -946,4 +945,53 @@
   .jobView > * { grid-column: 1 / -1; }
   .jobView .jobActions { grid-column: 1; justify-content: flex-start; gap: 20px; }
   .jobView .jobSearch { grid-column: 2; }
+}
+
+/* Keep picking in the list. Only bring the dates and note forward on review. */
+.reviewBar, .reviewHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: var(--surface);
+  font-size: .875rem;
+}
+.reviewBar {
+  position: sticky;
+  bottom: max(8px, env(safe-area-inset-bottom));
+  z-index: 2;
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-lg);
+}
+.reviewBar button { flex: none; }
+.jobView:has(.reviewBar) li { scroll-margin-bottom: 100px; }
+.reviewDialog {
+  width: min(640px, calc(100% - 24px));
+  max-height: 88dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0 14px 14px;
+  margin: auto;
+}
+.reviewDialog::backdrop { background: rgb(10 20 34 / 46%); }
+.reviewHeading { position: sticky; top: 0; z-index: 2; padding-block: 12px; }
+.reviewDialog .batchSelection { margin-bottom: 12px; }
+.reviewDialog .batchSelection button { min-height: 44px; text-align: start; }
+@media (max-width: 470px) {
+  .workshop .tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; }
+  .workshop .tab { margin: 0; padding-inline: 2px; }
+  .workshop .tabOn { background: var(--accent-soft); }
+}
+/* Clipping avoids a second scroll container between the bar and the viewport. */
+:global(body):has(.reviewBar) { overflow-x: clip; }
+.batchFields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 12px; }
+.batchActions { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (pointer: coarse) {
+  .reviewDialog .batchActions button { min-height: 44px; }
 }
