@@ -354,7 +354,7 @@ type JobRow = {
 };
 
 const BATCH_SQL = (kind: string) => `
-  (select jsonb_build_object('sentOn', b.sent_on::text, 'receivedOn', i.received_on::text, 'outcome', i.outcome, 'receivedUnknown', i.received_when_sent)
+  (select jsonb_build_object('sentOn', b.sent_on::text, 'receivedOn', i.received_on::text, 'outcome', i.outcome, 'receivedWhenSent', i.received_when_sent)
      from workshop_batch_items i join workshop_batches b on b.id = i.batch_id
     where i.job_id = j.id and b.kind = '${kind}' and b.status = 'active'
     order by b.sent_on desc, b.id desc limit 1)`;

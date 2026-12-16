@@ -5,14 +5,13 @@ import { type Job, jobsById } from "@/lib/workshop/jobs";
 import type { BatchKind } from "@/lib/workshop/rules";
 
 export const SENT_BACK_NOTE = "Marked back when it was sent to the client; the day it came back isn't known.";
-const SENT_BACK_BY = "sent to the client";
 
 type ItemRow = { batch_id: string; job_id: string; kind: BatchKind; sent_on: string; received_on: string | null; received_when_sent: boolean };
 
 /**
  * The day a piece sent to the client must have been back by (WKF1): the
- * first stage after its casting or plating coming back, on or after the
- * day the batch went. Never before the batch went, never after today.
+ * earliest stage after its casting or plating coming back that's on or
+ * after the day the batch went. Never after today.
  */
 function backBy(job: Job, item: ItemRow, today: string): string | null {
   const at = job.stages.findIndex((entry) => entry.stage === (item.kind === "casting" ? "casting_received" : "plating_received"));
@@ -22,9 +21,7 @@ function backBy(job: Job, item: ItemRow, today: string): string | null {
     .map((entry) => entry.on)
     .filter((on): on is string => on !== null && on >= item.sent_on)
     .sort();
-  const day = later[0] ?? null;
-  if (day === null) return null;
-  return day > today ? today : day;
+  return later[0] === undefined ? null : later[0] > today ? today : later[0];
 }
 
 /**
@@ -56,12 +53,12 @@ export async function markSentPiecesBack(tx: OrgTx): Promise<{ markedBack: numbe
     if (item.received_on === null) {
       // WKF2: only a piece that's really been sent; WKL7 already keeps a shop "sent" before the batch went from counting.
       if (job.state !== "done" || job.reached !== "sent_to_client") continue;
-      const day = backBy(job, item, today);
-      if (day === null) continue;
-      const on = day < item.sent_on ? item.sent_on : day;
+      // The batch can't have gone after today, so this is never before it went.
+      const on = backBy(job, item, today);
+      if (on === null) continue;
       await tx.query(
         "update workshop_batch_items set received_on = $3, outcome = 'back', outcome_note = $4, received_by_email = $5, received_when_sent = true where batch_id = $1 and job_id = $2 and received_on is null",
-        [item.batch_id, item.job_id, on, SENT_BACK_NOTE, SENT_BACK_BY],
+        [item.batch_id, item.job_id, on, SENT_BACK_NOTE, tx.actor.email],
       );
       await writeAuditEvent(tx, { eventType: "workshop.batch_item_back_when_sent", entityType: "workshop_batch", entityId: item.batch_id, details: { jobId: item.job_id, receivedOn: on, sentToClientOn: job.reachedOn } });
       markedBack += 1;

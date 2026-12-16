@@ -55,6 +55,13 @@ function useJobRefresh(changes: number, reload: () => void) {
 
 export type WorkshopView = View;
 
+/** A piece's casting or plating coming back, as its job and its batch show it (WK16, WKF1, WKR3). */
+function backWords(item: { receivedOn: string | null; receivedWhenSent: boolean; outcome: "back" | "redo" | null; outcomeNote: string | null }): string {
+  if (!item.receivedOn) return "Away";
+  const day = item.receivedWhenSent ? `date unknown (by ${formatDate(item.receivedOn)}), sent to the client` : formatDate(item.receivedOn);
+  return item.outcome === "redo" ? `${day}, to redo${item.outcomeNote ? `: ${item.outcomeNote}` : ""}` : day;
+}
+
 /** `view`: the tab it opens on; each has its own page so the Workshop menu can open it. `job`: a job to open, e.g. from its invoice (WKI1). */
 export function Workshop({ organisationId, view: firstView = "dashboard", job: firstJob = null }: { organisationId: string; view?: View; job?: string | null }) {
   const { can } = useWorkspace();
@@ -827,7 +834,7 @@ function JobCard({ organisationId, jobId, canEdit, onChanged, detail }: { organi
               <tr key={line.batchId}>
                 <td data-label="Batch">{BATCH_WORDS[line.kind]}</td>
                 <td data-label="Sent">{formatDate(line.sentOn)}</td>
-                <td data-label="Back">{line.receivedOn ? `${line.receivedWhenSent ? `date unknown (by ${formatDate(line.receivedOn)}), sent to the client` : formatDate(line.receivedOn)}${line.outcome === "redo" ? `, to redo${line.outcomeNote ? `: ${line.outcomeNote}` : ""}` : ""}` : "Away"}</td>
+                <td data-label="Back">{backWords(line)}</td>
                 <td data-label="Weight">{line.weightGrams ? `${line.weightGrams} g${line.weightSource === "photo" ? " (read from a photo)" : ""}` : "—"}</td>
               </tr>
             ))}
@@ -1241,7 +1248,7 @@ function BatchCard({ organisationId, batchId, canEdit, onChanged }: { organisati
               <td data-label="#">{item.position}</td>
               <td data-label="Piece">{`${jobTitle(item)}${item.contactName ? ` · ${item.contactName}` : ""}`}</td>
               <td data-label="Metal">{item.metal ?? "—"}</td>
-              <td data-label="Back">{item.receivedOn ? `${item.receivedWhenSent ? `date unknown (by ${formatDate(item.receivedOn)}), sent to the client` : formatDate(item.receivedOn)}${item.outcome === "redo" ? `, to redo${item.outcomeNote ? `: ${item.outcomeNote}` : ""}` : ""}` : "Away"}</td>
+              <td data-label="Back">{backWords(item)}</td>
               <td data-label="Weight (g)">{item.weightGrams ? `${item.weightGrams}${item.weightSource === "photo" ? " (from a photo)" : ""}` : "—"}</td>
               {editable ? (
                 <td data-label="Record">

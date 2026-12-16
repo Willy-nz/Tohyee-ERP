@@ -8,12 +8,12 @@ import type { InvoiceJob, InvoiceJobs } from "@/lib/workshop/invoice-jobs";
 import { STAGE_WORDS, WAITING_WORDS } from "@/lib/workshop/rules";
 
 /** Where a job opens in Workshop. */
-export function workshopJobHref(jobId: string): string {
+function workshopJobHref(jobId: string): string {
   return `/operations/workshop/jobs?job=${encodeURIComponent(jobId)}`;
 }
 
 /** The stage a job has reached, and what it's waiting on while it's open (WKI1). */
-export function invoiceJobWords(job: InvoiceJob): string {
+function invoiceJobWords(job: InvoiceJob): string {
   const day = job.reachedOn ? (job.reachedDateUnknown ? `date unknown (by ${formatDate(job.reachedOn)})` : formatDate(job.reachedOn)) : null;
   const reached = job.reached ? `${STAGE_WORDS[job.reached]}${day ? `, ${day}` : ""}` : "Not started";
   if (job.state === "done") return `${reached} · finished`;
@@ -28,11 +28,11 @@ export function useInvoiceJobs(organisationId: string, invoiceId: string): Invoi
   return jobs && (jobs.lines.length > 0 || jobs.others.length > 0) ? jobs : null;
 }
 
-function JobLink({ job, withDescription = false }: { job: InvoiceJob; withDescription?: boolean }) {
+/** A link to the job, named by its description or, under its own line, just "Workshop job"; then where it's at. */
+function JobLink({ job, name }: { job: InvoiceJob; name: string }) {
   return (
     <>
-      <Link href={workshopJobHref(job.id)}>{withDescription ? job.description : `Workshop job${job.kind === "kit" ? " (kit)" : ""}`}</Link>
-      {withDescription && job.kind === "kit" ? " (kit)" : null}: {invoiceJobWords(job)}
+      <Link href={workshopJobHref(job.id)}>{`${name}${job.kind === "kit" ? " (kit)" : ""}`}</Link>: {invoiceJobWords(job)}
     </>
   );
 }
@@ -43,7 +43,7 @@ export function InvoiceLineJob({ jobs, lineOrder }: { jobs: InvoiceJobs | null; 
   if (!job) return null;
   return (
     <div className={ui.muted}>
-      <JobLink job={job} />
+      <JobLink job={job} name="Workshop job" />
     </div>
   );
 }
@@ -57,7 +57,7 @@ export function InvoiceOtherJobs({ jobs }: { jobs: InvoiceJobs | null }) {
       <ul>
         {jobs.others.map((job) => (
           <li key={job.id}>
-            <JobLink job={job} withDescription />
+            <JobLink job={job} name={job.description} />
           </li>
         ))}
       </ul>
