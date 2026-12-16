@@ -2,9 +2,9 @@ import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 
 it("uses the same Tohyee artwork in the app and its launchers", () => {
-  const master = readFileSync("public/icons/tohyee-512.png");
   const svg = readFileSync("src/app/icon.svg", "utf8");
-  expect(svg.includes("data:image/png;base64," + master.toString("base64"))).toBe(true);
+  expect(svg).toContain("<path");
+  expect(svg).not.toContain("<image");
   for (const file of ["assets/logo.svg", "assets/favicon.svg", "android-shell/www/icon.svg", "website/logo.svg", "website/favicon.svg"]) {
     expect(readFileSync(file, "utf8") === svg, file).toBe(true);
   }
