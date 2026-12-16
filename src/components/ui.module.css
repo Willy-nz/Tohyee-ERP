@@ -1068,14 +1068,14 @@
   outline: 2px dashed var(--accent);
 }
 
-.crmColumnHeader .badge { white-space: normal; }
+.crmColumnHeader .badge { white-space: normal; padding-inline: 0; }
 .crmColumnHeader {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   font-variant-numeric: tabular-nums;
   justify-content: space-between;
-  align-items: center;
-  gap: 6px;
+  align-items: flex-start;
+  gap: 3px;
 }
 
 .crmCards {

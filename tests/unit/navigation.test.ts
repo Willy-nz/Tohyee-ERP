@@ -116,7 +116,7 @@ describe("top bar menus", () => {
     const search = "  ROLES people ";
     expect(visibleSettings(access("admin"), search).flatMap(group => group.links.map(link => link.label))).toEqual(["People and roles"]);
     expect(visibleSettings(access("viewer"), search)).toEqual([]);
-    expect(visibleSettings(access("admin", { crm: false }), "CRM record types")).toEqual([]);
+    expect(visibleSettings(access("admin", { ...everything, crm: false }), "CRM record types")).toEqual([]);
   });
 });
 
