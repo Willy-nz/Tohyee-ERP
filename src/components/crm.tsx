@@ -887,15 +887,18 @@ export function OpportunityCard({
         <Link href={`/crm/companies/${opportunity.contactId}`}>{opportunity.contactName}</Link>
         {opportunity.pointOfContactName ? <span className={ui.muted}> · {opportunity.pointOfContactName}</span> : null}
       </div>
-      <div className={ui.muted}>
-        {amountIn(opportunity.amount, opportunity.currencyCode, baseCurrency)}
-        {opportunity.closeDate ? ` · closes ${formatDate(opportunity.closeDate)}` : ""}
-        {opportunity.ownerUserId ? ` · ${memberName(team, opportunity.ownerUserId)}` : ""}
-      </div>
+      <div className={ui.dealValue}>{amountIn(opportunity.amount, opportunity.currencyCode, baseCurrency)}</div>
       <div className={ui.muted}>
         {opportunity.probability}% likely
         {opportunity.forecastCategory === "pipeline" ? "" : ` · ${FORECAST_CATEGORY_LABELS[opportunity.forecastCategory]}`}
       </div>
+      {opportunity.closeDate || opportunity.ownerUserId ? (
+        <div className={ui.muted}>
+          {opportunity.closeDate ? `Closes ${formatDate(opportunity.closeDate)}` : ""}
+          {opportunity.closeDate && opportunity.ownerUserId ? " · " : ""}
+          {opportunity.ownerUserId ? memberName(team, opportunity.ownerUserId) : ""}
+        </div>
+      ) : null}
       <CardValues setup={customSetup} values={opportunity.customFields} />
       {error ? <Notice tone="error">{error}</Notice> : null}
       <div className={ui.actions}>
