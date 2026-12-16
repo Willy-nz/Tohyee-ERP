@@ -97,3 +97,16 @@ describe("the Chat app (TCH1, TCH6)", () => {
     expect(availableApps({ ...base, analytics: true, chat: true }, true)).toEqual(["analytics"]);
   });
 });
+
+it("identifies the current app before opening the switcher and keeps Chat unread counts accessible", () => {
+  const html = renderToStaticMarkup(createElement(AppSwitcher, {
+    current: "farm", chatUnread: 3,
+    modules: { farming: true, crm: false, reporting: false, notForProfit: false, analytics: false, gst: true, chat: true },
+  }));
+  const trigger = html.split("</summary>")[0];
+  expect(trigger).toContain(">Farm<");
+  expect(trigger).toContain("Switch app");
+  expect(trigger).toContain("3 unread in Chat");
+  expect(html).toContain('href="/chat"');
+  expect(html).not.toContain('href="/crm"');
+});

@@ -8,7 +8,7 @@ import {
   Database, Droplets, Ellipsis, FileChartColumn, FileCheck, FileCheck2,
   FileClock, FileInput, FileMinus, FileOutput, FileSpreadsheet, Files,
   FlaskConical, FolderOpen, Footprints, FormInput, Funnel, Hammer,
-  HardHat, HeartOff, HeartPlus, KeyRound, Landmark, LayoutGrid,
+  HardHat, HeartOff, HeartPlus, House, KeyRound, Landmark, LayoutGrid,
   Leaf, ListCheck, ListChecks, ListOrdered, LogIn, LogOut,
   Mail, Map, MapPin, MessagesSquare, NotebookPen, NotebookText,
   OctagonAlert, Package, PackageCheck, PenLine, Percent, Pill,
@@ -42,6 +42,7 @@ function Cow(props: LucideProps) {
 
 // Named imports keep the rest of the icon catalogue out of the client bundle.
 const icons = {
+  "home": House,
   "chat": MessagesSquare,
   "accounting": BookOpen,
   "banking": Landmark,

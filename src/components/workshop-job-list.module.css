@@ -6,11 +6,11 @@
   list-style: none;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: var(--radius);
 }
 .row { margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
-.row:first-child { border-radius: 13px 13px 0 0; }
-.row:last-child { border-radius: 0 0 13px 13px; }
+.row:first-child { border-radius: var(--radius) var(--radius) 0 0; }
+.row:last-child { border-radius: 0 0 var(--radius) var(--radius); }
 .row + .row { border-top: 1px solid var(--border); }
 .row[data-selected="true"] { background: var(--accent-soft); }
 .openJob {
@@ -46,7 +46,7 @@
   place-items: center;
   width: 100%;
   aspect-ratio: 1;
-  border-radius: 12px;
+  border-radius: var(--radius-sm);
   background: var(--accent-soft);
   color: var(--link);
   overflow: hidden;
@@ -104,18 +104,21 @@
   .arrow { display: none; }
   .urgency { max-width: 9.25rem; align-self: start; }
   .stage, .due { margin-top: 6px; font-size: .8125rem; }
-  .stage { display: flex; flex-wrap: wrap; gap: 2px 6px; align-items: baseline; }
-  .stage > :nth-child(2)::before { content: "·"; margin-right: 6px; }
+  .stage { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; }
   .row:has(.pick) .openJob { padding-bottom: 4px; }
 }
 @container (max-width: 460px) {
   .openJob {
     grid-template-columns: 38px minmax(0, 1fr) auto;
-    grid-template-areas: "picture identity urgency" "picture description description" "stage stage due";
-    gap: 5px 9px;
+    grid-template-areas: "picture order urgency" "picture customer customer" "picture description description" "stage stage due";
+    gap: 2px 9px;
     padding: 14px 12px;
   }
-  .identity { display: grid; gap: 1px; }
+  .identity { display: contents; }
+  .order { grid-area: order; }
+  .customer { grid-area: customer; }
+  .openJob:not(:has(.urgency)) .order { grid-column: 2 / -1; }
+  .due { align-self: start; }
   .urgency { max-width: 7.75rem; text-align: center; }
   .stage { font-size: .8125rem; }
   .due { font-size: .75rem; }
@@ -124,7 +127,7 @@
 @container (max-width: 315px) {
   .openJob {
     grid-template-columns: 36px minmax(0, 1fr);
-    grid-template-areas: "picture identity" "picture description" "stage stage" "urgency urgency" "due due";
+    grid-template-areas: "picture order" "picture customer" "picture description" "stage stage" "urgency urgency" "due due";
   }
   .urgency, .due { justify-self: start; margin: 0; }
 }
@@ -136,5 +139,4 @@
 }
 @container (max-width: 759px) {
   .openJob:not(:has(.due)) .stage { grid-column: 1 / -1; }
-  .stage > :nth-child(2) { white-space: nowrap; }
 }

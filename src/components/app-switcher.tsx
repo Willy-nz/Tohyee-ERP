@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect } from "react";
+import { ChevronDown, LayoutGrid } from "lucide-react";
+import { useEffect, useRef } from "react";
 import { useApiData } from "@/components/hooks";
 import { IllustratedIcon } from "@/components/illustrated-icon";
 import type { Modules } from "@/components/modules";
@@ -11,7 +12,7 @@ import styles from "./app-shell.module.css";
 export type AppKey = "accounting" | "payroll" | "farm" | "crm" | "analytics" | "chat";
 
 function LauncherIcon({ app }: { app: AppKey }) {
-  return <IllustratedIcon name={app} />;
+  return <IllustratedIcon name={app} size={28} />;
 }
 
 const APPS: Array<{ key: AppKey; label: string; href: string }> = [
@@ -69,6 +70,7 @@ export function AppSwitcher({
   reportViewer = false,
   farmWorker = false,
   chatUnread = 0,
+  onNavigate,
 }: {
   current: AppKey;
   modules: Modules | null;
@@ -76,33 +78,52 @@ export function AppSwitcher({
   farmWorker?: boolean;
   /** Unread team chat messages (TCH5), shown while you're in another app. */
   chatUnread?: number;
+  onNavigate?: () => void;
 }) {
   const keys = availableApps(modules, reportViewer, farmWorker);
   const unread = current === "chat" ? 0 : chatUnread;
-  if (keys.length < 2) return null;
+  const launcher = useRef<HTMLDetailsElement>(null);
+  const visible = keys.length >= 2;
+  useEffect(() => {
+    if (!visible) return;
+    function dismiss(event: Event) {
+      const element = launcher.current;
+      if (element?.open && event.target instanceof Node && !element.contains(event.target)) element.open = false;
+    }
+    document.addEventListener("pointerdown", dismiss);
+    document.addEventListener("focusin", dismiss);
+    return () => {
+      document.removeEventListener("pointerdown", dismiss);
+      document.removeEventListener("focusin", dismiss);
+    };
+  }, [visible]);
+  if (!visible) return null;
   const apps = APPS.filter((app) => keys.includes(app.key));
+  const label = apps.find(app => app.key === current)?.label ?? "Apps";
   return (
-    <details className={styles.appLauncher} onKeyDown={(event) => {
-      if (event.key === "Escape") {
+    <details ref={launcher} className={styles.appLauncher} onKeyDown={(event) => {
+      if (event.key === "Escape" && event.currentTarget.open) {
+        event.stopPropagation();
         event.currentTarget.removeAttribute("open");
         event.currentTarget.querySelector("summary")?.focus();
       }
     }}>
-      <summary className={styles.appLauncherButton} aria-label={unread > 0 ? `Apps, ${unread} unread in Chat` : "Apps"}>
+      <summary className={styles.appLauncherButton} aria-label={`${label}, Switch app${unread > 0 ? `, ${unread} unread in Chat` : ""}`} title={`${label} · Switch app`}>
+        <LayoutGrid size={18} strokeWidth={1.8} aria-hidden="true" />
+        <span className={styles.currentApp}>{label}</span>
+        <span className={styles.switchApp}>Switch app</span>
+        <ChevronDown className={styles.launcherChevron} size={15} aria-hidden="true" />
         {unread > 0 ? <span className={styles.appLauncherDot} aria-hidden /> : null}
-        <span className={styles.appLauncherGrid} aria-hidden>
-          <span />
-          <span />
-          <span />
-          <span />
-        </span>
       </summary>
       <nav aria-label="Apps" className={styles.appLauncherPanel}>
         {apps.map((app) => (
           <Link
             key={app.key}
             href={app.href}
-            onClick={(event) => event.currentTarget.closest("details")?.removeAttribute("open")}
+            onClick={(event) => {
+              event.currentTarget.closest("details")?.removeAttribute("open");
+              onNavigate?.();
+            }}
             className={`${styles.appLauncherLink} ${app.key === current ? styles.appLauncherLinkActive : ""}`}
             aria-current={app.key === current ? "page" : undefined}
           >
