@@ -46,6 +46,7 @@ import { effluentHref } from "@/lib/effluent/screens";
 import { safetyHref } from "@/lib/safety/screens";
 import { type CurrentRecord, HAZARD_LEVEL_LABELS, type HazardData, hazardState } from "@/lib/safety/shared";
 import styles from "./farm-workspace.module.css";
+import { TodayRows } from "./farm-today-rows";
 
 /*
  * The farmer's workspace (A user's comment):
@@ -224,7 +225,7 @@ export function FarmToday({ organisationId, farm }: FarmContext) {
   const farmWorker = current?.role === "farm_worker";
   const glance = statuses.data ? todayGlance(today, statuses.data.paddocks) : null;
   return (
-    <div className={styles.grid}>
+    <div className={styles.todayGrid}>
       {glance ? (
         <div className={styles.glance}>
           <Stat label="Cover, kg DM/ha" value={glance.averageCover === null ? "–" : glance.averageCover.toLocaleString("en-NZ")} />
@@ -232,58 +233,66 @@ export function FarmToday({ organisationId, farm }: FarmContext) {
           <Stat label="Jobs today" value={calendar.data ? todays.length : "–"} />
         </div>
       ) : null}
-      <Card title="Today's jobs" description={todays.length ? undefined : "From the farm calendar."}>
-        {calendar.error ? <Notice tone="error">{calendar.error}</Notice> : null}
-        {calendar.data && !todays.length ? <p>Nothing on the calendar for today.</p> : null}
-        {todays.length ? <JobList items={todays} today={today} /> : null}
-        {later.length ? (
-          <>
-            <h3>Next few days</h3>
-            <JobList items={later.slice(0, 6)} today={today} />
-          </>
-        ) : null}
-        <p>
-          <Link href="/operations/farming/calendar">Open the farm calendar</Link>
-        </p>
-      </Card>
-      <WeatherForecastCard organisationId={organisationId} farm={farm} />
-      <FarmTasksToday organisationId={organisationId} farm={farm} />
-      <FarmSafetyToday organisationId={organisationId} farm={farm} />
-      <FarmEffluentToday organisationId={organisationId} farm={farm} />
-      <Card title="Mobs in now" href="/operations/farm/mobs">
-        {statuses.error ? <Notice tone="error">{statuses.error}</Notice> : null}
-        {statuses.data && !inNow.length ? <p>No mobs recorded in a paddock.</p> : null}
-        {inNow.length ? (
-          <FarmRowList
-            label="Mobs in now"
-            rows={inNow.map((status) => ({
-              key: status.paddockId,
-              title: status.name,
-              parts: [mobText(status.inNow!.mob, status.inNow!.head), `in ${shortDate(status.inNow!.inOn, today)}`, daysAgo(status.inNow!.inOn, today)],
-            }))}
-          />
-        ) : null}
-      </Card>
-      <Card title="Map" description="Coloured by days since grazed.">
-        {shapes.data && statuses.data ? (
-          <>
-            <div className={mapOpen ? undefined : styles.compactMap}>
-              <PaddockMap paddocks={shapes.data.paddocks.filter((paddock) => paddock.status === "active")} selected={null} imageryKey={mapOpen ? imageryKey : null} offerImagery={mapOpen && noKey} fills={fills} label="Map of the paddocks, coloured by days since grazed" />
-            </div>
-            {mapOpen ? <Legend colouring="grazed" /> : null}
-            <div className={styles.actions}>
-              <Button variant="secondary" aria-expanded={mapOpen} onClick={() => setMapOpen(!mapOpen)}>
-                {mapOpen ? "Show less" : "Show the whole map"}
-              </Button>
-              <Link href="/operations/farm/map" className={ui.linkButton}>
-                Open Map
-              </Link>
-            </div>
-          </>
-        ) : (
-          <p className={ui.muted}>Loading…</p>
-        )}
-      </Card>
+      <div className={styles.todayStack}>
+        <Card title="Today's jobs" description={todays.length ? undefined : "From the farm calendar."}>
+          {calendar.error ? <Notice tone="error">{calendar.error}</Notice> : null}
+          {calendar.data && !todays.length ? <p>Nothing on the calendar for today.</p> : null}
+          {todays.length ? <TodayRows label="Jobs" rows={jobRows(todays, today)} more="today" /> : null}
+          {later.length ? (
+            <details className={styles.moreRows}>
+              <summary>Next few days ({later.length})</summary>
+              <TodayRows label="Upcoming jobs" rows={jobRows(later, today)} />
+            </details>
+          ) : null}
+          <p>
+            <Link href="/operations/farming/calendar">Open the farm calendar</Link>
+          </p>
+        </Card>
+        <WeatherForecastCard organisationId={organisationId} farm={farm} />
+      </div>
+      <div className={styles.todayStack}>
+        <FarmTasksToday organisationId={organisationId} farm={farm} />
+        <FarmSafetyToday organisationId={organisationId} farm={farm} />
+        <FarmEffluentToday organisationId={organisationId} farm={farm} />
+      </div>
+      <div className={styles.todayStack}>
+        <Card title="Map" description="Coloured by days since grazed.">
+          {shapes.data && statuses.data ? (
+            <>
+              <div className={mapOpen ? undefined : styles.compactMap}>
+                <PaddockMap paddocks={shapes.data.paddocks.filter((paddock) => paddock.status === "active")} selected={null} imageryKey={mapOpen ? imageryKey : null} offerImagery={mapOpen && noKey} fills={fills} label="Map of the paddocks, coloured by days since grazed" />
+              </div>
+              {mapOpen ? <Legend colouring="grazed" /> : null}
+              <div className={styles.actions}>
+                <Button variant="secondary" aria-expanded={mapOpen} onClick={() => setMapOpen(!mapOpen)}>
+                  {mapOpen ? "Show less" : "Show map details"}
+                </Button>
+                <Link href="/operations/farm/map" className={ui.linkButton}>
+                  Open Map
+                </Link>
+              </div>
+            </>
+          ) : (
+            <p className={ui.muted}>Loading…</p>
+          )}
+        </Card>
+        <Card title="Mobs in now" href="/operations/farm/mobs">
+          {statuses.error ? <Notice tone="error">{statuses.error}</Notice> : null}
+          {statuses.data && !inNow.length ? <p>No mobs recorded in a paddock.</p> : null}
+          {inNow.length ? (
+            <TodayRows
+              label="Mobs in now"
+              more="paddocks"
+              rows={inNow.map(status => ({
+                key: status.paddockId,
+                icon: "livestock",
+                title: status.name,
+                detail: [mobText(status.inNow!.mob, status.inNow!.head), `in ${shortDate(status.inNow!.inOn, today)}`, daysAgo(status.inNow!.inOn, today)].join(" · "),
+              }))}
+            />
+          ) : null}
+        </Card>
+      </div>
       <AppTiles organisationId={organisationId} farmId={farm.id} manage={false} />
       {!farmWorker && can("viewer") ? (
         <Card title="Money and year-end">
@@ -308,18 +317,16 @@ const JOB_PICTURES: Record<CalendarItem["kind"], IllustratedIconName> = {
   other: "calendar",
 };
 
-function JobList({ items, today }: { items: CalendarItem[]; today: string }) {
-  return (
-    <FarmRowList
-      label="Jobs"
-      rows={items.map((item) => ({
-        key: item.key,
-        picture: JOB_PICTURES[item.kind],
-        title: item.date && item.date !== today ? shortDate(item.date, today) : (item.startTime ?? "Today"),
-        parts: [item.title, CALENDAR_KIND_LABELS[item.kind], item.tentative ? "to confirm" : null],
-      }))}
-    />
-  );
+function jobRows(items: CalendarItem[], today: string) {
+  return items.map(item => {
+    const day = item.date && item.date !== today ? shortDate(item.date, today) : null;
+    return {
+      key: item.key,
+      icon: JOB_PICTURES[item.kind],
+      title: item.title,
+      detail: [day, item.startTime, CALENDAR_KIND_LABELS[item.kind], item.tentative ? "to confirm" : null].filter(Boolean).join(" · "),
+    };
+  });
 }
 
 // Map ----------------------------------------------------------------------------------------------------

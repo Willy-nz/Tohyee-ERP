@@ -93,21 +93,10 @@
   font-size: var(--text-sm);
 }
 
-/* A compact map that opens to its full height. */
+/* Fit the whole 800 × 520 viewBox and keep GPS messages below it visible. */
 .compactMap {
-  position: relative;
-  max-height: 240px;
-  overflow: hidden;
-  border-radius: 10px;
-}
-
-.compactMap::after {
-  content: "";
-  position: absolute;
-  inset: auto 0 0;
-  height: 40px;
-  background: linear-gradient(transparent, var(--surface));
-  pointer-events: none;
+  width: min(100%, 370px);
+  margin-inline: auto;
 }
 
 .legend {
@@ -226,11 +215,30 @@
 
 .links a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-/* Today's three figures: side by side on a phone too. */
+/* One summary above the jobs and map, with a shared baseline for all figures. */
 .glance {
+  grid-column: 1 / -1;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding-block: 14px;
+}
+.glance > div {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 0 clamp(8px, 2vw, 24px);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  overflow-wrap: anywhere;
+}
+.glance > div + div { border-inline-start: 1px solid var(--border); }
+@media (max-width: 480px) {
+  .glance > div > :first-child { font-size: .8125rem; }
+  .glance > div > :last-child { font-size: 1.125rem; }
 }
 
 .farmBar > * { width: 100%; min-width: 0; }
@@ -239,3 +247,57 @@
 @media (max-height: 510px) {
   .farmBar { position: static; }
 }
+
+/* Keep the paired field actions within thumb reach on narrower phones. */
+.logActions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 156px), 1fr));
+  gap: 8px;
+}
+.logActions .bigButton {
+  align-content: start;
+  padding: 12px 8px;
+  gap: 4px;
+  min-width: 0;
+  line-height: 1.35;
+}
+.logActions .bigButton svg { width: 28px; height: 28px; }
+.logActions .bigButton:active { background: var(--accent-soft); }
+@media (max-width: 520px) {
+  .logActions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .logActions .bigButton { font-size: .875rem; }
+  .logActions .bigButton small { font-size: .8125rem; }
+}
+
+/* Independent stacks keep a long list from pushing the other columns down. */
+.todayGrid, .todayStack {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  align-items: start;
+  gap: 16px;
+}
+.todayGrid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); }
+.todayStack { grid-template-columns: minmax(0, 1fr); }
+.agenda { list-style: none; padding: 0; margin: 0; }
+.agenda li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  border-top: 1px solid var(--border);
+  padding-block: 10px;
+  overflow-wrap: anywhere;
+}
+.agenda svg { color: var(--accent); }
+.agenda strong { font-weight: 600; }
+.when { color: var(--text-muted); font-size: .8125rem; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.moreRows summary {
+  color: var(--link);
+  font-size: .875rem;
+  font-weight: 600;
+  padding-block: 11px;
+  cursor: pointer;
+  min-height: 44px;
+}
+.moreRows summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

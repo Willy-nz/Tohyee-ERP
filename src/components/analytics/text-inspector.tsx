@@ -1,5 +1,6 @@
 "use client";
 
+import { Bold, Italic, Link2, List, ListOrdered } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { TextValuesFields } from "@/components/analytics/items";
 import { Button, Notice } from "@/components/ui";
@@ -240,19 +241,19 @@ export function TextInspector({
               <label htmlFor={textId} className={styles.label}>Text</label>
               <div className={styles.toolbar} role="toolbar" aria-label="Text formatting" aria-controls={textId}>
                 <Button type="button" size="small" variant="secondary" aria-label={`Bold (${target})`} aria-pressed={!someChosen && Boolean(body.bold)} title="Bold (Ctrl+B)" onClick={() => emphasis("**", "bold")}>
-                  <strong>B</strong>
+                  <Bold size={16} aria-hidden="true" />
                 </Button>
                 <Button type="button" size="small" variant="secondary" aria-label={`Italic (${target})`} aria-pressed={!someChosen && Boolean(body.italic)} title="Italic (Ctrl+I)" onClick={() => emphasis("*", "italic")}>
-                  <em>I</em>
+                  <Italic size={16} aria-hidden="true" />
                 </Button>
-                <Button type="button" size="small" variant="secondary" aria-expanded={linking !== null} onClick={() => setLinking(linking === null ? "https://" : null)}>
-                  Link
+                <Button aria-label="Link" title="Link" type="button" size="small" variant="secondary" aria-expanded={linking !== null} onClick={() => setLinking(linking === null ? "https://" : null)}>
+                  <Link2 size={16} aria-hidden="true" />
                 </Button>
-                <Button type="button" size="small" variant="secondary" onClick={() => applyText(listLines(text, selection().start, selection().end, false))}>
-                  • List
+                <Button aria-label="Bulleted list" title="Bulleted list" type="button" size="small" variant="secondary" onClick={() => applyText(listLines(text, selection().start, selection().end, false))}>
+                  <List size={16} aria-hidden="true" />
                 </Button>
-                <Button type="button" size="small" variant="secondary" onClick={() => applyText(listLines(text, selection().start, selection().end, true))}>
-                  1. List
+                <Button aria-label="Numbered list" title="Numbered list" type="button" size="small" variant="secondary" onClick={() => applyText(listLines(text, selection().start, selection().end, true))}>
+                  <ListOrdered size={16} aria-hidden="true" />
                 </Button>
                 {draft.query?.measures.length ? (
                   <select

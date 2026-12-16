@@ -247,9 +247,9 @@
   }
   :global([data-business]) .stack h2.tileTitle { margin: 0; }
 }
-.accounts, .accountsGrid, .accountCard { display: grid; min-width: 0; gap: 14px; }
-.accountHeading, .accountName, .difference, .bankActions { display: flex; gap: 10px; align-items: center; }
-.accountHeading, .difference { justify-content: space-between; }
+.accounts, .accountsGrid { display: grid; min-width: 0; gap: 14px; }
+.accountHeading, .accountName, .bankActions { display: flex; gap: 10px; align-items: center; }
+.accountHeading { justify-content: space-between; }
 .accountHeading h2 { font-size: 1.1rem; font-weight: 650; margin: 0; }
 .accountsGrid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 324px), 1fr)); }
 .accountsGrid > p { grid-column: 1 / -1; }
@@ -258,7 +258,10 @@
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 18px;
-  grid-template-rows: auto auto 1fr;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
   overflow-wrap: anywhere;
 }
 .accountName { gap: 0; }
@@ -268,10 +271,22 @@
 .pair { display: flex; flex-wrap: wrap; gap: 12px; }
 .pair > div { font-size: 1.3rem; line-height: 1.35; font-variant-numeric: tabular-nums; flex: 1 1 108px; min-width: min-content; max-width: 100%; overflow-wrap: break-word; }
 .pair > div > span { white-space: normal; overflow-wrap: break-word; }
-.difference > span { white-space: normal; overflow-wrap: anywhere; }
 .pair small { display: block; font-size: .8rem; color: var(--text-muted); margin-top: 3px; }
-.difference { font-size: .84rem; border-top: 1px solid var(--border); padding-top: 10px; align-items: start; }
-.bankActions { flex-wrap: wrap; margin: 0 -4px -4px; gap: 0; }
+.balances { margin: 0; display: grid; gap: 6px; }
+.balances > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.balances dt { font-size: .875rem; color: var(--text-muted); }
+.balances dd {
+  margin: 0 0 0 auto;
+  text-align: end;
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 550;
+}
+.difference { border-top: 1px solid var(--border); padding-top: 8px; }
+.difference :is(dt, dd) { font-weight: 600; color: var(--text); }
+.statementDate { font-size: .8125rem; color: var(--text-muted); }
+.bankActions { flex-wrap: wrap; margin: auto -4px -4px; gap: 0; }
+.bankActions .lines { color: var(--link); }
 .bankActions a {
   margin: 4px;
   display: inline-flex;
@@ -290,5 +305,3 @@
 
 .grid .pair { gap: 8px; }
 .grid .pair > div { font-size: 1.15rem; }
-.accountsGrid .accountCard { align-content: start; }
-.accountCard .bankActions { align-self: end; }

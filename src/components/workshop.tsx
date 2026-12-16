@@ -70,7 +70,7 @@ export function Workshop({ organisationId, view: firstView = "dashboard" }: { or
     if (offset < 0 || offset + active.offsetWidth > bar.clientWidth) {
       bar.scrollLeft += offset - (bar.clientWidth - active.offsetWidth) / 2;
     }
-  }, [view]);
+  }, [view, settings.data?.settings.enabled]);
   const [filter, setFilter] = useState<ListFilter>(ALL_OPEN);
   const [openJob, setOpenJob] = useState<string | null>(null);
   const [batchId, setBatchId] = useState<string | null>(null);
@@ -441,6 +441,7 @@ function BoardCard({ organisationId, job, canEdit, moving, onOpen, onMove }: { o
 // List (WK10) ---------------------------------------------------------------------------------
 
 function JobList({ changes, search, setSearch, organisationId, canEdit, filter, onFilter, onOpen }: { changes: number; search: string; setSearch: (value: string) => void; organisationId: string; canEdit: boolean; filter: ListFilter; onFilter: (filter: ListFilter) => void; onOpen: (jobId: string) => void }) {
+  const review = useRef<HTMLDialogElement>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const jobs = useApiData<{ jobs: Job[] }>("/api/workshop/jobs", { organisationId, state: filter.state });
   useJobRefresh(changes, jobs.reload);
@@ -543,24 +544,6 @@ function JobList({ changes, search, setSearch, organisationId, canEdit, filter, 
       ) : null}
       {jobs.error ? <Notice tone="error">{jobs.error}</Notice> : null}
       {canEdit && mixed ? <Notice tone="error">The jobs changed. Deselect the casting or plating pieces before sending a batch.</Notice> : null}
-      {canEdit && pickedKind && !mixed ? (
-        <div className={ui.stack}>
-          <div className={styles.batchSelection}>
-            <strong>{pickedJobs.length} selected for {BATCH_WORDS[pickedKind].toLowerCase()}</strong>
-            {pickedJobs.map((job) => <button key={job.id} type="button" onClick={() => toggle(job)} aria-label={`Deselect ${jobTitle(job)}`}>{jobTitle(job)} ×</button>)}
-          </div>
-        <SendBatch key={pickedKind}
-          organisationId={organisationId}
-          kind={pickedKind}
-          jobs={pickedJobs}
-          onCancel={() => setPicked([])}
-          onSent={() => {
-            setPicked([]);
-            jobs.reload();
-          }}
-        />
-        </div>
-      ) : null}
       {jobs.data && list.length === 0 ? <Empty picture="inspect">{!filter.range && filter.state === "open" && filter.stage === "" && filter.only === "" && search.trim() === "" ? "No open jobs." : "Nothing matches."}</Empty> : null}
       {list.length > 0 ? (
         <WorkshopJobList
@@ -573,6 +556,37 @@ function JobList({ changes, search, setSearch, organisationId, canEdit, filter, 
           sendableTo={sendableTo}
           onToggle={toggle}
         />
+      ) : null}
+      {canEdit && pickedKind && !mixed ? (
+        <>
+          <div className={styles.reviewBar}>
+            <strong role="status">{pickedJobs.length} selected for {BATCH_WORDS[pickedKind].toLowerCase()}</strong>
+            <Button aria-haspopup="dialog" onClick={() => review.current?.showModal()}>Review batch</Button>
+          </div>
+          <dialog ref={review} className={styles.reviewDialog} aria-label="Review batch">
+            <div className={styles.reviewHeading}>
+              <strong>{pickedJobs.length} selected</strong>
+              <Button variant="secondary" onClick={() => review.current?.close()}>Back to jobs</Button>
+            </div>
+            <div className={styles.batchSelection}>
+              {pickedJobs.map((job) => (
+                <button key={job.id} type="button" onClick={() => toggle(job)} aria-label={`Deselect ${jobTitle(job)}`}>
+                  {jobTitle(job)} ×
+                </button>
+              ))}
+            </div>
+            <SendBatch key={pickedKind}
+              organisationId={organisationId}
+              kind={pickedKind}
+              jobs={pickedJobs}
+              onCancel={() => setPicked([])}
+              onSent={() => {
+                setPicked([]);
+                jobs.reload();
+              }}
+            />
+          </dialog>
+        </>
       ) : null}
     </div>
   );
@@ -992,7 +1006,7 @@ function SendBatch({ organisationId, kind, jobs, onCancel, onSent }: { organisat
         {error ? <Notice tone="error">{error}</Notice> : null}
         {cantGo.length > 0 ? <Notice tone="info">{cantGo.join(" ")}</Notice> : null}
         {changed ? <Notice tone="info">The selection changed. Draft the note again to match the selected pieces. This replaces your edits.</Notice> : null}
-        <div className={ui.row}>
+        <div className={styles.batchFields}>
           <Field label="Day sent">
             <DateInput value={sentOn} onChange={(event) => setSentOn(event.target.value)} />
           </Field>
@@ -1017,7 +1031,7 @@ function SendBatch({ organisationId, kind, jobs, onCancel, onSent }: { organisat
             <textarea value={note} rows={Math.min(16, note.split("\n").length + 2)} maxLength={4000} onChange={(event) => setNote(event.target.value)} />
           </Field>
         ) : null}
-        <div className={ui.row}>
+        <div className={styles.batchActions}>
           <Button size="small" variant="secondary" disabled={busy} onClick={draft}>
             {note === null ? "Draft the note" : "Draft it again"}
           </Button>
