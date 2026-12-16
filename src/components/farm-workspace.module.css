@@ -93,21 +93,10 @@
   font-size: var(--text-sm);
 }
 
-/* A compact map that opens to its full height. */
+/* Fit the whole 800 × 520 viewBox and keep GPS messages below it visible. */
 .compactMap {
-  position: relative;
-  max-height: 240px;
-  overflow: hidden;
-  border-radius: 10px;
-}
-
-.compactMap::after {
-  content: "";
-  position: absolute;
-  inset: auto 0 0;
-  height: 40px;
-  background: linear-gradient(transparent, var(--surface));
-  pointer-events: none;
+  width: min(100%, 370px);
+  margin-inline: auto;
 }
 
 .legend {
@@ -226,11 +215,30 @@
 
 .links a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-/* Today's three figures: side by side on a phone too. */
+/* One summary above the jobs and map, with a shared baseline for all figures. */
 .glance {
+  grid-column: 1 / -1;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding-block: 14px;
+}
+.glance > div {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 0 clamp(8px, 2vw, 24px);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  overflow-wrap: anywhere;
+}
+.glance > div + div { border-inline-start: 1px solid var(--border); }
+@media (max-width: 480px) {
+  .glance > div > :first-child { font-size: .8125rem; }
+  .glance > div > :last-child { font-size: 1.125rem; }
 }
 
 .farmBar > * { width: 100%; min-width: 0; }

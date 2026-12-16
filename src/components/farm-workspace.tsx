@@ -273,7 +273,7 @@ export function FarmToday({ organisationId, farm }: FarmContext) {
             {mapOpen ? <Legend colouring="grazed" /> : null}
             <div className={styles.actions}>
               <Button variant="secondary" aria-expanded={mapOpen} onClick={() => setMapOpen(!mapOpen)}>
-                {mapOpen ? "Show less" : "Show the whole map"}
+                {mapOpen ? "Show less" : "Show map details"}
               </Button>
               <Link href="/operations/farm/map" className={ui.linkButton}>
                 Open Map
