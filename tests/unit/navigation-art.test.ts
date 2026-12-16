@@ -2,8 +2,6 @@ import { describe, expect, it, vi } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { iconForDestination, iconForMenu } from "@/components/navigation-art";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import { MENUS, CRM_MENUS, ANALYTICS_MENUS, FARM_MENUS, type Menu } from "@/components/navigation";
 import { IllustratedIcon, type IllustratedIconName } from "@/components/illustrated-icon";
 import { SERVER_LINKS } from "@/components/server-shell";
@@ -62,6 +60,8 @@ describe("illustrated module navigation", () => {
   it("chooses a menu's artwork from where it leads, not its label", () => {
     const art = (menus: typeof MENUS, label: string) => iconForMenu(menus.find((menu) => menu.label === label)!);
     expect(art(MENUS, "Sales")).toBe("sales");
+    expect(art(MENUS, "Home")).toBe("home");
+    expect(art(MENUS, "Workshop")).toBe("workshop");
     expect(art(CRM_MENUS, "Sales")).toBe("pipeline");
     expect(art(CRM_MENUS, "More")).toBe("mail");
     expect(art(CRM_MENUS, "Contacts")).toBe("crm");
@@ -86,9 +86,8 @@ describe("illustrated module navigation", () => {
     expect(html).not.toMatch(/<p[ >]/);
     expect(html).toContain("Add company</button>");
     expect(html).toContain('aria-hidden="true"');
-    // The picture is one of the illustrated PNGs, with no words of its own for a screen reader.
-    expect(html).toMatch(/src="\/illustrations\/icons\/[a-z-]+\.png"/);
-    expect(html).toContain('alt=""');
+    expect(html).toContain('stroke="currentColor"');
+    expect(html).not.toContain("<img");
     state.path = null;
     expect(renderToStaticMarkup(createElement(PageHeader, { title: "Sign in" }))).not.toContain("<svg");
   });
@@ -149,21 +148,15 @@ describe("illustrated module navigation", () => {
     expect(crowded("Example", ["/operations/invoices", "/operations/sales", "/operations/sales/x"])).toHaveLength(1);
     expect(Object.values(SHARED_ALLOWED).flat().length).toBeLessThanOrEqual(3);
   });
-  it("keeps the inline artwork and the SVG files in step", () => {
-    const folder = join(process.cwd(), "public/illustrations/icons");
-    const files = readdirSync(folder).filter((file) => file.endsWith(".svg")).map((file) => file.replace(/\.svg$/, "")).sort();
-    const routeIcons = new Set([...MENUS, ...CRM_MENUS, ...ANALYTICS_MENUS, ...FARM_MENUS].flatMap((menu) => menu.groups.flatMap((group) => group.links.map((link) => iconForDestination(link.href)))));
-    // A menu's picture is either an inline drawing with its SVG file, or one of the farm pictures kept as a PNG.
-    const pictures = readdirSync(folder).filter((file) => file.endsWith(".png")).map((file) => file.replace(/\.png$/, ""));
-    for (const name of routeIcons) if (name) expect([...files, ...pictures], name).toContain(name);
-    // Since 29 Nov 2026 every picture is an illustrated PNG, and the earlier SVG sketches are kept beside them as
-    // editable source. A name with only an SVG is still drawn inline, and must match its file.
-    const normalise = (svg: string) => svg.replace(/<title>.*?<\/title>/, "").replace(/^[\s\S]*?<g /, "<g ").replace(/<\/svg>[\s\S]*$/, "").replace(/><\/(path|circle|rect|ellipse)>/g, "/>").replace(/\s+/g, " ").trim();
-    for (const name of files.filter((file) => !pictures.includes(file))) {
-      const inline = renderToStaticMarkup(createElement(IllustratedIcon, { name: name as IllustratedIconName }));
-      expect(normalise(inline), name).toBe(normalise(readFileSync(join(folder, `${name}.svg`), "utf8")));
+  it("renders every menu destination offline with a decorative vector", () => {
+    const icons = new Set([...MENUS, ...CRM_MENUS, ...ANALYTICS_MENUS, ...FARM_MENUS]
+      .flatMap(menu => menu.groups.flatMap(group => group.links.map(link => iconForDestination(link.href)))));
+    for (const name of icons) {
+      if (!name) continue;
+      const html = renderToStaticMarkup(createElement(IllustratedIcon, { name, size: 28 }));
+      expect(html, name).toContain('aria-hidden="true"');
+      expect(html, name).toContain('viewBox="0 0 24 24"');
+      expect(html, name).not.toMatch(/<img|href=|url\(/);
     }
-    // Every picture a menu uses has its PNG.
-    for (const name of routeIcons) if (name) expect(pictures, name).toContain(name);
   });
 });

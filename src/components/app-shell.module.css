@@ -662,10 +662,7 @@
     display: inline-grid;
   }
 
-  .phoneMenuGlyph {
-    font-size: 1.05rem;
-    line-height: 1;
-  }
+  .phoneMenuButton { width: 40px; height: 44px; }
 
   .phoneMenu {
     position: fixed;
@@ -688,7 +685,42 @@
   }
 
   .phoneApps {
-    padding: 8px 0;
+    padding: 4px 0 12px;
+  }
+
+  .phoneMenu nav[aria-label="Main"] {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+
+  .phoneMenu nav[aria-label="Main"] > :last-child { border-bottom: none; }
+
+  .phoneSection[aria-expanded="true"] {
+    color: var(--accent);
+    border-bottom-color: transparent;
+  }
+
+  .phoneMore summary {
+    min-height: 44px;
+    padding: 0 12px 0 41px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 600;
+    font-size: .875rem;
+    color: var(--accent);
+    list-style: none;
+    cursor: pointer;
+  }
+
+  .phoneMore summary::-webkit-details-marker { display: none; }
+  .phoneMore[open] summary svg { transform: rotate(180deg); }
+  .phoneMore summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .phoneGroups .phoneLink { font-size: .9rem; }
+  .phoneGroups .phoneLink:not(.phoneLinkActive) svg { color: var(--text-muted); }
+  .phoneMenu .phoneFooter {
+    font-size: .875rem;
   }
 
   .phoneSection {
@@ -699,7 +731,7 @@
     border: 0;
     border-bottom: 1px solid var(--border);
     background: none;
-    padding: 14px 4px;
+    padding: 12px 14px;
     color: var(--text);
     font: inherit;
     font-size: 1rem;
@@ -727,9 +759,9 @@
 
   .phoneGroups {
     display: grid;
-    gap: 6px;
+    gap: 0;
     border-bottom: 1px solid var(--border);
-    padding: 6px 0 12px;
+    padding: 0 8px 8px 20px;
   }
 
   /* A menu drawn as a grid of apps (the Farm app's More). */
@@ -841,39 +873,52 @@
 }
 
 .appLauncherButton {
-  display: inline-grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border: 1px solid var(--border);
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0 8px;
   border-radius: var(--radius-sm);
-  background: var(--surface);
-  color: var(--text-muted);
+  color: var(--text);
+  font-size: .875rem;
+  font-weight: 600;
   cursor: pointer;
 }
-
-.appLauncherButton:hover {
-  border-color: var(--border-strong);
-  color: var(--text);
+.appLauncherButton:hover, .appLauncher[open] .appLauncherButton {
+  background: var(--accent-soft);
+  color: var(--accent);
 }
-
-.appLauncher[open] .appLauncherButton {
-  background: var(--surface-hover);
-  color: var(--text);
+.appLauncher[open] .launcherChevron { transform: rotate(180deg); }
+.currentApp, .switchApp, .launcherChevron { display: none; }
+@media (min-width: 1560px) {
+  .currentApp, .launcherChevron { display: block; }
 }
-
-.appLauncherGrid {
-  display: grid;
-  grid-template-columns: repeat(2, 4px);
-  gap: 2px;
+.phoneApps .appLauncher {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
 }
-
-.appLauncherGrid > span {
-  width: 4px;
-  height: 4px;
-  border-radius: 1px;
-  background: currentColor;
+.phoneApps .appLauncherButton {
+  padding: 0 14px;
+  min-height: 50px;
+  border-radius: var(--radius);
+  gap: 10px;
 }
+.phoneApps .appLauncherButton > svg:first-child { color: var(--accent); }
+.phoneApps .currentApp, .phoneApps .launcherChevron { display: block; }
+.phoneApps .switchApp { display: block; margin-left: auto; color: var(--accent); font-size: .8125rem; }
+.phoneApps .appLauncherPanel {
+  position: static;
+  width: auto;
+  max-height: none;
+  box-shadow: none;
+  border: none;
+  background: transparent;
+}
+.phoneApps .appLauncherDot { top: 12px; left: 25px; right: auto; }
 
 .appLauncherPanel {
   position: absolute;
@@ -896,8 +941,8 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  min-height: 60px;
-  border-radius: 8px;
+  min-height: 48px;
+  border-radius: var(--radius-sm);
   padding: 8px 10px;
   color: var(--text);
   font-size: var(--text-base);
@@ -925,10 +970,6 @@
 .sectionIdentity { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
 
 /* Unread team chat (TCH5): a dot on the apps button, the count beside Chat. */
-.appLauncherButton {
-  position: relative;
-}
-
 .appLauncherDot {
   position: absolute;
   top: 6px;
@@ -960,50 +1001,50 @@
 }
 
 @media screen {
-/* The business apps share the same neutral surfaces and one navigation accent.
+/* The apps share the same neutral surfaces and one navigation accent.
    Keep the theme's status colours and chart series for their data meanings. */
-.shell[data-business] {
+.shell[data-app] {
   --accent: var(--brand-light);
   --accent-hover: var(--brand-light-hover);
   --radius: 10px;
   --radius-sm: 6px;
-  --shadow: none;
+  --shadow: var(--shadow-sm);
   --link: var(--accent);
   --focus-ring: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent);
   --accent-soft: color-mix(in srgb, var(--accent) 9%, var(--surface));
   --accent-soft-text: var(--accent);
-  --bg: var(--surface);
+  --accent-contrast: var(--accent-text);
   --panel-edge: 1px solid var(--border);
-  --cut-shadow: none;
+  --cut-shadow: var(--shadow-sm);
   background: var(--bg);
 }
-:global(html[data-theme="dark"]) .shell[data-business] {
+:global(html[data-theme="dark"]) .shell[data-app] {
   --accent: var(--brand-dark);
   --accent-hover: var(--brand-dark-hover);
 }
 @media (prefers-color-scheme: dark) {
-  :global(html:not([data-theme="light"])) .shell[data-business] {
+  :global(html:not([data-theme="light"])) .shell[data-app] {
     --accent: var(--brand-dark);
     --accent-hover: var(--brand-dark-hover);
   }
 }
-.shell[data-business] .content { padding-top: 18px; }
-.shell[data-business] .menuButtonActive { background: var(--accent-soft); color: var(--accent); }
-.shell[data-business] .menuButtonActive::after { display: none; }
-.shell[data-business] .dropdown {
+.shell[data-app] .content { padding-top: clamp(16px, 2vw, 28px); }
+.shell[data-app] .menuButtonActive { background: var(--accent-soft); color: var(--accent); }
+.shell[data-app] .menuButtonActive::after { display: none; }
+.shell[data-app] .dropdown {
   overflow-y: auto;
   overscroll-behavior: contain;
   max-height: calc(100dvh - 76px);
 }
-.shell[data-business] .menuButton[aria-expanded="true"] { background: var(--accent-soft); color: var(--accent); }
-.shell[data-business] .dropdown[data-columns] {
+.shell[data-app] .menuButton[aria-expanded="true"] { background: var(--accent-soft); color: var(--accent); }
+.shell[data-app] .dropdown[data-columns] {
   border-radius: 14px;
   padding: 12px;
   gap: 12px;
   background: var(--surface);
   box-shadow: 0 12px 32px rgb(0 0 0 / 12%), 0 2px 5px rgb(0 0 0 / 5%);
 }
-.shell[data-business] :is(.dropdownHeading, .dropdownSubheading, .phoneHeading, .phoneSubheading) {
+.shell[data-app] :is(.dropdownHeading, .dropdownSubheading, .phoneHeading, .phoneSubheading) {
   color: var(--text-muted);
   font-size: .75rem;
   font-weight: 650;
@@ -1013,7 +1054,7 @@
 }
 /* A column whose links all sit under sub-headings ("Ledger" over "Ledger", "Assets" over "Fixed assets") showed two
    headings stacked. The column heading stays for screen readers, which name the group by it. */
-.shell[data-business] .dropdownHeading:has(+ .dropdownSection) {
+.shell[data-app] .dropdownHeading:has(+ .dropdownSection) {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -1023,105 +1064,54 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
-.shell[data-business] .dropdownGroup { position: relative; }
-.shell[data-business] .dropdownLink { padding: 5px 9px; gap: 9px; }
-.shell[data-business] .dropdownSection { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border); }
-.shell[data-business] .dropdownGroup > .dropdownSection:nth-child(2) { margin: 0; padding: 0; border: 0; }
-.shell[data-business] .dropdownLink:is(:hover,:focus-visible) { background: var(--accent-soft); color: var(--text); }
+.shell[data-app] .dropdownGroup { position: relative; }
+.shell[data-app] .dropdownLink { padding: 5px 9px; gap: 9px; }
+.shell[data-app] .dropdownSection { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border); }
+.shell[data-app] .dropdownGroup > .dropdownSection:nth-child(2) { margin: 0; padding: 0; border: 0; }
+.shell[data-app] .dropdownLink:is(:hover,:focus-visible) { background: var(--accent-soft); color: var(--text); }
 @media (pointer: fine) {
-  .shell[data-business] .dropdownLink { min-height: 38px; }
+  .shell[data-app] .dropdownLink { min-height: 38px; }
 }
 @media (min-width: 601px) {
-  .shell[data-business] .dropdown[data-columns] {
+  .shell[data-app] .dropdown[data-columns] {
     --count: 1;
     width: min(calc(var(--count) * 248px + 16px), 100vw - 24px);
     grid-template-columns: repeat(var(--count), minmax(0, 1fr)) !important;
   }
-  .shell[data-business] .dropdown[data-columns="2"] { --count: 2; }
-  .shell[data-business] .dropdown:is([data-columns="3"],[data-columns="4"]) { --count: 3; }
-  .shell[data-business] .dropdownGroup + .dropdownGroup { border-inline-start: 1px solid var(--border); padding-inline-start: 10px; }
+  .shell[data-app] .dropdown[data-columns="2"] { --count: 2; }
+  .shell[data-app] .dropdown:is([data-columns="3"],[data-columns="4"]) { --count: 3; }
+  .shell[data-app] .dropdownGroup + .dropdownGroup { border-inline-start: 1px solid var(--border); padding-inline-start: 10px; }
 }
 @media (min-width: 880px) {
-  .shell[data-business] .dropdown[data-columns="4"] { --count: 4; }
+  .shell[data-app] .dropdown[data-columns="4"] { --count: 4; }
 }
 }
 
 
-/* Compact business navigation. Keep the organisation colour contrast-tested against white. */
+/* A single navigation surface for every workspace. */
 @media screen {
-  .shell[data-business] .topbar {
-    background: var(--brand-light);
-    border: none;
-    box-shadow: inset 0 -1px rgb(0 0 0 / 12%);
-  }
-  :global(html[data-theme="dark"]) .shell[data-business] .topbar { background: var(--nav-fill-dark); }
-  @media (prefers-color-scheme: dark) {
-    :global(html:not([data-theme="light"])) .shell[data-business] .topbar { background: var(--nav-fill-dark); }
-  }
-  .shell[data-business] .topRow :is(.brand, .orgMeta, .aiLink, .aiLink svg, :where(.desktopOnly) .appLauncherButton, .iconButton, .searchButton, .kbd, .orgPicker select) {
-    color: white;
-    border-color: transparent;
-    background: transparent;
-  }
-  .shell[data-business] .topRow .orgPicker select {
-    --text-muted: white;
-    background-color: rgb(0 0 0 / 14%);
-    border-radius: 5px;
-    font-weight: 600;
-  }
-  .shell[data-business] .topRow .orgPicker option { color: var(--text); background: var(--surface); }
-  .shell[data-business] .topRow .divider { background: rgb(255 255 255 / 24%); }
-  .shell[data-business] .topRow :is(.avatar, .orgInitial, .newButton) {
-    color: var(--brand-light);
-    background: white;
-    box-shadow: none;
-  }
-  .shell[data-business] .topRow .menuButton {
-    position: relative;
-    height: 40px;
-    font-weight: 550;
-    color: white;
-    background: transparent;
-  }
-  .shell[data-business] .topRow .menuButton:hover,
-  .shell[data-business] .topRow .menuButton[aria-expanded="true"] { background: rgb(0 0 0 / 22%); }
-  .shell[data-business] .topRow .menuButtonActive::after {
-    display: block;
-    height: 3px;
-    background: white;
-    bottom: -7px;
-  }
-  .shell[data-business] .topRow .menuButton > svg { display: none; }
-  .shell[data-business] .topRow :is(.aiLink, :where(.desktopOnly) .appLauncherButton, .iconButton, .searchButton, .orgPicker select):is(:hover, [aria-expanded="true"]),
-  .shell[data-business] .topRow .desktopOnly .appLauncher[open] .appLauncherButton {
-    background: rgb(0 0 0 / 22%);
-    color: white;
-  }
-  .shell[data-business] .topRow :is(.brand,.orgPicker select,:where(.desktopOnly) .appLauncherButton,.menuButton,.searchButton,.aiLink,.newButton,.iconButton,.avatarButton):focus-visible {
-    outline: 2px solid white;
-    outline-offset: 2px;
-    box-shadow: 0 0 0 2px var(--brand-light);
-  }
-  .shell[data-business] .topRow .noticeDot { box-shadow: 0 0 0 1px white; }
-  .shell[data-business] .topRow .desktopOnly .appLauncherButton { width: 36px; height: 36px; }
-  .shell[data-business] .dropdown[data-columns] {
-    border: var(--panel-edge);
-    border-radius: 8px;
-    box-shadow: 0 5px 16px rgb(18 45 74 / 15%);
-    padding: 8px;
-  }
-  .shell[data-business] .dropdown[data-columns="1"] { width: min(295px, 100vw - 24px); }
-  .shell[data-business] .dropdown[data-quick] .dropdownHeading {
+  .shell[data-app] .topbar { background: var(--surface); box-shadow: var(--shadow-sm); }
+  .shell[data-app] .topRow { gap: clamp(4px, .65vw, 12px); }
+  .shell[data-app] .menuButton { height: 36px; border-radius: var(--radius-sm); }
+  .shell[data-app] .menuButtonActive { font-weight: 650; }
+  .shell[data-app] .menuButton > .caret { display: none; }
+  .shell[data-app] .orgPicker select { font-size: .875rem; border-color: var(--border); }
+  .shell[data-app] .dropdownLink { font-size: .875rem; color: var(--text); }
+  .shell[data-app] .dropdownLink[aria-current="page"] { color: var(--accent); background: var(--accent-soft); }
+  .shell[data-app] .dropdownLink > svg { color: var(--text-muted); }
+  .shell[data-app] .dropdownLink:is(:hover, :focus-visible, [aria-current="page"]) > svg { color: var(--accent); }
+  .shell[data-app] .dropdown[data-columns="1"] { width: min(296px, 100vw - 24px); }
+  .shell[data-app] .dropdown[data-quick] .dropdownHeading {
     position: absolute;
     clip-path: inset(50%);
     width: 1px;
     height: 1px;
     overflow: hidden;
   }
-  .shell[data-business] .dropdownLink { gap: 0; font-weight: 450; }
-  .shell[data-business] .dropdownLink > :first-child { margin-inline-end: 10px; }
-  .shell[data-business] .dropdownSection { padding-top: 5px; }
-  .shell[data-business] .dropdownSubheading { font-weight: 600; letter-spacing: normal; }
+  .shell[data-app] .dropdownLink { gap: 0; font-weight: 500; }
+  .shell[data-app] .dropdownLink > :first-child { margin-inline-end: 10px; }
+  .shell[data-app] .dropdownSection { padding-top: 5px; }
+  .shell[data-app] .dropdownSubheading { font-weight: 600; letter-spacing: normal; }
 }
 
 .moreLinks {

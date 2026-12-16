@@ -4,7 +4,7 @@ import { type CSSProperties, useEffect, useMemo, useState } from "react";
 import { useApiData } from "@/components/hooks";
 import { Button, Card, Field, Notice, ui } from "@/components/ui";
 import { api, errorMessage } from "@/lib/client/api";
-import { brandHex, brandPalette, iconPalette, navigationColour, navigationDarkColour } from "@/lib/organisations/brand-colour";
+import { brandHex, brandPalette, navigationColour, navigationDarkColour } from "@/lib/organisations/brand-colour";
 import styles from "./brand.module.css";
 
 const changed = "tohyee:brand-changed";
@@ -13,12 +13,9 @@ type Brand = { colour: string | null };
 
 function variables(colour: string | null): CSSProperties {
   const palette = brandPalette(colour);
-  const icons = iconPalette(colour);
   return {
     "--nav-fill": navigationColour(colour),
     "--nav-fill-dark": navigationDarkColour(colour),
-    "--icon-rotation": icons.rotation,
-    "--icon-saturation": icons.saturation,
     "--brand-light": palette.light,
     "--brand-dark": palette.dark,
     "--brand-light-hover": palette.lightHover,
@@ -85,7 +82,7 @@ function BrandEditor({ organisationId, initial }: { organisationId: string; init
 
   return (
     <Card title="Brand colour">
-      <p className={ui.muted}>Applies to Accounting, CRM and Analytics for everyone in this organisation. Shades adjust for readability.</p>
+      <p className={ui.muted}>Sets the accent across apps. Farm-only staff use the default blue. Shades adjust for readability.</p>
       <div className={styles.editor}>
         <div className={styles.controls}>
           <div className={ui.actions}>

@@ -42,7 +42,7 @@ function section(heading: string, links: MenuLink[]): MenuLink[] {
 }
 
 export const MENUS: Menu[] = [
-  { label: "Home", href: "/operations", groups: [] },
+  { label: "Home", art: "home", href: "/operations", groups: [] },
   {
     label: "Sales",
     groups: [
@@ -144,7 +144,7 @@ export const MENUS: Menu[] = [
     // Its own menu while the module is on, like Payroll: the people who use it work in it all day.
     label: "Workshop",
     module: "workshop",
-    art: "jobs",
+    art: "workshop",
     groups: [
       {
         heading: "Jobs",
@@ -473,7 +473,7 @@ export const NEW_ACTIONS: MenuGroup[] = [
  */
 export const CRM_MENUS: Menu[] = (
   [
-    { label: "Home", href: "/crm", area: ["/crm"], groups: [] },
+    { label: "Home", art: "home", href: "/crm", area: ["/crm"], groups: [] },
     {
       label: "Contacts",
       area: ["/crm/companies", "/crm/people"],
@@ -816,10 +816,19 @@ export function visibleMenus(app: AppKey, access: Access): Menu[] {
 }
 
 /** The All settings page's cards someone may see: their role and the organisation's modules decide. */
-export function visibleSettings(access: Access): MenuGroup[] {
+export function visibleSettings(access: Access, query = ""): MenuGroup[] {
   // The page is an Accounting page, so it's not offered while Accounting is off (MOD2).
   if (access.modules?.accounting === false || access.farmWorker) return [];
-  return filterGroups(SETTINGS, access);
+  const groups = filterGroups(SETTINGS, access);
+  const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (!terms.length) return groups;
+  return groups.map(group => ({
+    ...group,
+    links: group.links.filter(link => {
+      const name = `${group.heading} ${link.label}`.toLowerCase();
+      return terms.every(term => name.includes(term));
+    }),
+  })).filter(group => group.links.length > 0);
 }
 
 /** The "+ New" actions someone may start: the books for bookkeepers and up, the farm's quick records for anyone who may log. */

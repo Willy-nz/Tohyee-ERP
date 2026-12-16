@@ -25,3 +25,9 @@
   background: var(--surface-hover);
   text-decoration: none;
 }
+
+.search { width: min(100%, 440px); min-height: 40px; }
+@media (pointer: coarse) {
+  .search { font-size: max(1rem, 16px); min-height: 44px; }
+  .links a { display: flex; align-items: center; min-height: 44px; }
+}

@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronDown, Columns3 } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useHydrated } from "@/components/hooks";
 import { Button, ui } from "@/components/ui";
@@ -39,7 +40,12 @@ function ColumnPicker({ children, count }: { children: ReactNode; count: number 
       event.currentTarget.open = false;
       event.currentTarget.querySelector("summary")?.focus();
     }}>
-      <summary>Columns{count ? ` (${count} hidden)` : ""}</summary>
+      <summary>
+        <Columns3 size={16} aria-hidden="true" />
+        Columns
+        {count ? <span className={styles.count}>{count}<span className={styles.srOnly}> hidden</span></span> : null}
+        <ChevronDown size={15} aria-hidden="true" />
+      </summary>
       <div className={styles.options} role="group" aria-label="Visible columns">{children}</div>
     </details>
   );

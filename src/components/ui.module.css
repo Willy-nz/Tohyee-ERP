@@ -92,15 +92,15 @@
 }
 
 .grid2 {
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
 }
 
 .grid3 {
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
 }
 
 .grid4 {
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
 }
 
 /* How many a tab holds, after its name. */
@@ -274,7 +274,7 @@
   background: var(--surface);
 }
 
-.table {
+:is(.table, .stackOnPhone) {
   width: 100%;
   border-collapse: separate;
   border-spacing: 0;
@@ -282,7 +282,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.table th {
+:is(.table, .stackOnPhone) th {
   position: sticky;
   top: 0;
   z-index: 1;
@@ -295,27 +295,27 @@
   white-space: nowrap;
 }
 
-.table th,
-.table td {
+:is(.table, .stackOnPhone) th,
+:is(.table, .stackOnPhone) td {
   height: 44px;
   border-bottom: 1px solid var(--border);
   padding: 10px 14px;
   vertical-align: middle;
 }
 
-.table tbody tr {
+:is(.table, .stackOnPhone) tbody tr {
   transition: background-color 80ms ease;
 }
 
-.table tbody tr:hover td {
+:is(.table, .stackOnPhone) tbody tr:hover td {
   background: color-mix(in srgb, var(--surface-hover) 60%, transparent);
 }
 
-.table tbody tr:last-child td {
+:is(.table, .stackOnPhone) tbody tr:last-child td {
   border-bottom: 0;
 }
 
-.table tfoot td {
+:is(.table, .stackOnPhone) tfoot td {
   border-top: 1px solid var(--border-strong);
   border-bottom: 0;
   background: var(--surface-sunken);
@@ -545,7 +545,7 @@
 /* Stats / tiles */
 .statRow {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
   gap: 12px;
 }
 
@@ -1042,13 +1042,18 @@
 .crmBoard {
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: minmax(190px, 1fr);
+  grid-auto-columns: minmax(min(90%, 264px), 1fr);
+  scroll-snap-type: x proximity;
   gap: 12px;
   overflow-x: auto;
   padding-bottom: 8px;
 }
 
 .crmColumn {
+  scroll-snap-align: start;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
   display: grid;
   align-content: start;
   gap: 8px;
@@ -1063,21 +1068,29 @@
   outline: 2px dashed var(--accent);
 }
 
+.crmColumnHeader .badge { white-space: normal; padding-inline: 0; }
 .crmColumnHeader {
   display: flex;
+  flex-direction: column;
+  font-variant-numeric: tabular-nums;
   justify-content: space-between;
-  align-items: center;
-  gap: 6px;
+  align-items: flex-start;
+  gap: 3px;
 }
 
 .crmCards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
   gap: 10px;
 }
 
+.dealValue { font-size: 1.0625rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+.crmCard .actions select { min-width: 0; max-width: 100%; }
 .crmCard {
   display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
   gap: 6px;
   padding: 10px;
   border: 1px solid var(--line);
@@ -1173,7 +1186,7 @@
 
 .recordHighlights {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
   gap: 8px 16px;
   margin: 0;
 }
@@ -1353,7 +1366,7 @@
 @media (max-width: 600px) {
   .pageHeading { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 10px; }
   .pageHeadingCopy { display: contents; }
-  .pageHeading > [aria-hidden="true"] { width: 32px !important; height: 32px !important; }
+  .pageHeading > [aria-hidden="true"] { width: 23px; height: 23px; }
   .pageHeading > [aria-hidden="true"] svg { width: 32px; height: 32px; }
 }
 
@@ -1871,62 +1884,83 @@
 }
 
 @media screen {
-  :global([data-business]) .page { gap: 16px; grid-template-columns: minmax(0, 1fr); }
-  :global([data-business]) .pageHeader { align-items: center; padding: 0; gap: 10px; }
-  :global([data-business]) .pageHeading { align-items: center; }
-  :global([data-business]) .pageTitle { font-family: var(--font); font-weight: 650; letter-spacing: -0.02em; font-size: 1.625rem; line-height: 1.25; overflow-wrap: anywhere; }
-  :global([data-business]) .card { padding: clamp(14px, 1.4vw, 20px); gap: 12px; }
-  :global([data-business]) .cardTitle { font-size: 1rem; }
-  :global([data-business]) .table:not(.statement) thead th { background: var(--bg); }
-  :global([data-business]) .table:not(.statement) :is(td, th) { padding: 8px 12px; height: 40px; }
-  :global([data-business]) .crmColumn { background: var(--surface-sunken); border-color: var(--border); }
-  :global([data-business]) .crmColumnHeader { padding: 6px 4px 10px; border-bottom: 2px solid var(--border-strong); }
-  :global([data-business]) .crmColumn:focus-within .crmColumnHeader { border-color: var(--accent); }
-  :global([data-business]) .table:not(.statement) tbody tr:focus-within { outline: 2px solid var(--accent); outline-offset: -2px; }
-  :global([data-business]) .crmCard { padding: 12px; border: 1px solid var(--border); }
-  :global([data-business]) .crmCard:focus-within { border-color: var(--accent); }
+  :global([data-app]) .page { gap: 16px; grid-template-columns: minmax(0, 1fr); }
+  :global([data-app]) .pageHeader { align-items: center; min-height: 40px; padding: 0; gap: 10px; }
+  :global([data-app]) .pageHeading { align-items: center; gap: 10px; }
+  :global([data-app]) .pageTitle {
+    font-family: var(--font);
+    font-weight: 650;
+    letter-spacing: -.02em;
+    font-size: clamp(1.3rem, 1rem + .65vw, 1.65rem);
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+  :global([data-app]) .card { padding: clamp(14px, 1.4vw, 20px); gap: 12px; }
+  :global([data-app]) .cardTitle { font-size: 1rem; font-weight: 600; letter-spacing: -.015em; }
+  :global([data-app]) .fieldHint { font-size: .8125rem; line-height: 1.5; }
+  :global([data-app]) .crmColumn { background: var(--surface-sunken); border-color: var(--border); }
+  :global([data-app]) .crmColumnHeader { padding: 6px 4px 10px; border-bottom: 2px solid var(--border-strong); }
+  :global([data-app]) .crmColumn:focus-within .crmColumnHeader { border-color: var(--accent); }
+  :global([data-app]) :is(.table, .stackOnPhone):not(.statement) tbody tr:focus-within { outline: 2px solid var(--accent); outline-offset: -2px; }
+  :global([data-app]) .crmCard { padding: 12px; border: 1px solid var(--border); }
+  :global([data-app]) .crmCard:focus-within { border-color: var(--accent); }
 }
 
 @media screen {
   .welcome { display: grid; justify-items: start; gap: 3px; min-width: 0; }
   .dateStamp { color: var(--text-muted); font-size: .85rem; }
-  :global([data-business]) .pageTitle { font-size: 1.4rem; font-weight: 650; letter-spacing: -.018em; }
-  :global([data-business]) .cardTitle { font-weight: 600; }
-  :global([data-business]) :is(.card, .crmCard, .tableWrap) {
+  :global([data-app]) .pageHeading > svg { color: var(--accent); }
+  :global([data-app]) .badge { border-radius: var(--radius-sm); }
+  :global([data-app]) :is(.card, .crmCard, .tableWrap) {
     border: var(--panel-edge);
-    border-radius: 8px;
-    box-shadow: none;
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-sm);
   }
-  :global([data-business]) .button {
-    border-radius: 5px;
+  :global([data-app]) .button {
+    border-radius: var(--radius-sm);
     box-shadow: none;
     font-weight: 550;
     font-size: .875rem;
     white-space: normal;
   }
-  :global([data-business]) .button.primary { background: var(--accent); color: var(--accent-text); }
-  :global([data-business]) .button.primary:hover:not(:disabled) { background: var(--accent-hover); }
-  :global([data-business]) .button.secondary { color: var(--link); border: 1px solid var(--border-strong); }
-  :global([data-business]) .button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  :global([data-business]) .table:not(.statement) thead th {
+  :global([data-app]) .button.primary { background: var(--accent); color: var(--accent-text); }
+  :global([data-app]) .button.primary:hover:not(:disabled) { background: var(--accent-hover); }
+  :global([data-app]) .button.secondary { color: var(--text); border: 1px solid color-mix(in srgb, var(--border-strong) 40%, var(--border)); }
+  :global([data-app]) .button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  :global([data-app]) :is(.table, .stackOnPhone):not(.statement) thead th {
+    font-size: .8125rem;
     background: var(--surface-sunken);
     color: var(--text-muted);
     font-weight: 600;
     border-bottom: 1px solid var(--border);
   }
-  :global([data-business]) .num { font-variant-numeric: tabular-nums; }
-  :global([data-business]) .tabs { gap: 0; border-bottom: 1px solid var(--border); }
-  :global([data-business]) .tab {
+  :global([data-app]) .num { font-variant-numeric: tabular-nums; }
+  :global([data-app]) .tabs { gap: 0; border-bottom: 1px solid var(--border); }
+  :global([data-app]) .tab {
     font-weight: 500;
-    color: var(--link);
+    color: var(--text-muted);
     border: 0;
-    border-bottom: 3px solid transparent;
+    border-bottom: 2px solid transparent;
     border-radius: 0;
     padding: 9px 14px;
   }
-  :global([data-business]) .tab:hover { background: var(--accent-soft); }
-  :global([data-business]) .tabActive { color: var(--text); border-bottom-color: var(--accent); font-weight: 650; }
+  :global([data-app]) .tab:hover { background: var(--accent-soft); }
+  :global([data-app]) .tabActive { color: var(--text); border-bottom-color: var(--accent); font-weight: 650; }
 }
 @media screen and (pointer: fine) {
-  :global([data-business]) .button:not(.small) { min-height: 34px; padding: 5px 12px; }
+  :global([data-app]) .button:not(.small) { min-height: 40px; padding: 6px 14px; }
+}
+
+/* Fixed row density only applies while the fields still share a row. */
+@media screen and (min-width: 701px) {
+  :global([data-app]) :is(.table, .stackOnPhone):not(.statement) :is(td, th) { padding: 8px 12px; height: 40px; }
+}
+@media screen and (max-width: 700px) {
+  :global([data-app]) .stackOnPhone td :is(input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="file"]), select, textarea) {
+    min-height: 44px;
+    font-size: max(1rem, 16px);
+  }
+}
+@media screen and (pointer: coarse) {
+  :global([data-app]) .button:not(.small) { min-height: 44px; }
 }

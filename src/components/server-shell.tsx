@@ -37,7 +37,7 @@ export function ServerShell({ user, warnings, children }: { user: WorkspaceUser;
 
   return (
     <WorkspaceProvider user={user} organisations={[]}>
-      <div className={styles.shell}>
+      <div className={styles.shell} data-app="server">
         <header className={styles.header}>
           <div className={styles.brand}>
             <BrandMark size={26} className={styles.brandMark} />

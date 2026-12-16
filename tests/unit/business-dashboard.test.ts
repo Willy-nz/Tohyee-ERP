@@ -51,6 +51,9 @@ describe("Business home pages", () => {
 
   it("compares the statement and books in the account currency and flags a mismatch", () => {
     const html = renderToStaticMarkup(createElement(BankHealth, { organisationId: "org", currency: "NZD" }));
+    expect(html).toContain("<dt>Statement balance</dt><dd>150.38</dd>");
+    expect(html).toContain("<dt>Balance in Tohyee</dt><dd>125.37</dd>");
+    expect(html).toContain("<dt>Balance difference</dt><dd>25.01</dd>");
     expect(html).toContain("25.01");
     expect(html).toContain("0.90");
     expect(html).not.toContain("800.00");

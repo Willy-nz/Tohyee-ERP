@@ -1,10 +1,9 @@
 "use client";
 
 import { BusinessIcon, type BusinessMark } from "../business-icon";
-import { BusinessArtwork } from "../destination-art";
 import { useGreeting } from "@/components/use-greeting";
 import Link from "next/link";
-import { type ReactNode, useContext, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Chart } from "@/components/analytics/chart";
 import { PinnedAnalyticsTile } from "@/components/analytics/pinned-tile";
 import { Money } from "@/components/books";
@@ -47,12 +46,8 @@ export function SectionTitle({ children }: { children: ReactNode }) {
   return <h2 className={styles.sectionTitle}>{children}</h2>;
 }
 
-/**
- * A tile's picture, in the business look only. These tiles are also on the
- * farm's Home, which keeps its own pictures and has none here.
- */
 function TileIcon({ name }: { name: BusinessMark }) {
-  return useContext(BusinessArtwork) ? <BusinessIcon name={name} /> : null;
+  return <BusinessIcon name={name} />;
 }
 
 function CashInBankTile({ summary }: { summary: HomeSummary }) {
@@ -323,16 +318,16 @@ export function BankHealth({ organisationId, currency }: { organisationId: strin
             return (
               <article key={account.id} className={styles.accountCard}>
                 {heading}
-                <div className={styles.pair}>
-                  <div>{statement == null ? "—" : formatMoney(statement, scale)}
-                    <small>Statement balance{account.statementBalanceAt ? ` · ${formatDateTime(account.statementBalanceAt)}` : ""}</small>
+                <dl className={styles.balances}>
+                  <div><dt>Statement balance</dt><dd>{statement == null ? "—" : formatMoney(statement, scale)}</dd></div>
+                  <div><dt>Balance in Tohyee</dt><dd>{books == null ? "—" : formatMoney(books, scale)}</dd></div>
+                  <div className={styles.difference}>
+                    <dt>Balance difference</dt><dd>{gap ? formatMoney(toFixedString(gap, scale), scale) : "—"}</dd>
                   </div>
-                  <div>{books == null ? "—" : formatMoney(books, scale)}<small>Balance in Tohyee</small></div>
-                </div>
-                <div className={styles.difference}>
-                  <span>Balance difference</span>
-                  {gap ? formatMoney(toFixedString(gap, scale), scale) : "—"}
-                </div>
+                </dl>
+                {account.statementBalanceAt ? (
+                  <small className={styles.statementDate}>Statement as at {formatDateTime(account.statementBalanceAt)}</small>
+                ) : null}
                 {failed ? <p className={styles.bad}>Bank feed needs reconnecting</p> : null}
                 {account.needsOpeningBalance ? <p className={ui.muted}>Opening balance needed</p> : null}
                 <div className={styles.bankActions}>
@@ -340,7 +335,7 @@ export function BankHealth({ organisationId, currency }: { organisationId: strin
                     {count ? `Reconcile ${count} ${count === 1 ? "item" : "items"}` : !hasLines ? "No statement yet: import one" :
                       gap && !isZero(gap) ? "Review difference" : account.needsOpeningBalance ? "Review balance" : "All reconciled"}
                   </Link>
-                  {hasLines ? <Link className={styles.review} href={`${href}?tab=lines`}>Statement lines</Link> : null}
+                  {hasLines ? <Link className={styles.lines} href={`${href}?tab=lines`}>Statement lines</Link> : null}
                 </div>
               </article>
             );

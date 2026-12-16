@@ -1,3 +1,6 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { AppIcon } from "@/components/app-icon";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -58,4 +61,13 @@ describe("illustration files", () => {
     // All of them together stay under 1 MB.
     expect(bytes).toBeLessThan(1_000_000);
   });
+});
+
+it("renders all field actions as inline vectors even without a network connection", () => {
+  for (const name of ICON_NAMES) {
+    const icon = renderToStaticMarkup(createElement(AppIcon, { name }));
+    expect(icon, name).toContain('stroke="currentColor"');
+    expect(icon, name).toContain('aria-hidden="true"');
+    expect(icon, name).not.toMatch(/href=|<img|url\(/);
+  }
 });

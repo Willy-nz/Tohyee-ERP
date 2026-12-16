@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { Bell, Menu as MenuIcon, Plus, Search, X } from "lucide-react";
+import { AppIcon } from "./app-icon";
 import { useBusinessBrand } from "@/components/organisation/brand";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
@@ -19,7 +21,7 @@ import {
 } from "react";
 import { type AppKey, AppSwitcher, availableApps, useTeamChatUnread } from "@/components/app-switcher";
 import { businessMenus, quickMenu } from "./business-menu";
-import { BusinessArtwork, DestinationArt } from "@/components/destination-art";
+import { DestinationArt } from "@/components/destination-art";
 import { BrandMark } from "@/components/brand-mark";
 import { CommandPalette } from "@/components/command-palette";
 import { useConfirm } from "@/components/confirm-dialog";
@@ -89,43 +91,6 @@ function Caret() {
   return (
     <svg className={styles.caret} width="10" height="10" viewBox="0 0 10 10" aria-hidden focusable="false">
       <path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
-function SearchIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden focusable="false">
-      <circle cx="7" cy="7" r="4.75" fill="none" stroke="currentColor" strokeWidth="1.5" />
-      <path d="m10.5 10.5 3 3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function BellIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden focusable="false">
-      <path d="M8 2.2a3.2 3.2 0 0 0-3.2 3.2v1.4c0 1.2-.3 2.4-1 3.4l-.8 1.1h10l-.8-1.1c-.7-1-.9-2.2-.9-3.4V5.4A3.2 3.2 0 0 0 8 2.2Z" fill="none" stroke="currentColor" strokeWidth="1.2" />
-      <path d="M6.4 12.3a1.6 1.6 0 0 0 3.2 0" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function PlusIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden focusable="false">
-      <path d="M7 2.5v9M2.5 7h9" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function SparkIcon() {
-  return (
-    <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden focusable="false">
-      <path
-        d="M8 1.5c.4 2.9 1.6 4.1 4.5 4.5-2.9.4-4.1 1.6-4.5 4.5-.4-2.9-1.6-4.1-4.5-4.5 2.9-.4 4.1-1.6 4.5-4.5ZM12.5 10c.2 1.4.8 2 2.2 2.2-1.4.2-2 .8-2.2 2.2-.2-1.4-.8-2-2.2-2.2 1.4-.2 2-.8 2.2-2.2Z"
-        fill="currentColor"
-      />
     </svg>
   );
 }
@@ -337,7 +302,7 @@ function NewMenu({ groups }: { groups: MenuGroup[] }) {
         aria-label="New"
         onClick={() => setOpen((value) => !value)}
       >
-        <PlusIcon />
+        <Plus size={18} strokeWidth={1.85} aria-hidden="true" />
         <span className={styles.newLabel}>New</span>
       </button>
       {open ? (
@@ -470,7 +435,7 @@ function NoticesMenu({ notices }: { notices: Array<{ id: string; message: string
         aria-label={`Notices (${notices.length})`}
         onClick={() => setOpen((value) => !value)}
       >
-        <BellIcon />
+        <Bell size={18} strokeWidth={1.85} aria-hidden="true" />
         <span className={styles.noticeDot} aria-hidden />
       </button>
       {open ? (
@@ -512,7 +477,9 @@ function PhoneMenu({ app, modules, menus, chatUnread, onSignOut }: { app: AppKey
     const returnFocus = trigger.current;
     document.body.style.overflow = "hidden";
     // Keep keyboard focus inside the open menu, and give it back to the button when it closes.
-    const focusable = () => Array.from(dialog.current?.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), select, input, [tabindex="0"]') ?? []);
+    const focusable = () => Array.from(dialog.current?.querySelectorAll<HTMLElement>(
+      'summary, a[href], button:not([disabled]), select, input, [tabindex="0"]',
+    ) ?? []).filter(element => element.getClientRects().length > 0);
     focusable()[0]?.focus();
     function onKey(event: KeyboardEvent) {
       if (event.key === "Escape") {
@@ -532,8 +499,12 @@ function PhoneMenu({ app, modules, menus, chatUnread, onSignOut }: { app: AppKey
         }
       }
     }
+    const desktop = window.matchMedia("(min-width: 1241px)");
+    const closeOnDesktop = () => { if (desktop.matches) setOpen(false); };
+    desktop.addEventListener("change", closeOnDesktop);
     document.addEventListener("keydown", onKey);
     return () => {
+      desktop.removeEventListener("change", closeOnDesktop);
       document.body.style.overflow = previous;
       document.removeEventListener("keydown", onKey);
       returnFocus?.focus();
@@ -543,6 +514,17 @@ function PhoneMenu({ app, modules, menus, chatUnread, onSignOut }: { app: AppKey
   function close() {
     setOpen(false);
     setExpanded(null);
+  }
+
+  function phoneLink(link: MenuGroup["links"][number]) {
+    const active = isCurrent(pathname, search, link.href);
+    return (
+      <Link key={link.href + "|" + link.label} href={link.href}
+        className={`${styles.phoneLink} ${active ? styles.phoneLinkActive : ""}`}
+        aria-current={active ? "page" : undefined} onClick={close}>
+        <DestinationArt href={link.href} /><span>{link.label}</span>
+      </Link>
+    );
   }
 
   return (
@@ -563,14 +545,12 @@ function PhoneMenu({ app, modules, menus, chatUnread, onSignOut }: { app: AppKey
           setOpen(true);
         }}
       >
-        <span aria-hidden className={styles.phoneMenuGlyph}>
-          {open ? "✕" : "☰"}
-        </span>
+        {open ? <X size={20} aria-hidden="true" /> : <MenuIcon size={20} aria-hidden="true" />}
       </button>
       {open ? (
         <div ref={dialog} className={styles.phoneMenu} style={{ top }} role="dialog" aria-modal="true" aria-label="Menu">
           <div className={styles.phoneApps}>
-            <AppSwitcher current={app} modules={modules} reportViewer={reportViewer} farmWorker={farmWorker} chatUnread={chatUnread} />
+            <AppSwitcher current={app} modules={modules} reportViewer={reportViewer} farmWorker={farmWorker} chatUnread={chatUnread} onNavigate={close} />
           </div>
           <nav aria-label="Main">
             {menus.map((menu) => {
@@ -587,6 +567,7 @@ function PhoneMenu({ app, modules, menus, chatUnread, onSignOut }: { app: AppKey
                   </Link>
                 );
               }
+              const quick = app === "accounting" ? quickMenu(menu.label, menu.groups, href => isCurrent(pathname, search, href)) : null;
               const isExpanded = expanded === menu.label || (expanded === null && inArea(pathname, menu));
               return (
                 <div key={menu.label}>
@@ -605,25 +586,23 @@ function PhoneMenu({ app, modules, menus, chatUnread, onSignOut }: { app: AppKey
                     <div className={styles.phoneAppGrid}>
                       <AppGrid groups={menu.groups} current={(href) => isCurrent(pathname, search, href)} onOpen={close} />
                     </div>
+                  ) : isExpanded && quick ? (
+                    <div className={styles.phoneGroups}>
+                      {quick.primary.map(phoneLink)}
+                      <details className={styles.phoneMore}>
+                        <summary>More {menu.label.toLowerCase()} <Caret /></summary>
+                        {quick.more.map(phoneLink)}
+                      </details>
+                    </div>
                   ) : isExpanded ? (
                     <div className={styles.phoneGroups}>
                       {menu.groups.map((group) => (
                         <div key={group.heading}>
-                          <div className={styles.phoneHeading}>{group.heading}</div>
+                          {group.heading !== menu.label ? <div className={styles.phoneHeading}>{group.heading}</div> : null}
                           {menuSections(group).map((section, sectionIndex) => (
                             <div key={`s${sectionIndex}`} className={section.heading ? styles.phoneSubsection : undefined}>
                               {section.heading ? <div className={styles.phoneSubheading}>{section.heading}</div> : null}
-                              {section.links.map((link) => (
-                                <Link
-                                  key={`${link.href}|${link.label}`}
-                                  href={link.href}
-                                  className={`${styles.phoneLink} ${isCurrent(pathname, search, link.href) ? styles.phoneLinkActive : ""}`}
-                                  aria-current={isCurrent(pathname, search, link.href) ? "page" : undefined}
-                                  onClick={close}
-                                >
-                                  <DestinationArt href={link.href} /><span>{link.label}</span>
-                                </Link>
-                              ))}
+                              {section.links.map(phoneLink)}
                             </div>
                           ))}
                         </div>
@@ -775,13 +754,13 @@ function TopBarActions({
     <div className={styles.actions}>
       <NewMenu groups={newActions} />
       <button type="button" className={styles.searchButton} onClick={onSearch} aria-label={`Search (${shortcut})`} aria-keyshortcuts="Control+K Meta+K">
-        <SearchIcon />
+        <Search size={18} strokeWidth={1.85} aria-hidden="true" />
         <span className={styles.searchText}>Search</span>
         <kbd className={styles.kbd}>{shortcut}</kbd>
       </button>
       {farmWorker ? null : (
         <Link href={AI_LINK.href} className={`${styles.aiLink} ${aiCurrent ? styles.aiLinkActive : ""}`} aria-current={aiCurrent ? "page" : undefined}>
-          <SparkIcon />
+          <AppIcon name="ai" size={18} />
           {AI_LINK.label}
         </Link>
       )}
@@ -835,7 +814,7 @@ function Shell({ app: layoutApp, children, warnings }: { app: AppKey; children: 
   const farmWorker = current?.role === "farm_worker";
   const business = (app === "accounting" || app === "crm" || app === "analytics")
     && !farmWorker && !(pathname === "/operations" && modules?.farming !== false);
-  const brand = useBusinessBrand(business ? current?.id ?? null : null);
+  const brand = useBusinessBrand(farmWorker ? null : current?.id ?? null);
   const farmAway = farmWorker && !(layoutApp === "accounting" && farmWorkAllowsPath(pathname));
   const noticeData = useApiData<{ notices: TopNotice[] }>(
     current?.id && !reportViewer && !salesRole && !farmWorker ? "/api/notices" : null,
@@ -926,11 +905,11 @@ function Shell({ app: layoutApp, children, warnings }: { app: AppKey; children: 
   }
 
   return (
-    <BusinessArtwork.Provider value={business}>
     <div
       className={styles.shell}
       data-business={business ? app : undefined}
-      style={business ? brand : undefined}
+      data-app={app}
+      style={brand}
     >
       <a href="#main-content" className={styles.skipLink} data-print="hide">
         Skip to content
@@ -968,7 +947,6 @@ function Shell({ app: layoutApp, children, warnings }: { app: AppKey; children: 
       </main>
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} items={items} />
     </div>
-    </BusinessArtwork.Provider>
   );
 }
 

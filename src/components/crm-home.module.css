@@ -167,7 +167,7 @@
 @media screen {
   :global([data-business]) :is(.glance .tile, .quickLink) {
     border: var(--panel-edge);
-    border-radius: 8px;
+    border-radius: var(--radius);
     box-shadow: var(--cut-shadow);
   }
   :global([data-business]) :is(.glance .tile, .quickLink):focus-visible {
