@@ -104,85 +104,85 @@ function LogHome({ organisationId, farm, onStart }: FarmContext & { onStart: (fl
   return (
     <div className={styles.grid}>
       <Card title={`Log on ${farm.name}`}>
-        <div className={styles.bigButtons}>
+        <div className={styles.logActions}>
           <button type="button" className={styles.bigButton} onClick={() => onStart({ kind: "walk" })}>
-            <IllustratedIcon name="farm-walk" size={48} />
+            <IllustratedIcon name="farm-walk" size={32} />
             {walk ? "Carry on the farm walk" : "Farm walk"}
             <small>{walk ? `${Math.min(walk.position + 1, walk.order.length)} of ${walk.order.length} paddocks` : "A cover for each paddock"}</small>
           </button>
           <button type="button" className={styles.bigButton} onClick={() => onStart({ kind: "in" })}>
-            <IllustratedIcon name="mob-in" size={48} />
+            <IllustratedIcon name="mob-in" size={32} />
             Mob in
             <small>A grazing starts</small>
           </button>
           <button type="button" className={styles.bigButton} onClick={() => onStart({ kind: "out" })}>
-            <IllustratedIcon name="mob-out" size={48} />
+            <IllustratedIcon name="mob-out" size={32} />
             Mob out
             <small>The day out</small>
           </button>
           <button type="button" className={styles.bigButton} onClick={() => onStart({ kind: "cover" })}>
-            <IllustratedIcon name="cover-reading" size={48} />
+            <IllustratedIcon name="cover-reading" size={32} />
             Cover reading
             <small>One paddock</small>
           </button>
           <button type="button" className={styles.bigButton} onClick={() => onStart({ kind: "feed" })}>
-            <IllustratedIcon name="feed" size={48} />
+            <IllustratedIcon name="feed" size={32} />
             Feed
             <small>Supplements fed</small>
           </button>
           <button type="button" className={styles.bigButton} onClick={() => onStart({ kind: "photo" })}>
-            <IllustratedIcon name="photo" size={48} />
+            <IllustratedIcon name="photo" size={32} />
             Paddock photo
             <small>For the photo diary or a cover estimate</small>
           </button>
           <button type="button" className={styles.bigButton} onClick={() => onStart({ kind: "rain" })}>
-            <IllustratedIcon name="rain-gauge" size={48} />
+            <IllustratedIcon name="rain-gauge" size={32} />
             Rain gauge
             <small>Today&apos;s rain in mm</small>
           </button>
         </div>
         <h3>Stock</h3>
-        <div className={styles.bigButtons}>
+        <div className={styles.logActions}>
           <button type="button" className={styles.bigButton} onClick={() => onStart({ kind: "stock", type: "move" })}>
-            <IllustratedIcon name="move-mob" size={48} />
+            <IllustratedIcon name="move-mob" size={32} />
             Move a mob
             <small>To another paddock</small>
           </button>
           <button type="button" className={styles.bigButton} onClick={() => onStart({ kind: "stock", type: "births" })}>
-            <IllustratedIcon name="births" size={48} />
+            <IllustratedIcon name="births" size={32} />
             Births
             <small>Born into a mob</small>
           </button>
           <button type="button" className={styles.bigButton} onClick={() => onStart({ kind: "stock", type: "deaths" })}>
-            <IllustratedIcon name="deaths" size={48} />
+            <IllustratedIcon name="deaths" size={32} />
             Deaths
             <small>Died from a mob</small>
           </button>
           <button type="button" className={styles.bigButton} onClick={() => onStart({ kind: "stock", type: "treatment" })}>
-            <IllustratedIcon name="treatment" size={48} />
+            <IllustratedIcon name="treatment" size={32} />
             Treatment
             <small>Drench, vaccine, other animal remedy</small>
           </button>
         </div>
         <h3>Safety</h3>
-        <div className={styles.bigButtons}>
+        <div className={styles.logActions}>
           <button type="button" className={styles.bigButton} onClick={() => onStart({ kind: "safety", type: "hazard" })}>
-            <IllustratedIcon name="hazard" size={48} />
+            <IllustratedIcon name="hazard" size={32} />
             Report a hazard
             <small>Something that could hurt someone</small>
           </button>
           <button type="button" className={styles.bigButton} onClick={() => onStart({ kind: "safety", type: "near_miss" })}>
-            <IllustratedIcon name="near-miss" size={48} />
+            <IllustratedIcon name="near-miss" size={32} />
             Near miss
             <small>Nobody hurt, but it nearly happened</small>
           </button>
           <button type="button" className={styles.bigButton} onClick={() => onStart({ kind: "safety", type: "incident" })}>
-            <IllustratedIcon name="incident" size={48} />
+            <IllustratedIcon name="incident" size={32} />
             Incident
             <small>Someone hurt, or damage done</small>
           </button>
         </div>
-        <EffluentLogButtons organisationId={organisationId} farm={farm} buttonClass={styles.bigButtons} itemClass={styles.bigButton} />
+        <EffluentLogButtons organisationId={organisationId} farm={farm} buttonClass={styles.logActions} itemClass={styles.bigButton} />
       </Card>
       <Card title="On this phone" description="Each record is saved here first, then sent. Nothing is lost without a signal.">
         <StorageWarning stored={stored} waiting={store.drafts.filter((draft) => draft.status === "saved").length} onRetry={retryStorage} onSend={() => void sync()} />
