@@ -33,6 +33,8 @@ export type BatchItem = {
   outcomeNote: string | null;
   weightGrams: string | null;
   weightSource: WeightSource | null;
+  /** Marked back because the piece was sent to the client (WKF1): receivedOn is the latest it can have been. */
+  receivedWhenSent: boolean;
   /** Its number on the batch's note (WKN2). */
   position: number;
   plated: boolean;
@@ -141,8 +143,8 @@ export async function getBatch(tx: OrgTx, idInput: unknown): Promise<Batch & { i
   const id = requireId(idInput, "batchId");
   const row = await tx.query<BatchRow>(`${BATCH_SQL} where b.id = $1`, [id]);
   if (!row.rows[0]) throw new NotFoundError("Batch not found.");
-  const items = await tx.query<{ job_id: string; order_name: string | null; contact_name: string | null; description: string; quantity: string; metal: string | null; received_on: string | null; outcome: "back" | "redo" | null; outcome_note: string | null; weight_grams: string | null; weight_source: WeightSource | null; position: number; plated: boolean; sides: "single" | "double" | null; features: string | null; finish_note: string | null; photo_id: string | null; stones: number; stamps: number; engravings: number }>(
-    `select i.job_id::text, j.order_name, c.name as contact_name, j.description, trim_scale(j.quantity)::text as quantity, j.metal, i.received_on::text, i.outcome, i.outcome_note, i.weight_grams::text, i.weight_source,
+  const items = await tx.query<{ job_id: string; order_name: string | null; contact_name: string | null; description: string; quantity: string; metal: string | null; received_on: string | null; outcome: "back" | "redo" | null; outcome_note: string | null; weight_grams: string | null; weight_source: WeightSource | null; received_when_sent: boolean; position: number; plated: boolean; sides: "single" | "double" | null; features: string | null; finish_note: string | null; photo_id: string | null; stones: number; stamps: number; engravings: number }>(
+    `select i.job_id::text, j.order_name, c.name as contact_name, j.description, trim_scale(j.quantity)::text as quantity, j.metal, i.received_on::text, i.outcome, i.outcome_note, i.weight_grams::text, i.weight_source, i.received_when_sent,
             i.position, j.plated, j.sides, j.features, j.finish_note, j.stones, j.stamps, j.engravings,
             (select a.id::text from record_attachments a where a.record_type = 'workshop_job' and a.record_id = j.id and a.removed_at is null and a.content_type like 'image/%'
               order by (a.id = j.note_photo_id) desc, (a.file_name ilike '%wax%') desc, a.id desc limit 1) as photo_id
@@ -162,6 +164,7 @@ export async function getBatch(tx: OrgTx, idInput: unknown): Promise<Batch & { i
     outcomeNote: item.outcome_note,
     weightGrams: item.weight_grams,
     weightSource: item.weight_source,
+    receivedWhenSent: item.received_when_sent,
     position: item.position,
     plated: item.plated,
     sides: item.sides,

@@ -55,8 +55,8 @@ function useJobRefresh(changes: number, reload: () => void) {
 
 export type WorkshopView = View;
 
-/** `view`: the tab it opens on; each has its own page so the Workshop menu can open it. */
-export function Workshop({ organisationId, view: firstView = "dashboard" }: { organisationId: string; view?: View }) {
+/** `view`: the tab it opens on; each has its own page so the Workshop menu can open it. `job`: a job to open, e.g. from its invoice (WKI1). */
+export function Workshop({ organisationId, view: firstView = "dashboard", job: firstJob = null }: { organisationId: string; view?: View; job?: string | null }) {
   const { can } = useWorkspace();
   const canEdit = can("bookkeeper");
   const settings = useApiData<{ settings: WorkshopSettings }>("/api/workshop/settings", { organisationId });
@@ -72,7 +72,7 @@ export function Workshop({ organisationId, view: firstView = "dashboard" }: { or
     }
   }, [view, settings.data?.settings.enabled]);
   const [filter, setFilter] = useState<ListFilter>(ALL_OPEN);
-  const [openJob, setOpenJob] = useState<string | null>(null);
+  const [openJob, setOpenJob] = useState<string | null>(firstJob);
   const [batchId, setBatchId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   // Bumped when a job changes in the panel, so the view behind it reads again.
@@ -827,7 +827,7 @@ function JobCard({ organisationId, jobId, canEdit, onChanged, detail }: { organi
               <tr key={line.batchId}>
                 <td data-label="Batch">{BATCH_WORDS[line.kind]}</td>
                 <td data-label="Sent">{formatDate(line.sentOn)}</td>
-                <td data-label="Back">{line.receivedOn ? `${formatDate(line.receivedOn)}${line.outcome === "redo" ? `, to redo${line.outcomeNote ? `: ${line.outcomeNote}` : ""}` : ""}` : "Away"}</td>
+                <td data-label="Back">{line.receivedOn ? `${line.receivedWhenSent ? `date unknown (by ${formatDate(line.receivedOn)}), sent to the client` : formatDate(line.receivedOn)}${line.outcome === "redo" ? `, to redo${line.outcomeNote ? `: ${line.outcomeNote}` : ""}` : ""}` : "Away"}</td>
                 <td data-label="Weight">{line.weightGrams ? `${line.weightGrams} g${line.weightSource === "photo" ? " (read from a photo)" : ""}` : "—"}</td>
               </tr>
             ))}
@@ -1241,7 +1241,7 @@ function BatchCard({ organisationId, batchId, canEdit, onChanged }: { organisati
               <td data-label="#">{item.position}</td>
               <td data-label="Piece">{`${jobTitle(item)}${item.contactName ? ` · ${item.contactName}` : ""}`}</td>
               <td data-label="Metal">{item.metal ?? "—"}</td>
-              <td data-label="Back">{item.receivedOn ? `${formatDate(item.receivedOn)}${item.outcome === "redo" ? `, to redo${item.outcomeNote ? `: ${item.outcomeNote}` : ""}` : ""}` : "Away"}</td>
+              <td data-label="Back">{item.receivedOn ? `${item.receivedWhenSent ? `date unknown (by ${formatDate(item.receivedOn)}), sent to the client` : formatDate(item.receivedOn)}${item.outcome === "redo" ? `, to redo${item.outcomeNote ? `: ${item.outcomeNote}` : ""}` : ""}` : "Away"}</td>
               <td data-label="Weight (g)">{item.weightGrams ? `${item.weightGrams}${item.weightSource === "photo" ? " (from a photo)" : ""}` : "—"}</td>
               {editable ? (
                 <td data-label="Record">

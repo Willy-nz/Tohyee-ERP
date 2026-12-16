@@ -10,6 +10,7 @@ import { add, dec, type Decimal, isZero, sub, toFixedString, ZERO_DECIMAL } from
 import { optionalString, requireId, requireOneOf, requireString } from "@/lib/validation";
 import { type Share, SPLIT_METHODS, type SplitMethod, splitAmount } from "@/lib/workshop/cost-rules";
 import { getJobSettings, type Job, jobsById, requireJobRole, requireJobs } from "@/lib/workshop/jobs";
+import { markSentPiecesBack } from "@/lib/workshop/sent-back";
 
 /*
  * Workshop costing (examples WKC1-WKC12, following common practice, not
@@ -300,9 +301,12 @@ async function moveBack(tx: OrgTx, accounts: CostingAccounts, rows: readonly Cos
  * dated the day it was sent, or the bill's date when the bill came later;
  * any other job has them in work in progress. Run after anything that can
  * change where a job is at. Does nothing while costing isn't set up.
+ * First, a piece sent to the client has its casting or plating marked back
+ * (WKF1-WKF3), whether costing is set up or not.
  */
 export async function settleJobCosts(tx: OrgTx): Promise<{ moved: number; movedBack: number }> {
   if (!(await getJobSettings(tx)).enabled) return { moved: 0, movedBack: 0 };
+  await markSentPiecesBack(tx);
   const accounts = await costingAccounts(tx);
   if (!accounts) return { moved: 0, movedBack: 0 };
   const rows = await tx.query<CostRow>(`${COST_SQL} where s.status = 'active' order by c.id for update of c`);
