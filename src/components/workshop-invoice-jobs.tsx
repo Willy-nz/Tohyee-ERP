@@ -50,13 +50,11 @@ export function InvoiceOtherJobs({ jobs }: { jobs: InvoiceJobs | null }) {
   return (
     <div className={ui.muted}>
       Other workshop jobs for this invoice:
-      <ul>
-        {jobs.others.map((job) => (
-          <li key={job.id}>
-            <JobStage job={job} label={job.description} />
-          </li>
-        ))}
-      </ul>
+      {jobs.others.map((job) => (
+        <div key={job.id}>
+          <JobStage job={job} label={job.description} />
+        </div>
+      ))}
     </div>
   );
 }
