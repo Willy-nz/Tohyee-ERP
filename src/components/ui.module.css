@@ -1872,13 +1872,19 @@
 
 @media screen {
   :global([data-app]) .page { gap: 16px; grid-template-columns: minmax(0, 1fr); }
-  :global([data-app]) .pageHeader { align-items: center; padding: 0; gap: 10px; }
-  :global([data-app]) .pageHeading { align-items: center; }
-  :global([data-app]) .pageTitle { font-family: var(--font); font-weight: 650; letter-spacing: -0.02em; font-size: 1.625rem; line-height: 1.25; overflow-wrap: anywhere; }
+  :global([data-app]) .pageHeader { align-items: center; min-height: 40px; padding: 0; gap: 10px; }
+  :global([data-app]) .pageHeading { align-items: center; gap: 10px; }
+  :global([data-app]) .pageTitle {
+    font-family: var(--font);
+    font-weight: 650;
+    letter-spacing: -.02em;
+    font-size: clamp(1.3rem, 1rem + .65vw, 1.65rem);
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
   :global([data-app]) .card { padding: clamp(14px, 1.4vw, 20px); gap: 12px; }
-  :global([data-app]) .cardTitle { font-size: 1rem; }
-  :global([data-app]) .table:not(.statement) thead th { background: var(--bg); }
-  :global([data-app]) .table:not(.statement) :is(td, th) { padding: 8px 12px; height: 40px; }
+  :global([data-app]) .cardTitle { font-size: 1rem; font-weight: 600; letter-spacing: -.015em; }
+  :global([data-app]) .fieldHint { font-size: .8125rem; line-height: 1.5; }
   :global([data-app]) .crmColumn { background: var(--surface-sunken); border-color: var(--border); }
   :global([data-app]) .crmColumnHeader { padding: 6px 4px 10px; border-bottom: 2px solid var(--border-strong); }
   :global([data-app]) .crmColumn:focus-within .crmColumnHeader { border-color: var(--accent); }
@@ -1890,14 +1896,8 @@
 @media screen {
   .welcome { display: grid; justify-items: start; gap: 3px; min-width: 0; }
   .dateStamp { color: var(--text-muted); font-size: .85rem; }
-  :global([data-app]) .pageTitle { font-size: clamp(1.3rem, 1rem + .65vw, 1.65rem); }
-  :global([data-app]) .pageHeading { gap: 10px; }
   :global([data-app]) .pageHeading > svg { color: var(--accent); }
-  :global([data-app]) .pageHeader { min-height: 40px; }
-  :global([data-app]) .cardTitle { letter-spacing: -.015em; }
-  :global([data-app]) .table:not(.statement) thead th { font-size: .8125rem; }
   :global([data-app]) .badge { border-radius: var(--radius-sm); }
-  :global([data-app]) .cardTitle { font-weight: 600; }
   :global([data-app]) :is(.card, .crmCard, .tableWrap) {
     border: var(--panel-edge);
     border-radius: var(--radius);
@@ -1915,6 +1915,7 @@
   :global([data-app]) .button.secondary { color: var(--text); border: 1px solid color-mix(in srgb, var(--border-strong) 40%, var(--border)); }
   :global([data-app]) .button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   :global([data-app]) .table:not(.statement) thead th {
+    font-size: .8125rem;
     background: var(--surface-sunken);
     color: var(--text-muted);
     font-weight: 600;
@@ -1934,5 +1935,19 @@
   :global([data-app]) .tabActive { color: var(--text); border-bottom-color: var(--accent); font-weight: 650; }
 }
 @media screen and (pointer: fine) {
-  :global([data-app]) .button:not(.small) { min-height: 36px; padding: 6px 14px; }
+  :global([data-app]) .button:not(.small) { min-height: 40px; padding: 6px 14px; }
+}
+
+/* Fixed row density only applies while the fields still share a row. */
+@media screen and (min-width: 701px) {
+  :global([data-app]) .table:not(.statement) :is(td, th) { padding: 8px 12px; height: 40px; }
+}
+@media screen and (max-width: 700px) {
+  :global([data-app]) .stackOnPhone td :is(input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="file"]), select, textarea) {
+    min-height: 44px;
+    font-size: max(1rem, 16px);
+  }
+}
+@media screen and (pointer: coarse) {
+  :global([data-app]) .button:not(.small) { min-height: 44px; }
 }
