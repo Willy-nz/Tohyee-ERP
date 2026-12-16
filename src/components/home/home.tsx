@@ -318,16 +318,16 @@ export function BankHealth({ organisationId, currency }: { organisationId: strin
             return (
               <article key={account.id} className={styles.accountCard}>
                 {heading}
-                <div className={styles.pair}>
-                  <div>{statement == null ? "—" : formatMoney(statement, scale)}
-                    <small>Statement balance{account.statementBalanceAt ? ` · ${formatDateTime(account.statementBalanceAt)}` : ""}</small>
+                <dl className={styles.balances}>
+                  <div><dt>Statement balance</dt><dd>{statement == null ? "—" : formatMoney(statement, scale)}</dd></div>
+                  <div><dt>Balance in Tohyee</dt><dd>{books == null ? "—" : formatMoney(books, scale)}</dd></div>
+                  <div className={styles.difference}>
+                    <dt>Balance difference</dt><dd>{gap ? formatMoney(toFixedString(gap, scale), scale) : "—"}</dd>
                   </div>
-                  <div>{books == null ? "—" : formatMoney(books, scale)}<small>Balance in Tohyee</small></div>
-                </div>
-                <div className={styles.difference}>
-                  <span>Balance difference</span>
-                  {gap ? formatMoney(toFixedString(gap, scale), scale) : "—"}
-                </div>
+                </dl>
+                {account.statementBalanceAt ? (
+                  <small className={styles.statementDate}>Statement as at {formatDateTime(account.statementBalanceAt)}</small>
+                ) : null}
                 {failed ? <p className={styles.bad}>Bank feed needs reconnecting</p> : null}
                 {account.needsOpeningBalance ? <p className={ui.muted}>Opening balance needed</p> : null}
                 <div className={styles.bankActions}>
@@ -335,7 +335,7 @@ export function BankHealth({ organisationId, currency }: { organisationId: strin
                     {count ? `Reconcile ${count} ${count === 1 ? "item" : "items"}` : !hasLines ? "No statement yet: import one" :
                       gap && !isZero(gap) ? "Review difference" : account.needsOpeningBalance ? "Review balance" : "All reconciled"}
                   </Link>
-                  {hasLines ? <Link className={styles.review} href={`${href}?tab=lines`}>Statement lines</Link> : null}
+                  {hasLines ? <Link className={styles.lines} href={`${href}?tab=lines`}>Statement lines</Link> : null}
                 </div>
               </article>
             );
