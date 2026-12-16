@@ -1,5 +1,6 @@
 import { settleJobCosts } from "@/lib/workshop/costs";
 import { applyShopStatus, makeJobsFromOrders } from "@/lib/workshop/jobs";
+import { markSentPiecesBack } from "@/lib/workshop/sent-back";
 import { ACCOUNTING_ON_SQL, accountingEnabled } from "@/lib/organisations/accounting-switch";
 import { randomBytes } from "node:crypto";
 import { parseAccountCodeInput } from "@/lib/accounts/service";
@@ -2148,7 +2149,9 @@ export async function syncConnection(
       await makeJobsFromOrders(tx, row.id);
       // An order the shop's own status has moved on moves its jobs (WKS3).
       await applyShopStatus(tx, row.id);
-      // A piece the shop has now sent has its cost moved out of work in progress (WKC6).
+      // A piece the shop has now sent is back from its casting or plating (WKL9)...
+      await markSentPiecesBack(tx);
+      // ...and has its cost moved out of work in progress (WKC6).
       await settleJobCosts(tx);
       return apply.counts;
     });

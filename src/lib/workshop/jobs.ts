@@ -34,6 +34,7 @@ import {
 } from "@/lib/workshop/rules";
 import { optionalId, optionalString, requireId, requireOneOf, requireString } from "@/lib/validation";
 import { type CostingAccounts, costingAccounts, type JobCost, jobCosts, setCostingAccounts, settleJobCosts } from "@/lib/workshop/costs";
+import { markSentPiecesBack, reopenSentPieces } from "@/lib/workshop/sent-back";
 
 /*
  * Made-to-order jobs (examples WK1-WK16, following common practice, not
@@ -109,6 +110,7 @@ export async function updateJobSettings(tx: OrgTx, input: { enabled?: unknown; c
   if (input.wipAccountCode !== undefined || input.costAccountCode !== undefined) await setCostingAccounts(tx, { wipAccountCode: input.wipAccountCode, costAccountCode: input.costAccountCode });
   const jobsMade = enabled ? await makeJobsFromOrders(tx) : 0;
   if (enabled) await applyShopStatus(tx);
+  if (enabled) await markSentPiecesBack(tx);
   if (enabled) await settleJobCosts(tx);
   return { ...(await getWorkshopSettings(tx)), jobsMade };
 }
@@ -792,6 +794,7 @@ export async function linkJobToOrder(tx: OrgTx, idInput: unknown, input: { order
     );
     await writeAuditEvent(tx, { eventType: "workshop.job_linked_to_order", entityType: "workshop_job", entityId: job.id, details: { order: found.order_name, line: null } });
     await applyShopStatus(tx, found.connection_id);
+    await markSentPiecesBack(tx);
     await settleJobCosts(tx);
     return getJob(tx, job.id);
   }
@@ -833,6 +836,7 @@ export async function linkJobToOrder(tx: OrgTx, idInput: unknown, input: { order
   }
   await writeAuditEvent(tx, { eventType: "workshop.job_linked_to_order", entityType: "workshop_job", entityId: job.id, details: { order: found.order_name, line: line.line_external_id, replaced: line.job_id } });
   await applyShopStatus(tx, found.connection_id);
+  await markSentPiecesBack(tx);
   await settleJobCosts(tx);
   return getJob(tx, job.id);
 }
@@ -875,6 +879,7 @@ export async function recordJobStage(tx: OrgTx, idInput: unknown, input: { stage
     dateUnknown,
   ]);
   await writeAuditEvent(tx, { eventType: "workshop.stage_recorded", entityType: "workshop_job", entityId: job.id, details: { stage, on, eventId: inserted.rows[0].id } });
+  if (stage === "sent_to_client") await markSentPiecesBack(tx);
   await settleJobCosts(tx);
   return getJob(tx, requireId(idInput, "jobId"));
 }
@@ -888,6 +893,7 @@ export async function undoJobStage(tx: OrgTx, idInput: unknown, input: { stage: 
   const undone = await tx.query("update workshop_job_events set undone_at = now(), undone_by_email = $3 where job_id = $1 and stage = $2 and undone_at is null", [job.id, stage, tx.actor.email]);
   if (!undone.rowCount) throw new ValidationError(`"${STAGE_WORDS[stage]}" isn't recorded on that job.`);
   await writeAuditEvent(tx, { eventType: "workshop.stage_undone", entityType: "workshop_job", entityId: job.id, details: { stage } });
+  if (stage === "sent_to_client") await reopenSentPieces(tx, job.id);
   await settleJobCosts(tx);
   return getJob(tx, requireId(idInput, "jobId"));
 }
@@ -948,6 +954,7 @@ export async function setStatusTag(tx: OrgTx, input: { tag: unknown; stage: unkn
   );
   await writeAuditEvent(tx, { eventType: "workshop.status_tag_set", entityType: "organisation", entityId: tx.organisationId, details: { tag: key, stage } });
   const jobsMoved = await applyShopStatus(tx);
+  await markSentPiecesBack(tx);
   const tag = (await listStatusTags(tx)).find((entry) => entry.key === key) ?? { tag: key, key, stage, chosen: true, orders: 0 };
   return { tag, jobsMoved };
 }

@@ -26371,6 +26371,23 @@ typical weights for pieces not yet weighed.
   an AI recorded, a batch, a cost or a photo still stops the link. A job a
   person removed from a line no longer holds the line, so another can be
   tied to it.
+- **WKL9 Sent to the client means it's back (by Claude on 16 Dec 2026;
+  following common practice, not yet reviewed).** #1192's 9ct necklace
+  went to casting on 18 Nov. Nobody recorded it coming back, but the
+  shop's status said "Shipping soon" (polished, day not known, by 15 Dec)
+  and the shop marked the order fulfilled on 16 Dec. The job was done, yet
+  its casting batch still listed it as away. A piece can't be sent to the
+  client while it's still at the caster or plater. So once a job is sent
+  to the client (by the shop, the shop's status, or a person), any
+  casting or plating batch it's still open in is marked back, right. The
+  day is the latest it can have been: the first stage after it with a
+  day, never before the batch went. For #1192 that's 15 Dec, the day it
+  was polished by. The piece's note says it wasn't recorded coming back
+  and was taken as back when it was sent. A weight can still be added
+  later. If "sent to the client" is undone, only what was marked back this
+  way is put back as away; a piece someone recorded as back stays back. A
+  piece the shop says was sent but that went to casting on or after that
+  day (WKL7) isn't sent, so it stays away.
 - **WKN6 The photo for the note** can be chosen: one of the job's own
   pictures, over the one named "wax" or the newest (WKN5). An AI
   attaching a photo can say it's the one for the note, attach from a
@@ -26385,7 +26402,8 @@ typical weights for pieces not yet weighed.
   leaves "Still to pay". Clearing the reason puts it back. A batch a bill
   is split across is never marked this way: the bill says what's owed.
 
-Tests: `tests/integration/workshop-board.test.ts`. Tenant migration 0338.
+Tests: `tests/integration/workshop-board.test.ts`, and for WKL9
+`tests/integration/workshop-sent-back.test.ts`. Tenant migration 0338.
 Already there when the issue was written (its AI's tool list was a day
 old): the note fields, `purpose` and `remakes` on the AI's tools.
 

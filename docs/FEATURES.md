@@ -3464,7 +3464,10 @@ that something happened.
   (stones, stamps, engravings) are in the estimate, a batch can be marked
   as having nothing more to pay, the note's photo can be chosen, and a
   job can be tied to an order whose lines the shop won't give (WKL6-WKL7,
-  WKN6, WKE4-WKE5, tenant migration 0338).
+  WKN6, WKE4-WKE5, tenant migration 0338). A piece sent to the client
+  (by the shop, its status or a person) is marked back from any casting
+  or plating batch it was still open in, so it no longer shows as away;
+  undoing "sent" puts back only what was marked that way (WKL9).
   **Costing** (WKC1-WKC12, tenant
   migration 0330): once an admin chooses a work in progress account and a
   cost of sales account, bill lines coded to work in progress are put on
