@@ -180,6 +180,7 @@ describe("the editor beside the report", () => {
     const html = render(startEdit(note, "text", "x"));
     for (const words of ["Edit text", "Text size", "Alignment", "Text colour", "Reset to theme", "Link", "Heading colour", "Show the heading", "Width"]) expect(html).toContain(words);
     expect(html).toContain('aria-label="Bold (the whole box)"');
+    for (const name of ["Link", "Bulleted list", "Numbered list"]) expect(html).toContain(`aria-label="${name}"`);
     expect(html).toContain('aria-label="Text colour: #C0392B"');
     expect(html).toContain('aria-label="Text colour: any colour"');
     expect(html).not.toMatch(/Share|Bookmark/);
