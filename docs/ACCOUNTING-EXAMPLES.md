@@ -26389,6 +26389,65 @@ Tests: `tests/integration/workshop-board.test.ts`. Tenant migration 0338.
 Already there when the issue was written (its AI's tool list was a day
 old): the note fields, `purpose` and `remakes` on the AI's tools.
 
+## Workshop: sent means back, and the jobs on an invoice (WKF1-WKF4, WKI1-WKI2; built by Claude 16 Dec 2026 from the owner's request, following common practice, not yet reviewed)
+
+- **WKF1 Sent to the client means back from casting.** #1192's 9ct
+  necklace went to casting on 18 Nov and nobody recorded it coming back.
+  The shop's status put it at "polished" (date unknown, by 15 Dec) and
+  the shop fulfilled it on 16 Dec, so the job is finished, sent to the
+  client. A piece can't go to the client while the caster still has it,
+  so its casting is marked back, right, and the job no longer shows as
+  away at casting. Nobody knows the day it came back: it's kept as the
+  latest it can have been, the day of the first stage after it that's
+  on or after the day the batch went (here "polished", 15 Dec), shown as
+  "date unknown (by 15 Dec)", with the note "Marked back when it was sent
+  to the client; the day it came back isn't known." Its weight is left
+  for a person to add. Plating is the same. It happens when the shop's
+  orders are next read, when a person records the piece sent (the board
+  included), when an order is marked as sent in Tohyee (#1196, marked
+  sent on 10 Dec: back by 10 Dec), and when a status tag is said to mean
+  "sent to the client". The batch leaves "still away" once every piece
+  in it is back.
+- **WKF2 Only a piece that's really been sent.** A piece the shop has as
+  sent that went to casting on or after that day (WKL7) is still being
+  made, so its casting stays away. So does one a person recorded as
+  sent on a day before its batch went: the days disagree, and a person
+  sorts that out. A cancelled (refunded) job, a removed job or batch,
+  and a kit (it has no batches) are left alone.
+- **WKF3 Sent undone.** If "sent to the client" is undone and the job is
+  open again, a casting or plating marked back only because the piece
+  was sent is away again, with any weight added kept. One a person
+  recorded back, or one changed to redo when the piece was remade
+  (WKR3), is left as it is. A piece open again because it's being made
+  again is different: it really was sent. #1197's plated necklace went
+  to casting on 18 Nov (never recorded back), was polished on 25 Nov,
+  plated, and sent on 30 Nov, so its casting was marked back by 25 Nov.
+  Replated as a remake on 5 Dec, it's open again, at plating; its
+  casting stays back.
+- **WKF4 A person who knows the day.** A casting or plating marked back
+  this way is a guess, so it can be recorded as one still away can:
+  #1192's necklace, recorded back, right, on 2 Dec with its weight, is
+  back on 2 Dec, no longer "date unknown", and the note is gone. After
+  that it's recorded as any other, and undoing "sent" leaves it back.
+- **WKI1 The jobs on an invoice.** INV-0047 for #1192 shows each line's
+  workshop job and the stage it has reached, linked to the job:
+  "Impression Kit only (no jewellery included) - No thanks" is a kit job
+  at "impression received" (finished); "9ct Solid Gold Impression
+  Necklace - Round / 45cm" is at "sent to the client", 16 Dec
+  (finished). The shipping line has no job. An open job also says what
+  it's waiting on.
+- **WKI2 Which job is which line.** A job belongs to an invoice through
+  its shop order, or because the person who added it named the invoice.
+  It goes against the invoice's line with exactly the same description,
+  in line order when two are the same; a job for the invoice that
+  matches no line (one added by hand under another name) is listed
+  below the lines. Removed jobs aren't shown. Nothing is shown when
+  Workshop is off or the invoice has no jobs. Anyone who can see the
+  invoice sees them.
+
+Tests: `tests/integration/workshop-sent-back.test.ts`. Tenant migration
+0342.
+
 ## Workshop costing and work in progress (WKC1-WKC12; built by Claude 5 Dec 2026 for issue #181: split by weight within a metal, freight and flat charges evenly per piece, and a work in progress account are the owner's; the rest follows common practice, not yet reviewed)
 
 What a made-to-order piece costs (its metal, the caster's fees, freight)

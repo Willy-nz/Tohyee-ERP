@@ -33,6 +33,8 @@ export type BatchItem = {
   outcomeNote: string | null;
   weightGrams: string | null;
   weightSource: WeightSource | null;
+  /** Marked back because the piece was sent to the client (WKF1): receivedOn is the latest it can have been. */
+  receivedWhenSent: boolean;
   /** Its number on the batch's note (WKN2). */
   position: number;
   plated: boolean;
@@ -141,8 +143,8 @@ export async function getBatch(tx: OrgTx, idInput: unknown): Promise<Batch & { i
   const id = requireId(idInput, "batchId");
   const row = await tx.query<BatchRow>(`${BATCH_SQL} where b.id = $1`, [id]);
   if (!row.rows[0]) throw new NotFoundError("Batch not found.");
-  const items = await tx.query<{ job_id: string; order_name: string | null; contact_name: string | null; description: string; quantity: string; metal: string | null; received_on: string | null; outcome: "back" | "redo" | null; outcome_note: string | null; weight_grams: string | null; weight_source: WeightSource | null; position: number; plated: boolean; sides: "single" | "double" | null; features: string | null; finish_note: string | null; photo_id: string | null; stones: number; stamps: number; engravings: number }>(
-    `select i.job_id::text, j.order_name, c.name as contact_name, j.description, trim_scale(j.quantity)::text as quantity, j.metal, i.received_on::text, i.outcome, i.outcome_note, i.weight_grams::text, i.weight_source,
+  const items = await tx.query<{ job_id: string; order_name: string | null; contact_name: string | null; description: string; quantity: string; metal: string | null; received_on: string | null; outcome: "back" | "redo" | null; outcome_note: string | null; weight_grams: string | null; weight_source: WeightSource | null; received_when_sent: boolean; position: number; plated: boolean; sides: "single" | "double" | null; features: string | null; finish_note: string | null; photo_id: string | null; stones: number; stamps: number; engravings: number }>(
+    `select i.job_id::text, j.order_name, c.name as contact_name, j.description, trim_scale(j.quantity)::text as quantity, j.metal, i.received_on::text, i.outcome, i.outcome_note, i.weight_grams::text, i.weight_source, i.received_when_sent,
             i.position, j.plated, j.sides, j.features, j.finish_note, j.stones, j.stamps, j.engravings,
             (select a.id::text from record_attachments a where a.record_type = 'workshop_job' and a.record_id = j.id and a.removed_at is null and a.content_type like 'image/%'
               order by (a.id = j.note_photo_id) desc, (a.file_name ilike '%wax%') desc, a.id desc limit 1) as photo_id
@@ -162,6 +164,7 @@ export async function getBatch(tx: OrgTx, idInput: unknown): Promise<Batch & { i
     outcomeNote: item.outcome_note,
     weightGrams: item.weight_grams,
     weightSource: item.weight_source,
+    receivedWhenSent: item.received_when_sent,
     position: item.position,
     plated: item.plated,
     sides: item.sides,
@@ -511,7 +514,9 @@ function weightOf(entry: Record<string, unknown>, label: string): { grams: strin
  * Records pieces coming back from a batch (WK16): each on a day, back
  * right or needing to go again ("redo": a recast or a replate, with why),
  * and its weight if known. Pieces not named stay away. A piece's weight
- * can be given or corrected later with the same call and no outcome.
+ * can be given or corrected later with the same call and no outcome. One
+ * marked back because the piece was sent to the client can be recorded as
+ * any other still away (WKF4).
  * Bookkeepers and up.
  */
 export async function receiveBatch(tx: OrgTx, idInput: unknown, input: { receivedOn?: unknown; items: unknown }): Promise<Batch & { items: BatchItem[]; money: BatchMoney }> {
@@ -521,7 +526,8 @@ export async function receiveBatch(tx: OrgTx, idInput: unknown, input: { receive
   const day = parseOptionalIsoDate(input.receivedOn, "The day received") ?? today;
   const list = requireArray(input.items, "items", MAX_WKS);
   if (list.length === 0) throw new ValidationError("Say which pieces came back.");
-  const existing = await tx.query<{ job_id: string; received_on: string | null }>("select job_id::text, received_on::text from workshop_batch_items where batch_id = $1 for update", [batch.id]);
+  // WKF4: one marked back only because the piece was sent to the client is a guess, so what a person says replaces it.
+  const existing = await tx.query<{ job_id: string; received_on: string | null }>("select job_id::text, case when received_when_sent then null else received_on::text end as received_on from workshop_batch_items where batch_id = $1 for update", [batch.id]);
   const inBatch = new Map(existing.rows.map((row) => [row.job_id, row.received_on]));
   const seen = new Set<string>();
   let received = 0;
@@ -544,7 +550,7 @@ export async function receiveBatch(tx: OrgTx, idInput: unknown, input: { receive
       if (on < batch.sentOn) throw new ValidationError(`${label}: the day received is before the batch was sent.`);
       const outcomeNote = optionalString(entry.note, `${label}: note`, { maxLength: 500 });
       if (outcome === "redo" && !outcomeNote) throw new ValidationError(`${label}: say why it has to go again.`);
-      await tx.query("update workshop_batch_items set received_on = $3, outcome = $4, outcome_note = $5, received_by_email = $6 where batch_id = $1 and job_id = $2", [batch.id, jobId, on, outcome, outcomeNote, tx.actor.email]);
+      await tx.query("update workshop_batch_items set received_on = $3, outcome = $4, outcome_note = $5, received_by_email = $6, received_when_sent = false where batch_id = $1 and job_id = $2", [batch.id, jobId, on, outcome, outcomeNote, tx.actor.email]);
       received += 1;
     }
     if (weight) {

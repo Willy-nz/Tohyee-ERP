@@ -13,6 +13,7 @@ import { reverseCancelled, sentKey } from "@/lib/sales-platforms/sent-cancelled"
 import { type HeldRow, left, loadHeld, type Move, postMoves, SCALE, saveRows, SOURCE, stillHeld } from "@/lib/sales-platforms/held-rows";
 import { type HeldUse, localDate, type PlannedLine, type RefundHeld } from "@/lib/sales-platforms/orders";
 import { requireString } from "@/lib/validation";
+import { settleJobCosts } from "@/lib/workshop/costs";
 
 /*
  * Shopify sales when sent (examples SWS1-SWS9). An order
@@ -419,6 +420,8 @@ export async function markHeldOrderSent(tx: OrgTx, connectionId: string, orderId
     entityId: connectionId,
     details: { orderId, name, sentOn, held, journalId },
   });
+  // Its workshop pieces are sent to the client now (WKC6, WKF1).
+  await settleJobCosts(tx);
   return { orderId, name, invoiceDate: doc.invoice_date, held, lines };
 }
 

@@ -29,6 +29,7 @@ import { SpreadThisCard } from "@/components/spread-this";
 import { RecodeCard } from "@/components/recode";
 import { useConfirm } from "@/components/confirm-dialog";
 import { MoreMenu, type MoreMenuItem } from "@/components/more-menu";
+import { InvoiceLineJob, InvoiceOtherJobs, useInvoiceJobs } from "@/components/workshop-invoice-jobs";
 
 function journalHref(journalId: string): string {
   return `/operations/ledger-journals?journal=${journalId}`;
@@ -318,6 +319,8 @@ function InvoiceView({ organisationId, invoiceId }: { organisationId: string; in
     setPanels((open) => open.filter((panel) => panel !== "void" && panel !== "payment"));
   };
   const draft = useDraftActions(organisationId, invoice ?? ({ id: invoiceId } as Invoice), changed);
+  // Each line's workshop job and the stage it has reached (WKI1).
+  const workshopJobs = useInvoiceJobs(organisationId, invoiceId);
 
   if (details.error) {
     return (
@@ -445,7 +448,10 @@ function InvoiceView({ organisationId, invoiceId }: { organisationId: string; in
             <tbody>
               {invoice.lines.map((line) => (
                 <tr key={line.lineOrder}>
-                  <td>{line.description}</td>
+                  <td>
+                    {line.description}
+                    <InvoiceLineJob jobs={workshopJobs} lineOrder={line.lineOrder} />
+                  </td>
                   <td className={ui.num}>{formatQuantity(line.quantity)}</td>
                   <td className={ui.num}>{formatUnitPrice(line.unitPrice)}</td>
                   {discounted ? <td className={ui.num}>{line.discountPercent && Number(line.discountPercent) !== 0 ? `${Number(line.discountPercent)}%` : ""}</td> : null}
@@ -472,6 +478,7 @@ function InvoiceView({ organisationId, invoiceId }: { organisationId: string; in
             </tbody>
           </table>
         </div>
+        <InvoiceOtherJobs jobs={workshopJobs} />
         <dl className={ui.totals} aria-label="Totals">
           <dt>{hasTax ? "Subtotal (excl. GST)" : "Subtotal"}</dt>
           <dd><Money value={invoice.subtotal} /></dd>

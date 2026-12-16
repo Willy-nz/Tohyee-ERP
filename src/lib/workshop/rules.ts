@@ -122,7 +122,13 @@ export type JobFacts = {
   /** A kit job no piece uses (WKS6): a kit sold on its own, finished once it's sent. */
   kitUnused?: boolean;
 };
-export type BatchFacts = { sentOn: string; receivedOn: string | null; outcome: "back" | "redo" | null };
+export type BatchFacts = {
+  sentOn: string;
+  receivedOn: string | null;
+  outcome: "back" | "redo" | null;
+  /** Marked back because the piece was sent to the client (WKF1): the day it came back isn't known. */
+  receivedUnknown?: boolean;
+};
 
 export type JobProgress = {
   stages: StageEntry[];
@@ -146,6 +152,7 @@ function away(stage: Stage, batch: BatchFacts | null, part: "sent" | "received")
   // A batch that came back needing to go again counts for nothing: the piece is waiting to be sent again.
   if (!batch || batch.outcome === "redo") return { stage, on: null, how: null };
   const on = part === "sent" ? batch.sentOn : batch.receivedOn;
+  if (on && part === "received" && batch.receivedUnknown) return { stage, on, how: "worked_out", dateUnknown: true };
   return { stage, on, how: on ? "worked_out" : null };
 }
 

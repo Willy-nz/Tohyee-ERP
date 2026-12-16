@@ -354,7 +354,7 @@ type JobRow = {
 };
 
 const BATCH_SQL = (kind: string) => `
-  (select jsonb_build_object('sentOn', b.sent_on::text, 'receivedOn', i.received_on::text, 'outcome', i.outcome)
+  (select jsonb_build_object('sentOn', b.sent_on::text, 'receivedOn', i.received_on::text, 'outcome', i.outcome, 'receivedUnknown', i.received_when_sent)
      from workshop_batch_items i join workshop_batches b on b.id = i.batch_id
     where i.job_id = j.id and b.kind = '${kind}' and b.status = 'active'
     order by b.sent_on desc, b.id desc limit 1)`;
@@ -557,7 +557,8 @@ export async function listJobs(tx: OrgTx, input: { state?: unknown; search?: unk
 }
 
 export type JobEvent = { id: string; stage: RecordedStage; happenedOn: string; note: string | null; source: "typed" | "ai" | "shop"; createdByEmail: string; createdAt: string; undone: boolean };
-export type JobBatchLine = { batchId: string; kind: "casting" | "plating"; sentOn: string; receivedOn: string | null; outcome: "back" | "redo" | null; outcomeNote: string | null; weightGrams: string | null; weightSource: string | null };
+/** receivedWhenSent: marked back because the piece was sent to the client (WKF1); receivedOn is the latest it can have been. */
+export type JobBatchLine = { batchId: string; kind: "casting" | "plating"; sentOn: string; receivedOn: string | null; outcome: "back" | "redo" | null; outcomeNote: string | null; weightGrams: string | null; weightSource: string | null; receivedWhenSent: boolean };
 
 /** One job with what's been recorded on it, the batches it's been in, and the pieces using its kit (WK10). */
 export async function getJob(
@@ -574,8 +575,8 @@ export async function getJob(
     "select e.id::text, e.stage, e.happened_on::text, e.note, e.source, e.created_by_email, e.created_at::text, e.undone_at is not null as undone from workshop_job_events e where e.job_id = $1 order by e.happened_on, e.id",
     [id],
   );
-  const batches = await tx.query<{ batch_id: string; kind: "casting" | "plating"; sent_on: string; received_on: string | null; outcome: "back" | "redo" | null; outcome_note: string | null; weight_grams: string | null; weight_source: string | null }>(
-    `select b.id::text as batch_id, b.kind, b.sent_on::text, i.received_on::text, i.outcome, i.outcome_note, i.weight_grams::text, i.weight_source
+  const batches = await tx.query<{ batch_id: string; kind: "casting" | "plating"; sent_on: string; received_on: string | null; outcome: "back" | "redo" | null; outcome_note: string | null; weight_grams: string | null; weight_source: string | null; received_when_sent: boolean }>(
+    `select b.id::text as batch_id, b.kind, b.sent_on::text, i.received_on::text, i.outcome, i.outcome_note, i.weight_grams::text, i.weight_source, i.received_when_sent
        from workshop_batch_items i join workshop_batches b on b.id = i.batch_id where i.job_id = $1 and b.status = 'active' order by b.sent_on, b.id`,
     [id],
   );
@@ -583,7 +584,7 @@ export async function getJob(
   return {
     ...job,
     events: events.rows.map((row) => ({ id: row.id, stage: row.stage, happenedOn: row.happened_on, note: row.note, source: row.source, createdByEmail: row.created_by_email, createdAt: row.created_at, undone: row.undone })),
-    batches: batches.rows.map((row) => ({ batchId: row.batch_id, kind: row.kind, sentOn: row.sent_on, receivedOn: row.received_on, outcome: row.outcome, outcomeNote: row.outcome_note, weightGrams: row.weight_grams, weightSource: row.weight_source })),
+    batches: batches.rows.map((row) => ({ batchId: row.batch_id, kind: row.kind, sentOn: row.sent_on, receivedOn: row.received_on, outcome: row.outcome, outcomeNote: row.outcome_note, weightGrams: row.weight_grams, weightSource: row.weight_source, receivedWhenSent: row.received_when_sent })),
     kit: kit?.rows[0] ? { id: kit.rows[0].id, orderName: kit.rows[0].order_name, description: kit.rows[0].description } : null,
     ...(await jobCosts(tx, id)),
   };
@@ -948,6 +949,7 @@ export async function setStatusTag(tx: OrgTx, input: { tag: unknown; stage: unkn
   );
   await writeAuditEvent(tx, { eventType: "workshop.status_tag_set", entityType: "organisation", entityId: tx.organisationId, details: { tag: key, stage } });
   const jobsMoved = await applyShopStatus(tx);
+  await settleJobCosts(tx);
   const tag = (await listStatusTags(tx)).find((entry) => entry.key === key) ?? { tag: key, key, stage, chosen: true, orders: 0 };
   return { tag, jobsMoved };
 }
