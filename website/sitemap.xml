@@ -1,21 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url>
-    <loc>https://willy-nz.github.io/Tohyee-ERP/</loc>
-  </url>
-  <url>
-    <loc>https://willy-nz.github.io/Tohyee-ERP/demo.html</loc>
-  </url>
-  <url>
-    <loc>https://willy-nz.github.io/Tohyee-ERP/server-guide.html</loc>
-  </url>
-  <url>
-    <loc>https://willy-nz.github.io/Tohyee-ERP/llms.txt</loc>
-  </url>
+  <url><loc>https://willy-nz.github.io/Tohyee-ERP/</loc></url>
   <url><loc>https://willy-nz.github.io/Tohyee-ERP/accounting.html</loc></url>
-  <url><loc>https://willy-nz.github.io/Tohyee-ERP/payroll.html</loc></url>
-  <url><loc>https://willy-nz.github.io/Tohyee-ERP/farm-software.html</loc></url>
   <url><loc>https://willy-nz.github.io/Tohyee-ERP/workshop.html</loc></url>
+  <url><loc>https://willy-nz.github.io/Tohyee-ERP/crm.html</loc></url>
+  <url><loc>https://willy-nz.github.io/Tohyee-ERP/analytics.html</loc></url>
+  <url><loc>https://willy-nz.github.io/Tohyee-ERP/payroll.html</loc></url>
   <url><loc>https://willy-nz.github.io/Tohyee-ERP/ai-accounting.html</loc></url>
+  <url><loc>https://willy-nz.github.io/Tohyee-ERP/server-guide.html</loc></url>
+  <url><loc>https://willy-nz.github.io/Tohyee-ERP/demo.html</loc></url>
+  <url><loc>https://willy-nz.github.io/Tohyee-ERP/farm-software.html</loc></url>
   <url><loc>https://willy-nz.github.io/Tohyee-ERP/farm-demo.html</loc></url>
 </urlset>

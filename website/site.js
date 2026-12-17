@@ -103,3 +103,14 @@ document.querySelectorAll('[role="tablist"]').forEach((list) => {
   if (document.fonts) document.fonts.ready.then(() => placeThumb(current(), false));
   new ResizeObserver(() => placeThumb(current(), false)).observe(list);
 });
+
+const productMenus = [...document.querySelectorAll('.product-menu')];
+document.addEventListener('click', (event) => {
+  productMenus.forEach((menu) => { if (!menu.contains(event.target)) menu.open = false; });
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape') return;
+  productMenus.forEach((menu) => {
+    if (menu.open) { menu.open = false; menu.querySelector('summary').focus(); }
+  });
+});
