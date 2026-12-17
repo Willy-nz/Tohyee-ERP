@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterAll, beforeAll, expect, it } from "vitest";
+import { afterAll, beforeAll, expect, it, onTestFinished } from "vitest";
 import * as metaRoute from "@/app/api/analytics/meta/route";
 import * as metaAppRoute from "@/app/api/analytics/meta/app/route";
 import * as metaAccountsRoute from "@/app/api/analytics/meta/accounts/route";
@@ -50,6 +50,8 @@ const IG = "17841400000000001";
 const AD = "act_999";
 /** 1pm 31 October 2026 in California (9am 1 November in New Zealand): Meta's today is 31 October; the ad account's (Auckland) is 1 November. */
 const NOW = new Date("2026-10-31T20:00:00Z");
+// When Meta's token check counts its end dates from. Check setup reads the real clock, so its test moves this to today.
+let debugTokenFrom = NOW;
 const NEXT_DAY = new Date("2026-11-01T20:00:00Z");
 const ALL = ["pages_show_list", "pages_read_engagement", "read_insights", "instagram_basic", "instagram_manage_insights", "ads_read", "public_profile"];
 
@@ -112,7 +114,7 @@ describeWithDatabase("analytics: Meta (Facebook Page, Instagram and ads)", () =>
       return reply({ data: ALL.map((permission) => ({ permission, status: granted.includes(permission) ? "granted" : "declined" })) });
     }
     if (p === "/debug_token") {
-      return reply({ data: { app_id: APP_ID, is_valid: true, expires_at: Math.round(NOW.getTime() / 1000) + 60 * 86_400, data_access_expires_at: Math.round(NOW.getTime() / 1000) + 90 * 86_400, scopes: granted } });
+      return reply({ data: { app_id: APP_ID, is_valid: true, expires_at: Math.round(debugTokenFrom.getTime() / 1000) + 60 * 86_400, data_access_expires_at: Math.round(debugTokenFrom.getTime() / 1000) + 90 * 86_400, scopes: granted } });
     }
     if (p === `/${APP_ID}`) {
       return q.get("access_token") === `${APP_ID}|${APP_SECRET}` ? reply({ id: APP_ID, name: "Tohyee reports" }) : reply({ error: { message: "Invalid OAuth access token signature.", code: 190 } }, 400);
@@ -436,6 +438,10 @@ describeWithDatabase("analytics: Meta (Facebook Page, Instagram and ads)", () =>
   });
 
   it("META8 Check setup goes through each part and says plainly what to fix", async () => {
+    debugTokenFrom = new Date();
+    onTestFinished(() => {
+      debugTokenFrom = NOW;
+    });
     const response = await metaCheckRoute.GET(apiRequest(`/api/analytics/meta/check?organisationId=${ORG}`, { cookie: ownerCookie }), noContext);
     const { checks } = (await response.json()) as { checks: Array<{ id: string; state: string; text: string }> };
     expect(checks.map((check) => [check.id, check.state])).toEqual([
