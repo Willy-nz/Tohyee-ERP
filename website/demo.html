@@ -1,1 +1,18 @@
-<!doctype html><html lang="en-NZ"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Try Tohyee — interactive business demo</title><meta name="description" content="Try accounting, invoicing, banking, analytics and workshop workflows with fictional business data."><link rel="canonical" href="https://willy-nz.github.io/Tohyee-ERP/demo.html"><link rel="icon" href="favicon.svg"><link rel="stylesheet" href="workspace-demo.css"><script src="workspace-demo.js" defer></script></head><body><header class="top"><a class="brand" href="./"><img src="logo.svg" width="30" height="30" alt="">Tohyee</a><span class="company">Harbour Studio Ltd <small>Demo company</small></span><a href="./" class="exit">Back to website ↗</a></header><div class="notice">Interactive prototype · Fictional NZ business data · Changes stay in this browser session. <button id="reset">Reset demo</button></div><div class="shell"><nav id="nav" aria-label="Modules"></nav><main id="main"><noscript>Enable JavaScript to explore this interactive demo.</noscript></main></div><div id="toast" role="status" aria-live="polite"></div><dialog id="detail"><div id="detail-content"></div><form method="dialog"><button>Close</button></form></dialog></body></html>
+<!doctype html>
+<html lang="en-NZ">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Try Tohyee — interactive business demo</title>
+<meta name="description" content="Explore a fictional business: create and pay invoices, reconcile bank lines, manage workshop jobs and photos, and see connected reports.">
+<link rel="canonical" href="https://willy-nz.github.io/Tohyee-ERP/demo.html"><link rel="icon" href="favicon.svg">
+<link rel="stylesheet" href="workspace-demo.css"><link rel="stylesheet" href="demo-workflows.css">
+<script src="demo-model.js" defer></script><script src="workspace-demo.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><a class="brand" href="./"><img src="logo.svg" width="32" height="32" alt="">Tohyee</a><span class="company">Harbour Studio Ltd <small>Fictional company</small></span><a href="./" class="exit">Back to website ↗</a></header>
+<div class="notice"><span><strong>Interactive demo</strong> · Simplified workflows, fictional data. Changes and photos reset on reload. No live connections.</span><button type="button" data-act="reset">Reset demo</button></div>
+<div class="shell"><nav id="nav" aria-label="Modules"></nav><main id="main"><noscript><h1>Explore Tohyee</h1><p>Enable JavaScript to use the interactive demo, or <a href="index.html#features">read about the features</a>.</p></noscript></main></div>
+<div id="toast" role="status" aria-live="polite" hidden></div>
+<dialog id="detail" aria-labelledby="detail-title"><div class="dialog-heading"><h2 id="detail-title"></h2><form method="dialog"><button aria-label="Close dialog">✕</button></form></div><div id="detail-content"></div></dialog>
+</body></html>
