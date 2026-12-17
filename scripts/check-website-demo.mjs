@@ -1,4 +1,5 @@
-const assert=require('node:assert/strict'),M=require('../website/demo-model.js');
+import assert from 'node:assert/strict';
+import M from '../website/demo-model.js';
 let s=M.seed();assert.equal(M.statement(s)-M.bankBalance(s),M.pending(s).reduce((n,b)=>n+b.amount,0));
 const sales=M.report(s).sales;M.reconcile(s,'B1');assert.equal(s.invoices[1].status,'Paid');assert.equal(M.report(s).sales,sales);assert.equal(M.reconcile(s,'B1'),false);
 M.reconcile(s,'B2');M.reconcile(s,'B3');M.reconcile(s,'B4');assert.equal(M.bankBalance(s),M.statement(s));assert.equal(M.report(s).expenses,830000+7500+30000+20000);

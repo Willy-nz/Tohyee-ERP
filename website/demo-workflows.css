@@ -3,3 +3,6 @@
 @media(max-width:800px){.shell{display:block}main{padding:18px}nav{position:sticky;top:0;z-index:5}.tour{margin-bottom:22px}.board{grid-template-columns:repeat(5,230px)}.deal-board{grid-template-columns:repeat(4,230px)}.bar span{font-size:9px}}
 @media(max-width:480px){.tour-title{flex-wrap:wrap;gap:8px}.tour-title>strong{font-size:12px}.tour-steps{gap:6px;padding:8px}.tour-steps button{font-size:11px;padding:9px;gap:7px}.form-grid{grid-template-columns:1fr;gap:0}.photo-grid{grid-template-columns:repeat(2,1fr)}dialog{padding:18px}.metrics{gap:8px}.metric{padding:14px}.metric strong{font-size:20px}.top .company{margin-left:auto}.top .exit{font-size:11px}.notice{font-size:11px}.tour-title>span{font-size:11px}.bar span{writing-mode:vertical-rl;transform:translateX(-50%) rotate(180deg);top:-60px;font-size:10px}.bars{padding-top:70px;height:270px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+/* Keep the board and module strip scrolling inside the phone viewport. */
+html{overflow-x:hidden}body{max-width:100%;overflow-x:clip}.board,.deal-board,#nav{max-width:100%}
+.sr-only{left:0;top:0}
