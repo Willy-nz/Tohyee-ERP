@@ -1802,7 +1802,8 @@ that something happened.
   Guest checkouts go to the customer contact chosen for them, or are
   refused (SPC24). An order paid in another currency comes in at the
   shop's own amounts, which are what its payout pays, and the log says what
-  was paid (SPC54); one whose converted lines don't add up to its total is
+  was paid (SPC54, tenant migration 0343 tries the ones refused before
+  again); one whose converted lines don't add up to its total is
   refused with what to enter by hand (SPC55). Refused rather than guessed:
   test orders, stores in another currency, gift cards not set up, tips or
   duties.

@@ -7279,7 +7279,10 @@ approve. The 60 days are counted back from the day the orders are read.
   currency. The currency conversion fee is in the payout's fees, with the
   other fees. A refund is posted from the shop's NZD amounts too, and is
   refused, as any refund is, when its lines don't come to the money
-  returned (the shop converts a refund at the day's rate).
+  returned (the shop converts a refund at the day's rate). Orders refused
+  for their currency before this was built are tried again at the first
+  sync after the update (tenant migration 0343): #1012, refused on 2 Oct
+  and unchanged in the shop since, is invoiced then.
 - **SPC55 Paid in another currency, and the converted lines don't add up.**
   The shop's NZD lines for #1001 come to 46.00 but its NZD total is 46.01
   (each is converted and rounded on its own). Nothing is guessed: "#1001
