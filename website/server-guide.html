@@ -11,16 +11,39 @@
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fbfcfe" />
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0b1017" />
-    <link rel="canonical" href="https://willy-nz.github.io/Tohyee-ERP/server-guide.html" />
+    <link rel="canonical" href="https://tohyee.com/server-guide.html" />
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="apple-touch-icon.png" />
     <link rel="stylesheet" href="styles.css" />
     <link rel="stylesheet" href="server-guide.css" />
     <script src="site.js" defer></script>
-  <link rel="stylesheet" href="refresh.css"></head>
+  </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>
-    <header class="site-header"><div class="wrap nav-row"><a class="brand" href="./"><img src="logo.svg" alt="" width="34" height="34">Tohyee<span class="brand-label">ERP</span></a><button class="menu-toggle" aria-expanded="false" aria-controls="site-nav" type="button">Menu</button><nav class="site-nav" id="site-nav" aria-label="Main"><details class="product-menu"><summary>Product</summary><div class="product-links"><a href="accounting.html">Accounting</a><a href="workshop.html">Workshop</a><a href="crm.html">CRM</a><a href="analytics.html">Analytics</a><a href="payroll.html">Payroll</a><a href="ai-accounting.html">AI workspace</a></div></details><a href="demo.html">Demo</a><a href="farm-software.html">Farming</a><a href="server-guide.html">Setup guide</a><a href="index.html#start" class="button small">Get Tohyee <span aria-hidden="true">↗</span></a></nav></div></header>
+    <header class="site-header">
+      <div class="wrap nav-row">
+        <a class="brand" href="./"><img src="logo.svg" alt="" width="32" height="32">Tohyee<span class="brand-label">ERP</span></a>
+        <button class="menu-toggle" aria-expanded="false" aria-controls="site-nav" type="button">Menu</button>
+        <nav class="site-nav" id="site-nav" aria-label="Main">
+          <details class="product-menu">
+            <summary>Modules</summary>
+            <div class="product-links">
+              <a href="accounting.html">Accounting &amp; GST<small>Invoices, bank feeds, GST101A &amp; reports</small></a>
+              <a href="workshop.html">Workshop<small>Orders, batches, photos &amp; WIP costs</small></a>
+              <a href="crm.html">CRM<small>Pipeline, inbox &amp; won deals to invoices</small></a>
+              <a href="analytics.html">Analytics<small>BI dashboards, Shopify &amp; PowerPoint</small></a>
+              <a href="payroll.html">Payroll<small>NZ PAYE, KiwiSaver, rosters &amp; clock-in</small></a>
+              <a href="ai-accounting.html">AI workspace<small>MCP assistants, files inbox &amp; guardrails</small></a>
+            </div>
+          </details>
+          <a href="index.html#features">Features</a>
+          <a href="server-guide.html" aria-current="page">Setup guide</a>
+          <a href="farm/" class="farm-pill">Tohyee Farm â†—</a>
+          <button class="theme-toggle" type="button" aria-label="Toggle theme">â˜¾</button>
+          <a href="https://github.com/Willy-nz/Tohyee-ERP/releases/latest" class="button small">Download â†—</a>
+        </nav>
+      </div>
+    </header>
 
     <main id="main">
       <section class="hero wrap guide-hero">
@@ -31,7 +54,7 @@
         </p>
         <div class="actions">
           <a class="button" href="#hardware">Choose a computer</a>
-          <a class="link" href="#setup">Already have one? Install <span aria-hidden="true">›</span></a>
+          <a class="link" href="#setup">Already have one? Install <span aria-hidden="true">â€º</span></a>
         </div>
         <p class="fine guide-hero-note">
           For the Windows installer. These are recommendations, not tested minimums.
@@ -122,7 +145,7 @@
               <h3>Open server settings</h3>
               <p>
                 Use the Tohyee icon near the Windows clock, or <strong>Tohyee server settings</strong> in the Start menu. Add your
-                first organisation, or explore the interactive demo first. Choose modules and who can use them.
+                first organisation (or create a test organisation first), choose your modules and invite your team.
               </p>
             </li>
             <li>
@@ -156,7 +179,7 @@
           <div class="actions left">
             <a class="button" href="https://github.com/Willy-nz/Tohyee-ERP/releases/latest">Download Tohyee</a>
             <a class="link" href="https://github.com/Willy-nz/Tohyee-ERP/blob/main/docs/SERVER-BUYING-GUIDE.md"
-              >Full technical checklist <span aria-hidden="true">›</span></a
+              >Full technical checklist <span aria-hidden="true">â€º</span></a
             >
           </div>
         </div>
@@ -168,7 +191,7 @@
             <p class="eyebrow">Step 3</p>
             <h2>Keep it running.</h2>
           </div>
-          <div class="grid">
+          <div class="feature-grid">
             <article class="card">
               <h3>Backups you can restore</h3>
               <p>By default, Tohyee keeps 14 daily and 12 monthly encrypted backups; retention is configurable. Store the recovery kit apart from them, check cloud sync and practise a restore.</p>
@@ -191,6 +214,14 @@
       </section>
     </main>
 
-    <footer><div class="wrap footer-grid"><div><a class="brand" href="./"><img src="logo.svg" alt="" width="32" height="32">Tohyee</a><p>Your business. Your books. Your server.</p><p class="fine">Made in New Zealand · Open source under AGPLv3.</p></div><nav aria-label="Product links"><strong>Explore</strong><a href="accounting.html">Accounting</a><a href="workshop.html">Workshop</a><a href="crm.html">CRM</a><a href="analytics.html">Analytics</a><a href="payroll.html">Payroll</a><a href="ai-accounting.html">AI workspace</a></nav><nav aria-label="Resources"><strong>Get started</strong><a href="demo.html">Interactive demo</a><a href="server-guide.html">Installation guide</a><a href="https://github.com/Willy-nz/Tohyee-ERP/releases/latest">Downloads &amp; release notes</a><a href="https://github.com/Willy-nz/Tohyee-ERP">Source code</a><a href="https://github.com/Willy-nz/Tohyee-ERP/issues">Report an issue</a><a href="https://github.com/Willy-nz/Tohyee-ERP/blob/main/SECURITY.md">Security</a></nav></div><div class="wrap footer-bottom">Early development. Test with sample data and review outputs before relying on them. Hardware, hosting and external services may cost money.</div></footer>
+    <footer>
+      <div class="wrap footer-grid">
+        <div><a class="brand" href="./"><img src="logo.svg" alt="" width="30" height="30">Tohyee</a><p style="color:var(--muted);margin:10px 0 6px;">Your business. Your books. Your server.</p><p class="fine">Made in New Zealand Â· AGPL-3.0.</p></div>
+        <nav aria-label="Modules"><strong>Modules</strong><a href="accounting.html">Accounting &amp; GST</a><a href="workshop.html">Workshop</a><a href="crm.html">CRM</a><a href="analytics.html">Analytics</a><a href="payroll.html">Payroll</a><a href="ai-accounting.html">AI workspace</a></nav>
+        <nav aria-label="Separate"><strong>Separate Sites</strong><a href="farm/">Tohyee Farm â†—</a><a href="server-guide.html">Server setup guide</a></nav>
+        <nav aria-label="GitHub"><strong>GitHub</strong><a href="https://github.com/Willy-nz/Tohyee-ERP/releases/latest">Latest release</a><a href="https://github.com/Willy-nz/Tohyee-ERP">Source code</a><a href="https://github.com/Willy-nz/Tohyee-ERP/blob/main/docs/FEATURES.md">Feature register</a></nav>
+      </div>
+      <div class="wrap footer-bottom"><span>Early development. Test with sample data and review outputs before relying on them.</span><span>AGPL-3.0</span></div>
+    </footer>
   </body>
 </html>

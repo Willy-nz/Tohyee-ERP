@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en-NZ" class="no-js">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Tohyee Farm â€” Free, Open-Source Farm Management Software for New Zealand</title>
+  <meta name="description" content="Paddock maps with LINZ aerials, offline phone app, GPS tractor mode, WorkSafe health &amp; safety, effluent records, virtual fencing and livestock tax valuations on your own server.">
+  <link rel="canonical" href="https://tohyee.com/farm/">
+  <meta property="og:title" content="Tohyee Farm â€” Open-Source Farm Management &amp; Accounting for NZ">
+  <meta property="og:description" content="Paddock maps, offline phone app, tractor mode, farm safety, effluent logs and livestock valuations â€” free and self-hosted.">
+  <meta property="og:image" content="https://tohyee.com/img/desk-analytics.webp">
+  <meta name="theme-color" content="#1b5e3a">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+  <link rel="stylesheet" href="farm.css">
+  <script src="../site.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="wrap nav-row">
+      <a class="brand" href="./">
+        <img src="../logo.svg" alt="" width="32" height="32">
+        Tohyee <span class="farm-badge">Farm</span>
+      </a>
+      <button class="menu-toggle" aria-expanded="false" aria-controls="site-nav" type="button">Menu</button>
+      <nav class="site-nav" id="site-nav" aria-label="Farm navigation">
+        <a href="#phone">Phone app</a>
+        <a href="#paddocks">Paddocks &amp; pasture</a>
+        <a href="#safety">Safety &amp; effluent</a>
+        <a href="#analytics">Livestock &amp; books</a>
+        <a href="../" class="erp-back">â† Tohyee ERP</a>
+        <button class="theme-toggle" type="button" aria-label="Toggle theme">â˜¾</button>
+        <a href="https://github.com/Willy-nz/Tohyee-ERP/releases/latest" class="button small">Download â†—</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" id="phone">
+      <div class="wrap">
+        <p class="eyebrow">Open Source Â· Made in New Zealand Â· Self-Hosted</p>
+        <h1>Your farm. Your paddocks. <span>Your phone.</span></h1>
+        <p class="lede">
+          Paddock maps, pasture cover, GPS tractor &amp; spreader coverage, WorkSafe health &amp; safety, effluent logs, virtual fencing and livestock tax valuations â€” connected to your farm books on a server you own.
+        </p>
+        <div class="actions">
+          <a class="button" href="https://github.com/Willy-nz/Tohyee-ERP/releases/latest">Download Tohyee â†—</a>
+          <a class="button secondary" href="../server-guide.html">Server Setup Guide</a>
+          <a class="button secondary" href="https://github.com/Willy-nz/Tohyee-ERP/blob/main/docs/MOBILE-APP.md">Phone &amp; Android Guide â†—</a>
+        </div>
+
+        <div class="phone-row" aria-label="Real Tohyee Farm phone screenshots">
+          <figure class="phone-card">
+            <div class="phone-bezel browser-frame zoomable">
+              <div class="browser-screen">
+                <img src="../img/phone-today.webp" data-light="../img/phone-today.webp" data-dark="../img/phone-today-dark.webp" width="440" height="952" alt="Tohyee Farm Today screen on a phone showing daily jobs, safety watch-outs, and offline status">
+              </div>
+            </div>
+            <figcaption>Today</figcaption>
+            <small>Daily jobs &amp; offline status</small>
+          </figure>
+          <figure class="phone-card">
+            <div class="phone-bezel browser-frame zoomable">
+              <div class="browser-screen">
+                <img src="../img/phone-map.webp" data-light="../img/phone-map.webp" data-dark="../img/phone-map-dark.webp" width="440" height="952" alt="Farm paddock map coloured by days since grazed with hazards and Use my location">
+              </div>
+            </div>
+            <figcaption>Paddock map</figcaption>
+            <small>Days grazed, cover &amp; LINZ aerials</small>
+          </figure>
+          <figure class="phone-card">
+            <div class="phone-bezel browser-frame zoomable">
+              <div class="browser-screen">
+                <img src="../img/phone-tractor.webp" data-light="../img/phone-tractor.webp" data-dark="../img/phone-tractor-dark.webp" width="440" height="952" alt="Tractor and spreader GPS coverage map showing worked area, overlaps and GeoJSON/GPX export">
+              </div>
+            </div>
+            <figcaption>Tractor mode</figcaption>
+            <small>Worked area, overlaps &amp; GPX</small>
+          </figure>
+          <figure class="phone-card">
+            <div class="phone-bezel browser-frame zoomable">
+              <div class="browser-screen">
+                <img src="../img/phone-effluent.webp" data-light="../img/phone-effluent.webp" data-dark="../img/phone-effluent-dark.webp" width="440" height="952" alt="Effluent irrigation log screen with pond levels and paddock applications">
+              </div>
+            </div>
+            <figcaption>Effluent</figcaption>
+            <small>Irrigation log &amp; council pack</small>
+          </figure>
+          <figure class="phone-card">
+            <div class="phone-bezel browser-frame zoomable">
+              <div class="browser-screen">
+                <img src="../img/phone-safety.webp" data-light="../img/phone-safety.webp" data-dark="../img/phone-safety-dark.webp" width="440" height="952" alt="Farm health and safety screen with hazards, inductions, pre-start checks and WorkSafe pack">
+              </div>
+            </div>
+            <figcaption>Health &amp; safety</figcaption>
+            <small>Hazards, checks &amp; WorkSafe pack</small>
+          </figure>
+        </div>
+        <p class="fine" style="margin-top:22px;">
+          Click any phone screen to zoom Â· Screenshots show KÅwhai Dairies Ltd, Tohyeeâ€™s built-in fictional demo farm.
+        </p>
+      </div>
+    </section>
+
+    <section class="section alt" id="paddocks">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">In the paddock</p>
+          <h2>Works out of signal. Syncs when youâ€™re back.</h2>
+          <p>Install Tohyee straight to your phone home screen (or use the optional Android APK for locked-screen GPS tractor recording and notifications). A dedicated <strong>Farm staff</strong> role records field work without ever seeing the books.</p>
+        </div>
+        <div class="grid-3">
+          <article class="card">
+            <span class="tag">Maps &amp; Pasture</span>
+            <h3>Paddocks, LINZ aerials &amp; feed wedge</h3>
+            <p>Draw or import paddocks (GeoJSON, KML/KMZ, Shapefile) over free LINZ aerial photos. Track plate-meter readings, satellite greenness modelled cover, grazings, supplements and MetService rain/frost forecasts.</p>
+          </article>
+          <article class="card">
+            <span class="tag">Virtual Fencing</span>
+            <h3>openpasture &amp; OpenCollar</h3>
+            <p>Manage mobs, herd tests, weights, body condition scores, breeding &amp; rotation plans, and integrate with open-source virtual fencing collars.</p>
+          </article>
+          <article class="card">
+            <span class="tag">Farm Infrastructure</span>
+            <h3>Water, cameras &amp; farm chat</h3>
+            <p>Size stock-water pipes and match pumps, receive photos from Reolink 4G security cameras via a cloud post box, and keep a dedicated Farm Chat with photos, voice notes and paddock links.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="safety">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Compliance &amp; Records</p>
+          <h2>Health, safety, effluent &amp; dairy assessments.</h2>
+          <p>Every record keeps its full edit history so nothing can be quietly altered. Export a WorkSafe pack or regional council effluent pack whenever you need it.</p>
+        </div>
+        <div class="grid-3">
+          <article class="card">
+            <span class="tag">Health &amp; Safety</span>
+            <h3>Hazards, inductions &amp; pre-start checks</h3>
+            <p>Pin hazards and no-go zones on the paddock map, run gate sign-ins, equipment pre-start checks, staff training logs, chemical register with SDS files, near misses and incidents.</p>
+          </article>
+          <article class="card">
+            <span class="tag">Effluent</span>
+            <h3>Daily irrigation &amp; pond levels</h3>
+            <p>Track effluent systems, daily irrigation applications, pond levels, servicing checks and incidents â€” and download a complete council pack in one click.</p>
+          </article>
+          <article class="card">
+            <span class="tag">Dairy Assessments</span>
+            <h3>Yearly visits &amp; follow-ups</h3>
+            <p>Record each yearly farm dairy assessment report as received, track items still to put right, and carry a preparation checklist forward to next seasonâ€™s visit.</p>
+          </article>
+        </div>
+        <p class="fine" style="margin-top:18px;">
+          Note: Safety and effluent tools keep your records â€” they do not certify legal or consent compliance, and Tohyee never sends anything to WorkSafe or a council automatically. Phone GPS is an estimate; real-device field testing is ongoing.
+        </p>
+      </div>
+    </section>
+
+    <section class="section alt" id="analytics">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Farm Books &amp; Performance</p>
+          <h2>Farm operations connected straight to your ledger.</h2>
+          <p>Link fertiliser bills to paddock applications, calculate NZ Herd Scheme &amp; National Standard Cost livestock valuations (with IRD 2026 rates), and track working expenses per kg MS.</p>
+        </div>
+
+        <div class="grid-2" style="margin-bottom:28px;">
+          <figure class="browser-frame zoomable">
+            <div class="browser-chrome">
+              <div class="browser-dots"><span></span><span></span><span></span></div>
+              <span>tohyee.local / analytics / farm-performance</span>
+              <span>Click to zoom â¤¢</span>
+            </div>
+            <div class="browser-screen">
+              <img src="../img/desk-analytics.webp" data-light="../img/desk-analytics.webp" data-dark="../img/desk-analytics-dark.webp" width="1600" height="1000" loading="lazy" alt="Tohyee Farm Performance Analytics dashboard showing milk solids, milk price, working expenses per kg MS and average pasture cover">
+            </div>
+            <figcaption class="shot-caption"><strong>Farm Performance Analytics</strong> â€” Milk solids, $/kg MS, working expenses per kg MS and pasture cover side-by-side.</figcaption>
+          </figure>
+
+          <figure class="browser-frame zoomable">
+            <div class="browser-chrome">
+              <div class="browser-dots"><span></span><span></span><span></span></div>
+              <span>tohyee.local / home</span>
+              <span>Click to zoom â¤¢</span>
+            </div>
+            <div class="browser-screen">
+              <img src="../img/desk-home.webp" data-light="../img/desk-home.webp" data-dark="../img/desk-home-dark.webp" width="1600" height="1000" loading="lazy" alt="Tohyee Farm Home showing this week's farm calendar jobs beside bank lines to reconcile">
+            </div>
+            <figcaption class="shot-caption"><strong>Farm Calendar &amp; Books</strong> â€” This weekâ€™s stock moves, vet visits and deliveries beside your bank reconciliation queue.</figcaption>
+          </figure>
+        </div>
+
+        <div class="grid-3">
+          <article class="card">
+            <span class="tag">Livestock Tax</span>
+            <h3>Herd Scheme &amp; NSC valuations</h3>
+            <p>Full head-count reconciliation for dairy/beef cattle, sheep, deer and goats, agent account sales, high-priced animals, monthly management values and year-end trading statements.</p>
+          </article>
+          <article class="card">
+            <span class="tag">AI Farm Assistant</span>
+            <h3>Reads soil tests, herd tests &amp; maps</h3>
+            <p>Connect your AI assistant via MCP to map paddocks with LINZ, read soil test PDFs and herd test emails from farm mail, and suggest livestock movements for your approval.</p>
+          </article>
+          <article class="card">
+            <span class="tag">Farm Calendar &amp; API</span>
+            <h3>Private calendar &amp; Farming API</h3>
+            <p>Pull vet visits, deliveries and contractor bookings from Gmail or Outlook into a subscribable farm calendar, plus a scoped Farming API for your own tools.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="wrap">
+        <div class="demo-farm-box">
+          <div>
+            <h2>Try KÅwhai Dairies Ltd on your own server.</h2>
+            <p>
+              Install Tohyee and click <strong>Add demo farmâ€¦</strong> in Server Settings to spin up a complete 300-cow Otago dairy farm with 18 months of books, GST, payroll, paddock maps, GPS spreader tracks, safety records and Analytics â€” ready to explore and reset anytime.
+            </p>
+          </div>
+          <a class="button" href="https://github.com/Willy-nz/Tohyee-ERP/releases/latest">Download Tohyee â†—</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <div class="footer-row">
+        <div>
+          <a class="brand" href="./"><img src="../logo.svg" alt="" width="28" height="28">Tohyee <span class="farm-badge">Farm</span></a>
+          <p class="fine" style="margin:8px 0 0;">Part of the open-source Tohyee project Â· Made in New Zealand Â· AGPL-3.0.</p>
+        </div>
+        <div class="footer-links">
+          <a href="../">â† Tohyee ERP (Business)</a>
+          <a href="../server-guide.html">Server setup guide</a>
+          <a href="https://github.com/Willy-nz/Tohyee-ERP/blob/main/docs/MOBILE-APP.md">Phone app guide</a>
+          <a href="https://github.com/Willy-nz/Tohyee-ERP/blob/main/docs/FARM-SAFETY.md">Farm safety docs</a>
+          <a href="https://github.com/Willy-nz/Tohyee-ERP/blob/main/docs/FARM-EFFLUENT.md">Effluent docs</a>
+          <a href="https://github.com/Willy-nz/Tohyee-ERP">GitHub</a>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>Early development software. Test with the built-in demo farm and review accounting &amp; compliance records before relying on them.</span>
+        <span>AGPL-3.0</span>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
