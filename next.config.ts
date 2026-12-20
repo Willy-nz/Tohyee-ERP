@@ -20,7 +20,10 @@ const nextConfig: NextConfig = {
   // DuckDB (analytics) is a native module: loaded by Node, not bundled.
   // The MySQL and SQL Server drivers (analytics database sources) are
   // loaded by Node on the server too, only when a database source is used.
-  serverExternalPackages: ["@duckdb/node-api", "@duckdb/node-bindings", "mysql2", "mssql", "tedious"],
+  // unzipper (the spreadsheet library reads .xlsx through it) names an
+  // optional cloud storage package it only loads when asked to open a file
+  // there, which Tohyee never does; bundled, that name can't be resolved.
+  serverExternalPackages: ["@duckdb/node-api", "@duckdb/node-bindings", "mysql2", "mssql", "tedious", "unzipper"],
   // The fonts the server writes PDFs with (src/lib/pdf/writer.ts reads them
   // from the app's folder), so the standalone build and installers have them.
   outputFileTracingIncludes: {
