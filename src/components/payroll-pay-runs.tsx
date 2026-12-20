@@ -14,7 +14,9 @@ import { PayRunWagePayments } from "@/components/payroll-payments";
 import { Badge, Button, Card, Empty, Field, Notice, Stat, ui } from "@/components/ui";
 import { api, errorMessage, newIdempotencyKey } from "@/lib/client/api";
 import { formatDate, formatDateTime, formatMoney } from "@/lib/format";
+import { addDays } from "@/lib/financial-year";
 import type { PayGroup } from "@/lib/payroll/groups";
+import { payPeriodEnd } from "@/lib/payroll/pay-calculation";
 import type { PayItem } from "@/lib/payroll/pay-items";
 import type { PayRate } from "@/lib/payroll/pay-rates";
 import type { PayRun, PayRunEmployee, PayRunPosting, PayRunStatus, PayRunSummary, PayRunTotals } from "@/lib/payroll/pay-runs";
@@ -70,8 +72,44 @@ export function PayRunList({ organisationId }: { organisationId: string }) {
   const [payGroupId, setPayGroupId] = useState("");
   const [periodStart, setPeriodStart] = useState("");
   const [payDate, setPayDate] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"all" | PayRunStatus>("all");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+
+  const payGroups = groups.data?.payGroups ?? [];
+  const allRuns = runs.data?.payRuns ?? [];
+  const selectedGroup = payGroups.find((group) => group.id === payGroupId) ?? null;
+
+  const suggestDates = (groupId: string) => {
+    setPayGroupId(groupId);
+    const group = payGroups.find((entry) => entry.id === groupId);
+    if (!group) return;
+    const latest = allRuns
+      .filter((run) => run.payGroupId === groupId && run.status !== "voided")
+      .sort((a, b) => (a.periodEnd < b.periodEnd ? 1 : -1))[0];
+    if (!latest) return;
+    const nextStart = addDays(latest.periodEnd, 1);
+    setPeriodStart(nextStart);
+    try {
+      setPayDate(payPeriodEnd(nextStart, group.payFrequency));
+    } catch {
+      setPayDate(nextStart);
+    }
+  };
+
+  let computedEnd: string | null = null;
+  if (selectedGroup && periodStart) {
+    try {
+      computedEnd = payPeriodEnd(periodStart, selectedGroup.payFrequency);
+    } catch {
+      computedEnd = null;
+    }
+  }
+
+  const draftCount = allRuns.filter((run) => run.status === "draft").length;
+  const approvedCount = allRuns.filter((run) => run.status === "approved").length;
+  const voidedCount = allRuns.filter((run) => run.status === "voided").length;
+  const visibleRuns = statusFilter === "all" ? allRuns : allRuns.filter((run) => run.status === statusFilter);
 
   const create = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -94,15 +132,15 @@ export function PayRunList({ organisationId }: { organisationId: string }) {
       <Card title="Start a pay run">
         <form className={styles.stack} onSubmit={create}>
           <p>
-            Tohyee adds everyone in the pay group who works during the period, with their pay rate. The period ends one week, fortnight,
-            four weeks or month after it starts, by the group&apos;s frequency.
+            Choose a pay group to pre-fill the next pay period automatically. Tohyee adds everyone in the group who works during the period,
+            with their current pay rate and approved timesheets.
           </p>
           {message ? <Notice tone="error">{message}</Notice> : null}
           <div className={ui.grid3}>
             <Field label="Pay group">
-              <select required value={payGroupId} onChange={(event) => setPayGroupId(event.target.value)}>
+              <select required value={payGroupId} onChange={(event) => suggestDates(event.target.value)}>
                 <option value="">Choose a pay group</option>
-                {(groups.data?.payGroups ?? []).map((group) => (
+                {payGroups.map((group) => (
                   <option key={group.id} value={group.id}>
                     {group.name} ({PAY_FREQUENCY_LABELS[group.payFrequency].toLowerCase()})
                   </option>
@@ -110,39 +148,83 @@ export function PayRunList({ organisationId }: { organisationId: string }) {
               </select>
             </Field>
             <Field label="Period starts">
-              <DateInput required value={periodStart} onChange={(event) => setPeriodStart(event.target.value)} />
+              <DateInput
+                required
+                value={periodStart}
+                onChange={(event) => {
+                  const next = event.target.value;
+                  setPeriodStart(next);
+                  if (selectedGroup && next && !payDate) {
+                    try {
+                      setPayDate(payPeriodEnd(next, selectedGroup.payFrequency));
+                    } catch {
+                      // Leave payDate for user input.
+                    }
+                  }
+                }}
+              />
             </Field>
             <Field label="Pay date" hint="IRD's rates are picked by this date.">
               <DateInput required value={payDate} onChange={(event) => setPayDate(event.target.value)} />
             </Field>
           </div>
+          {computedEnd ? (
+            <p className={styles.periodPreview}>
+              Pay period: <strong>{formatDate(periodStart)}</strong> to <strong>{formatDate(computedEnd)}</strong> ({PAY_FREQUENCY_LABELS[selectedGroup!.payFrequency].toLowerCase()})
+            </p>
+          ) : null}
           <div className={ui.actions}>
-            <Button disabled={busy} type="submit">Start pay run</Button>
+            <Button disabled={busy} type="submit">{busy ? "Creating draft…" : "Start pay run"}</Button>
           </div>
         </form>
       </Card>
 
       <Card title="Pay runs">
-        {runs.error ? <Notice tone="error">{runs.error}</Notice> : null}
-        {runs.loading ? <Empty>Loading…</Empty> : runs.data?.payRuns.length ? (
-          <div className={ui.tableWrap}>
-            <table className={ui.stackOnPhone}>
-              <thead><tr><th>Pay run</th><th>Pay group</th><th>Period</th><th>Pay date</th><th>Employees</th><th>Status</th></tr></thead>
-              <tbody>
-                {runs.data.payRuns.map((run) => (
-                  <tr key={run.id}>
-                    <td data-label="Pay run"><Link href={`/operations/payroll/pay-runs/${run.id}`}>{run.reference}</Link></td>
-                    <td data-label="Pay group">{run.payGroupName}</td>
-                    <td data-label="Period">{formatDate(run.periodStart)} to {formatDate(run.periodEnd)}</td>
-                    <td data-label="Pay date">{formatDate(run.payDate)}</td>
-                    <td data-label="Employees">{run.employeeCount}</td>
-                    <td data-label="Status"><StatusBadge status={run.status} /></td>
-                  </tr>
+        <div className={styles.stack}>
+          {runs.error ? <Notice tone="error">{runs.error}</Notice> : null}
+          {allRuns.length > 0 ? (
+            <div className={styles.toolbar}>
+              <div className={styles.filterPills} role="group" aria-label="Filter pay runs by status">
+                {(
+                  [
+                    ["all", `All (${allRuns.length})`],
+                    ["draft", `Draft (${draftCount})`],
+                    ["approved", `Approved (${approvedCount})`],
+                    ["voided", `Voided (${voidedCount})`],
+                  ] as const
+                ).map(([value, label]) => (
+                  <button
+                    key={value}
+                    className={`${styles.filterPill} ${statusFilter === value ? styles.filterPillActive : ""}`}
+                    type="button"
+                    onClick={() => setStatusFilter(value)}
+                  >
+                    {label}
+                  </button>
                 ))}
-              </tbody>
-            </table>
-          </div>
-        ) : <Empty>No pay runs yet.</Empty>}
+              </div>
+            </div>
+          ) : null}
+          {runs.loading ? <Empty>Loading…</Empty> : visibleRuns.length ? (
+            <div className={ui.tableWrap}>
+              <table className={ui.stackOnPhone}>
+                <thead><tr><th>Pay run</th><th>Pay group</th><th>Period</th><th>Pay date</th><th>Employees</th><th>Status</th></tr></thead>
+                <tbody>
+                  {visibleRuns.map((run) => (
+                    <tr key={run.id}>
+                      <td data-label="Pay run"><Link href={`/operations/payroll/pay-runs/${run.id}`}><strong>{run.reference}</strong></Link></td>
+                      <td data-label="Pay group">{run.payGroupName}</td>
+                      <td data-label="Period">{formatDate(run.periodStart)} to {formatDate(run.periodEnd)}</td>
+                      <td data-label="Pay date">{formatDate(run.payDate)}</td>
+                      <td data-label="Employees">{run.employeeCount}</td>
+                      <td data-label="Status"><StatusBadge status={run.status} /></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : <Empty>{statusFilter === "all" ? "No pay runs yet." : `No ${statusFilter} pay runs.`}</Empty>}
+        </div>
       </Card>
     </div>
   );
@@ -291,12 +373,15 @@ function EmployeePay({
       title={employee.name}
       description={`Tax code ${employee.taxCode} · ${kiwiSaver}${employee.hourlyRate ? ` · $${employee.hourlyRate} an hour` : ""}`}
       actions={
-        editable && !editing ? (
-          <div className={ui.actions}>
-            <Button disabled={busy} size="small" variant="secondary" onClick={() => setEditing(true)}>Edit pay</Button>
-            <Button disabled={busy} size="small" variant="secondary" onClick={() => void remove()}>Leave out</Button>
-          </div>
-        ) : null
+        <div className={ui.actions}>
+          {employee.pay ? <Badge tone="green">Net {formatMoney(employee.pay.netPay)}</Badge> : null}
+          {editable && !editing ? (
+            <>
+              <Button disabled={busy} size="small" variant="secondary" onClick={() => setEditing(true)}>Edit pay</Button>
+              <Button disabled={busy} size="small" variant="secondary" onClick={() => void remove()}>Leave out</Button>
+            </>
+          ) : null}
+        </div>
       }
     >
       {error ? <Notice tone="error">{error}</Notice> : null}
@@ -641,6 +726,7 @@ export function PayRunView({ organisationId, payRunId }: { organisationId: strin
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ tone: "success" | "error"; text: string } | null>(null);
   const [voidDate, setVoidDate] = useState("");
+  const [employeeSearch, setEmployeeSearch] = useState("");
 
   if (loaded.loading) return <Empty>Loading…</Empty>;
   if (loaded.error) return <Notice tone="error">{loaded.error}</Notice>;
@@ -699,6 +785,10 @@ export function PayRunView({ organisationId, payRunId }: { organisationId: strin
 
   const blockedBySelf = run.status === "draft" && run.approverMustDiffer && run.preparedByMe;
   const payItems = items.data?.payItems ?? [];
+  const empQuery = employeeSearch.trim().toLowerCase();
+  const visibleEmployees = empQuery
+    ? run.employees.filter((employee) => employee.name.toLowerCase().includes(empQuery) || employee.taxCode.toLowerCase().includes(empQuery))
+    : run.employees;
 
   return (
     <div className={styles.stack}>
@@ -734,6 +824,16 @@ export function PayRunView({ organisationId, payRunId }: { organisationId: strin
             ) : null}
           </p>
         ) : null}
+        {run.status === "approved" ? (
+          <nav aria-label="Pay run steps" className={styles.stepBar}>
+            <a className={styles.stepLink} href="#payday-filing">1. Payday filing</a>
+            <a className={styles.stepLink} href="#bank-file">2. Bank file</a>
+            {accountingOn ? <a className={styles.stepLink} href="#wage-payments">3. Wage payments</a> : null}
+            <a className={styles.stepLink} href="#payslips">{accountingOn ? "4" : "3"}. Payslips</a>
+            <a className={styles.stepLink} href="#employees">{accountingOn ? "5" : "4"}. Employees</a>
+            <a className={styles.stepLink} href="#cost-allocation">{accountingOn ? "6" : "5"}. Cost allocation</a>
+          </nav>
+        ) : null}
         {run.status === "draft" ? (
           <>
             {run.problemCount ? (
@@ -768,47 +868,66 @@ export function PayRunView({ organisationId, payRunId }: { organisationId: strin
           </>
         ) : null}
         {run.status === "approved" ? (
-          <form className={styles.stack} onSubmit={voidRun}>
-            <div className={ui.grid2}>
-              <Field label="Void date" hint="The reversing journal's date. It can't be before the pay date or in a locked period. Void its wage and IRD payments first.">
-                <DateInput min={run.payDate} required value={voidDate} onChange={(event) => setVoidDate(event.target.value)} />
-              </Field>
-            </div>
-            <div className={ui.actions}>
-              <Button disabled={busy} type="submit" variant="danger">Void pay run</Button>
-            </div>
-          </form>
+          <details className={styles.dangerDisclosure}>
+            <summary>Void this pay run…</summary>
+            <form className={styles.disclosureBody} onSubmit={voidRun}>
+              <div className={ui.grid2}>
+                <Field label="Void date" hint="The reversing journal's date. It can't be before the pay date or in a locked period. Void its wage and IRD payments first.">
+                  <DateInput min={run.payDate} required value={voidDate} onChange={(event) => setVoidDate(event.target.value)} />
+                </Field>
+              </div>
+              <div className={ui.actions}>
+                <Button disabled={busy} type="submit" variant="danger">Void pay run</Button>
+              </div>
+            </form>
+          </details>
         ) : null}
       </Card>
 
-      {run.status === "approved" ? <PayRunPaydayFilingCard key={`${run.id}:payday-filing`} organisationId={organisationId} payRunId={run.id} /> : null}
-      {run.status === "approved" ? <PayRunBankFileCard key={`${run.id}:bank-file`} organisationId={organisationId} payRunId={run.id} payDate={run.payDate} /> : null}
+      {run.status === "approved" ? <div id="payday-filing"><PayRunPaydayFilingCard key={`${run.id}:payday-filing`} organisationId={organisationId} payRunId={run.id} /></div> : null}
+      {run.status === "approved" ? <div id="bank-file"><PayRunBankFileCard key={`${run.id}:bank-file`} organisationId={organisationId} payRunId={run.id} payDate={run.payDate} /></div> : null}
 
-      {run.status !== "draft" && accountingOn ? <PayRunWagePayments key={`${run.id}:${run.status}`} organisationId={organisationId} payRunId={run.id} /> : null}
+      {run.status !== "draft" && accountingOn ? <div id="wage-payments"><PayRunWagePayments key={`${run.id}:${run.status}`} organisationId={organisationId} payRunId={run.id} /></div> : null}
 
-      {run.status === "approved" ? <PayRunPayslips key={`${run.id}:payslips`} organisationId={organisationId} payRunId={run.id} /> : null}
+      {run.status === "approved" ? <div id="payslips"><PayRunPayslips key={`${run.id}:payslips`} organisationId={organisationId} payRunId={run.id} /></div> : null}
 
       <Card title="Totals">
         <Figures figures={run.totals} />
       </Card>
 
-      {run.employees.map((employee) => (
-        <EmployeePay
-          key={`${employee.employeeId}:${JSON.stringify(employee.lines)}`}
-          employee={employee}
-          organisationId={organisationId}
-          payItems={payItems}
-          run={run}
-          onChanged={(text, payRun) => {
-            if (payRun) setUpdated(payRun);
-            setMessage({ tone: "success", text });
-          }}
-        />
-      ))}
+      <div id="employees" className={styles.stack}>
+        {run.employees.length > 3 ? (
+          <div className={styles.toolbar}>
+            <input
+              aria-label="Filter employees in this pay run"
+              className={styles.searchInput}
+              placeholder={`Filter ${run.employees.length} employees by name or tax code…`}
+              type="search"
+              value={employeeSearch}
+              onChange={(event) => setEmployeeSearch(event.target.value)}
+            />
+          </div>
+        ) : null}
+        {visibleEmployees.map((employee) => (
+          <EmployeePay
+            key={`${employee.employeeId}:${JSON.stringify(employee.lines)}`}
+            employee={employee}
+            organisationId={organisationId}
+            payItems={payItems}
+            run={run}
+            onChanged={(text, payRun) => {
+              if (payRun) setUpdated(payRun);
+              setMessage({ tone: "success", text });
+            }}
+          />
+        ))}
+        {empQuery && visibleEmployees.length === 0 ? <Empty>No employees match &quot;{employeeSearch.trim()}&quot;.</Empty> : null}
+      </div>
 
       {run.status !== "draft" ? (
-        <Card
-          title="Cost allocation"
+        <div id="cost-allocation">
+          <Card
+            title="Cost allocation"
           description={
             run.inBooks
               ? "How each person's earnings and employer KiwiSaver were split by their allocation on the pay date. Only people with payroll access see this; the journal shows totals by account and tracking."
@@ -836,6 +955,7 @@ export function PayRunView({ organisationId, payRunId }: { organisationId: strin
             </div>
           ) : <Empty>No postings.</Empty>}
         </Card>
+        </div>
       ) : null}
     </div>
   );
