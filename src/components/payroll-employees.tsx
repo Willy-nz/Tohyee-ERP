@@ -7,6 +7,7 @@ import { useConfirm } from "@/components/confirm-dialog";
 import { type FormEvent, useRef, useState } from "react";
 import { useApiData } from "@/components/hooks";
 import { describePay, EmployeeAllocation, EmployeePayRates } from "@/components/payroll-employee-pay";
+import { kiwiSaverRatesOnStatusChange, sameAnswers } from "@/components/payroll-form-rules";
 import { EmployeeLeave } from "@/components/payroll-leave";
 import { Badge, Button, Card, Empty, Field, Notice, Stat, ui } from "@/components/ui";
 import { api, errorMessage, newIdempotencyKey } from "@/lib/client/api";
@@ -178,22 +179,27 @@ export function PayrollEmployees({ organisationId }: { organisationId: string })
   };
 
   const handleKiwiSaverStatusChange = (status: Draft["kiwiSaverStatus"]) => {
-    setDraft((prev) => ({
-      ...prev,
-      kiwiSaverStatus: status,
-      ...(status && status !== "enrolled"
-        ? { kiwiSaverEmployeeRate: "0", kiwiSaverEmployerRate: "0" }
-        : prev.kiwiSaverEmployeeRate === "0" && prev.kiwiSaverEmployerRate === "0"
-          ? { kiwiSaverEmployeeRate: "", kiwiSaverEmployerRate: "" }
-          : {}),
-    }));
+    setDraft((prev) => {
+      const rates = kiwiSaverRatesOnStatusChange({ employee: prev.kiwiSaverEmployeeRate, employer: prev.kiwiSaverEmployerRate }, status);
+      return { ...prev, kiwiSaverStatus: status, kiwiSaverEmployeeRate: rates.employee, kiwiSaverEmployerRate: rates.employer };
+    });
+  };
+
+  /** Asks before throwing away answers that haven't been saved. True when it's fine to carry on. */
+  const okToLeaveEditor = async () => {
+    if (!editorOpen) return true;
+    const saved = selectedId && current ? draftFrom(current) : EMPTY_DRAFT;
+    if (sameAnswers(draft, saved)) return true;
+    const who = selectedId && current ? `${current.firstName} ${current.lastName}` : "this new employee";
+    return confirm(`Discard the changes to ${who} that haven't been saved?`, { confirmLabel: "Discard changes", cancelLabel: "Keep editing" });
   };
 
   const scrollToEditor = () => {
     setTimeout(() => editorRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 0);
   };
 
-  const startNew = () => {
+  const startNew = async () => {
+    if (!(await okToLeaveEditor())) return;
     setSelectedId(null);
     setCurrent(null);
     setDraft(EMPTY_DRAFT);
@@ -202,11 +208,20 @@ export function PayrollEmployees({ organisationId }: { organisationId: string })
     scrollToEditor();
   };
 
-  const closeEditor = () => {
+  const resetEditor = () => {
     setEditorOpen(false);
     setSelectedId(null);
     setCurrent(null);
     setDraft(EMPTY_DRAFT);
+  };
+
+  const closeEditor = async () => {
+    if (await okToLeaveEditor()) resetEditor();
+  };
+
+  const editAnother = async (id: string) => {
+    if (id !== selectedId && !(await okToLeaveEditor())) return;
+    await edit(id);
   };
 
   const edit = async (id: string) => {
@@ -268,7 +283,7 @@ export function PayrollEmployees({ organisationId }: { organisationId: string })
         method: "PATCH",
         body: { organisationId, isArchived: !employee.isArchived },
       });
-      if (selectedId === employee.id) closeEditor();
+      if (selectedId === employee.id) resetEditor();
       setMessage({ tone: "success", text: employee.isArchived ? `${label} restored.` : `${label} archived.` });
       reload();
     } catch (cause) {
@@ -316,7 +331,7 @@ export function PayrollEmployees({ organisationId }: { organisationId: string })
             <Button size="small" variant="secondary" onClick={() => setShowImport((open) => !open)}>
               {showImport ? "Hide import" : "Import CSV / Excel"}
             </Button>
-            <Button size="small" onClick={startNew}>+ Add employee</Button>
+            <Button size="small" onClick={() => void startNew()}>+ Add employee</Button>
           </div>
         }
       >
@@ -388,7 +403,7 @@ export function PayrollEmployees({ organisationId }: { organisationId: string })
                       </td>
                       <td data-label="Actions">
                         <div className={ui.actions}>
-                          <Button disabled={busy} size="small" variant="secondary" onClick={() => void edit(employee.id)}>Edit</Button>
+                          <Button disabled={busy} size="small" variant="secondary" onClick={() => void editAnother(employee.id)}>Edit</Button>
                           <Button disabled={busy} size="small" variant="secondary" onClick={() => void archive(employee)}>
                             {employee.isArchived ? "Restore" : "Archive"}
                           </Button>
@@ -414,10 +429,7 @@ export function PayrollEmployees({ organisationId }: { organisationId: string })
       {showImport ? (
         <PayrollEmployeeImport
           organisationId={organisationId}
-          onImported={() => {
-            reload();
-            setShowImport(false);
-          }}
+          onImported={reload}
         />
       ) : null}
 
@@ -426,7 +438,7 @@ export function PayrollEmployees({ organisationId }: { organisationId: string })
           <Card
             title={selectedId && current ? `Edit ${current.firstName} ${current.lastName}` : "Add an employee"}
             actions={
-              <Button disabled={busy} size="small" variant="secondary" onClick={closeEditor}>
+              <Button disabled={busy} size="small" variant="secondary" onClick={() => void closeEditor()}>
                 Close
               </Button>
             }
@@ -626,8 +638,8 @@ export function PayrollEmployees({ organisationId }: { organisationId: string })
 
               <div className={ui.actions}>
                 <Button disabled={busy} type="submit">{busy ? "Saving…" : "Save employee"}</Button>
-                <Button disabled={busy} variant="secondary" onClick={closeEditor}>Cancel</Button>
-                {selectedId ? <Button disabled={busy} variant="secondary" onClick={startNew}>+ Add another</Button> : null}
+                <Button disabled={busy} variant="secondary" onClick={() => void closeEditor()}>Cancel</Button>
+                {selectedId ? <Button disabled={busy} variant="secondary" onClick={() => void startNew()}>+ Add another</Button> : null}
               </div>
             </form>
           </Card>

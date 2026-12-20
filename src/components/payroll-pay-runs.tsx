@@ -10,6 +10,7 @@ import { useApiData } from "@/components/hooks";
 import { PAY_FREQUENCY_LABELS } from "@/components/payroll-groups";
 import { PayRunPaydayFilingCard } from "@/components/payroll-payday-filing";
 import { PayRunBankFileCard, PayRunPayslips } from "@/components/payroll-p5";
+import { datesAfterPayGroupChange, type PayRunDateAnswers } from "@/components/payroll-form-rules";
 import { PayRunWagePayments } from "@/components/payroll-payments";
 import { Badge, Button, Card, Empty, Field, Notice, Stat, ui } from "@/components/ui";
 import { api, errorMessage, newIdempotencyKey } from "@/lib/client/api";
@@ -72,6 +73,7 @@ export function PayRunList({ organisationId }: { organisationId: string }) {
   const [payGroupId, setPayGroupId] = useState("");
   const [periodStart, setPeriodStart] = useState("");
   const [payDate, setPayDate] = useState("");
+  const [suggestedDates, setSuggestedDates] = useState<PayRunDateAnswers | null>(null);
   const [statusFilter, setStatusFilter] = useState<"all" | PayRunStatus>("all");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -83,18 +85,25 @@ export function PayRunList({ organisationId }: { organisationId: string }) {
   const suggestDates = (groupId: string) => {
     setPayGroupId(groupId);
     const group = payGroups.find((entry) => entry.id === groupId);
-    if (!group) return;
-    const latest = allRuns
-      .filter((run) => run.payGroupId === groupId && run.status !== "voided")
-      .sort((a, b) => (a.periodEnd < b.periodEnd ? 1 : -1))[0];
-    if (!latest) return;
-    const nextStart = addDays(latest.periodEnd, 1);
-    setPeriodStart(nextStart);
-    try {
-      setPayDate(payPeriodEnd(nextStart, group.payFrequency));
-    } catch {
-      setPayDate(nextStart);
+    const latest = group
+      ? allRuns
+          .filter((run) => run.payGroupId === groupId && run.status !== "voided")
+          .sort((a, b) => (a.periodEnd < b.periodEnd ? 1 : -1))[0]
+      : undefined;
+    let suggestion: PayRunDateAnswers | null = null;
+    if (group && latest) {
+      const nextStart = addDays(latest.periodEnd, 1);
+      try {
+        suggestion = { periodStart: nextStart, payDate: payPeriodEnd(nextStart, group.payFrequency) };
+      } catch {
+        suggestion = { periodStart: nextStart, payDate: nextStart };
+      }
     }
+    // A group with no earlier pay run mustn't keep the dates suggested for the last group.
+    const next = datesAfterPayGroupChange({ periodStart, payDate }, suggestedDates, suggestion);
+    setPeriodStart(next.periodStart);
+    setPayDate(next.payDate);
+    setSuggestedDates(suggestion);
   };
 
   let computedEnd: string | null = null;
