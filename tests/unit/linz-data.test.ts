@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it } from "vitest";
-import { ADDRESS_LAYER, addressesFrom, addressFilter, asLonLat, filterWords, findAddresses, findParcels, PARCEL_LAYER, parcelFilter, parcelsFrom, setLinzFetchForTests, wfsUrl } from "@/lib/farming/linz-data";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { ADDRESS_LAYER, addressesFrom, addressFilter, asLonLat, filterWords, findAddresses, findParcels, linzRefusalReason, PARCEL_LAYER, parcelFilter, parcelsFrom, setLinzFetchForTests, wfsUrl } from "@/lib/farming/linz-data";
 
 /** LINZ addresses and parcels (LZ2-LZ5 in docs/ACCOUNTING-EXAMPLES.md). A pretend LINZ with a made-up key and made-up land. */
 
@@ -70,6 +70,31 @@ describe("LINZ addresses and parcels", () => {
       throw new Error("offline");
     });
     await expect(findAddresses(KEY, "405 Example Burn Road")).rejects.toThrow("couldn't be reached");
+  });
+
+  it("LZ5 a request LINZ turns down (400) gives LINZ's reason, without the key, and notes it on the server", async () => {
+    const noted = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const report = `<?xml version="1.0"?><ows:ExceptionReport xmlns:ows="http://www.opengis.net/ows/1.1"><ows:Exception exceptionCode="InvalidParameterValue" locator="cql_filter"><ows:ExceptionText>Could not parse CQL filter list.\n  Illegal property name: full_address (asked with key=${KEY} at /services;key=${KEY}/wfs)</ows:ExceptionText></ows:Exception></ows:ExceptionReport>`;
+    setLinzFetchForTests(async () => reply(report, 400));
+    const refused = await findAddresses(KEY, "405 Example Burn Road").catch((error: Error) => error.message);
+    expect(refused).toBe('The LINZ Data Service answered 400. LINZ\'s reason: "Could not parse CQL filter list. Illegal property name: full_address (asked with key=(key) at /services;key=(key)/wfs)"');
+    expect(refused).not.toContain(KEY);
+    expect(noted).toHaveBeenCalledTimes(1);
+    expect(String(noted.mock.calls[0][0])).toContain("Illegal property name: full_address");
+    expect(JSON.stringify(noted.mock.calls)).not.toContain(KEY);
+    // No reason LINZ can be read from: the answer is as before.
+    setLinzFetchForTests(async () => reply("", 400));
+    await expect(findAddresses(KEY, "405 Example Burn Road")).rejects.toThrow(/^The LINZ Data Service answered 400\.$/);
+    noted.mockRestore();
+
+    expect(linzRefusalReason('{"error":"bad","message":"Unknown layer"}', KEY)).toBe("Unknown layer");
+    expect(linzRefusalReason("<html><body><h1>Bad Request</h1><p>Nothing here</p></body></html>", KEY)).toBe("Bad Request Nothing here");
+    // Only plain words are kept, and not many of them.
+    expect(linzRefusalReason(`<ows:ExceptionText>odd \u0007\u202e chars ${"x".repeat(600)}</ows:ExceptionText>`, KEY)).toMatch(/^odd chars x{275}…$/);
+    expect(linzRefusalReason("   ", KEY)).toBeNull();
+  });
+
+  it("LZ5 other answers that aren't a list", () => {
     expect(() => addressesFrom({})).toThrow("wasn't a list of addresses");
     expect(() => parcelsFrom(null)).toThrow("wasn't a list of parcels");
   });
