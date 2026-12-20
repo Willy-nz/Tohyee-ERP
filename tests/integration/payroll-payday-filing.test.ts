@@ -346,6 +346,13 @@ describeWithDatabase("payroll: payday filing file (PF1-PF8)", () => {
       expect(shown.starting).toEqual([{ employeeId: people.sina, name: "Sina Fifita", startDate: "2026-10-07" }]);
       expect(((await filing(ben, runs.prun2)).body.filing as PayRunPaydayFiling).starting).toEqual([]);
     });
+
+    it("PF11: an IRD number that doesn't pass IRD's check digit is warned about on the card, and the file is still made", async () => {
+      // Sina's made-up 100-200-301 doesn't pass; the employer's 123-123-123 does.
+      const shown = (await filing(ben, runs.pf5)).body.filing as PayRunPaydayFiling;
+      expect(shown.irdNumberWarnings).toEqual(["Sina Fifita's IRD number doesn't pass IRD's check digit, so it may be mistyped. Check it under Payroll › Employees."]);
+      expect(((await makeFile(ben, runs.pf5)).body.file as PayRunPaydayFilingFile).content).toContain("DEI,100200301,Sina Fifita");
+    });
   });
 
   describe("refused and access (PF7, PF8)", () => {

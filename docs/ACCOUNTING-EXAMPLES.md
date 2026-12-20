@@ -14760,6 +14760,21 @@ redundancy and field 14 the lump sum indicator: XP9, XP13.) The file is named
     indicator), schedular payments, the Employee Share Scheme and prior
     period adjustments: Tohyee doesn't pay these yet (PRUN8), so their
     fields are 0.
+- **PF11 An IRD number that doesn't pass IRD's check digit** (added 21
+  Dec 2026 from a payroll review; following IRD's published check digit
+  validation, not yet reviewed). An IRD number is 8 or 9 digits between
+  10,000,000 and 150,000,000. Padded to 9 digits, the first 8 are weighted
+  3 2 7 6 5 4 3 2 and summed; the remainder after dividing by 11 is taken
+  from 11 (a remainder of 0 gives 0) and must equal the last digit. If that
+  gives 10, it's worked out again with the weights 7 4 3 2 5 2 7 6, and 10
+  again is invalid. IRD's examples: 49-091-850, 35-901-981 and 136-410-132
+  pass on the first weights; 49-098-576 passes on the second; 136-410-133
+  and 9-125-568 don't pass. PAYRUN-4's card for Sina (made-up IRD number
+  100-200-301) says "Sina Fifita's IRD number doesn't pass IRD's check
+  digit, so it may be mistyped. Check it under Payroll › Employees." The
+  employer's number is checked the same way. It's a warning only: the
+  file is still made, as before, because Tohyee can't know the number is
+  wrong, only that it doesn't add up.
 
 ### Questions for the owner (payday filing file), decided
 
@@ -16156,6 +16171,14 @@ amount paid.
   vary significantly". Tohyee always works this figure out and shows it,
   for Aroha and Ben too, but uses it only where OWP can't be worked out
   under s8(1), as for Cara.
+- **HL3a A pay period longer than 4 weeks** (added 21 Dec 2026 from a
+  payroll review; the Act's own words). For a monthly pay period, a is the
+  gross earnings of that whole pay period (s8(2)(a)(ii)) and the divisor
+  is still 4: the Act says "c is 4" and gives no other divisor, and the
+  employment regulator's guidance says to divide by 4. July's pay of
+  6,200.00 gives OWP = 6,200.00 ÷ 4 = **1,550.00**. Dividing by the weeks
+  in July (31 ÷ 7) would give 1,400.00, less than the Act's figure, so
+  Tohyee doesn't.
 - **HL4 Average weekly earnings (AWE), with a pay rise, overtime, an
   allowance and a bonus** (s5 "average weekly earnings", s14). AWE is 1/52
   of gross earnings for the 12 months. Tohyee uses the **12 calendar
@@ -17950,6 +17973,13 @@ Setup: Glenmore' shop, Saturdays 9:00-17:00. Employees Aroha (hourly,
 - **RS8** A missed clock-out: Tama clocks in at 9:00 and never clocks out.
   At midnight the shift is "Needs attention"; nothing goes to his timesheet
   until a manager enters the out time.
+- **RS8a** (added 21 Dec 2026 from a payroll review; following common
+  practice, not yet reviewed) Outside the job's dates. Tama's first day is
+  5 Jan 2026: clocking in on 4 Jan is refused with "That person can't
+  clock in here.", the same words as for someone who can't clock in at
+  all. With a last day of 2 Oct 2026 he clocks in and out on 2 Oct, and is
+  refused on 3 Oct. Only clocking in is checked, so a shift under way on
+  the last day can be finished. Nothing is recorded for a refused try.
 - **RS9** (added 15 Oct 2026; as rostering software and other accounting software's "copy last week" do,
   not yet reviewed) Copy last week: the week of 19 Oct has Aroha Sat 24
   and Sun 25 Oct 9:00-17:00 and Tama Sat 24 Oct (rostered anyway). Next

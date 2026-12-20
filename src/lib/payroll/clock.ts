@@ -53,7 +53,6 @@ export type ClockPinState = { employeeId: string; name: string; hasPin: boolean;
 
 const MAX_FAILURES = 5;
 const LOCK_MINUTES = 15;
-const MAX_OPEN_SHIFT_HOURS = 16;
 const NZ = "Pacific/Auckland";
 
 function sha256(text: string): string {
@@ -198,9 +197,9 @@ function hoursOf(minutes: number): string {
   return toFixedString(divide(dec(String(minutes)), dec("60"), 2), 2);
 }
 
-/** Open for more than 16 hours: likely a forgotten clock-out that needs a manager (RS8), while still allowing overnight shifts. */
+/** Open past midnight (in New Zealand) on the day it started: it needs a manager (RS8). */
 function isStale(row: { clock_in_at: string; clock_out_at: string | null }, now: Date): boolean {
-  return row.clock_out_at === null && now.getTime() - Date.parse(row.clock_in_at) > MAX_OPEN_SHIFT_HOURS * 60 * 60 * 1000;
+  return row.clock_out_at === null && isoDateAt(new Date(row.clock_in_at)) < isoDateAt(now);
 }
 
 function toRecord(row: RecordRow, now: Date): ClockRecord {
@@ -401,6 +400,8 @@ export async function clockPunch(
     )
   ).rows[0];
   if (!employee || !employee.clock_pin_hash || employee.is_archived) throw new ValidationError("That person can't clock in here.");
+  // RS8a: no clocking in before the first day of the job or after its last. Said the same way as for
+  // someone who can't clock in at all, so the screen gives nothing away about a person's job.
   const punchDate = isoDateAt(now);
   if (input.action === "in" && (punchDate < employee.start_date || (employee.finish_date !== null && punchDate > employee.finish_date))) {
     throw new ValidationError("That person can't clock in here.");

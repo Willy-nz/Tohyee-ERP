@@ -127,11 +127,13 @@ describe("the pay rates (HL1-HL8)", () => {
     expect(money(result.weekly)).toBe("820.00");
   });
 
-  it("s 8(2)(a)(ii): a monthly pay period longer than 4 weeks divides by the weeks in that period, not 4", () => {
+  it("HL3a: a monthly pay period is longer than 4 weeks, and its earnings are still divided by 4 (s 8(2): \"c is 4\")", () => {
     const monthly: PeriodEarnings[] = [{ periodStart: "2026-07-01", periodEnd: "2026-07-31", gross: "6200.00", irregular: "0" }];
     const result = fourWeekOrdinaryPay({ periods: monthly, windowEnd: "2026-07-31", longPeriodStart: "2026-07-01", weight: weightFrom(cara) });
-    // 31 days = 31/7 weeks; 6,200.00 ÷ (31/7) = 1,400.00 (dividing by 4 would overstate at 1,550.00).
-    expect(money(result.weekly)).toBe("1400.00");
+    // a is the whole pay period's 6,200.00 (s 8(2)(a)(ii)); the Act gives no other divisor for a longer period.
+    // Dividing by the weeks in July (31 ÷ 7) would give 1,400.00, less than the Act's figure.
+    expect(money(result.gross)).toBe("6200.00");
+    expect(money(result.weekly)).toBe("1550.00");
   });
 
   it("HL4: Ben's average weekly earnings over the 12 calendar months to Sun 13 Dec 2026, a partial pay period counted by its hours", () => {

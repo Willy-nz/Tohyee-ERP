@@ -114,8 +114,11 @@ const IRD_PRIMARY_WEIGHTS = [3, 2, 7, 6, 5, 4, 3, 2] as const;
 const IRD_SECONDARY_WEIGHTS = [7, 4, 3, 2, 5, 2, 7, 6] as const;
 
 /**
- * Checks IRD's Mod-11 check digit algorithm (valid range 10,000,000 to
- * 150,000,000 with primary and secondary weights). Pure: no database.
+ * Whether an IRD number passes IRD's check digit (PF11): 8 or 9 digits
+ * between 10,000,000 and 150,000,000, padded to 9; the first 8 weighted
+ * 3 2 7 6 5 4 3 2 and summed, modulus 11; a check digit of 10 is worked out
+ * again with the second weights 7 4 3 2 5 2 7 6, and 10 again is invalid.
+ * (IRD's published check digit validation for IRD numbers.)
  */
 export function isValidIrdCheckDigit(value: string): boolean {
   const digits = value.replace(/[\s-]/g, "");

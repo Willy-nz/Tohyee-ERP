@@ -148,11 +148,13 @@ async function loadEmployees(tx: OrgTx, runId: string): Promise<EmployeeRow[]> {
   const result = await tx.query<EmployeeRow>(
     `select pe.employee_id, pe.employee_name, e.first_name || ' ' || e.last_name as name_now, pe.tax_code,
             e.start_date::text, coalesce(pe.finish_date, e.finish_date)::text as finish_date, e.ird_number_ciphertext,
-            -- Hours on earnings lines, or leave hours when the line carries no quantity (avoids double-counting lines with both).
-            (select round(coalesce(sum(coalesce(l.quantity,
-                          case when l.leave_type in ('annual', 'sick', 'bereavement', 'family_violence',
-                                                     'alternative', 'public_holiday', 'public_holiday_worked')
-                               then l.leave_hours else 0 end, 0)), 0), 2)::text
+            -- Hours on earnings lines, and the hours of leave and public holidays paid in the period. A leave
+            -- line's hours are its leave hours (its quantity, if it has one, may not be in hours), and no line
+            -- is counted twice.
+            (select round(coalesce(sum(case when l.leave_hours is not null
+                                              and l.leave_type in ('annual', 'sick', 'bereavement', 'family_violence',
+                                                                   'alternative', 'public_holiday', 'public_holiday_worked')
+                                            then l.leave_hours else coalesce(l.quantity, 0) end), 0), 2)::text
                from payroll_pay_run_lines l join payroll_pay_items p on p.id = l.pay_item_id
               where l.pay_run_id = pe.pay_run_id and l.employee_id = pe.employee_id
                 and p.category = 'earnings') as hours,
@@ -183,7 +185,7 @@ export type PayRunPaydayFiling = {
   settingsComplete: boolean;
   /** Employees whose start date is in the pay period: their details go to IRD in myIR (PF5). */
   starting: Array<{ employeeId: string; name: string; startDate: string }>;
-  /** Non-blocking warnings for employer or employee IRD numbers that fail IRD's Mod-11 check digit. */
+  /** IRD numbers (the employer's, then each employee's) that fail IRD's check digit (PF11). Warnings only: the file can still be made. */
   irdNumberWarnings: string[];
 };
 
@@ -195,12 +197,12 @@ export async function getPayRunPaydayFiling(tx: OrgTx, runIdInput: unknown): Pro
   const settings = await readSettings(tx);
   const irdNumberWarnings: string[] = [];
   if (settings.employerIrdNumber && !isValidIrdCheckDigit(settings.employerIrdNumber)) {
-    irdNumberWarnings.push("The employer's IRD number fails IRD's check-digit test. Double-check it before uploading to myIR.");
+    irdNumberWarnings.push("The employer's IRD number doesn't pass IRD's check digit, so it may be mistyped. Check it in the payday filing settings before uploading the file to myIR.");
   }
   for (const row of employees) {
     const ird = decryptSecret(row.ird_number_ciphertext);
     if (!isValidIrdCheckDigit(ird)) {
-      irdNumberWarnings.push(`${row.employee_name ?? row.name_now}'s IRD number fails IRD's check-digit test. Double-check it under Payroll › Employees.`);
+      irdNumberWarnings.push(`${row.employee_name ?? row.name_now}'s IRD number doesn't pass IRD's check digit, so it may be mistyped. Check it under Payroll › Employees.`);
     }
   }
   return {

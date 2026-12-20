@@ -255,14 +255,23 @@ describe("due date (PF6)", () => {
   });
 });
 
-describe("IRD number Mod-11 check digit", () => {
-  it("accepts valid 8- and 9-digit IRD numbers (primary and secondary weights) and rejects typos", () => {
+describe("PF11: IRD's check digit on an IRD number", () => {
+  it("passes IRD's own example numbers and fails a mistyped one", () => {
+    // IRD's published examples: the first weights...
     expect(isValidIrdCheckDigit("49-091-850")).toBe(true);
     expect(isValidIrdCheckDigit("49091850")).toBe(true);
+    expect(isValidIrdCheckDigit("35-901-981")).toBe(true);
     expect(isValidIrdCheckDigit("136-410-132")).toBe(true);
+    // ...and one where the first weights give 10, so the second weights decide.
+    expect(isValidIrdCheckDigit("49-098-576")).toBe(true);
+    // One digit out.
     expect(isValidIrdCheckDigit("49-091-851")).toBe(false);
+    expect(isValidIrdCheckDigit("136-410-133")).toBe(false);
     expect(isValidIrdCheckDigit("123-456-789")).toBe(false);
+    // Outside 10,000,000 to 150,000,000, or not 8 or 9 digits.
+    expect(isValidIrdCheckDigit("9-125-568")).toBe(false);
     expect(isValidIrdCheckDigit("09-999-999")).toBe(false);
     expect(isValidIrdCheckDigit("000000000")).toBe(false);
+    expect(isValidIrdCheckDigit("")).toBe(false);
   });
 });

@@ -120,10 +120,9 @@ export function averageWeeklyEarningsSinceStart(input: {
 /**
  * Ordinary weekly pay by the four-week formula (s 8(2); HL3): (a − b) ÷ 4,
  * a being gross earnings for the 4 calendar weeks before the end of the last
- * pay period (or that pay period, when it's longer than 4 weeks — divided by
- * the weeks in that pay period, s 8(2)(a)(ii)) and b the irregular and
- * one-off payments in them. Always worked out and shown, used only when
- * s 8(1) can't give the pay.
+ * pay period (or that pay period, when it's longer than 4 weeks) and b the
+ * irregular and one-off payments in them. Always worked out and shown, used
+ * only when s 8(1) can't give the pay.
  */
 export function fourWeekOrdinaryPay(input: {
   periods: readonly PeriodEarnings[];
@@ -135,9 +134,7 @@ export function fourWeekOrdinaryPay(input: {
   const from = input.longPeriodStart ?? addDays(input.windowEnd, -27);
   const earnings = earningsBetween(input.periods, from, input.windowEnd, input.weight);
   const net = sub(earnings.gross, earnings.irregular);
-  const days = daysInclusive(from, input.windowEnd);
-  if (days <= 0) return { ...earnings, weekly: ZERO_DECIMAL };
-  return { ...earnings, weekly: divide(mul(cmp(net, ZERO_DECIMAL) < 0 ? ZERO_DECIMAL : net, dec("7")), dec(String(days)), 10) };
+  return { ...earnings, weekly: divide(cmp(net, ZERO_DECIMAL) < 0 ? ZERO_DECIMAL : net, dec("4"), 10) };
 }
 
 /**
