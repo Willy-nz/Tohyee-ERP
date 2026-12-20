@@ -1,116 +1,140 @@
-/* Progressive enhancement: without JS the menu, every product screen and the FAQ still work. */
+/* Tohyee Website Interactive Behavior: theme sync, screenshot switcher, lightbox & nav */
 document.documentElement.classList.replace("no-js", "js");
 
-// Header hairline: shown only once content scrolls under the translucent header.
+// Theme management (respects system preference, allows explicit toggle)
+(function initTheme() {
+  const stored = localStorage.getItem("tohyee-theme");
+  const systemDark = window.matchMedia("(prefers-color-scheme: dark)");
+
+  function applyTheme(mode) {
+    document.documentElement.setAttribute("data-theme", mode);
+    document.querySelectorAll("img[data-light][data-dark]").forEach((img) => {
+      const next = mode === "dark" ? img.dataset.dark : img.dataset.light;
+      if (img.getAttribute("src") !== next) img.setAttribute("src", next);
+    });
+    document.querySelectorAll(".theme-toggle").forEach((btn) => {
+      btn.textContent = mode === "dark" ? "☀" : "☾";
+      btn.setAttribute("aria-label", mode === "dark" ? "Switch to light theme" : "Switch to dark theme");
+      btn.setAttribute("title", mode === "dark" ? "Switch to light theme" : "Switch to dark theme");
+    });
+  }
+
+  const initial = stored || (systemDark.matches ? "dark" : "light");
+  applyTheme(initial);
+
+  systemDark.addEventListener("change", (e) => {
+    if (!localStorage.getItem("tohyee-theme")) applyTheme(e.matches ? "dark" : "light");
+  });
+
+  document.addEventListener("click", (e) => {
+    const btn = e.target.closest(".theme-toggle");
+    if (!btn) return;
+    const current = document.documentElement.getAttribute("data-theme") || "light";
+    const next = current === "dark" ? "light" : "dark";
+    localStorage.setItem("tohyee-theme", next);
+    applyTheme(next);
+  });
+})();
+
+// Header scroll elevation
 const header = document.querySelector(".site-header");
 if (header) {
-  let ticking = false;
-  const update = () => {
-    header.classList.toggle("is-scrolled", window.scrollY > 4);
-    ticking = false;
-  };
-  window.addEventListener(
-    "scroll",
-    () => {
-      if (!ticking) {
-        ticking = true;
-        requestAnimationFrame(update);
-      }
-    },
-    { passive: true },
-  );
-  update();
+  const onScroll = () => header.classList.toggle("is-scrolled", window.scrollY > 6);
+  window.addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
 }
 
-// Menu (narrow screens).
-const menu = document.querySelector(".menu-toggle");
-const navigation = document.querySelector(".site-nav");
-if (menu && navigation) {
+// Mobile menu toggle
+const menuBtn = document.querySelector(".menu-toggle");
+const navEl = document.querySelector(".site-nav");
+if (menuBtn && navEl) {
   const setOpen = (open) => {
-    menu.setAttribute("aria-expanded", String(open));
-    navigation.classList.toggle("is-open", open);
+    menuBtn.setAttribute("aria-expanded", String(open));
+    navEl.classList.toggle("is-open", open);
   };
-  menu.addEventListener("click", () => setOpen(menu.getAttribute("aria-expanded") !== "true"));
-  navigation.addEventListener("click", (event) => {
-    if (event.target.closest("a")) setOpen(false);
-  });
-  document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && menu.getAttribute("aria-expanded") === "true") {
-      setOpen(false);
-      menu.focus();
-    }
-  });
-  document.addEventListener("click", (event) => {
-    if (!event.target.closest(".site-header")) setOpen(false);
-  });
-  // Close it if the window grows past the menu breakpoint.
-  matchMedia("(min-width: 861px)").addEventListener("change", (e) => e.matches && setOpen(false));
+  menuBtn.addEventListener("click", () => setOpen(menuBtn.getAttribute("aria-expanded") !== "true"));
+  navEl.addEventListener("click", (e) => { if (e.target.closest("a")) setOpen(false); });
+  document.addEventListener("click", (e) => { if (!e.target.closest(".site-header")) setOpen(false); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") setOpen(false); });
 }
 
-// Segmented control. The thumb slides with a CSS transition on transform, which
-// starts from wherever it is on screen, so a quick second tap redirects it smoothly.
-document.querySelectorAll('[role="tablist"]').forEach((list) => {
-  const tabs = [...list.querySelectorAll('[role="tab"]')];
-  const thumb = list.querySelector(".thumb");
+// Close dropdown menus when clicking outside or pressing Escape
+const productMenus = [...document.querySelectorAll(".product-menu")];
+document.addEventListener("click", (e) => {
+  productMenus.forEach((m) => { if (!m.contains(e.target)) m.open = false; });
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") productMenus.forEach((m) => { m.open = false; });
+});
 
-  function placeThumb(tab, animate) {
-    if (!thumb) return;
-    if (!animate) thumb.style.transition = "none";
-    thumb.style.width = `${tab.offsetWidth}px`;
-    thumb.style.transform = `translateX(${tab.offsetLeft}px)`;
-    if (!animate) {
-      thumb.getBoundingClientRect();
-      thumb.style.transition = "";
-    }
+// Interactive screenshot showcase tabs
+document.querySelectorAll("[data-showcase]").forEach((root) => {
+  const tabs = [...root.querySelectorAll('[role="tab"]')];
+  const panels = [...root.querySelectorAll('[role="tabpanel"]')];
+
+  function activate(tab) {
+    const targetId = tab.getAttribute("aria-controls");
+    tabs.forEach((t) => {
+      const on = t === tab;
+      t.setAttribute("aria-selected", String(on));
+      t.tabIndex = on ? 0 : -1;
+    });
+    panels.forEach((p) => {
+      const on = p.id === targetId;
+      p.classList.toggle("is-active", on);
+      p.hidden = !on;
+    });
   }
 
-  function select(selected, animate = true) {
-    tabs.forEach((tab) => {
-      const active = tab === selected;
-      tab.setAttribute("aria-selected", String(active));
-      tab.tabIndex = active ? 0 : -1;
-      const panel = document.getElementById(tab.getAttribute("aria-controls"));
-      panel.classList.toggle("is-active", active);
-      panel.inert = !active;
-      panel.setAttribute("aria-hidden", String(!active));
-      if (active) panel.querySelectorAll("img").forEach((img) => (img.loading = "eager"));
+  tabs.forEach((tab, idx) => {
+    tab.addEventListener("click", () => activate(tab));
+    tab.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowRight") { e.preventDefault(); const n = tabs[(idx + 1) % tabs.length]; activate(n); n.focus(); }
+      if (e.key === "ArrowLeft") { e.preventDefault(); const n = tabs[(idx - 1 + tabs.length) % tabs.length]; activate(n); n.focus(); }
     });
-    placeThumb(selected, animate);
-  }
+  });
+});
 
-  // Respond on press, not on release.
-  tabs.forEach((tab, index) => {
-    tab.addEventListener("pointerdown", (event) => {
-      if (event.button === 0) select(tab);
-    });
-    tab.addEventListener("click", () => select(tab));
-    tab.addEventListener("keydown", (event) => {
-      let next;
-      if (event.key === "ArrowRight") next = (index + 1) % tabs.length;
-      if (event.key === "ArrowLeft") next = (index + tabs.length - 1) % tabs.length;
-      if (event.key === "Home") next = 0;
-      if (event.key === "End") next = tabs.length - 1;
-      if (next === undefined) return;
-      event.preventDefault();
-      select(tabs[next]);
-      tabs[next].focus();
+// Lightbox zoom for screenshots
+(function initLightbox() {
+  const frames = document.querySelectorAll(".browser-frame.zoomable");
+  if (!frames.length) return;
+
+  const modal = document.createElement("div");
+  modal.className = "lightbox";
+  modal.setAttribute("role", "dialog");
+  modal.setAttribute("aria-modal", "true");
+  modal.innerHTML = `
+    <div class="lightbox-inner">
+      <img src="" alt="">
+      <div class="lightbox-bar">
+        <span class="lightbox-caption"></span>
+        <button class="lightbox-close" type="button">Close (Esc)</button>
+      </div>
+    </div>`;
+  document.body.appendChild(modal);
+
+  const imgEl = modal.querySelector("img");
+  const capEl = modal.querySelector(".lightbox-caption");
+  const closeBtn = modal.querySelector(".lightbox-close");
+
+  function close() { modal.classList.remove("is-open"); document.body.style.overflow = ""; }
+
+  frames.forEach((frame) => {
+    frame.addEventListener("click", (e) => {
+      if (e.target.closest("a, button")) return;
+      const img = frame.querySelector(".browser-screen img");
+      if (!img) return;
+      imgEl.src = img.currentSrc || img.src;
+      imgEl.alt = img.alt;
+      capEl.textContent = img.alt || frame.querySelector(".browser-url")?.textContent || "";
+      modal.classList.add("is-open");
+      document.body.style.overflow = "hidden";
+      closeBtn.focus();
     });
   });
 
-  const current = () => tabs.find((tab) => tab.getAttribute("aria-selected") === "true") || tabs[0];
-  select(current(), false);
-  // Re-measure when fonts load or the text size changes.
-  if (document.fonts) document.fonts.ready.then(() => placeThumb(current(), false));
-  new ResizeObserver(() => placeThumb(current(), false)).observe(list);
-});
-
-const productMenus = [...document.querySelectorAll('.product-menu')];
-document.addEventListener('click', (event) => {
-  productMenus.forEach((menu) => { if (!menu.contains(event.target)) menu.open = false; });
-});
-document.addEventListener('keydown', (event) => {
-  if (event.key !== 'Escape') return;
-  productMenus.forEach((menu) => {
-    if (menu.open) { menu.open = false; menu.querySelector('summary').focus(); }
-  });
-});
+  closeBtn.addEventListener("click", close);
+  modal.addEventListener("click", (e) => { if (e.target === modal) close(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && modal.classList.contains("is-open")) close(); });
+})();
