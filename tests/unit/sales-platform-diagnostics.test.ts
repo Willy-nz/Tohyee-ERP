@@ -25,6 +25,8 @@ describe("sales platform diagnostics", () => {
     // SPC55: paid in another currency, and the converted lines don't add up.
     expect(problemReason("failed", "#1001 was paid in AUD, and Shopify's NZD amounts for its lines come to 46.00 but its total is 46.01, so it isn't brought in. Enter it by hand as an invoice of 46.01 NZD, paid where the store's payments go; its payout then clears.")).toBe("other_currency");
     expect(problemReason("failed", "#1001 is in AUD; Tohyee only brings in orders in NZD.")).toBe("other_currency");
+    // SPC56: changed in the shop after it was invoiced.
+    expect(problemReason("failed", "#1001 was changed in Shopify after it was invoiced: its total there is now 57.50, and INV-0001 is 46.00. The 11.50 added isn't in the books (changes to an invoiced order aren't supported yet).")).toBe("order_edited");
     expect(problemReason("failed", "Something new.")).toBe("other");
     expect(problemReason("linked", "Linked it.")).toBeNull();
   });

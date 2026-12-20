@@ -1804,7 +1804,11 @@ that something happened.
   shop's own amounts, which are what its payout pays, and the log says what
   was paid (SPC54, tenant migration 0343 tries the ones refused before
   again); one whose converted lines don't add up to its total is
-  refused with what to enter by hand (SPC55). Refused rather than guessed:
+  refused with what to enter by hand (SPC55). An order changed in the shop
+  after it was invoiced (an item added, a further payment taken) is said
+  in the log with its figures and what to enter, and an invoice entered by
+  hand with the order's reference counts towards it; the added charge isn't
+  posted without a person yet (SPC56-SPC58). Refused rather than guessed:
   test orders, stores in another currency, gift cards not set up, tips or
   duties.
 - **WooCommerce orders** (WC1-WC10, tenant migration 0105; not tried against a real store): connect a store with a REST API

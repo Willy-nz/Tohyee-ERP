@@ -7291,11 +7291,44 @@ approve. The 60 days are counted back from the day the orders are read.
   invoice of 46.01 NZD, paid where the store's payments go; its payout
   then clears." An order whose store currency isn't NZD is still refused
   (SPC23).
+- **SPC56 Changed in the shop after it was invoiced** (by Claude on 20 Dec
+  2026, from a store where two orders had items added and a second payment
+  taken weeks after their invoices; following common practice, not yet
+  reviewed). #1001 is invoiced at 46.00 as INV-0001 on 2 Oct. On 10 Oct a
+  gift wrap of 11.50 (GST 1.50) is added in the shop and a second payment
+  of 11.50 is taken: the shop's total is now 57.50. The payout will pay
+  57.50 in all, so with only 46.00 in the books the clearing account would
+  end 11.50 short, and before this nothing said so. INV-0001 is not
+  changed (an approved invoice isn't), and nothing is posted for the 11.50
+  yet. The log says, once: "#1001 was changed in Shopify after it was
+  invoiced: its total there is now 57.50, and INV-0001 is 46.00. The 11.50
+  added isn't in the books (changes to an invoiced order aren't supported
+  yet). Enter it by hand as an invoice for the same customer with the
+  reference "#1001 added items" (11.50 was paid by shopify_payments on
+  2026-10-10); Tohyee then counts it as part of this order." Its reason is
+  `order_edited`.
+- **SPC57 Entered by hand.** A person enters an invoice for the same
+  customer, 11.50 (GST 1.50), with the reference "#1001 added items", and
+  approves it. An approved invoice for the order's customer whose reference
+  is the order's name, or starts with it and a space, counts towards the
+  order: 46.00 + 11.50 = 57.50, the shop's total. The next time the order
+  is read the log says "#1001's change in Shopify is in the books now:
+  INV-0001 (46.00) and 11.50 on other invoices with its reference come to
+  its 57.50." and nothing more is said after that. Tohyee posts nothing
+  itself, so an order already put right by hand is never doubled.
+- **SPC58 Sales when sent waits for it.** With "Apply to orders already
+  invoiced" chosen for #1001 while the 11.50 is missing, nothing is held:
+  what's still to be sent is worked out from the shop's lines (50.00
+  before GST), which is more than the 40.00 INV-0001 put in sales. Once the
+  11.50 is invoiced (SPC57), the 50.00 is moved from sales to 2350 in one
+  journal, as SWS13 does.
 
 Built. Tests: `tests/integration/shopify-order-history.test.ts` (SPC47-SPC51)
 and `tests/unit/sales-platform-order-history.test.ts`. SPC54-SPC55:
 `tests/unit/sales-platform-orders.test.ts` and
-`tests/integration/sales-platform-orders.test.ts`.
+`tests/integration/sales-platform-orders.test.ts`. SPC56-SPC58:
+`tests/integration/sales-platform-order-edits.test.ts`. Not built: posting
+the added lines and their payment without a person (see issue #136).
 
 ### Shopify products as stock or non-stock (SSD1-SSD3; the details are Claude's, not yet reviewed)
 
