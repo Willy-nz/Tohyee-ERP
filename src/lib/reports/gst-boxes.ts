@@ -168,6 +168,12 @@ export function gstPeriodContaining(setting: GstPeriodSetting, date: string): { 
   return { periodStart, periodEnd };
 }
 
+/** Whether a period is one of the setting's own periods, start and end (G8b). */
+export function gstPeriodFitsSetting(setting: GstPeriodSetting, periodStart: string, periodEnd: string): boolean {
+  const usual = gstPeriodContaining(setting, periodStart);
+  return usual.periodStart === periodStart && usual.periodEnd === periodEnd;
+}
+
 function nextDay(date: string): string {
   const moved = new Date(`${date}T00:00:00Z`);
   moved.setUTCDate(moved.getUTCDate() + 1);

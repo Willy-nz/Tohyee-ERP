@@ -13,6 +13,7 @@ import { useWorkspace } from "@/components/workspace";
 import { api, errorMessage, newIdempotencyKey } from "@/lib/client/api";
 import { formatDate, formatDateTime, todayInBrowser, personName } from "@/lib/format";
 import { cmp, dec, divide, mulDiv, toFixedString } from "@/lib/money/decimal";
+import { addDays } from "@/lib/financial-year";
 import {
   GST_BOX_KEYS,
   GST_BOX_LABELS,
@@ -20,6 +21,7 @@ import {
   describeGstPeriodSetting,
   gstBoxNumber,
   gstPeriodEnd,
+  gstPeriodFitsSetting,
   type GstPeriodSetting,
   parseGstPeriod,
   type GstAdjustment,
@@ -768,10 +770,19 @@ export function GstReturnReport({ organisationId }: { organisationId: string }) 
     setFileKey(newIdempotencyKey("gst"));
   }
 
+  // G8a: a period that's still running can't be filed. G8b: one that isn't the filing setting's own
+  // period (or the one suggested after the last filed return) is asked about first.
+  const today = todayInBrowser();
+  const notEnded = periodEnd >= today;
+  const setting = filed.data?.periodSetting ?? null;
+  const offSetting =
+    setting !== null && !gstPeriodFitsSetting(setting, start, periodEnd) && !(suggested && suggested.periodStart === start && suggested.periodEnd === periodEnd);
+
   async function markAsFiled() {
+    const odd = offSetting && setting ? ` This isn't one of your usual GST periods (${describeGstPeriodSetting(setting)}), so check the dates first.` : "";
     if (
       !(await confirm(
-        `Mark the GST return for ${formatDate(start)} to ${formatDate(periodEnd)} as filed? Its figures are stored as they are now and can't be changed.`,
+        `Mark the GST return for ${formatDate(start)} to ${formatDate(periodEnd)} as filed?${odd} Its figures are stored as they are now, and this can't be changed or undone.`,
       ))
     ) {
       return;
@@ -894,9 +905,10 @@ export function GstReturnReport({ organisationId }: { organisationId: string }) 
             <BoxesTable figures={data} selected={selected} onSelect={setSelected} />
             {can("admin") && !alreadyFiled ? (
               <div className={ui.actions}>
-                <Button onClick={() => void markAsFiled()} disabled={filing}>
+                <Button onClick={() => void markAsFiled()} disabled={filing || notEnded}>
                   {filing ? "Filing…" : "Mark as filed"}
                 </Button>
+                {notEnded ? <span className={ui.muted}>This period hasn&apos;t ended yet. It can be marked as filed from {formatDate(addDays(periodEnd, 1))}.</span> : null}
               </div>
             ) : null}
           </>

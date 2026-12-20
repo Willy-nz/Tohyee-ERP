@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { IncomeTaxView, taxViewOf } from "@/components/income-tax";
-import { dependsOnForecast, forecastIncomplete, nextDue, taxTasks } from "@/lib/tax/income/workspace";
+import { actualsOnly, dependsOnForecast, forecastIncomplete, nextDue, overdueInstalments, taxTasks } from "@/lib/tax/income/workspace";
 import type { DueDate } from "@/lib/tax/income/service";
 
 /** The income tax workspace, with made-up figures. */
@@ -22,11 +22,33 @@ function emptyYear(): Record<string, unknown> {
     typed: { version: 0 }, settings: { version: 0, taxpayerType: "company" },
     lastYear: { incomeYear: 2026, rit: null, typed: false, filedOn: null },
     workpaper: { taxableIncome: "0.00", rit: "0.00" },
-    endOfYear: { amount: "-1200.00" },
+    endOfYear: { amount: "-1200.00", provisional: "1200.00", provisionalPaid: "1200.00" },
     interest: { soFar: { asAt: "2026-10-21" } },
     dueDates: [due("instalment-1", "2026-08-28", "1200.00", false), due("instalment-2", "2027-01-15", "1200.00", false), due("end-2027", "2028-02-07", "-1200.00")],
     notes: [], ir10: null, ir4: null, ir3: null, ica: null,
-    actualsTo: "2026-09-30", budgetFrom: "2026-10-01",
+    actualsTo: "2026-09-30", budgetFrom: "2026-10-01", budgetEmpty: false, end: "2027-03-31",
+    provisional: { kind: "unknown", notes: [] },
+  };
+}
+
+/** ITX9a-ITX9c: a year with figures, one instalment past its date and unpaid, and nothing budgeted for the rest of the year. */
+function unpaidYear(): Record<string, unknown> {
+  const instalment = (number: number, dueDate: string, onTime: string, remaining: string) => ({ number, dueDate, onTimeBy: { date: onTime, holidaysChecked: true }, amount: "40056.72", remaining });
+  return {
+    ...emptyYear(),
+    endMonth: 5, end: "2027-05-31",
+    accounts: [{ code: "4010" }],
+    workpaper: { taxableIncome: "154676.82", rit: "43309.28" },
+    endOfYear: { amount: "-76860.87", provisional: "120170.15", provisionalPaid: "0.00" },
+    interest: { soFar: { asAt: "2026-12-21" } },
+    provisional: {
+      kind: "schedule",
+      total: "120170.15",
+      notes: [],
+      instalments: [instalment(1, "2026-10-28", "2026-10-28", "40056.72"), instalment(2, "2027-02-28", "2027-03-01", "80113.44"), instalment(3, "2027-06-28", "2027-06-28", "120170.15")],
+    },
+    dueDates: [due("instalment-1", "2026-10-28", "40056.72"), due("instalment-2", "2027-02-28", "40056.72"), due("instalment-3", "2027-06-28", "40056.71"), due("end-2027", "2028-02-07", "-76860.87")],
+    actualsTo: "2026-11-30", budgetFrom: "2026-12-01", budgetEmpty: true,
   };
 }
 
@@ -83,7 +105,7 @@ describe("income tax workspace", () => {
     expect(html).toMatch(/aria-current="page"[^>]*>Overview/);
   });
   it("shows a worked-out zero when there are inputs", () => {
-    state.report = { ...emptyYear(), typed: { version: 1 }, endOfYear: { amount: "0.00" }, dueDates: [] };
+    state.report = { ...emptyYear(), typed: { version: 1 }, endOfYear: { amount: "0.00", provisional: "0.00", provisionalPaid: "0.00" }, dueDates: [] };
     const html = render();
     expect(html).not.toContain("Forecast incomplete");
     expect(html).toContain('data-export-value="0.00"');
@@ -140,5 +162,57 @@ describe("income tax workspace", () => {
     expect(taxViewOf("/operations/income-tax")).toBe("overview");
     expect(taxViewOf("/operations/income-tax/payments")).toBe("payments");
     expect(taxViewOf("/operations/income-tax/unknown")).toBe("overview");
+  });
+});
+
+describe("ITX9a-ITX9c: unpaid instalments and part-year figures are said, not hidden", () => {
+  it("ITX9b: an instalment past its on-time date with something still needed is overdue", () => {
+    const report = unpaidYear() as never;
+    expect(overdueInstalments(report, "2026-12-21")).toEqual([{ number: 1, dueDate: "2026-10-28", remaining: "40056.72" }]);
+    // Still on time on the day itself, and on the next business day after a weekend date.
+    expect(overdueInstalments(report, "2026-10-28")).toEqual([]);
+    expect(overdueInstalments(report, "2027-03-01").map((entry) => entry.number)).toEqual([1]);
+    expect(overdueInstalments(report, "2027-03-02").map((entry) => entry.number)).toEqual([1, 2]);
+    // Paid up: nothing is overdue. No schedule: nothing is overdue.
+    const paid = unpaidYear();
+    (paid.provisional as { instalments: Array<{ remaining: string }> }).instalments[0].remaining = "0.00";
+    expect(overdueInstalments(paid as never, "2026-12-21")).toEqual([]);
+    expect(overdueInstalments(emptyYear() as never, "2026-12-21")).toEqual([]);
+  });
+
+  it("ITX9c: figures from actuals alone, with nothing budgeted for the rest of the year, are part-year figures", () => {
+    expect(actualsOnly(unpaidYear() as never)).toEqual({ actualsTo: "2026-11-30", from: "2026-12-01", to: "2027-05-31" });
+    // A budget for the rest of the year, or a year that has ended: full-year figures.
+    expect(actualsOnly({ ...unpaidYear(), budgetEmpty: false } as never)).toBeNull();
+    expect(actualsOnly({ ...unpaidYear(), budgetFrom: null, budgetEmpty: false } as never)).toBeNull();
+  });
+
+  it("both are on the needs-attention list", () => {
+    const keys = taxTasks(unpaidYear() as never).map((task) => task.key);
+    expect(keys).toContain("overdue-1");
+    expect(keys).toContain("part-year");
+    const tasks = taxTasks(unpaidYear() as never);
+    expect(tasks.find((task) => task.key === "overdue-1")).toMatchObject({ view: "payments", text: "Provisional tax instalment 1 was due on 28 Oct 2026, and 40,056.72 of what was needed by then isn't recorded as paid." });
+    expect(tasks.find((task) => task.key === "part-year")).toMatchObject({ view: "forecast" });
+    expect(taxTasks(emptyYear() as never).map((task) => task.key)).not.toContain("part-year");
+  });
+
+  it("ITX9a-ITX9c: the Overview says what the refund assumes, what is overdue and that the figures are part-year", () => {
+    state.report = unpaidYear();
+    const html = render().replace(/&#x27;/g, "'");
+    // ITX9a: the refund is only a refund if the instalments are paid.
+    expect(html).toContain("Expected refund");
+    expect(html).toContain("This assumes 120,170.15 of provisional tax is paid for the year. 0.00 is recorded as paid so far.");
+    // ITX9b: the overdue instalment comes before the next one.
+    expect(html).toContain("Overdue");
+    expect(html).toContain("instalment 1 was due on 28 Oct 2026");
+    // ITX9c.
+    expect(html).toContain("These figures are actuals to 30 Nov 2026 only.");
+    // A year with everything paid and budgeted says none of it.
+    state.report = { ...unpaidYear(), budgetEmpty: false, endOfYear: { amount: "-76860.87", provisional: "120170.15", provisionalPaid: "120170.15" }, provisional: { kind: "unknown", notes: [] } };
+    const quiet = render();
+    expect(quiet).not.toContain("This assumes");
+    expect(quiet).not.toContain("Overdue");
+    expect(quiet).not.toContain("actuals to");
   });
 });

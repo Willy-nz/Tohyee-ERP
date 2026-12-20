@@ -3,6 +3,8 @@ import { writeAuditEvent } from "@/lib/audit";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { parseOptionalIsoDate, todayIsoDate } from "@/lib/dates";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
+import { addDays } from "@/lib/financial-year";
+import { formatDate } from "@/lib/format";
 import { assertSameRequest, requestHash } from "@/lib/idempotency";
 import { abs, add, cmp, dec, isPositive, neg, toFixedString, ZERO_DECIMAL } from "@/lib/money/decimal";
 import { personName } from "@/lib/people/names";
@@ -1173,6 +1175,8 @@ export async function fileGstReturn(
     adjustments?: unknown;
     excludedLateClaims?: unknown;
   },
+  /** `today` is for tests and the demo farm, which file as at a date of their own; it never comes from a request. */
+  options: { today?: string } = {},
 ): Promise<{ created: boolean; gstReturn: FiledGstReturn }> {
   const source = optionalSource(input.source);
   const idempotencyKey = requireIdempotencyKey(input.idempotencyKey);
@@ -1192,6 +1196,14 @@ export async function fileGstReturn(
   if (existing.rows[0]) {
     assertSameRequest(existing.rows[0].request_hash, hash, "GST return");
     return { created: false, gstReturn: await getGstReturn(tx, existing.rows[0].id) };
+  }
+  // G8a: a filed return's figures are stored for good, and a period that's still running can still change.
+  // A retry of a return already filed (above) is answered first, so this never turns a filed return away.
+  const today = options.today ?? todayIsoDate();
+  if (periodEnd >= today) {
+    throw new ValidationError(
+      `The GST period ${formatDate(periodStart)} to ${formatDate(periodEnd)} hasn't ended yet, so its return can't be marked as filed. It can be from ${formatDate(addDays(periodEnd, 1))}.`,
+    );
   }
   //  (GSR12): a period with no GST registration has no return to file; it isn't a nil return.
   const registration = gstRegistrationForPeriod(await getGstRegistration(tx), periodStart, periodEnd);

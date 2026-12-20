@@ -352,7 +352,7 @@ export async function fileGst(ctx: DemoContext, books: Books, month: string): Pr
     if (periodEnd.slice(0, 7) !== month) continue;
     await ctx.as(async (tx) => {
       const figures = await calculateGstReturn(tx, { periodStart, periodEnd });
-      await fileGstReturn(tx, { idempotencyKey: ctx.key("gst"), periodStart, periodEnd });
+      await fileGstReturn(tx, { idempotencyKey: ctx.key("gst"), periodStart, periodEnd }, { today: ctx.today });
       books.filedGst.push({ periodStart, periodEnd, toPay: plain(figures.boxes.box15) });
     });
   }

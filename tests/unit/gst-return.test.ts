@@ -14,6 +14,7 @@ import {
   gstPeriodContaining,
   gstPeriodSetting,
   suggestedGstPeriod,
+  gstPeriodFitsSetting,
 } from "@/lib/reports/gst-boxes";
 
 const noAdjustments = { adjustments: [] };
@@ -291,5 +292,23 @@ describe("GST period setting", () => {
       periodEnd: "2026-11-30",
     });
     expect(suggestedGstPeriod(null, null, "2026-10-01")).toBeNull();
+  });
+});
+
+describe("G8b: whether a period is one of the filing setting's own", () => {
+  it("two-monthly ending in odd months: 1 Apr - 31 May fits; 1 May - 30 Jun, one month and six months don't", () => {
+    const setting = { months: 2, endMonth: 1 } as const;
+    expect(gstPeriodFitsSetting(setting, "2026-04-01", "2026-05-31")).toBe(true);
+    expect(gstPeriodFitsSetting(setting, "2026-12-01", "2027-01-31")).toBe(true);
+    expect(gstPeriodFitsSetting(setting, "2026-05-01", "2026-06-30")).toBe(false);
+    expect(gstPeriodFitsSetting(setting, "2026-05-01", "2026-05-31")).toBe(false);
+    expect(gstPeriodFitsSetting(setting, "2026-04-01", "2026-09-30")).toBe(false);
+  });
+
+  it("monthly and six-monthly", () => {
+    expect(gstPeriodFitsSetting({ months: 1, endMonth: 1 }, "2026-02-01", "2026-02-28")).toBe(true);
+    expect(gstPeriodFitsSetting({ months: 1, endMonth: 1 }, "2026-02-01", "2026-03-31")).toBe(false);
+    expect(gstPeriodFitsSetting({ months: 6, endMonth: 3 }, "2026-04-01", "2026-09-30")).toBe(true);
+    expect(gstPeriodFitsSetting({ months: 6, endMonth: 3 }, "2026-05-01", "2026-10-31")).toBe(false);
   });
 });

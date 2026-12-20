@@ -559,6 +559,8 @@ export type IncomeTaxReport =
       reviewNote: string;
       actualsTo: string | null;
       budgetFrom: string | null;
+      /** The rest of the year (from budgetFrom) has nothing budgeted, so the figures are actuals only (ITX9c). */
+      budgetEmpty: boolean;
       budgetName: string | null;
       accounts: ReportAccount[];
       typed: IncomeTaxYear;
@@ -598,7 +600,8 @@ export type IncomeTaxReport =
       provisional: ProvisionalSchedule;
       /** The option chosen for the year, with its ratio or estimates (TXF14-TXF17). */
       provisionalOption: ProvisionalOptionSetting;
-      endOfYear: { rit: string; provisional: string; amount: string; dueDate: string | null; onTimeBy: OnTimeBy | null; agentExtension: boolean };
+      /** `provisional` is what the end-of-year figure takes off (the instalments, or what's paid if more); `provisionalPaid` is what's paid so far (ITX9a). */
+      endOfYear: { rit: string; provisional: string; provisionalPaid: string; amount: string; dueDate: string | null; onTimeBy: OnTimeBy | null; agentExtension: boolean };
       dueDates: DueDate[];
       notes: string[];
     };
@@ -789,7 +792,7 @@ export async function buildIncomeTax(tx: OrgTx, input: { incomeYear?: unknown; t
   const provisionalExpected = cmp(paid, scheduled) > 0 ? paid : scheduled;
   const endDue = endOfYearTaxDue(incomeYear, settings.agentExtension, endMonth);
   const endAmount = sub(dec(paper.rit), provisionalExpected);
-  const endOfYear = { rit: paper.rit, provisional: money(provisionalExpected), amount: money(endAmount), dueDate: endDue, onTimeBy: endDue ? onTimeBy(endDue) : null, agentExtension: settings.agentExtension };
+  const endOfYear = { rit: paper.rit, provisional: money(provisionalExpected), provisionalPaid: money(paid), amount: money(endAmount), dueDate: endDue, onTimeBy: endDue ? onTimeBy(endDue) : null, agentExtension: settings.agentExtension };
 
   const dueDates: DueDate[] = [];
   if (isSupportedIncomeYear(lastYearNumber)) {
@@ -895,8 +898,8 @@ export async function buildIncomeTax(tx: OrgTx, input: { incomeYear?: unknown; t
   const ratesNote = taxRatesNote(incomeYear);
   if (ratesNote) notes.push(ratesNote);
   if (endMonth !== 3) notes.push(`The ${incomeYear} income year runs ${shortDate(start)} to ${shortDate(end)} (IRD SPS 24/01). The provisional tax dates follow the balance date (Income Tax Act 2007 schedule 3).`);
+  const hasBudget = amounts.budgetFrom !== null && [...amounts.lines.values()].some((line) => !isZero(line.budget));
   if (amounts.budgetFrom) {
-    const hasBudget = [...amounts.lines.values()].some((line) => !isZero(line.budget));
     notes.push(
       hasBudget
         ? `From ${shortDate(amounts.budgetFrom)} to ${shortDate(end)} the figures come from the ${amounts.budgetName ?? "overall budget"}, not actuals, so this year's tax is a forecast.`
@@ -962,6 +965,7 @@ export async function buildIncomeTax(tx: OrgTx, input: { incomeYear?: unknown; t
     reviewNote: NOT_REVIEWED_NOTE,
     actualsTo: amounts.actualsTo,
     budgetFrom: amounts.budgetFrom,
+    budgetEmpty: amounts.budgetFrom !== null && !hasBudget,
     budgetName: amounts.budgetName,
     accounts: accounts.map((account) => {
       const line = amounts.lines.get(account.accountId)!;

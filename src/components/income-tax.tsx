@@ -89,7 +89,7 @@ function Report({ organisationId, report, reload, view, gst }: { organisationId:
           ) : null}
           {report.ir10 ? <Ir10Card organisationId={organisationId} report={report} ir10={report.ir10} onSaved={reload} /> : (
             <Card title="IR10 financial statements summary">
-              <p className={ui.muted}>The IR10 is shown once the {report.incomeYear} income year has ended (31 March {report.incomeYear}).</p>
+              <p className={ui.muted}>The IR10 is shown once the {report.incomeYear} income year has ended ({formatDate(report.end)}).</p>
             </Card>
           )}
           {gst ? (

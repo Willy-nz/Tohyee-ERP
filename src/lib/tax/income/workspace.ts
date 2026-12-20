@@ -1,4 +1,5 @@
-import { dec, isZero } from "@/lib/money/decimal";
+import { formatDate, formatMoney } from "@/lib/format";
+import { dec, isPositive, isZero } from "@/lib/money/decimal";
 import type { DueDate, IncomeTaxReport } from "@/lib/tax/income/service";
 
 /**
@@ -33,6 +34,35 @@ export function nextDue(dueDates: DueDate[], today: string): DueDate | null {
   return dueDates.find((entry) => entry.onTimeBy.date >= today) ?? null;
 }
 
+export type OverdueInstalment = { number: number; dueDate: string; remaining: string };
+
+/**
+ * Instalments whose on-time date has passed with something still needed by
+ * then (ITX9b). "Needed" is the report's own figure: the total due by that
+ * date less what's allocated to it and earlier instalments.
+ */
+export function overdueInstalments(report: Pick<Supported, "provisional">, today: string): OverdueInstalment[] {
+  if (report.provisional.kind !== "schedule") return [];
+  return report.provisional.instalments
+    .filter((instalment) => instalment.onTimeBy.date < today && isPositive(dec(instalment.remaining)))
+    .map((instalment) => ({ number: instalment.number, dueDate: instalment.dueDate, remaining: instalment.remaining }));
+}
+
+/** What the overview says about an overdue instalment (ITX9b). */
+export function overdueText(entry: OverdueInstalment): string {
+  return `Provisional tax instalment ${entry.number} was due on ${formatDate(entry.dueDate)}, and ${formatMoney(entry.remaining)} of what was needed by then isn't recorded as paid.`;
+}
+
+/**
+ * Set when the year's figures are actuals alone: the year hasn't ended and
+ * nothing is budgeted for the rest of it (ITX9c). They're then part-year
+ * figures, not a forecast of the year.
+ */
+export function actualsOnly(report: Pick<Supported, "actualsTo" | "budgetFrom" | "budgetEmpty" | "end">): { actualsTo: string | null; from: string; to: string } | null {
+  if (!report.budgetFrom || !report.budgetEmpty) return null;
+  return { actualsTo: report.actualsTo, from: report.budgetFrom, to: report.end };
+}
+
 export type TaxTask = { key: string; text: string; view: "forecast" | "calculation" | "payments" | "returns" | "settings" };
 
 /** What needs doing, from the report's own figures; empty when nothing does. */
@@ -41,6 +71,13 @@ export function taxTasks(report: Supported): TaxTask[] {
   const incomplete = forecastIncomplete(report);
   if (incomplete) {
     tasks.push({ key: "forecast", text: "No income or expenses were found for this year, in the books or the overall budget. Add them, or a budget, before relying on the forecast.", view: "forecast" });
+  }
+  for (const entry of overdueInstalments(report, report.interest.soFar.asAt)) {
+    tasks.push({ key: `overdue-${entry.number}`, text: overdueText(entry), view: "payments" });
+  }
+  const partYear = incomplete ? null : actualsOnly(report);
+  if (partYear) {
+    tasks.push({ key: "part-year", text: `Nothing is budgeted from ${formatDate(partYear.from)} to ${formatDate(partYear.to)}, so this year's figures are part-year. Add a budget to forecast the whole year.`, view: "forecast" });
   }
   const awaiting = report.payments.filter((payment) => !payment.reversed && !isZero(dec(payment.awaiting)));
   if (awaiting.length > 0) {

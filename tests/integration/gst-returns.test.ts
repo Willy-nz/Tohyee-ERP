@@ -748,6 +748,19 @@ describeWithDatabase("GST return", () => {
     ]);
   });
 
+  it("G8a: a period that hasn't ended can't be marked as filed; it can from the day after it ends", async () => {
+    const world = await setup();
+    const file = (today: string) => world.asUser(admin, (tx) => fileGstReturn(tx, { idempotencyKey: key("early"), ...APR_MAY }, { today }));
+    // Part-way through, and on the period's last day: the figures can still change.
+    await expect(file("2026-04-20")).rejects.toThrow("The GST period 1 Apr 2026 to 31 May 2026 hasn't ended yet, so its return can't be marked as filed. It can be from 1 Jun 2026.");
+    await expect(file("2026-05-31")).rejects.toThrow("hasn't ended yet");
+    expect((await world.sql("select count(*)::int as count from gst_returns")).rows).toEqual([{ count: 0 }]);
+    // Working the return out is still allowed while the period runs.
+    expect((await world.calculate()).boxes).toBeTruthy();
+    // The day after it ends.
+    expect((await file("2026-06-01")).created).toBe(true);
+  });
+
   it("G8: only admins and owners can file; a viewer or bookkeeper can't", async () => {
     const world = await g1();
     for (const user of [viewer, bookkeeper]) {
