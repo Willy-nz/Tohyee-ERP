@@ -1,7 +1,72 @@
+import { addDays, monthEndOf } from "@/lib/financial-year";
+import type { PayFrequency } from "@/lib/payroll/groups";
+
 /**
- * Small rules the payroll screens follow when someone changes an answer.
- * Pure: no React, no network. They don't change what a pay run works out.
+ * Small rules the payroll screens follow when someone changes an answer, plus
+ * browser-safe reference lists and format checks. Pure: no React, no network.
+ * They don't change what a pay run works out.
  */
+
+export const NZ_TAX_CODES = [
+  "M",
+  "ME",
+  "M SL",
+  "ME SL",
+  "SB",
+  "S",
+  "SH",
+  "ST",
+  "SA",
+  "SB SL",
+  "S SL",
+  "SH SL",
+  "ST SL",
+  "SA SL",
+  "ND",
+  "NSW",
+  "CAE",
+  "EDW",
+] as const;
+
+export const ESCT_RATES = ["10.5", "17.5", "30", "33", "39"] as const;
+
+const IRD_PRIMARY_WEIGHTS = [3, 2, 7, 6, 5, 4, 3, 2] as const;
+const IRD_SECONDARY_WEIGHTS = [7, 4, 3, 2, 5, 2, 7, 6] as const;
+
+/** Checks IRD's Mod-11 check digit for a hint in the browser. */
+export function isValidIrdCheckDigit(value: string): boolean {
+  const digits = value.replace(/[\s-]/g, "");
+  if (!/^\d{8,9}$/.test(digits)) return false;
+  const numeric = Number(digits);
+  if (numeric < 10_000_000 || numeric > 150_000_000) return false;
+  const padded = digits.padStart(9, "0");
+  const base = [...padded.slice(0, 8)].map(Number);
+  const checkDigit = Number(padded[8]);
+  const check = (weights: readonly number[]): number => {
+    const sum = base.reduce((total, digit, index) => total + digit * weights[index], 0);
+    const remainder = sum % 11;
+    return remainder === 0 ? 0 : 11 - remainder;
+  };
+  const primary = check(IRD_PRIMARY_WEIGHTS);
+  if (primary < 10) return primary === checkDigit;
+  const secondary = check(IRD_SECONDARY_WEIGHTS);
+  return secondary < 10 && secondary === checkDigit;
+}
+
+const PERIOD_DAYS: Partial<Record<PayFrequency, number>> = {
+  weekly: 7,
+  fortnightly: 14,
+  four_weekly: 28,
+};
+
+/** The last day of a pay period starting on `start`, or null if `start` isn't a valid start for `frequency`. */
+export function payPeriodEndFor(start: string, frequency: PayFrequency): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(start)) return null;
+  const days = PERIOD_DAYS[frequency];
+  if (days) return addDays(start, days - 1);
+  if (!start.endsWith("-01")) return null;
+  return monthEndOf(start);
+}
 
 export type KiwiSaverRateAnswers = { employee: string; employer: string };
 

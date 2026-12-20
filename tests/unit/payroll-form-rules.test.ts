@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { datesAfterPayGroupChange, kiwiSaverRatesOnStatusChange, sameAnswers } from "@/components/payroll-form-rules";
+import {
+  datesAfterPayGroupChange,
+  isValidIrdCheckDigit,
+  kiwiSaverRatesOnStatusChange,
+  payPeriodEndFor,
+  sameAnswers,
+} from "@/components/payroll-form-rules";
 
 describe("payroll form rules", () => {
   describe("KiwiSaver rates when the status changes", () => {
@@ -49,6 +55,24 @@ describe("payroll form rules", () => {
     it("sees a changed answer", () => {
       expect(sameAnswers({ firstName: "Aroha", studentLoan: false }, { firstName: "Aroha", studentLoan: true })).toBe(false);
       expect(sameAnswers({ firstName: "Aroha" }, { firstName: "Aroha", jobTitle: "Milker" })).toBe(false);
+    });
+  });
+
+  describe("pay period end dates", () => {
+    it("computes weekly, fortnightly, four-weekly and calendar-month end dates", () => {
+      expect(payPeriodEndFor("2026-10-05", "weekly")).toBe("2026-10-11");
+      expect(payPeriodEndFor("2026-10-05", "fortnightly")).toBe("2026-10-18");
+      expect(payPeriodEndFor("2026-10-05", "four_weekly")).toBe("2026-11-01");
+      expect(payPeriodEndFor("2026-10-01", "monthly")).toBe("2026-10-31");
+      expect(payPeriodEndFor("2026-10-05", "monthly")).toBeNull();
+    });
+  });
+
+  describe("IRD number check digit hint", () => {
+    it("accepts valid IRD numbers and flags typos", () => {
+      expect(isValidIrdCheckDigit("49-091-850")).toBe(true);
+      expect(isValidIrdCheckDigit("136-410-132")).toBe(true);
+      expect(isValidIrdCheckDigit("123-456-789")).toBe(false);
     });
   });
 });

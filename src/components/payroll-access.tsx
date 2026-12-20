@@ -1,6 +1,7 @@
 "use client";
 
 import { InfoTip } from "@/components/info-tip";
+import { PayrollNav } from "@/components/payroll-nav";
 import Link from "next/link";
 import { type ReactNode, useState } from "react";
 import { useApiData } from "@/components/hooks";
@@ -37,7 +38,12 @@ export function PayrollAccessGate({ organisationId, children }: { organisationId
       </Notice>
     );
   }
-  return <>{children}</>;
+  return (
+    <>
+      <PayrollNav />
+      {children}
+    </>
+  );
 }
 
 const ROLE_LABELS: Record<PayrollAccessPerson["role"], string> = {
