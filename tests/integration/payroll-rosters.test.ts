@@ -418,4 +418,12 @@ describeWithDatabase("rosters and clocking in (RS1-RS8)", () => {
       expect(fixed).toMatchObject({ status: "closed", hours: "1.00" });
     });
   }
+
+  it("allows clocking out of an overnight shift across midnight within 16 hours", async () => {
+    const w = await setup();
+    await w.punch(w.tamaId, "5678", "in", "2026-10-03T22:00:00+13:00");
+    const out = await w.punch(w.tamaId, "5678", "out", "2026-10-04T06:00:00+13:00");
+    expect(out).toMatchObject({ ok: true, status: "out" });
+    expect((await w.sheetFor(w.tamaId, "2026-09-28"))!.rows[0].hours).toEqual({ "2026-10-03": "8.00" });
+  });
 });

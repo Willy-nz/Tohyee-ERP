@@ -110,6 +110,32 @@ export function irdNumberField(value: string, label: string): string {
   return padded;
 }
 
+const IRD_PRIMARY_WEIGHTS = [3, 2, 7, 6, 5, 4, 3, 2] as const;
+const IRD_SECONDARY_WEIGHTS = [7, 4, 3, 2, 5, 2, 7, 6] as const;
+
+/**
+ * Checks IRD's Mod-11 check digit algorithm (valid range 10,000,000 to
+ * 150,000,000 with primary and secondary weights). Pure: no database.
+ */
+export function isValidIrdCheckDigit(value: string): boolean {
+  const digits = value.replace(/[\s-]/g, "");
+  if (!/^\d{8,9}$/.test(digits)) return false;
+  const numeric = Number(digits);
+  if (numeric < 10_000_000 || numeric > 150_000_000) return false;
+  const padded = digits.padStart(9, "0");
+  const base = [...padded.slice(0, 8)].map(Number);
+  const checkDigit = Number(padded[8]);
+  const check = (weights: readonly number[]): number => {
+    const sum = base.reduce((total, digit, index) => total + digit * weights[index], 0);
+    const remainder = sum % 11;
+    return remainder === 0 ? 0 : 11 - remainder;
+  };
+  const primary = check(IRD_PRIMARY_WEIGHTS);
+  if (primary < 10) return primary === checkDigit;
+  const secondary = check(IRD_SECONDARY_WEIGHTS);
+  return secondary < 10 && secondary === checkDigit;
+}
+
 /** An employee's name with commas replaced by spaces and spaces collapsed. */
 export function nameField(name: string): string {
   const cleaned = name.replaceAll(",", " ").replace(/\s+/g, " ").trim();

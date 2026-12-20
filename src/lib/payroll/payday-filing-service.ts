@@ -6,6 +6,7 @@ import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { requirePayrollAccess } from "@/lib/payroll/access";
 import type { PayFrequency } from "@/lib/payroll/groups";
 import {
+  isValidIrdCheckDigit,
   makeEmploymentInformationFile,
   parseContactEmail,
   parseContactName,
@@ -147,10 +148,11 @@ async function loadEmployees(tx: OrgTx, runId: string): Promise<EmployeeRow[]> {
   const result = await tx.query<EmployeeRow>(
     `select pe.employee_id, pe.employee_name, e.first_name || ' ' || e.last_name as name_now, pe.tax_code,
             e.start_date::text, coalesce(pe.finish_date, e.finish_date)::text as finish_date, e.ird_number_ciphertext,
-            -- Hours on earnings lines, and the hours of leave and public holidays paid in the period.
-            (select round(coalesce(sum(l.quantity), 0)
-                          + coalesce(sum(l.leave_hours) filter (where l.leave_type in ('annual', 'sick', 'bereavement', 'family_violence',
-                                                                                      'alternative', 'public_holiday', 'public_holiday_worked')), 0), 2)::text
+            -- Hours on earnings lines, or leave hours when the line carries no quantity (avoids double-counting lines with both).
+            (select round(coalesce(sum(coalesce(l.quantity,
+                          case when l.leave_type in ('annual', 'sick', 'bereavement', 'family_violence',
+                                                     'alternative', 'public_holiday', 'public_holiday_worked')
+                               then l.leave_hours else 0 end, 0)), 0), 2)::text
                from payroll_pay_run_lines l join payroll_pay_items p on p.id = l.pay_item_id
               where l.pay_run_id = pe.pay_run_id and l.employee_id = pe.employee_id
                 and p.category = 'earnings') as hours,
@@ -175,12 +177,14 @@ export type PayRunPaydayFiling = {
   reference: string;
   status: PayRunStatus;
   payDate: string;
-  /** Pay date + 2 working days, weekends skipped, public holidays not (PF6). */
+  /** Pay date + 2 working days, weekends and NZ public holidays skipped (PF6). */
   dueDate: string;
   employeeCount: number;
   settingsComplete: boolean;
   /** Employees whose start date is in the pay period: their details go to IRD in myIR (PF5). */
   starting: Array<{ employeeId: string; name: string; startDate: string }>;
+  /** Non-blocking warnings for employer or employee IRD numbers that fail IRD's Mod-11 check digit. */
+  irdNumberWarnings: string[];
 };
 
 /** What the pay run's payday filing card shows (PF5, PF6). Payroll access. */
@@ -189,6 +193,16 @@ export async function getPayRunPaydayFiling(tx: OrgTx, runIdInput: unknown): Pro
   const run = await findRun(tx, runIdInput);
   const employees = await loadEmployees(tx, run.id);
   const settings = await readSettings(tx);
+  const irdNumberWarnings: string[] = [];
+  if (settings.employerIrdNumber && !isValidIrdCheckDigit(settings.employerIrdNumber)) {
+    irdNumberWarnings.push("The employer's IRD number fails IRD's check-digit test. Double-check it before uploading to myIR.");
+  }
+  for (const row of employees) {
+    const ird = decryptSecret(row.ird_number_ciphertext);
+    if (!isValidIrdCheckDigit(ird)) {
+      irdNumberWarnings.push(`${row.employee_name ?? row.name_now}'s IRD number fails IRD's check-digit test. Double-check it under Payroll › Employees.`);
+    }
+  }
   return {
     payRunId: run.id,
     reference: payRunReference(run.run_number),
@@ -200,6 +214,7 @@ export async function getPayRunPaydayFiling(tx: OrgTx, runIdInput: unknown): Pro
     starting: employees
       .filter((row) => row.start_date >= run.period_start && row.start_date <= run.period_end)
       .map((row) => ({ employeeId: row.employee_id, name: row.employee_name ?? row.name_now, startDate: row.start_date })),
+    irdNumberWarnings,
   };
 }
 

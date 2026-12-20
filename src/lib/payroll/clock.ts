@@ -53,6 +53,7 @@ export type ClockPinState = { employeeId: string; name: string; hasPin: boolean;
 
 const MAX_FAILURES = 5;
 const LOCK_MINUTES = 15;
+const MAX_OPEN_SHIFT_HOURS = 16;
 const NZ = "Pacific/Auckland";
 
 function sha256(text: string): string {
@@ -197,9 +198,9 @@ function hoursOf(minutes: number): string {
   return toFixedString(divide(dec(String(minutes)), dec("60"), 2), 2);
 }
 
-/** Open past midnight (in New Zealand) on the day it started: it needs a manager (RS8). */
+/** Open for more than 16 hours: likely a forgotten clock-out that needs a manager (RS8), while still allowing overnight shifts. */
 function isStale(row: { clock_in_at: string; clock_out_at: string | null }, now: Date): boolean {
-  return row.clock_out_at === null && isoDateAt(new Date(row.clock_in_at)) < isoDateAt(now);
+  return row.clock_out_at === null && now.getTime() - Date.parse(row.clock_in_at) > MAX_OPEN_SHIFT_HOURS * 60 * 60 * 1000;
 }
 
 function toRecord(row: RecordRow, now: Date): ClockRecord {
@@ -393,13 +394,17 @@ export async function clockPunch(
   const at = parseAt(input.at, "The time");
   const now = new Date(at);
   const employee = (
-    await tx.query<{ name: string; first_name: string; clock_pin_hash: string | null; clock_pin_failures: number; locked: boolean; is_archived: boolean }>(
-      `select first_name || ' ' || last_name as name, first_name, clock_pin_hash, clock_pin_failures, coalesce(clock_pin_locked_until > now(), false) as locked, is_archived
+    await tx.query<{ name: string; first_name: string; clock_pin_hash: string | null; clock_pin_failures: number; locked: boolean; is_archived: boolean; start_date: string; finish_date: string | null }>(
+      `select first_name || ' ' || last_name as name, first_name, clock_pin_hash, clock_pin_failures, coalesce(clock_pin_locked_until > now(), false) as locked, is_archived, start_date::text, finish_date::text
          from payroll_employees where id = $1 for update`,
       [employeeId],
     )
   ).rows[0];
   if (!employee || !employee.clock_pin_hash || employee.is_archived) throw new ValidationError("That person can't clock in here.");
+  const punchDate = isoDateAt(now);
+  if (input.action === "in" && (punchDate < employee.start_date || (employee.finish_date !== null && punchDate > employee.finish_date))) {
+    throw new ValidationError("That person can't clock in here.");
+  }
   if (employee.locked) throw new ConflictError(`Too many wrong PINs. ${employee.first_name} can try again in ${LOCK_MINUTES} minutes, or ask a manager.`);
   if (typeof input.pin !== "string" || !(await verifyPassword(input.pin, employee.clock_pin_hash))) {
     const failures = employee.clock_pin_failures + 1;

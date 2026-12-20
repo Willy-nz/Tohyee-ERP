@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   hundredths,
   irdNumberField,
+  isValidIrdCheckDigit,
   makeEmploymentInformationFile,
   nameField,
   parseContactEmail,
@@ -251,5 +252,17 @@ describe("due date (PF6)", () => {
     expect(paydayFilingDueDate("2027-03-19")).toBe("2027-03-23");
     // Anzac Day on Sun 25 Apr 2027: Mon 26 Apr isn't a working day.
     expect(paydayFilingDueDate("2027-04-23")).toBe("2027-04-28");
+  });
+});
+
+describe("IRD number Mod-11 check digit", () => {
+  it("accepts valid 8- and 9-digit IRD numbers (primary and secondary weights) and rejects typos", () => {
+    expect(isValidIrdCheckDigit("49-091-850")).toBe(true);
+    expect(isValidIrdCheckDigit("49091850")).toBe(true);
+    expect(isValidIrdCheckDigit("136-410-132")).toBe(true);
+    expect(isValidIrdCheckDigit("49-091-851")).toBe(false);
+    expect(isValidIrdCheckDigit("123-456-789")).toBe(false);
+    expect(isValidIrdCheckDigit("09-999-999")).toBe(false);
+    expect(isValidIrdCheckDigit("000000000")).toBe(false);
   });
 });
