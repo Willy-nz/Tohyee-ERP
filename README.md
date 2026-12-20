@@ -18,12 +18,12 @@
 </p>
 
 <p align="center">
-  <a href="https://tohyee.com/"><strong>Website</strong></a> Â·
-  <a href="https://tohyee.com/farm/"><strong>Tohyee Farm</strong></a> Â·
-  <a href="https://github.com/Willy-nz/Tohyee-ERP/releases/latest"><strong>Download</strong></a> Â·
-  <a href="docs/FEATURES.md">Features</a> Â·
-  <a href="docs/SERVER-BUYING-GUIDE.md">Choose and set up a server</a> Â·
-  <a href="https://github.com/Willy-nz/Tohyee-ERP/discussions">Ask a question</a> Â·
+  <a href="https://tohyee.com/"><strong>Website</strong></a> ·
+  <a href="https://tohyee.com/farm/"><strong>Tohyee Farm</strong></a> ·
+  <a href="https://github.com/Willy-nz/Tohyee-ERP/releases/latest"><strong>Download</strong></a> ·
+  <a href="docs/FEATURES.md">Features</a> ·
+  <a href="docs/SERVER-BUYING-GUIDE.md">Choose and set up a server</a> ·
+  <a href="https://github.com/Willy-nz/Tohyee-ERP/discussions">Ask a question</a> ·
   <a href="https://github.com/Willy-nz/Tohyee-ERP/issues">Report a problem</a>
 </p>
 
@@ -57,9 +57,9 @@ includes from the [latest release](https://github.com/Willy-nz/Tohyee-ERP/releas
 The [feature register](docs/FEATURES.md) records implemented features and limits;
 [release notes](docs/releases) describe packaged versions.
 
-**Want a look first?** On the server, choose **Add demo farmâ€¦** on the
+**Want a look first?** On the server, choose **Add demo farm…** on the
 Organisations page of the Tohyee server app (or the server settings in the
-browser): Tohyee makes you, or a login you choose, your own copy of KÅwhai
+browser): Tohyee makes you, or a login you choose, your own copy of Kōwhai
 Dairies Ltd, a made-up Otago dairy farm with about 18 months of books, payroll,
 GST, farm records and Analytics reports. It appears in the organisation list,
 marked DEMO on every page. Nothing is emailed or connected from it; reset or
@@ -89,7 +89,7 @@ a built-in CRM; Tier 3 and Tier 4 reports for not-for-profits; income tax
 workings (not yet reviewed by an accountant); and AI apps such as Claude.ai
 or ChatGPT connected by signing in.
 
-<sub>Screenshots show the books of KÅwhai Dairies Ltd, Tohyee's made-up demo farm.</sub>
+<sub>Screenshots show the books of Kōwhai Dairies Ltd, Tohyee's made-up demo farm.</sub>
 
 ## For farms, on your phone
 
@@ -126,7 +126,7 @@ consent needs, and Tohyee never sends anything to WorkSafe or a council. Phone
 GPS is an estimate. The phone app and tractor mode haven't been tried on a
 real phone or in a paddock yet.
 
-<sub>Farm screenshots show KÅwhai Dairies Ltd, Tohyee's demo farm. Everything in it is made up.</sub>
+<sub>Farm screenshots show Kōwhai Dairies Ltd, Tohyee's demo farm. Everything in it is made up.</sub>
 
 ## Recent releases
 
@@ -155,7 +155,7 @@ real phone or in a paddock yet.
 | [0.52.0](docs/releases/0.52.0.md) | Connect an AI app once for several organisations: tick them at sign-in, and the AI picks one in each chat. |
 | [0.51.0](docs/releases/0.51.0.md) | Herd tests, an AI that reads the farm's mail and records it, and My mail copying years back. |
 | [0.50.0](docs/releases/0.50.0.md) | Virtual fencing with openpasture and OpenCollar, Instagram and Facebook messages in the CRM, the AI working the CRM, more from Shopify, and a phone app that updates itself. |
-| [0.49.0](docs/releases/0.49.0.md) | New illustrated pictures on every menu, Farm â€º More as a grid of apps, and ten farm pages that open with a panel of figures and tiles. |
+| [0.49.0](docs/releases/0.49.0.md) | New illustrated pictures on every menu, Farm › More as a grid of apps, and ten farm pages that open with a panel of figures and tiles. |
 | [0.48.1](docs/releases/0.48.1.md) | Android app: Open Tohyee on the first screen no longer closes the app. |
 | [0.48.0](docs/releases/0.48.0.md) | A backup server at a second place: a second Tohyee keeps a copy from hourly backups, a person can switch over to it if the main is lost, and a switch-over can be practised first. |
 | [0.47.0](docs/releases/0.47.0.md) | Chat: direct messages, spaces anyone can make, mentions, and a place for owners and admins to review chats, with every look recorded. |
@@ -170,11 +170,11 @@ real phone or in a paddock yet.
 | [0.38.0](docs/releases/0.38.0.md) | Payroll as an add-on without Accounting, employees from a file (BambooHR export or spreadsheet), Analytics on phones, report pictures for the AI, PowerPoint one page per slide. |
 | [0.37.0](docs/releases/0.37.0.md) | Tohyee has moved to this repository. Analytics text editing beside the report, a profit and loss that follows the page's dropdown, Download PDF, Google Merchant Center, Business Profile and Ads. |
 | [0.36.0](docs/releases/0.36.0.md) | Analytics reports on paper (cover, contents, sign-off, directory), rounded reports that add up, slides, commentary boxes, AI field work for farm staff, Reports only AI keys, AI key end dates, approval for AI voids. |
-| [**0.35.0**](docs/releases/0.35.0.md) | AI tools for what the screens do (Full access confirms first), AI journal corrections, stock moves, births, deaths and treatments in the farm Log, farm items in + New, Server â€º Logs, pigs, bobby calves and associated-person purchases in livestock, and IRD's own formula for young stock under NSC. |
+| [**0.35.0**](docs/releases/0.35.0.md) | AI tools for what the screens do (Full access confirms first), AI journal corrections, stock moves, births, deaths and treatments in the farm Log, farm items in + New, Server › Logs, pigs, bobby calves and associated-person purchases in livestock, and IRD's own formula for young stock under NSC. |
 | [**0.34.0**](docs/releases/0.34.0.md) | Modelled pasture cover from satellite greenness and your plate-meter readings, daily farm rain and temperature from MetService, and a fix for voiding journals on servers with a separate database login. |
 | [**0.33.0**](docs/releases/0.33.0.md) | Shopify gift cards held until spent, Afterpay deposits matched to their orders with the fee, a stock question for made-to-order shops, recode in place, Void for manual journals, and reporting names. |
 | [**0.32.0**](docs/releases/0.32.0.md) | Annual financial statements as one paged, editable document (cover, contents, compilation report, depreciation schedule), a layout editor with Add column, Remove & redo on bank lines, and revenue recognition in Settings. |
-| [**0.31.0**](docs/releases/0.31.0.md) | Shopify sales when sent (held in Income in advance until Shopify marks them sent), Mark as sent, and Sales â€º To send. |
+| [**0.31.0**](docs/releases/0.31.0.md) | Shopify sales when sent (held in Income in advance until Shopify marks them sent), Mark as sent, and Sales › To send. |
 | [**0.30.0**](docs/releases/0.30.0.md) | Annual financial statements as a report, Edit layout for cash flows and changes in equity, a general ledger report, custom reports from every report, a paged journals list, and bank transactions that open for recoding. |
 | [**0.29.0**](docs/releases/0.29.0.md) | Everything from the unpublished 0.28.0, plus breeding and rotation planning, the farm timeline, animals with weights and body condition scores, and MetService forecasts with your own key. |
 | [**0.28.0**](docs/releases/0.28.0.md) | Not published: everything is in 0.29.0. E-signatures, AI-built Analytics reports with history, time-limited access and Hire help, farm mobs and treatments, satellite paddock greenness, rainfall, team tasks and map extras. |
@@ -187,7 +187,7 @@ real phone or in a paddock yet.
 | [**0.21.0**](docs/releases/0.21.0.md) | Google Search Console in Analytics with a Website search report, and pictures to find your way: illustrated app switcher, Farm menu and tabs, and clearer Sales and Purchases pages. |
 | [**0.20.0**](docs/releases/0.20.0.md) | Tohyee for Android (APK) with locked-screen tractor recording, reminders and the phone's camera; paddock photos with AI cover estimates you accept, and a check against measured readings. |
 | [**0.19.0**](docs/releases/0.19.0.md) | Farm as its own app with tabs on every farm page, Use my location on every map, opt-in farm team locations, install steps for each browser, and no big Call 111 button. |
-| [**0.18.0**](docs/releases/0.18.0.md) | Effluent management, easy LINZ aerial photos, records that say what's known, phone app fixes, and a richer demo farm. Includes 0.15.0â€“0.17.0 (not published separately): Tohyee on your phone, tractor mode, farm safety, farm screens, Farm staff, passkeys, invites and Next.js security fixes. |
+| [**0.18.0**](docs/releases/0.18.0.md) | Effluent management, easy LINZ aerial photos, records that say what's known, phone app fixes, and a richer demo farm. Includes 0.15.0–0.17.0 (not published separately): Tohyee on your phone, tractor mode, farm safety, farm screens, Farm staff, passkeys, invites and Next.js security fixes. |
 | [**0.17.0**](docs/releases/0.17.0.md) | Tohyee on your phone: home screen install, offline farm information, work without signal, tractor and spreader mode. Includes 0.15.0 and 0.16.0: farm safety, farmer-friendly farm screens, the Farm staff role, passkeys, invites, and Next.js security fixes. |
 | [**0.14.0**](docs/releases/0.14.0.md) | The demo farm, and sign-in security fixes. |
 | [**0.13.0**](docs/releases/0.13.0.md) | Connect AI apps by signing in, and the PowerPoint add-in. |
@@ -387,7 +387,7 @@ and the [feature register](docs/FEATURES.md).
   PowerPoint add-in for live Analytics reports.
 - Nightly encrypted backups checked weekly, a recovery kit and restore
   wizard, restore as a copy, and remote access.
-- Works on phones: a â˜° menu and line editors that stack.
+- Works on phones: a ☰ menu and line editors that stack.
 
 See [docs/FEATURES.md](docs/FEATURES.md) for the full list, what's
 deliberately not built, and what's next.
