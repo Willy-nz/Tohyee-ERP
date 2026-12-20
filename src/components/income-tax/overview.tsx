@@ -7,7 +7,8 @@ import { Money } from "@/components/books";
 import { Badge,Card,Notice,Stat,ui } from "@/components/ui";
 import { formatDate,formatMoney } from "@/lib/format";
 import { PROVISIONAL_OPTION_LABELS } from "@/lib/tax/income/provisional-options";
-import { dependsOnForecast,nextDue,taxTasks } from "@/lib/tax/income/workspace";
+import { cmp, dec } from "@/lib/money/decimal";
+import { actualsOnly, dependsOnForecast, nextDue, overdueInstalments, overdueText, taxTasks } from "@/lib/tax/income/workspace";
 import { Supported,TAX_VIEWS,viewHref } from "@/components/income-tax/shared";
 
 export function Provisional({ report }: { report: Supported }) {
@@ -109,15 +110,32 @@ function ForecastFigure({ value, incomplete }: { value: string; incomplete: bool
 }
 
 export function Figures({ report, incomplete }: { report: Supported; incomplete: boolean }) {
+  const partYear = incomplete ? null : actualsOnly(report);
+  // ITX9a: the end-of-year figure takes the year's instalments off whether or not they're paid yet.
+  const assumed = !incomplete && cmp(dec(report.endOfYear.provisional), dec(report.endOfYear.provisionalPaid)) > 0;
   return (
-    <div className={ui.statRow}>
-      <Stat label="Taxable income" value={<ForecastFigure value={report.workpaper.taxableIncome} incomplete={incomplete} />} />
-      <Stat label="Residual income tax" value={<ForecastFigure value={report.workpaper.rit} incomplete={incomplete} />} />
-      <Stat
-        label={!incomplete && Number(report.endOfYear.amount) < 0 ? "Expected refund" : "Expected end-of-year tax"}
-        value={<ForecastFigure value={report.endOfYear.amount.replace(/^-/, "")} incomplete={incomplete} />}
-      />
-    </div>
+    <>
+      {partYear ? (
+        <Notice tone="warning">
+          {partYear.actualsTo ? `These figures are actuals to ${formatDate(partYear.actualsTo)} only.` : "These figures have no actuals yet."} Nothing is budgeted from {formatDate(partYear.from)} to{" "}
+          {formatDate(partYear.to)}, so they aren&apos;t the whole year&apos;s. <Link href="/operations/budgets">Add a budget</Link> to forecast the rest.
+        </Notice>
+      ) : null}
+      <div className={ui.statRow}>
+        <Stat label="Taxable income" value={<ForecastFigure value={report.workpaper.taxableIncome} incomplete={incomplete} />} />
+        <Stat label="Residual income tax" value={<ForecastFigure value={report.workpaper.rit} incomplete={incomplete} />} />
+        <Stat
+          label={!incomplete && Number(report.endOfYear.amount) < 0 ? "Expected refund" : "Expected end-of-year tax"}
+          value={<ForecastFigure value={report.endOfYear.amount.replace(/^-/, "")} incomplete={incomplete} />}
+        />
+      </div>
+      {assumed ? (
+        <p className={ui.muted}>
+          {Number(report.endOfYear.amount) < 0 ? "Expected refund" : "Expected end-of-year tax"} is residual income tax less the year&apos;s provisional tax. This assumes {formatMoney(report.endOfYear.provisional)} of provisional tax
+          is paid for the year. {formatMoney(report.endOfYear.provisionalPaid)} is recorded as paid so far.
+        </p>
+      ) : null}
+    </>
   );
 }
 
@@ -162,11 +180,17 @@ export function DueDates({ report, incomplete }: { report: Supported; incomplete
 
 export function Overview({ report, incomplete }: { report: Supported; incomplete: boolean }) {
   const next = nextDue(report.dueDates, report.interest.soFar.asAt);
+  const overdue = overdueInstalments(report, report.interest.soFar.asAt);
   const tasks = taxTasks(report);
   return (
     <>
       <Figures report={report} incomplete={incomplete} />
       <Card title="Next payment to IRD">
+        {overdue.map((entry) => (
+          <Notice key={entry.number} tone="warning">
+            <strong>Overdue.</strong> {overdueText(entry)} <Link href={viewHref("payments", report.incomeYear)}>Payments</Link>
+          </Notice>
+        ))}
         {next ? (
           <p>
             <strong>{formatDate(next.dueDate)}</strong>: {next.label},{" "}

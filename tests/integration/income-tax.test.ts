@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
+import { actualsOnly, overdueInstalments } from "@/lib/tax/income/workspace";
 import * as incomeTaxRoute from "@/app/api/income-tax/route";
 import * as treatmentsRoute from "@/app/api/income-tax/treatments/route";
 import { createAccount } from "@/lib/accounts/service";
@@ -169,6 +170,9 @@ describeWithDatabase("income tax: taxable income, provisional and end-of-year ta
       { accountCode: "6902", debitAmount: "1000.00" },
       { accountCode: "4000", creditAmount: "250000.00" },
     ]);
+    // ITX9c: with nothing budgeted for the rest of the year, the figures are actuals only and the report says so.
+    const bare = await as((tx) => buildIncomeTax(tx, { incomeYear: 2027, today: "2026-10-16" }));
+    expect(bare.supported && [bare.budgetEmpty, actualsOnly(bare)]).toEqual([true, { actualsTo: "2026-09-30", from: "2026-10-01", to: "2027-03-31" }]);
     // The overall budget for Oct 2026 to Mar 2027: profit 70,000 with entertainment 1,200; September's budget is ignored (actuals).
     const overall = (await as((tx) => listBudgets(tx))).find((budget) => budget.isOverall)!;
     await as((tx) =>
@@ -196,6 +200,10 @@ describeWithDatabase("income tax: taxable income, provisional and end-of-year ta
       ["2027-05-07", "6183.80"],
     ]);
     expect(report.endOfYear).toMatchObject({ rit: "33908.00", provisional: "18551.40", amount: "15356.60", dueDate: "2028-02-07" });
+    // ITX9a: the 15,356.60 takes off the 18,551.40 of instalments, none of it paid yet. ITX9b: instalment 1 (28 Aug) is overdue on 16 Oct.
+    expect([report.endOfYear.provisionalPaid, report.budgetEmpty, actualsOnly(report)]).toEqual(["0.00", false, null]);
+    expect(overdueInstalments(report, "2026-10-16")).toEqual([{ number: 1, dueDate: "2026-08-28", remaining: "6183.80" }]);
+    expect(overdueInstalments(report, "2026-08-28")).toEqual([]);
     // ITX45, ITX47: RIT under 60,000.00, so no interest unless the end-of-year tax is late.
     expect(report.interest).toMatchObject({ rit: "33908.00", ritTyped: false, soFar: { amount: "0.00" }, ifPaidOnTime: "0.00" });
     expect(report.dueDates.map((entry) => [entry.label, entry.dueDate, entry.onTimeBy.date, entry.amount])).toEqual([

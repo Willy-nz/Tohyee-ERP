@@ -1121,7 +1121,9 @@ that something happened.
   entered with a description. "Mark as filed" (admins) stores the period,
   basis, adjustments, every box and the counted lines, and is idempotent;
   filed returns can't be changed or deleted and can't overlap (the database
-  refuses). A filed return shows its stored figures and "Changed since
+  refuses). A period that hasn't ended can't be marked as filed (G8a), and
+  one that isn't the filing setting's own period is asked about first
+  (G8b). A filed return shows its stored figures and "Changed since
   filed", box by box, if documents in its period were approved or voided
   afterwards. Standard-rated lines at a rate other than 15% are refused. See
   examples G1-G9.
@@ -3241,6 +3243,9 @@ that something happened.
   company rate or individual rates; standard provisional tax (5% and 10%
   uplifts, a return filed late, six-monthly GST filers' two instalments);
   expected end-of-year tax; and due dates moved to the next business day.
+  The Overview says what the end-of-year figure assumes is paid, shows
+  overdue instalments first, and says when the figures are part-year
+  because nothing is budgeted for the rest of the year (ITX9a-ITX9c).
   IRD's figures and payments to IRD are typed in and labelled. Nothing
   posts, files, pays or chooses a provisional tax option.
 - **Provisional tax payments and where they go** (examples ITX6A-ITX6H, tenant migration 0170; Codex, delegated by owner; not yet reviewed by an accountant). On the

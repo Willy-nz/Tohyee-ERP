@@ -5275,6 +5275,23 @@ above.
   filing, approving a bill dated 10 May makes the filed return show "Changed
   since filed" with Box 11 and Box 12 filed vs current. The database refuses
   to change or delete a filed return.
+- **G8a A period that hasn't ended** (built by Claude 21 Dec 2026,
+  following common practice, not yet reviewed). On 20 Apr 2026, and on
+  31 May 2026, marking 1 Apr - 31 May 2026 as filed is refused: "The GST
+  period 1 Apr 2026 to 31 May 2026 hasn't ended yet, so its return can't be
+  marked as filed. It can be from 1 Jun 2026." Nothing is stored. A filed
+  return's figures are kept for good and the period's documents can still
+  change, and IRD takes a return only once its period has ended. The return
+  can still be worked out while the period runs, and the screen's button is
+  off with the date it can be used from. On 1 Jun 2026 it files.
+- **G8b A period that isn't the usual one.** Filing setting: two-monthly,
+  ending in odd months. 1 Apr - 31 May fits; 1 May - 30 Jun, 1 May - 31 May
+  and 1 Apr - 30 Sep don't. Filing one that doesn't fit isn't refused (the
+  first period after a change of setting or registration is properly an odd
+  length, GP2-GP3), but the confirmation says "This isn't one of your usual
+  GST periods (Two-monthly, ending in odd months ...), so check the dates
+  first" and that filing can't be undone. The period suggested after the
+  last filed return is never warned about.
 - **G9** Periods: 1 Apr - 30 Apr, 1 Apr - 31 May and 1 Apr - 30 Sep are
   allowed; 2 Apr - 31 May, 1 Apr - 30 Jun (3 months) and 1 Apr - 15 May are
   refused. A standard-rated line at a rate other than 15% in the period is
@@ -20266,6 +20283,31 @@ for provisional tax"; "Interest on provisional tax"; IR289 *Provisional tax*
   the rest of the year, the forecast is actuals only and says so. Because the
   forecast RIT is under 60,000.00, interest runs only from the day after the
   end-of-year tax date (IRD); interest isn't worked out.
+- **ITX9a What the end-of-year figure assumes** (built by Claude 21 Dec
+  2026, following common practice, not yet reviewed). The 15,356.60 in ITX9
+  takes the year's 18,551.40 of instalments off whether or not they've been
+  paid. While less than that is recorded as paid, the Overview says so under
+  the figures: "This assumes 18,551.40 of provisional tax is paid for the
+  year. 0.00 is recorded as paid so far." The arithmetic doesn't change. A
+  farm with RIT 43,309.28 and instalments of 120,170.15, none paid, still
+  shows an expected refund of 76,860.87, now with that line beside it. Once
+  the instalments are all recorded as paid, the line goes.
+- **ITX9b Overdue instalments.** On 16 Oct 2026 nothing is recorded against
+  instalment 1 (28 Aug 2026, 6,183.80). It's overdue: its on-time date
+  (ITX10) has passed and some of what was needed by then isn't recorded as
+  paid. "Next payment to IRD" shows it first, marked Overdue, above the next
+  date, and it's on the needs-attention list: "Provisional tax instalment 1
+  was due on 28 Aug 2026, and 6,183.80 of what was needed by then isn't
+  recorded as paid." On 28 Aug 2026 itself it isn't overdue. A payment that
+  covers it clears it.
+- **ITX9c Part-year figures.** The same year before any budget is entered:
+  actuals to 30 Sep 2026 and nothing budgeted from 1 Oct 2026 to 31 Mar
+  2027. Taxable income, RIT and the end-of-year figure are then six months'
+  figures, not the year's. The Overview says so above them ("These figures
+  are actuals to 30 Sep 2026 only. Nothing is budgeted from 1 Oct 2026 to
+  31 Mar 2027, so they aren't the whole year's.") and lists it under needs
+  attention, as well as in the forecast notes. With any budget amount for
+  those months, or once the year has ended, it isn't shown.
 - **ITX10 Due dates and working days.** Each date shows the due date and the
   date it's on time by: IRD's calendar says "If a due date falls on a
   weekend or public holiday you can file or pay on the next business day".
