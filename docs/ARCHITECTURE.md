@@ -240,7 +240,9 @@ re-runs the whole sequence.
   then replaces it with a new, full session token. People without it set up
   are sent to set it up (QR code, first code, backup codes) before anything
   else, including existing sessions after an upgrade. Five wrong codes end a
-  pending session; ten in a row lock the account for 15 minutes. Lost phone:
+  pending session; ten in a row lock the account for 15 minutes. A try
+  refused because its pending session has used its five isn't counted
+  towards the ten, since no code was checked. Lost phone:
   a backup code, an emailed reset link (after the password; the link needs
   the password again, lasts 30 minutes and works once), a server admin reset
   from Users, or `npm run admin -- reset-two-step`. Each reset signs the

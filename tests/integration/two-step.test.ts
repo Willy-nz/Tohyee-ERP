@@ -32,7 +32,7 @@ describeWithDatabase("two-step sign-in (authenticator app and backup codes)", ()
   let server: TestServer;
   const originalKey = process.env.TOHYEE_SECRET_KEY;
   const sent: OutgoingEmail[] = [];
-  // Starts at the real time: lockouts are timed by the database's clock.
+  // Starts at the real time; lockouts are timed by this clock (the server's), not the database's.
   let clock = Date.now();
 
   /** Moves the clock on so the authenticator shows a new code. */
@@ -200,6 +200,32 @@ describeWithDatabase("two-step sign-in (authenticator app and backup codes)", ()
     later(16);
     const unlocked = cookieFrom(await login("jade@example.com"));
     expect((await post(verifyRoute, "/api/auth/two-step/verify", unlocked, { code: totpCode(secret, currentStep()) })).status).toBe(200);
+  });
+
+  it("tries refused once a sign-in has used its tries don't count against the account, and a full count always starts a lock", async () => {
+    // Ten sign-ins that have each used their 5 tries (as codes sent all at once do): each further try ends that sign-in.
+    for (let round = 1; round <= 10; round += 1) {
+      const used = cookieFrom(await login("jade@example.com"));
+      await coreQuery("update sessions set two_step_failures = 5 where two_step_pending");
+      expect((await post(verifyRoute, "/api/auth/two-step/verify", used, { code: "000001" })).status).toBe(401);
+    }
+    // No code was looked at, so nothing counts against the account and the right code still works.
+    const counted = await coreQuery<{ count: number; locked_until: string | null }>("select two_step_failed_count as count, locked_until from users where email = 'jade@example.com'");
+    expect(counted.rows[0]).toEqual({ count: 0, locked_until: null });
+    later();
+    const fine = cookieFrom(await login("jade@example.com"));
+    expect((await post(verifyRoute, "/api/auth/two-step/verify", fine, { code: totpCode(secret, currentStep()) })).status).toBe(200);
+
+    // A count left at the limit with no lock (an interrupted try) starts the lock on the next try, so it always ends.
+    await coreQuery("update users set two_step_failed_count = 10, locked_until = null where email = 'jade@example.com'");
+    later();
+    const stuck = cookieFrom(await login("jade@example.com"));
+    expect((await post(verifyRoute, "/api/auth/two-step/verify", stuck, { code: totpCode(secret, currentStep()) })).status).toBe(429);
+    const locked = await coreQuery<{ count: number; locked: boolean }>("select two_step_failed_count as count, locked_until is not null as locked from users where email = 'jade@example.com'");
+    expect(locked.rows[0]).toEqual({ count: 0, locked: true });
+    later(16);
+    const after = cookieFrom(await login("jade@example.com"));
+    expect((await post(verifyRoute, "/api/auth/two-step/verify", after, { code: totpCode(secret, currentStep()) })).status).toBe(200);
   });
 
   it("new backup codes need a current code and replace the old ones", async () => {
