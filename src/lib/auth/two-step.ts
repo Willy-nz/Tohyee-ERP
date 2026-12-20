@@ -127,15 +127,14 @@ async function insertBackupCodes(client: DbClient, userId: string): Promise<stri
  * be tried more times than the limits allow. Refused while the account is
  * locked or the session has used its tries. A right code resets the counts
  * (fullSessionReplacing); a wrong one may then lock (recordFailure).
+ *
+ * The session is counted first: a try refused because the session has used
+ * its tries is never checked against a code, so it must not count against the
+ * user. Counting it left the user's count at the limit with no lock running,
+ * which refused every later code, with nothing to wait out.
  */
 async function claimAttempt(state: SessionState): Promise<void> {
   const outcome = await withCoreTransaction(async (client) => {
-    const user = await client.query(
-      `update users set two_step_failed_count = two_step_failed_count + 1
-        where id = $1 and (locked_until is null or locked_until <= $3) and two_step_failed_count < $2`,
-      [state.user.id, MAX_USER_FAILURES, new Date()],
-    );
-    if (user.rowCount !== 1) return "locked" as const;
     const session = await client.query(
       "update sessions set two_step_failures = two_step_failures + 1 where id = $1 and two_step_pending and two_step_failures < $2",
       [state.sessionId, MAX_SESSION_FAILURES],
@@ -144,7 +143,23 @@ async function claimAttempt(state: SessionState): Promise<void> {
       await client.query("delete from sessions where id = $1 and two_step_pending", [state.sessionId]);
       return "ended" as const;
     }
-    return "ok" as const;
+    const now = new Date();
+    const user = await client.query(
+      `update users set two_step_failed_count = two_step_failed_count + 1
+        where id = $1 and (locked_until is null or locked_until <= $3) and two_step_failed_count < $2`,
+      [state.user.id, MAX_USER_FAILURES, now],
+    );
+    if (user.rowCount === 1) return "ok" as const;
+    // A count at the limit with no lock running (a try that was counted and
+    // then interrupted before recordFailure) starts the lock now, so it ends.
+    const started = await client.query(
+      `update users set two_step_failed_count = 0, locked_until = $3::timestamptz + ($4::int * interval '1 minute')
+        where id = $1 and (locked_until is null or locked_until <= $3) and two_step_failed_count >= $2`,
+      [state.user.id, MAX_USER_FAILURES, now, LOCKOUT_MINUTES],
+    );
+    // As when recordFailure starts a lock: the sign-ins part-way through end with it.
+    if (started.rowCount === 1) await client.query("delete from sessions where user_id = $1 and two_step_pending", [state.user.id]);
+    return "locked" as const;
   });
   if (outcome === "locked") throw new TooManyRequestsError("Too many wrong codes. Try again later.");
   if (outcome === "ended") throw new UnauthorizedError("Too many wrong codes. Sign in with your password again.");
