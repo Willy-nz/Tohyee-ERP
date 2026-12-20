@@ -67,6 +67,8 @@ export type OrderFixture = {
   taxesIncluded: boolean;
   currency?: string;
   presentmentCurrency?: string;
+  /** What the customer paid in their own currency (Shopify's presentmentMoney on the total). */
+  presentmentTotal?: string;
   total: string;
   customer: CustomerFixture | null;
   billingCountry?: string | null;
@@ -157,7 +159,7 @@ export function orderNode(o: OrderFixture) {
     currencyCode: currency,
     presentmentCurrencyCode: o.presentmentCurrency ?? currency,
     displayFinancialStatus: o.financialStatus,
-    totalPriceSet: bag(o.total, currency),
+    totalPriceSet: { ...bag(o.total, currency), ...(o.presentmentTotal ? { presentmentMoney: { amount: o.presentmentTotal, currencyCode: o.presentmentCurrency ?? currency } } : {}) },
     customer: o.customer ? customerNode(o.customer) : null,
     billingAddress:
       o.billingCountry === undefined && !o.billingName

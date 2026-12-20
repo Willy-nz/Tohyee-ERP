@@ -22,6 +22,9 @@ describe("sales platform diagnostics", () => {
     expect(problemReason("failed", "Payout 7's transactions come to 49.38 but the payout is 50.00, so nothing was posted.")).toBe("payout_doesnt_add_up");
     expect(problemReason("waiting", "Choose where afterpay payments go in the Shopify settings. It's tried again at the next sync.")).toBe("payment_method_not_mapped");
     expect(problemReason("failed", "#1001 was paid through more than one payment method (paypal, afterpay); split payments aren't supported yet, so it isn't invoiced.")).toBe("split_payment");
+    // SPC55: paid in another currency, and the converted lines don't add up.
+    expect(problemReason("failed", "#1001 was paid in AUD, and Shopify's NZD amounts for its lines come to 46.00 but its total is 46.01, so it isn't brought in. Enter it by hand as an invoice of 46.01 NZD, paid where the store's payments go; its payout then clears.")).toBe("other_currency");
+    expect(problemReason("failed", "#1001 is in AUD; Tohyee only brings in orders in NZD.")).toBe("other_currency");
     expect(problemReason("failed", "Something new.")).toBe("other");
     expect(problemReason("linked", "Linked it.")).toBeNull();
   });

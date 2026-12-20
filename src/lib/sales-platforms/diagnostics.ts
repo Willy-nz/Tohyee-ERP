@@ -93,7 +93,7 @@ const REASONS: ReadonlyArray<[RegExp, string]> = [
   [/before the start date/, "before_start_date"],
   [/isn't paid yet/, "not_paid_yet"],
   [/is a test order/, "test_order"],
-  [/Tohyee only brings in (orders|payouts) in/, "other_currency"],
+  [/Tohyee only brings in (orders|payouts) in|was paid in [A-Z]{3}, and /, "other_currency"],
   [/gift card/, "gift_card"],
   [/(isn't|aren't) supported yet/, "not_supported"],
   [/\block(ed)?\b/i, "period_locked"],

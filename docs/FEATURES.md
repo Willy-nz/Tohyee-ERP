@@ -1800,8 +1800,12 @@ that something happened.
   tax codes; untaxed lines take the zero-rated or exempt code chosen, or
   the GST code when GST is in their price (SPC52).
   Guest checkouts go to the customer contact chosen for them, or are
-  refused (SPC24). Refused rather than guessed: test orders, other
-  currencies, gift cards, tips or duties.
+  refused (SPC24). An order paid in another currency comes in at the
+  shop's own amounts, which are what its payout pays, and the log says what
+  was paid (SPC54); one whose converted lines don't add up to its total is
+  refused with what to enter by hand (SPC55). Refused rather than guessed:
+  test orders, stores in another currency, gift cards not set up, tips or
+  duties.
 - **WooCommerce orders** (WC1-WC10, tenant migration 0105; not tried against a real store): connect a store with a REST API
   key; paid orders become invoices with their payment recorded into the
   account chosen for the order's payment method (Stripe into the Stripe

@@ -244,6 +244,27 @@ describe("orders (SPC11-SPC13, SPC16, SPC17, SPC23)", () => {
     });
   });
 
+  it("SPC54, SPC55: an order paid in another currency comes in at the shop's amounts, and is refused when they don't add up", () => {
+    // SPC54: order #1001 (46.00 NZD) paid as 39.10 AUD. Every amount Tohyee reads is the shop's, so the plan is the same.
+    const nzd = planOrder(read(order1001()), RULES, items([]), false);
+    const aud = planOrder(read(order1001({ presentmentCurrency: "AUD", presentmentTotal: "39.10" })), RULES, items([]), false);
+    if (!nzd.ok || !aud.ok) throw new Error("expected both orders to be planned");
+    expect(aud.total).toBe("46.00");
+    expect(aud.lines).toEqual(nzd.lines);
+    expect(aud.notes).toEqual([...nzd.notes, "#1001 was paid in AUD (39.10 AUD); it's brought in at Shopify's NZD amounts, which are what its payout pays."]);
+    // The shop's own currency isn't another currency.
+    const same = planOrder(read(order1001({ presentmentCurrency: "NZD", presentmentTotal: "46.00" })), RULES, items([]), false);
+    expect(same.ok && same.notes).toEqual(nzd.notes);
+    // SPC55: the converted lines come to 46.00 but the converted total is 46.01. Nothing is guessed.
+    const out = planOrder(read(order1001({ presentmentCurrency: "AUD", presentmentTotal: "39.10", total: "46.01" })), RULES, items([]), false);
+    expect(out.ok ? null : out.reason).toBe(
+      "#1001 was paid in AUD, and Shopify's NZD amounts for its lines come to 46.00 but its total is 46.01, so it isn't brought in. Enter it by hand as an invoice of 46.01 NZD, paid where the store's payments go; its payout then clears.",
+    );
+    // An order in another shop currency is still refused.
+    const other = planOrder(read(order1001({ currency: "AUD" })), RULES, items([]), false);
+    expect(other.ok ? null : other.reason).toBe("#1001 is in AUD; Tohyee only brings in orders in NZD.");
+  });
+
   it("SPC23: refuses what it can't post exactly", () => {
     const refusal = (order: OrderFixture, rules = RULES) => {
       const plan = planOrder(read(order), rules, items([]), false);
@@ -251,7 +272,6 @@ describe("orders (SPC11-SPC13, SPC16, SPC17, SPC23)", () => {
     };
     expect(refusal(order1001({ test: true }))).toBe("#1001 is a test order, so it isn't brought in.");
     expect(refusal(order1001({ currency: "AUD" }))).toBe("#1001 is in AUD; Tohyee only brings in orders in NZD.");
-    expect(refusal(order1001({ presentmentCurrency: "USD" }))).toBe("#1001 was paid in USD; Tohyee only brings in orders in NZD.");
     expect(refusal(order1001({ lines: [{ ...order1001().lines[0], giftCard: true }] }))).toBe("#1001 sells a gift card; choose where gift cards are held in the Shopify settings to bring it in.");
     expect(refusal(order1001({ total: "50.00" }))).toBe(
       "#1001's lines come to 46.00 in Tohyee but Shopify's order total is 50.00 (tips, duties or other charges aren't supported yet), so it isn't brought in.",

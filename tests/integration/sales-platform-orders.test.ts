@@ -495,6 +495,21 @@ describeWithDatabase("Shopify orders into the accounts (stage 2)", () => {
     );
   });
 
+  it("SPC54: an order paid in another currency is invoiced at the shop's amounts, and the log says what was paid", async () => {
+    const w = await setup();
+    await w.sync("2026-10-01T01:00:00Z");
+    w.state.orders.push(order1001({ presentmentCurrency: "AUD", presentmentTotal: "39.10" }));
+    await w.sync("2026-10-02T02:00:00Z");
+    const paid = (await doc(w, "order", "5001"))!;
+    expect(paid.state).toBe("done");
+    expect(await w.as((tx) => getInvoice(tx, paid.invoice_id))).toMatchObject({ currencyCode: "NZD", total: "46.00", taxTotal: "6.00", amountDue: "0.00" });
+    // The payment is the shop's 46.00 into the clearing account, which is what the payout's charge is.
+    expect(await journal(w, await journalIdOf(w, "customer_payments", "journal_id", paid.customer_payment_id))).toEqual({ "1010": "46.00", "1100": "-46.00" });
+    expect((await logFor(w, "5001")).find((entry) => entry.documentType === "sales_order")?.message).toContain(
+      "#1001 was paid in AUD (39.10 AUD); it's brought in at Shopify's NZD amounts, which are what its payout pays.",
+    );
+  });
+
   it("SPC52: GST in the price of sales the store charges no tax on", async () => {
     const w = await setup();
     // A zero-rated code is still allowed for untaxed sales, and now the standard GST code is too.

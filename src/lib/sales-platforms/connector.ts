@@ -164,6 +164,8 @@ export type PlatformOrder = {
   taxesIncluded: boolean;
   currency: string;
   presentmentCurrency: string | null;
+  /** The total in the currency the customer paid in, when that isn't the shop's (for the note only: every amount brought in is the shop's). */
+  presentmentTotal?: string | null;
   /** Shopify's displayFinancialStatus: PAID, PENDING, PARTIALLY_PAID, REFUNDED, VOIDED... */
   financialStatus: string | null;
   /** The total before returns, with taxes and discounts (Shopify's totalPriceSet). */
