@@ -22,7 +22,10 @@ await build({
   // and the database drivers stay outside the bundle, as they do for the
   // server (next.config.ts): the demo farm's Analytics step loads them
   // from the server's node_modules beside this file, and only when it runs.
-  external: ["pg-native", "@duckdb/node-api", "@duckdb/node-bindings", "mysql2", "mssql", "tedious"],
+  // "@aws-sdk/client-s3": unzipper (the spreadsheet library reads .xlsx
+  // through it) names it for opening a file in cloud storage, which nothing
+  // here does. It isn't installed, and is never loaded.
+  external: ["pg-native", "@duckdb/node-api", "@duckdb/node-bindings", "mysql2", "mssql", "tedious", "@aws-sdk/client-s3"],
   legalComments: "none",
   logLevel: "warning",
 });
