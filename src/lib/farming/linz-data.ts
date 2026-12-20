@@ -165,6 +165,39 @@ export function parcelsFrom(collection: unknown): LinzParcel[] {
   });
 }
 
+const MAX_REASON_LENGTH = 300;
+
+/**
+ * LINZ's own words for turning a request down, safe to show and to log: the
+ * exception text of its report (or a JSON message, or the page's words), with
+ * the key taken out wherever it appears, plain characters only, and cut short.
+ * Null when there's nothing to read.
+ */
+export function linzRefusalReason(body: string, key: string): string | null {
+  const raw = body.slice(0, 20_000);
+  const fromReport = [...raw.matchAll(/<(?:\w+:)?ExceptionText[^>]*>([\s\S]*?)<\/(?:\w+:)?ExceptionText>/g)].map((match) => match[1]).join(" ");
+  let words = fromReport;
+  if (!words) {
+    try {
+      const parsed = JSON.parse(raw) as { message?: unknown; error?: unknown; detail?: unknown } | null;
+      const said = [parsed?.message, parsed?.detail, parsed?.error].find((entry) => typeof entry === "string" && entry.trim());
+      words = typeof said === "string" ? said : "";
+    } catch {
+      words = raw.replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]*>/g, " ");
+    }
+  }
+  const plain = words
+    .replace(/<!\[CDATA\[|\]\]>/g, " ")
+    .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;|&#39;/g, "'").replace(/&amp;/g, "&")
+    .split(key).join("(key)")
+    .replace(/([;?&]key=)(?!\(key\))[^\s/&;"')]+/gi, "$1(key)")
+    .replace(/[^\x20-\x7e]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!plain) return null;
+  return plain.length > MAX_REASON_LENGTH ? `${plain.slice(0, MAX_REASON_LENGTH - 15).trimEnd()}…` : plain;
+}
+
 async function ask(key: string, layer: string, filter: string, count: number): Promise<unknown> {
   let response: Response;
   try {
@@ -174,7 +207,13 @@ async function ask(key: string, layer: string, filter: string, count: number): P
   }
   if (response.status === 401 || response.status === 403) throw new ConflictError("LINZ refused the Data Service key. An owner or admin checks it on the farm Map, under Aerial photos.");
   if (response.status === 429) throw new UnavailableError("LINZ says too many requests have been made with this key. Try again later.");
-  if (!response.ok) throw new UnavailableError(`The LINZ Data Service answered ${response.status}.`);
+  if (!response.ok) {
+    // A request LINZ turns down says why in its answer. Without that, a wrong
+    // layer, property or filter can't be told apart from outside the server.
+    const reason = response.status === 400 ? linzRefusalReason(await response.text().catch(() => ""), key) : null;
+    if (reason) console.warn(`[tohyee] LINZ turned down a ${layer} request (400): ${reason}`);
+    throw new UnavailableError(`The LINZ Data Service answered ${response.status}.${reason ? ` LINZ's reason: "${reason}"` : ""}`);
+  }
   const body = await response.text();
   if (body.length > MAX_ANSWER_BYTES) throw new UnavailableError("LINZ's answer was bigger than expected. Ask for a smaller area.");
   try {

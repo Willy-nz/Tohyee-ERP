@@ -23222,7 +23222,10 @@ the tests, with made-up keys and land: `tests/unit/linz-data.test.ts`,
   theirs.
 - **LZ5 When LINZ won't answer.** A refused key, too many requests, an
   answer that isn't a list, and no connection are each said in a plain
-  sentence that never repeats the key.
+  sentence that never repeats the key. A request LINZ turns down (it
+  answers 400) also gives LINZ's own reason, such as *Illegal property
+  name: full_address*: at most 300 plain characters, with the key taken
+  out wherever it appears, and the same words noted in the server's log.
 - **LZ6 A photo.** With the aerial photo key saved, the AI asks for a
   photo around a place at zoom 16, 3 tiles across: 768 × 768 pixels, about
   **1.66 m** a pixel at 46° south (about 1.27 km across), with the
