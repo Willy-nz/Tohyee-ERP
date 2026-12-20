@@ -18,4 +18,4 @@
 - [Source and licence (AGPL-3.0)](https://github.com/Willy-nz/Tohyee-ERP)
 
 ## Separate Farming Site
-- [Tohyee Farm](https://tohyee.com/farm/): Dedicated standalone site for NZ farms â€” paddock maps, offline phone app, GPS tractor mode, WorkSafe health & safety, effluent records, virtual fencing and livestock tax valuations.
+- [Tohyee Farm](https://tohyee.com/farm/): Dedicated standalone site for NZ farms — paddock maps, offline phone app, GPS tractor mode, WorkSafe health & safety, effluent records, virtual fencing and livestock tax valuations.
