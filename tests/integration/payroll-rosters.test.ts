@@ -418,4 +418,18 @@ describeWithDatabase("rosters and clocking in (RS1-RS8)", () => {
       expect(fixed).toMatchObject({ status: "closed", hours: "1.00" });
     });
   }
+
+  it("RS8a: no clocking in before the first day of the job or after its last, but a shift under way can still be finished", async () => {
+    const w = await setup();
+    // Tama's first day is 5 Jan 2026.
+    await expect(w.punch(w.tamaId, "5678", "in", "2026-01-04T09:00:00+13:00")).rejects.toThrow("That person can't clock in here.");
+    // His last day is 2 Oct 2026. He clocks in on it, and out on it.
+    await w.as((tx) => tx.query("update payroll_employees set finish_date = '2026-10-02' where id = $1", [w.tamaId]));
+    expect(await w.punch(w.tamaId, "5678", "in", "2026-10-02T09:00:00+13:00")).toMatchObject({ ok: true, status: "in" });
+    expect(await w.punch(w.tamaId, "5678", "out", "2026-10-02T17:00:00+13:00")).toMatchObject({ ok: true, status: "out" });
+    // The day after, he can't.
+    await expect(w.punch(w.tamaId, "5678", "in", "2026-10-03T09:00:00+13:00")).rejects.toThrow("That person can't clock in here.");
+    // Nothing was recorded for the refused tries.
+    expect(Number((await w.as((tx) => tx.query<{ n: string }>("select count(*)::text as n from payroll_clock_records where employee_id = $1", [w.tamaId]))).rows[0].n)).toBe(1);
+  });
 });

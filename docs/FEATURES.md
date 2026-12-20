@@ -2129,9 +2129,11 @@ that something happened.
   employee: IRD number, name, tax code, start date if in the period, pay
   period, pay cycle, hours paid, taxable gross earnings, PAYE, student loan,
   KiwiSaver deductions, net employer contributions and ESCT) to upload in
-  myIR, and shows its due date: 2 working days after the pay date, weekends
-  skipped, public holidays not yet. Employees starting in the period are
-  listed so their details can be given in myIR. The employer's IRD number
+  myIR, and shows its due date: 2 working days after the pay date, as the
+  tax law counts working days (PF6). Employees starting in the period are
+  listed so their details can be given in myIR. An IRD number that doesn't
+  pass IRD's check digit is warned about on the card; the file is still
+  made (PF11). The employer's IRD number
   and payroll contact are set by admins under Payroll › Pay items. Making
   the file posts nothing and records only an audit event with its SHA-256;
   there's no "filed" tick. Not built: the employee details file, EI

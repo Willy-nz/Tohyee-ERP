@@ -87,6 +87,11 @@ export function PayRunPaydayFilingCard({ organisationId, payRunId }: { organisat
           <InfoTip label="New employees">IRD wants a new employee&apos;s details (their address, and date of birth if they gave it) by their first payday. Tohyee doesn&apos;t make the employee details file yet, so enter them in myIR.</InfoTip>
         </Notice>
       ) : null}
+      {filing.irdNumberWarnings.length > 0 ? (
+        <Notice tone="warning">
+          {filing.irdNumberWarnings.join(" ")}
+        </Notice>
+      ) : null}
       <div className={ui.actions}>
         <Button disabled={busy || !filing.settingsComplete} onClick={() => void make()}>
           Make employment information file

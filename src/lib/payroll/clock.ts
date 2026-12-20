@@ -393,13 +393,19 @@ export async function clockPunch(
   const at = parseAt(input.at, "The time");
   const now = new Date(at);
   const employee = (
-    await tx.query<{ name: string; first_name: string; clock_pin_hash: string | null; clock_pin_failures: number; locked: boolean; is_archived: boolean }>(
-      `select first_name || ' ' || last_name as name, first_name, clock_pin_hash, clock_pin_failures, coalesce(clock_pin_locked_until > now(), false) as locked, is_archived
+    await tx.query<{ name: string; first_name: string; clock_pin_hash: string | null; clock_pin_failures: number; locked: boolean; is_archived: boolean; start_date: string; finish_date: string | null }>(
+      `select first_name || ' ' || last_name as name, first_name, clock_pin_hash, clock_pin_failures, coalesce(clock_pin_locked_until > now(), false) as locked, is_archived, start_date::text, finish_date::text
          from payroll_employees where id = $1 for update`,
       [employeeId],
     )
   ).rows[0];
   if (!employee || !employee.clock_pin_hash || employee.is_archived) throw new ValidationError("That person can't clock in here.");
+  // RS8a: no clocking in before the first day of the job or after its last. Said the same way as for
+  // someone who can't clock in at all, so the screen gives nothing away about a person's job.
+  const punchDate = isoDateAt(now);
+  if (input.action === "in" && (punchDate < employee.start_date || (employee.finish_date !== null && punchDate > employee.finish_date))) {
+    throw new ValidationError("That person can't clock in here.");
+  }
   if (employee.locked) throw new ConflictError(`Too many wrong PINs. ${employee.first_name} can try again in ${LOCK_MINUTES} minutes, or ask a manager.`);
   if (typeof input.pin !== "string" || !(await verifyPassword(input.pin, employee.clock_pin_hash))) {
     const failures = employee.clock_pin_failures + 1;
