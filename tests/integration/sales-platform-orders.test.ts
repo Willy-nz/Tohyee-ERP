@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { migration as retryPaidInAnotherCurrency } from "@/lib/db/migrations/tenant/0343-retry-orders-paid-in-another-currency";
 import os from "node:os";
 import nodePath from "node:path";
 import { afterAll, afterEach, beforeAll, expect, it } from "vitest";
@@ -493,6 +494,41 @@ describeWithDatabase("Shopify orders into the accounts (stage 2)", () => {
     expect((await logFor(w, "5011")).find((entry) => entry.documentType === "sales_order")?.message).toContain(
       "Shopify charged 6.00 tax; it's part of the sale because the organisation isn't GST registered.",
     );
+  });
+
+  it("SPC54: an order paid in another currency is invoiced at the shop's amounts, and the log says what was paid", async () => {
+    const w = await setup();
+    await w.sync("2026-10-01T01:00:00Z");
+    w.state.orders.push(order1001({ presentmentCurrency: "AUD", presentmentTotal: "39.10" }));
+    await w.sync("2026-10-02T02:00:00Z");
+    const paid = (await doc(w, "order", "5001"))!;
+    expect(paid.state).toBe("done");
+    expect(await w.as((tx) => getInvoice(tx, paid.invoice_id))).toMatchObject({ currencyCode: "NZD", total: "46.00", taxTotal: "6.00", amountDue: "0.00" });
+    // The payment is the shop's 46.00 into the clearing account, which is what the payout's charge is.
+    expect(await journal(w, await journalIdOf(w, "customer_payments", "journal_id", paid.customer_payment_id))).toEqual({ "1010": "46.00", "1100": "-46.00" });
+    expect((await logFor(w, "5001")).find((entry) => entry.documentType === "sales_order")?.message).toContain(
+      "#1001 was paid in AUD (39.10 AUD); it's brought in at Shopify's NZD amounts, which are what its payout pays.",
+    );
+
+    // An order refused for its currency before this was built: nothing changes on it in the shop, so a sync alone leaves it out.
+    w.state.orders.push({ ...order1001({ presentmentCurrency: "AUD", presentmentTotal: "39.10" }), id: 5012, name: "#1012", updatedAt: "2026-09-30T00:00:00Z", transactions: [{ id: 9012, kind: "SALE", amount: "46.00", processedAt: "2026-10-02T01:30:00Z" }] });
+    await w.as((tx) =>
+      tx.query(
+        `insert into sales_platform_sync_log (connection_id, source, action, record_kind, external_id, message, actor_email)
+         select id, 'sync', 'failed', 'order', '5012', '#1012 was paid in AUD; Tohyee only brings in orders in NZD.', 'sync@example.com' from sales_platform_connections`,
+      ),
+    );
+    await w.sync("2026-10-03T02:00:00Z");
+    expect(await doc(w, "order", "5012")).toBeNull();
+    // The update's one-off step marks it to be tried again, and the next sync brings it in.
+    await w.as((tx) => tx.query(retryPaidInAnotherCurrency.sql));
+    await w.sync("2026-10-03T03:00:00Z");
+    const retried = (await doc(w, "order", "5012"))!;
+    expect(retried.state).toBe("done");
+    expect(await w.as((tx) => getInvoice(tx, retried.invoice_id))).toMatchObject({ total: "46.00", amountDue: "0.00" });
+    // Run again, it changes nothing: the order is done.
+    await w.as((tx) => tx.query(retryPaidInAnotherCurrency.sql));
+    expect((await doc(w, "order", "5012"))!.state).toBe("done");
   });
 
   it("SPC52: GST in the price of sales the store charges no tax on", async () => {

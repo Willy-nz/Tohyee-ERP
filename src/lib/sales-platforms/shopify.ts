@@ -330,6 +330,11 @@ const amountOf = (bag: unknown): string => {
   return toPlainString(dec(raw));
 };
 const currencyOf = (bag: unknown): string | null => text(record(record(bag).shopMoney).currencyCode);
+/** The amount in the currency the customer paid in, or null when Shopify didn't give one. */
+const presentmentAmountOf = (bag: unknown): string | null => {
+  const raw = text(record(record(bag).presentmentMoney).amount);
+  return raw !== null && /^-?\d+(\.\d+)?$/.test(raw) ? toPlainString(dec(raw)) : null;
+};
 const nodesOf = (connection: unknown): Record<string, unknown>[] => {
   const c = record(connection);
   const list = Array.isArray(c.nodes) ? c.nodes : Array.isArray(connection) ? (connection as unknown[]) : [];
@@ -426,6 +431,7 @@ export function shopifyOrderFromGraphql(node: unknown): PlatformOrder {
     taxesIncluded: n.taxesIncluded === true,
     currency: text(n.currencyCode) ?? currencyOf(n.totalPriceSet) ?? "",
     presentmentCurrency: text(n.presentmentCurrencyCode),
+    presentmentTotal: presentmentAmountOf(n.totalPriceSet),
     financialStatus: text(n.displayFinancialStatus),
     total: amountOf(n.totalPriceSet),
     customer: orderCustomer(n),
@@ -664,7 +670,7 @@ function orderQuery(parts: OrderParts): string {
   return `query TohyeeOrder($id: ID!) {
   order(id: $id) {
     id name createdAt processedAt updatedAt cancelledAt closedAt test taxesIncluded currencyCode presentmentCurrencyCode displayFinancialStatus
-    totalPriceSet { ${MONEY} }
+    totalPriceSet { ${MONEY} presentmentMoney { amount currencyCode } }
     customer { ${CUSTOMER_FIELDS} }
     billingAddress { countryCodeV2 firstName lastName name }
     shippingAddress { firstName lastName name province city countryCodeV2 }

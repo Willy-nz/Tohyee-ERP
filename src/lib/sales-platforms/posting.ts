@@ -32,6 +32,7 @@ import {
   planPayout,
   planRefund,
 } from "@/lib/sales-platforms/orders";
+import { addedChargeMessage, coveredMessage, isAddedChargeMessage, orderCover } from "@/lib/sales-platforms/order-edits";
 import { SALES_PLATFORM_LABELS, type SalesPlatform, type SyncResult } from "@/lib/sales-platforms/types";
 import { restockSent } from "@/lib/sales-platforms/sent-cancelled";
 import { closeHeld, countSent, holdAfterInvoicing, holdLines, refundHeld, saveHeld, takeRefundFromHeld } from "@/lib/sales-platforms/when-sent";
@@ -784,10 +785,31 @@ export async function postOrder(tx: OrgTx, context: PostingContext, order: Platf
     justInvoiced = true;
   }
 
+  // SPC56-SPC57: changed in the shop after it was invoiced (an item added, a further payment taken).
+  // Said in the log with its figures; an invoice a person enters with the order's reference covers it.
+  let addedUnposted = false;
+  if (!justInvoiced && !order.cancelledAt) {
+    const cover = await orderCover(tx, { invoiceId: doc.invoice_id, order });
+    const lastLine = (
+      await tx.query<{ action: string; message: string }>(
+        "select action, message from sales_platform_sync_log where connection_id = $1 and record_kind = 'order' and external_id = $2 order by id desc limit 1",
+        [posting.connectionId, id],
+      )
+    ).rows[0];
+    if (cover && isPositive(cover.added)) {
+      addedUnposted = true;
+      await refused(tx, context, kind, id, addedChargeMessage(order, cover, shop, localDate));
+    } else if (cover && lastLine?.action === "failed" && isAddedChargeMessage(lastLine.message)) {
+      await log(tx, context, { action: "kept", recordKind: kind, externalId: id, contactId: doc.contact_id, documentType: "invoice", documentId: doc.invoice_id, message: coveredMessage(order, cover, shop) });
+    }
+  }
+
   // Sales when sent for an order invoiced without it (SWS12-SWS14): its sales order was made
   // before Sales when sent was on, or it was chosen with "Apply to orders already invoiced".
+  // Not while a charge added in the shop is missing from the books (SPC58): what's held is worked
+  // out from the shop's lines, and would be more than was invoiced.
   const heldAccountNow = posting.salesWhenSentAccountCode;
-  if (!doc.sales_when_sent && (justInvoiced || doc.apply_when_sent)) {
+  if (!doc.sales_when_sent && (justInvoiced || doc.apply_when_sent) && !addedUnposted) {
     if (!heldAccountNow) {
       if (doc.apply_when_sent) await saveDocument(tx, posting, kind, id, { apply_when_sent: false });
     } else {

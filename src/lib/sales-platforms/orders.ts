@@ -269,9 +269,9 @@ export function planOrder(order: PlatformOrder, givenRules: PostingRules, items:
   const name = order.name;
   if (order.test) return refuse(`${name} is a test order, so it isn't brought in.`);
   if (order.currency !== rules.baseCurrency) return refuse(`${name} is in ${order.currency}; Tohyee only brings in orders in ${rules.baseCurrency}.`);
-  if (order.presentmentCurrency && order.presentmentCurrency !== order.currency) {
-    return refuse(`${name} was paid in ${order.presentmentCurrency}; Tohyee only brings in orders in ${rules.baseCurrency}.`);
-  }
+  // SPC54: paid in another currency. Shopify gives every amount in the shop's
+  // currency too, and those are the amounts its payout pays, so they're used.
+  const paidIn = order.presentmentCurrency && order.presentmentCurrency !== order.currency ? order.presentmentCurrency : null;
   if (order.incomplete) return refuse(`${name} ${order.incomplete}`);
   // GC6: a product chosen as a gift card (a voucher app's, say) is one, as Shopify's own gift cards are.
   const isCard = (line: PlatformOrderLine) => line.isGiftCard || (line.variantId !== null && line.variantId !== undefined && items.get(line.variantId)?.giftCard === true);
@@ -283,6 +283,10 @@ export function planOrder(order: PlatformOrder, givenRules: PostingRules, items:
   const cardGst = giftCardGst(rules, amountsMode);
   if (order.lines.some(isCard) && !cardGst.ok) return refuse(`${name} sells a gift card, but ${cardGst.message}`);
   const notes: string[] = [];
+  if (paidIn) {
+    const paid = order.presentmentTotal ? ` (${money(order.presentmentTotal)} ${paidIn})` : "";
+    notes.push(`${name} was paid in ${paidIn}${paid}; it's brought in at ${rules.platformName ?? "Shopify"}'s ${rules.baseCurrency} amounts, which are what its payout pays.`);
+  }
   const drafts: Draft[] = [];
 
   const draftFor = (
@@ -399,6 +403,12 @@ export function planOrder(order: PlatformOrder, givenRules: PostingRules, items:
     SCALE,
   ).total;
   if (cmp(dec(total), dec(order.total)) !== 0) {
+    if (paidIn) {
+      // SPC55: the converted lines can be a cent or so out from the converted total. Nothing is guessed.
+      return refuse(
+        `${name} was paid in ${paidIn}, and ${rules.platformName ?? "Shopify"}'s ${rules.baseCurrency} amounts for its lines come to ${total} but its total is ${money(order.total)}, so it isn't brought in. Enter it by hand as an invoice of ${money(order.total)} ${rules.baseCurrency}, paid where the store's payments go; its payout then clears.`,
+      );
+    }
     return refuse(`${name}'s lines come to ${total} in Tohyee but ${rules.platformName ?? "Shopify"}'s order total is ${money(order.total)} (tips, duties or other charges aren't supported yet), so it isn't brought in.`);
   }
   return { ok: true, amountsMode, lines, rates, total, notes };
