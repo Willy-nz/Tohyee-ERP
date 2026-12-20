@@ -4,15 +4,14 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import styles from "./payroll-employees.module.css";
 
-const PAYROLL_TABS = [
+/** Every page here renders PayrollAccessGate, which shows this strip (see payroll-form-rules.test.ts). */
+export const PAYROLL_TABS = [
   { href: "/operations/payroll/pay-runs", label: "Pay runs" },
-  { href: "/operations/payroll/employees", label: "Employees" },
-  { href: "/operations/payroll/timesheets", label: "Timesheets" },
-  { href: "/operations/payroll/rosters", label: "Rosters" },
-  { href: "/operations/payroll/clock-ins", label: "Clock-ins" },
-  { href: "/operations/payroll/leave", label: "Leave" },
   { href: "/operations/payroll/ird-payments", label: "IRD payments" },
+  { href: "/operations/payroll/leave", label: "Leave" },
+  { href: "/operations/payroll/employees", label: "Employees" },
   { href: "/operations/payroll/reports", label: "Reports" },
+  { href: "/operations/payroll/workforce-budget", label: "Workforce budget" },
   { href: "/operations/payroll/groups", label: "Groups" },
   { href: "/operations/payroll/pay-items", label: "Pay items" },
 ] as const;

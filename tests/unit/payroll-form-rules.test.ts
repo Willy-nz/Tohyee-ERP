@@ -1,11 +1,20 @@
+import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   datesAfterPayGroupChange,
+  ESCT_RATES,
   isValidIrdCheckDigit,
   kiwiSaverRatesOnStatusChange,
+  NZ_TAX_CODES,
   payPeriodEndFor,
   sameAnswers,
 } from "@/components/payroll-form-rules";
+import { PAYROLL_TABS } from "@/components/payroll-nav";
+import { cmp, dec } from "@/lib/money/decimal";
+import { TAX_CODES } from "@/lib/payroll/calculations";
+import { payPeriodEnd } from "@/lib/payroll/pay-calculation";
+import { isValidIrdCheckDigit as payrollIrdCheck } from "@/lib/payroll/payday-filing";
+import { PAYROLL_RATE_EDITIONS } from "@/lib/payroll/rates";
 
 describe("payroll form rules", () => {
   describe("KiwiSaver rates when the status changes", () => {
@@ -73,6 +82,51 @@ describe("payroll form rules", () => {
       expect(isValidIrdCheckDigit("49-091-850")).toBe(true);
       expect(isValidIrdCheckDigit("136-410-132")).toBe(true);
       expect(isValidIrdCheckDigit("123-456-789")).toBe(false);
+    });
+  });
+
+  // The screens keep their own copies of these so browser code doesn't import payroll modules.
+  // These tests fail if a copy stops matching what a pay run uses.
+  describe("the screens' copies match payroll", () => {
+    it("offers exactly the tax codes a pay run can calculate", () => {
+      expect([...NZ_TAX_CODES]).toEqual([...TAX_CODES]);
+    });
+
+    it("offers exactly the ESCT rates in IRD's tables", () => {
+      const fromTables = [
+        ...new Set(PAYROLL_RATE_EDITIONS.flatMap((edition) => edition.esct.flatMap((dated) => dated.value.map((band) => band.rate)))),
+      ].sort((a, b) => cmp(dec(a), dec(b)));
+      expect([...ESCT_RATES]).toEqual(fromTables);
+    });
+
+    it("works out the same pay period end as a pay run", () => {
+      for (const start of ["2026-01-01", "2026-02-01", "2026-03-30", "2026-10-05", "2026-12-28", "2028-02-01"]) {
+        for (const frequency of ["weekly", "fortnightly", "four_weekly", "monthly"] as const) {
+          let expected: string | null;
+          try {
+            expected = payPeriodEnd(start, frequency);
+          } catch {
+            expected = null;
+          }
+          expect(payPeriodEndFor(start, frequency), `${start} ${frequency}`).toBe(expected);
+        }
+      }
+    });
+
+    it("checks an IRD number the same way payday filing does", () => {
+      for (const number of ["49-091-850", "136-410-132", "35901981", "49098576", "123-456-789", "9125568", "150000001", "49091851", "", "abc"]) {
+        expect(isValidIrdCheckDigit(number), number).toBe(payrollIrdCheck(number));
+      }
+    });
+  });
+
+  describe("the payroll section strip", () => {
+    it("only links to pages that show the strip, so it never disappears after a click", () => {
+      for (const tab of PAYROLL_TABS) {
+        const page = `src/app${tab.href}/page.tsx`;
+        expect(existsSync(page), page).toBe(true);
+        expect(readFileSync(page, "utf8").includes("PayrollAccessGate"), `${tab.label} shows the strip`).toBe(true);
+      }
     });
   });
 });
