@@ -3,16 +3,22 @@ import { writeAuditEvent } from "@/lib/audit";
 import { parseIsoDate } from "@/lib/dates";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { ForbiddenError, ValidationError } from "@/lib/errors";
+import { formatDate } from "@/lib/format";
 import { currencyMinorUnits } from "@/lib/money/currency";
 import { dec, toFixedString } from "@/lib/money/decimal";
 import { JOURNAL_SOURCES_SQL, type JournalSource, journalSource, SOURCE_COLUMNS, type SourceRow } from "@/lib/reports/journal-sources";
 import { optionalString, requireArray, requireId, requireOneOf } from "@/lib/validation";
 
 /**
- * Books check, the AI's entries (BC1-BC5): every journal an AI app or key
- * posted, for a person to look over. The ones with something unusual about
- * them come first. Nothing here changes a journal.
+ * Books check, entries (BC1-BC5, BC10): what an AI app or key posted, for a
+ * person to look over, in two lists. Transactions have a document or the bank
+ * behind them. Journals don't, so people's manual journals for the month are
+ * there too. The ones with something unusual about them come first. Nothing
+ * here changes a journal.
  */
+
+export const ENTRY_SETS = ["transactions", "journals"] as const;
+export type EntrySet = (typeof ENTRY_SETS)[number];
 
 /** A contact's entry is much bigger than usual at this many times its biggest one before (BC2). */
 const BIGGER_TIMES = 2;
@@ -24,13 +30,19 @@ const BIGGER_FROM = "500";
 const FOLLOWS_ANOTHER = "('customer_payment', 'customer_payment_batch', 'supplier_payment', 'supplier_payment_batch', 'bank_transfer')";
 /** Two entries this many days apart or closer can be the same one twice. Under a week, so weekly bills don't count. */
 const DUPLICATE_DAYS = 5;
+/** A manual journal dated this long before it was posted is worth a look (BC10). */
+const BACKDATED_DAYS = 45;
+/** Accounts kept by documents, payroll or the bank: a manual journal to one puts it out with them (BC10). */
+const KEPT_BY_TOHYEE = `(a.account_type in ('bank', 'credit_card')
+  or coalesce(a.system_key, '') in ('accounts_receivable', 'accounts_payable', 'gst', 'inventory', 'expense_claims_payable', 'paye_payable', 'kiwisaver_payable', 'esct_payable', 'student_loan_payable', 'wages_payable', 'conversion_clearing')
+  or a.id in (select unnest(array[prepayment_account_id, income_in_advance_account_id, accrued_expense_account_id, accrued_income_account_id]) from spreading_settings))`;
 /** The bank and the control accounts entries always touch, which nobody chose. */
 const NOT_CHOSEN = `(a.account_type in ('bank', 'credit_card')
   or coalesce(a.system_key, '') in ('accounts_receivable', 'accounts_payable', 'gst', 'inventory', 'realised_fx', 'fx_rounding'))`;
 /** How many earlier entries a contact needs before a new account for it is unusual. */
 const USUAL_AFTER = 2;
-const PAGE_SIZE = 50;
 
+export const PAGE_SIZE = 50;
 export const ENTRY_VIEWS = ["look", "routine", "query", "checked"] as const;
 export type EntryView = (typeof ENTRY_VIEWS)[number];
 
@@ -40,8 +52,9 @@ export type EntryToCheck = {
   total: string;
   description: string | null;
   source: JournalSource;
-  /** The AI app or key, e.g. 'AI app "Claude"'. */
-  via: string;
+  /** The AI app or key, e.g. 'AI app "Claude"', or null for a person's own journal. */
+  via: string | null;
+  postedByEmail: string | null;
   /** Why it's worth a closer look, in words; none for a routine entry. */
   reasons: string[];
   /** The accounts someone chose, without the bank and control accounts; all of them when it only has those. */
@@ -61,7 +74,12 @@ type Row = SourceRow & {
   posting_date: string;
   total: string;
   description: string | null;
-  via: string;
+  via: string | null;
+  created_by_email: string | null;
+  kept_accounts: string | null;
+  posted_on: string;
+  backdated: boolean;
+  no_words: boolean;
   new_accounts: string | null;
   has_twin: boolean;
   size: "bigger" | "large" | null;
@@ -75,9 +93,10 @@ type Row = SourceRow & {
 /**
  * `ai`: the journals an AI posted. Left out: an AI entry that has been
  * voided, and an AI's void of its own entry, as the two come to nothing. An
- * AI's void of a person's entry stays in.
+ * AI's void of a person's entry stays in. `entries` are one of the two lists
+ * ($2), up to $1; a person's manual journals are in it for $1's month only.
  */
-const AI_ENTRIES_SQL = `
+const ENTRIES_SQL = `
 ai (journal_id, via) as (
   select distinct on (e.entity_id) e.entity_id::bigint, e.details->>'via'
     from audit_events e
@@ -85,11 +104,16 @@ ai (journal_id, via) as (
    order by e.entity_id, e.id
 ),
 entries as (
-  select j.id, j.origin, j.reference, j.correction_kind, j.posting_date, j.total_debit, j.description, ai.via
-    from ai join ledger_journals j on j.id = ai.journal_id
+  select j.id, j.origin, j.reference, j.correction_kind, j.posting_date, j.total_debit, j.description, j.created_at, j.created_by_email, ai.via
+    from ledger_journals j left join ai on ai.journal_id = j.id
    where j.posting_date <= $1::date
+     and (ai.journal_id is not null
+       or (j.origin in ('manual', 'correction') and j.posting_date >= date_trunc('month', $1::date) and not exists (select 1 from sources s where s.journal_id = j.id)))
+     and $2 = case when j.origin in ('inventory', 'sales_when_sent', 'recode') then 'transactions'
+                   when exists (select 1 from sources s where s.journal_id = j.id and s.source_type not in ('fixed_asset_depreciation', 'fixed_asset_disposal', 'spreading')) then 'transactions'
+                   else 'journals' end
      and not exists (select 1 from ledger_journals r where r.related_journal_id = j.id and r.correction_kind = 'reversal')
-     and not (j.correction_kind = 'reversal' and exists (select 1 from ai original where original.journal_id = j.related_journal_id))
+     and not (j.correction_kind is not distinct from 'reversal' and (ai.journal_id is null or exists (select 1 from ai original where original.journal_id = j.related_journal_id)))
 )`;
 
 /**
@@ -142,8 +166,15 @@ sized as (
 judged as (
   select e.*, ${SOURCE_COLUMNS}, firsts.accounts as new_accounts,
          case when coalesce(s.source_type, '') in ${FOLLOWS_ANOTHER} or e.correction_kind = 'reversal' then null
+              when e.origin not in ('manual', 'correction') and s.contact_id is null and s.source_type is distinct from 'bank_transaction' then null
               when sized.bigger then 'bigger'
-              when not coalesce(sized.has_earlier, false) and e.total_debit >= ${LARGE_ENTRY} then 'large' end as size, exists (select 1 from twins where twins.id = e.id) as has_twin,
+              when not coalesce(sized.has_earlier, false) and e.total_debit >= ${LARGE_ENTRY} then 'large' end as size,
+         case when e.origin in ('manual', 'correction') and s.journal_id is null and e.correction_kind is distinct from 'reversal' then
+           (select string_agg(distinct a.code || ' ' || a.name, ', ') from ledger_journal_lines l join accounts a on a.id = l.account_id where l.journal_id = e.id and ${KEPT_BY_TOHYEE}) end as kept_accounts,
+         to_char(e.created_at, 'YYYY-MM-DD') as posted_on,
+         (e.origin = 'manual' and s.journal_id is null and e.created_at::date - e.posting_date > ${BACKDATED_DAYS}) as backdated,
+         (e.origin = 'manual' and s.journal_id is null and coalesce(btrim(e.description), '') = ''
+           and not exists (select 1 from ledger_journal_lines l where l.journal_id = e.id and coalesce(btrim(l.description), '') <> '')) as no_words, exists (select 1 from twins where twins.id = e.id) as has_twin,
          k.status as check_status, k.note as check_note, k.checked_by_email, k.checked_at
     from entries e
     left join sources s on s.journal_id = e.id
@@ -156,40 +187,43 @@ placed as (
   select judged.*,
          case when check_status is not null then check_status
               when new_accounts is not null or has_twin or size is not null
-                or origin = 'manual' or correction_kind = 'reversal' then 'look'
+                or kept_accounts is not null or backdated or no_words or correction_kind = 'reversal' then 'look'
               else 'routine' end as view
     from judged
 )`;
 
-const WITH = `with ${JOURNAL_SOURCES_SQL}, ${AI_ENTRIES_SQL}, ${REASONS_SQL}`;
+const WITH = `with ${JOURNAL_SOURCES_SQL}, ${ENTRIES_SQL}, ${REASONS_SQL}`;
 
 function reasonsFor(row: Row): string[] {
   const reasons: string[] = [];
   if (row.correction_kind === "reversal") reasons.push("Undid an entry the AI didn't make");
   if (row.has_twin) reasons.push("Might be a duplicate: same contact and amount within a few days");
   if (row.new_accounts) reasons.push(`First time ${row.source_contact_name} has gone to ${row.new_accounts}`);
-  if (row.origin === "manual") reasons.push("Manual journal");
+  if (row.kept_accounts) reasons.push(`Straight to ${row.kept_accounts}, which Tohyee keeps itself`);
+  if (row.backdated) reasons.push(`Backdated: posted on ${formatDate(row.posted_on)}`);
+  if (row.no_words) reasons.push("No description");
   if (row.size === "bigger") reasons.push(`Much bigger than usual for ${row.source_contact_name}`);
   if (row.size === "large") reasons.push("Large amount");
   return reasons;
 }
 
-/** One page of the AI's entries dated on or before `asAt`, and how many are in each view (BC1-BC3). */
-export async function aiEntries(tx: OrgTx, input: { asAt: unknown; view?: unknown; page?: unknown }): Promise<EntryPage> {
+/** One page of a list's entries dated on or before `asAt`, and how many are in each view (BC1-BC3). */
+export async function entriesToCheck(tx: OrgTx, input: { asAt: unknown; set?: unknown; view?: unknown; page?: unknown }): Promise<EntryPage> {
   const asAt = parseIsoDate(input.asAt, "asAt");
+  const set = requireOneOf(input.set ?? "transactions", "set", ENTRY_SETS);
   const view = requireOneOf(input.view ?? "look", "view", ENTRY_VIEWS);
   const wanted = /^\d{1,5}$/.test(String(input.page ?? "1")) ? Math.max(1, Number(input.page ?? 1)) : 1;
-  const counts = await entryCounts(tx, asAt);
+  const counts = await entryCounts(tx, asAt, set);
   const pages = Math.max(1, Math.ceil(counts[view] / PAGE_SIZE));
   const page = Math.min(wanted, pages);
   const { rows } = await tx.query<Row>(
     `${WITH}
-     select id::text, origin, reference, correction_kind, posting_date::text, total_debit::text as total, description, via,
+     select id::text, origin, reference, correction_kind, posting_date::text, total_debit::text as total, description, via, created_by_email, kept_accounts, posted_on, backdated, no_words,
             source_type, source_link_id, source_number, source_contact_id, source_contact_name,
             new_accounts, has_twin, size, view, check_status, check_note, checked_by_email, checked_at
-       from placed where view = $2
-      order by placed.posting_date desc, placed.id desc limit ${PAGE_SIZE} offset $3`,
-    [asAt, view, (page - 1) * PAGE_SIZE],
+       from placed where view = $3
+      order by placed.posting_date desc, placed.id desc limit ${PAGE_SIZE} offset $4`,
+    [asAt, set, view, (page - 1) * PAGE_SIZE],
   );
   const lines = await linesOf(tx, rows.map((row) => row.id));
   const scale = currencyMinorUnits(tx.baseCurrency);
@@ -206,6 +240,7 @@ export async function aiEntries(tx: OrgTx, input: { asAt: unknown; view?: unknow
       description: row.description,
       source: journalSource({ id: row.id, origin: row.origin, reference: row.reference, correctionKind: row.correction_kind }, row),
       via: row.via,
+      postedByEmail: row.created_by_email,
       reasons: reasonsFor(row),
       lines: (lines.get(row.id) ?? []).map(({ accountCode, accountName, debit, credit, description }) => ({ accountCode, accountName, debit: money(debit), credit: money(credit), description })),
       check: row.check_status && row.checked_by_email && row.checked_at
@@ -220,8 +255,8 @@ function codedTo(lines: Array<{ accountCode: string; accountName: string; chosen
   return [...new Set((chosen.length > 0 ? chosen : lines).map((line) => `${line.accountCode} ${line.accountName}`))];
 }
 
-export async function entryCounts(tx: OrgTx, asAt: string): Promise<EntryCounts> {
-  const { rows } = await tx.query<{ view: EntryView; count: number }>(`${WITH} select view, count(*)::int as count from placed group by view`, [asAt]);
+export async function entryCounts(tx: OrgTx, asAt: string, set: EntrySet): Promise<EntryCounts> {
+  const { rows } = await tx.query<{ view: EntryView; count: number }>(`${WITH} select view, count(*)::int as count from placed group by view`, [asAt, set]);
   const counts: EntryCounts = { look: 0, routine: 0, query: 0, checked: 0 };
   for (const row of rows) counts[row.view] = row.count;
   return counts;
@@ -251,25 +286,26 @@ export function requirePerson(tx: OrgTx): { userId: string; email: string } {
   return { userId: tx.actor.userId, email: tx.actor.email };
 }
 
-function parseJournalIds(input: unknown): string[] {
-  const ids = [...new Set(requireArray(input, "journalIds", 200).map((id) => requireId(id, "journalIds")))];
-  if (ids.length === 0) throw new ValidationError("Choose at least one entry.");
+export function parseIds(input: unknown): string[] {
+  const ids = [...new Set(requireArray(input, "ids", 200).map((id) => requireId(id, "ids")))];
+  if (ids.length === 0) throw new ValidationError("Choose at least one.");
   return ids;
 }
 
 /** Marks entries as checked, or as a query with what's wrong (BC4). */
-export async function checkEntries(tx: OrgTx, input: { journalIds: unknown; status: unknown; note?: unknown }): Promise<{ changed: number }> {
+export async function checkEntries(tx: OrgTx, input: { ids: unknown; status: unknown; note?: unknown }): Promise<{ changed: number }> {
   const person = requirePerson(tx);
-  const ids = parseJournalIds(input.journalIds);
+  const ids = parseIds(input.ids);
   const status = requireOneOf(input.status, "status", ["checked", "query"] as const);
   const note = optionalString(input.note, "note", { maxLength: 500 });
   if (status === "query" && !note) throw new ValidationError("Say what needs looking into.");
   const known = await tx.query(
-    `select distinct entity_id from audit_events
-      where entity_type = 'ledger_journal' and event_type = 'ledger.journal_posted' and entity_id = any($1::text[]) and details->>'via' ~ '^AI (key|app) "'`,
+    `select 1 from ledger_journals j where j.id = any($1::bigint[]) and (j.origin in ('manual', 'correction') or exists (
+       select 1 from audit_events e where e.entity_type = 'ledger_journal' and e.entity_id = j.id::text
+          and e.event_type = 'ledger.journal_posted' and e.details->>'via' ~ '^AI (key|app) "'))`,
     [ids],
   );
-  if (known.rowCount !== ids.length) throw new ValidationError("Only entries an AI posted are checked here. Reload the page and try again.");
+  if (known.rowCount !== ids.length) throw new ValidationError("Only an AI's entries and manual journals are checked here. Reload the page and try again.");
   for (const id of ids) {
     await tx.query(
       `insert into journal_checks (journal_id, status, note, checked_by_user_id, checked_by_email) values ($1, $2, $3, $4, $5)
@@ -283,9 +319,9 @@ export async function checkEntries(tx: OrgTx, input: { journalIds: unknown; stat
 }
 
 /** Puts entries back on the list to check. */
-export async function uncheckEntries(tx: OrgTx, input: { journalIds: unknown }): Promise<{ changed: number }> {
+export async function uncheckEntries(tx: OrgTx, input: { ids: unknown }): Promise<{ changed: number }> {
   requirePerson(tx);
-  const removed = await tx.query<{ journal_id: string }>("delete from journal_checks where journal_id = any($1::bigint[]) returning journal_id::text", [parseJournalIds(input.journalIds)]);
+  const removed = await tx.query<{ journal_id: string }>("delete from journal_checks where journal_id = any($1::bigint[]) returning journal_id::text", [parseIds(input.ids)]);
   for (const row of removed.rows) {
     await writeAuditEvent(tx, { eventType: "books_check.entry_unchecked", entityType: "ledger_journal", entityId: row.journal_id });
   }

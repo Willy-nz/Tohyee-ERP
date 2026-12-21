@@ -71,7 +71,7 @@ export function BalancesToCheck({ organisationId, check, onChanged }: { organisa
                 </tr>
                 {open === account.accountId ? (
                   <tr className={styles.detail}>
-                    <td colSpan={5}><AgreeForm busy={busy} onCancel={() => setOpen(null)} onSend={(note) => void send(account, { action: "check_balance", balance: account.balance, note })} /></td>
+                    <td colSpan={5}><AgreeForm busy={busy} differs={account.state === "differs"} onCancel={() => setOpen(null)} onSend={(note) => void send(account, { action: "check_balance", balance: account.balance, note })} /></td>
                   </tr>
                 ) : null}
               </Fragment>
@@ -83,7 +83,7 @@ export function BalancesToCheck({ organisationId, check, onChanged }: { organisa
   );
 }
 
-function AgreeForm({ busy, onSend, onCancel }: { busy: boolean; onSend: (note: string) => void; onCancel: () => void }) {
+function AgreeForm({ busy, differs, onSend, onCancel }: { busy: boolean; differs: boolean; onSend: (note: string) => void; onCancel: () => void }) {
   const [note, setNote] = useState("");
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -91,7 +91,7 @@ function AgreeForm({ busy, onSend, onCancel }: { busy: boolean; onSend: (note: s
   }
   return (
     <form className={styles.noteForm} onSubmit={submit}>
-      <input autoFocus required maxLength={500} aria-label="What did you agree it to?" placeholder="Agreed to, e.g. loan statement" value={note} onChange={(event) => setNote(event.target.value)} />
+      <input autoFocus required maxLength={500} aria-label={differs ? "Why is the difference all right?" : "What did you agree it to?"} placeholder={differs ? "Why it differs, e.g. opening balance" : "Agreed to, e.g. loan statement"} value={note} onChange={(event) => setNote(event.target.value)} />
       <Button type="submit" size="small" disabled={busy || !note.trim()}>Mark checked</Button>
       <Button type="button" size="small" variant="secondary" onClick={onCancel}>Cancel</Button>
     </form>

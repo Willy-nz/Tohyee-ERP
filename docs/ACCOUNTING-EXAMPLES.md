@@ -12339,11 +12339,12 @@ doesn't apply.
 ### Books check (following common practice, not yet reviewed)
 
 Accounting > Books check is a person's month-end review: what an AI posted,
-what backs up each balance sheet account, and what doesn't look like a usual
-month. It posts nothing. Bookkeepers and up.
+what it matched at the bank, the month's journals, what backs up each balance
+sheet account, and what doesn't look like a usual month. It posts nothing. Bookkeepers and up.
 
-- **BC1** What's listed: every journal an AI app or key posted, dated on or
-  before the month end. Not the person's own. An AI entry that has been voided
+- **BC1** AI transactions: every entry with a document or the bank behind it
+  that an AI app or key posted, dated on or before the month end. Not the
+  person's own. An AI entry that has been voided
   is left out, and so is an AI's void of its own entry; an AI's void of a
   **person's** entry is listed ("Undid an entry the AI didn't make").
 - **BC2** Look closely or routine. Paw Supplies has bills of 100.00 + GST to
@@ -12353,20 +12354,21 @@ month. It posts nothing. Bookkeepers and up.
   than usual for Paw Supplies": 500.00 or more, and at least twice its biggest
   bill before); and 23 May, 6,000.00 + GST to 6010 again: both of those say
   "Might be a duplicate", as they are the same contact and amount 5 days apart
-  or less. So 1 routine and 3 to look at. An AI's manual journal is always
-  looked at. A contact's first entry is "Large amount" at 5,000.00 or more; its
+  or less. So 1 routine and 3 to look at. A contact's first entry is "Large amount" at 5,000.00 or more; its
   next, about the same, is routine. Payments of invoices and bills and transfers
   aren't judged on size, as the invoice or bill already was.
 - **BC3** Bills of the same amount a week apart are not duplicates.
 - **BC4** A person marks an entry checked and it leaves the list. Marking it as a
   query needs a note. Either can be undone, and each is in the audit log with who.
 - **BC5** An AI can't check anything here, through an app, a key or an agent
-  account, and a viewer can't either. Only entries an AI posted can be marked.
-- **BC6** Balances Tohyee compares itself, with the period close checks (PC3,
-  PC5, PC7, PC9): bank and credit card accounts, receivables, payables,
-  inventory and the opening balance account; and each fixed asset type's cost
-  and accumulated depreciation, with the register. They say Agrees or Doesn't agree
-  and there is nothing to tick.
+  account, and a viewer can't either. Only an AI's entries and manual
+  journals can be marked.
+- **BC6** Balances Tohyee compares itself: with the period close checks (PC3,
+  PC5, PC7, PC9), bank and credit card accounts, receivables, payables,
+  inventory and the opening balance account; with the register, each fixed asset
+  type's cost and accumulated depreciation; and BC12 and BC13. When they agree
+  there is nothing to tick. When one doesn't, other than a bank account, a person
+  can say why it's all right, as in BC7. A bank account never used isn't listed.
 - **BC7** Every other balance sheet account with a balance is for a person to
   agree to something, saying what. With 3000 at 1,000.00 Cr on 31 May 2026,
   "Agreed to the bank deposit" makes it **Checked**. A journal dated 20 May for
@@ -12385,6 +12387,32 @@ month. It posts nothing. Bookkeepers and up.
   in 6010 in May 2025, May 2026's 900.00 is seasonal and isn't listed.
 - **BC9** The period close checks that need attention are listed with their
   links. Books check doesn't stop a month being closed.
+- **BC10** Journals: an AI's journals on or before the month end, and people's
+  manual journals and corrections dated in the month. For May 2026: the AI's of
+  10 Apr is listed and a person's of 11 Apr isn't; a person's of 12 May is.
+  Looked at closely: Dr 1100 / Cr 4000 13.00 ("Straight to 1100 Accounts
+  receivable, which Tohyee keeps itself"; the same for the bank, payables, GST,
+  stock, payroll, opening balance and Spreading accounts); one with no
+  description anywhere; and one posted more than 45 days after its date
+  ("Backdated").
+- **BC11** AI bank matches: each bank line an AI matched to something in the
+  books, beside it. A line of 5 May for 50.00 matched to an entry of 14 Apr says
+  "21 days apart" (more than 10 is looked at); one of 4 May for 40.00 on the same
+  day is routine. So is a line written "RIDGEVIEWVET DD 8841" for Ridgeview Vets
+  Ltd, but "COUNTDOWN MOSGIEL" isn't ("The bank's name doesn't look like
+  Ridgeview Vets Ltd"). A match with a difference written off is looked at too. A
+  line the AI coded as new spending or income is a transaction (BC1), not a match.
+- **BC12** Prepayments, income in advance and the accruals against the Spreading
+  worksheet. 1,200.00 of insurance in 1200 on 1 May 2026, spread over 12 months:
+  before May is posted it says 1 item hasn't been posted up to this month;
+  after, 1,100.00 Dr **agrees**. Another 80.00 coded to 1200 on 20 May that isn't
+  on the worksheet: "Spreading worksheet 1,100.00, account 1,180.00 today: out by
+  80.00". The worksheet knows what's held now, so the totals compared are today's.
+- **BC13** PAYE, student loan, KiwiSaver, ESCT and wages payable against payroll:
+  what approved pay runs credited up to the month end, less the payments. With
+  WAGES-1 paid in full (PPAY1) and PAYRUN-2's 2,590.50 not paid, 2240 at
+  2,590.50 Cr agrees. Only for someone with payroll access; for anyone else they
+  are theirs to agree, as in BC7.
 
 ### Not supported yet (refused rather than guessed)
 

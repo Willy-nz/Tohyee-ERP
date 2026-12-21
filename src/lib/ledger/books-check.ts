@@ -3,18 +3,18 @@ import { parseIsoDate } from "@/lib/dates";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { addDays, isMonthEndDate, monthEndOf, monthLabel, monthStartOf } from "@/lib/financial-year";
+import { type CompareAccounts, comparedAccounts } from "@/lib/ledger/books-check-compared";
 import { entryCounts, type EntryCounts, requirePerson } from "@/lib/ledger/books-check-entries";
-import { fixedAssetRegister } from "@/lib/fixed-assets/register";
+import { matchCounts } from "@/lib/ledger/books-check-matches";
 import { type PeriodCheck, periodChecklist } from "@/lib/ledger/period-close";
-import { formatMoney } from "@/lib/format";
 import { currencyMinorUnits } from "@/lib/money/currency";
-import { abs, cmp, dec, type Decimal, divide, isZero, neg, sub, toFixedString } from "@/lib/money/decimal";
+import { abs, cmp, dec, type Decimal, divide, neg, sub, toFixedString } from "@/lib/money/decimal";
 import { requireId, requireString } from "@/lib/validation";
 
 /**
- * Books check (BC1-BC9): one place for a person to go over a month the way an
- * accountant would. What the AI posted (books-check-entries.ts), what backs up
- * each balance sheet account, what doesn't look like a usual month, and the
+ * Books check (BC1-BC13): one place for a person to go over a month the way an
+ * accountant would. What the AI posted and journals (books-check-entries.ts),
+ * what it matched at the bank (books-check-matches.ts), what backs up each balance sheet account, what doesn't look like a usual month, and the
  * period close checks. Posts nothing.
  */
 
@@ -32,7 +32,7 @@ export type BalanceToCheck = {
   state: BalanceState;
   /** What Tohyee compared it with, or what a person did. */
   detail: string;
-  /** Tohyee compares it itself, so there's nothing to tick. */
+  /** Tohyee compared it and it agrees, or it's a bank account: nothing for a person to tick. */
   automatic: boolean;
   href: string;
   check: { balance: string; periodEnd: string; note: string; byEmail: string; at: string } | null;
@@ -43,7 +43,9 @@ export type UnusualAccount = { accountId: string; code: string; name: string; mo
 export type BooksCheck = {
   periodEnd: string;
   label: string;
-  entries: EntryCounts;
+  transactions: EntryCounts;
+  journals: EntryCounts;
+  matches: EntryCounts;
   balances: BalanceToCheck[];
   /** Null when the books don't go back three months before this one. */
   unusual: UnusualAccount[] | null;
@@ -56,26 +58,20 @@ function parseMonthEnd(input: unknown): string {
   return periodEnd;
 }
 
-export async function booksCheck(tx: OrgTx, input: { periodEnd: unknown }): Promise<BooksCheck> {
+export async function booksCheck(tx: OrgTx, input: { periodEnd: unknown }, compare: readonly CompareAccounts[] = []): Promise<BooksCheck> {
   const periodEnd = parseMonthEnd(input.periodEnd);
   const { checks } = await periodChecklist(tx, { periodEnd });
   return {
     periodEnd,
     label: monthLabel(periodEnd),
-    entries: await entryCounts(tx, periodEnd),
-    balances: await balancesToCheck(tx, periodEnd, checks),
+    transactions: await entryCounts(tx, periodEnd, "transactions"),
+    journals: await entryCounts(tx, periodEnd, "journals"),
+    matches: await matchCounts(tx, periodEnd),
+    balances: await balancesToCheck(tx, periodEnd, checks, compare),
     unusual: await unusualAccounts(tx, periodEnd),
     checks,
   };
 }
-
-/** The accounts Tohyee compares itself, by system key, with the period close check that does it (BC6). */
-const COMPARED: Record<string, PeriodCheck["key"]> = {
-  accounts_receivable: "receivables",
-  accounts_payable: "payables",
-  inventory: "stock",
-  conversion_clearing: "opening_balance",
-};
 
 type BalanceRow = {
   id: string;
@@ -120,11 +116,11 @@ async function balanceRows(tx: OrgTx, periodEnd: string, accountId: string | nul
 }
 
 /** Every balance sheet account with a balance, and what backs it up (BC6, BC7). */
-async function balancesToCheck(tx: OrgTx, periodEnd: string, checks: PeriodCheck[]): Promise<BalanceToCheck[]> {
+async function balancesToCheck(tx: OrgTx, periodEnd: string, checks: PeriodCheck[], compare: readonly CompareAccounts[]): Promise<BalanceToCheck[]> {
   const scale = currencyMinorUnits(tx.baseCurrency);
   const money = (value: string) => toFixedString(dec(value), scale);
-  const byKey = new Map(checks.map((check) => [check.key, check]));
-  const register = new Map((await fixedAssetRegister(tx, { asOf: periodEnd })).ledger.map((entry) => [entry.accountCode, entry]));
+  const bank = checks.find((check) => check.key === "bank");
+  const compared = await comparedAccounts(tx, periodEnd, checks, compare);
   const list: BalanceToCheck[] = [];
   for (const row of await balanceRows(tx, periodEnd)) {
     const base = {
@@ -135,7 +131,6 @@ async function balancesToCheck(tx: OrgTx, periodEnd: string, checks: PeriodCheck
       href: `/operations/reports?report=transactions&account=${row.id}&to=${periodEnd}`,
     };
     if (row.account_type === "bank" || row.account_type === "credit_card") {
-      const bank = byKey.get("bank");
       const problem = bank?.items.find((item) => item.label === `${row.code} ${row.name}`);
       if (!row.used) continue; // Never used, so the bank check didn't look at it either.
       list.push({
@@ -148,22 +143,26 @@ async function balancesToCheck(tx: OrgTx, periodEnd: string, checks: PeriodCheck
       });
       continue;
     }
-    const compared = row.system_key ? byKey.get(COMPARED[row.system_key]) : undefined;
-    if (compared && compared.status !== "not_applicable") {
-      list.push({ ...base, href: compared.fix?.href ?? base.href, automatic: true, state: compared.status === "pass" ? "agrees" : "differs", detail: compared.summary, check: null });
-      continue;
-    }
-    const asset = register.get(row.code);
-    if (asset) {
-      list.push({ ...base, href: "/operations/fixed-assets/register", automatic: true, state: isZero(dec(asset.difference)) ? "agrees" : "differs",
-        detail: `Fixed asset register ${formatMoney(asset.register)}${isZero(dec(asset.difference)) ? "." : `: difference ${formatMoney(asset.difference)}.`}`, check: null });
+    const own = compared.get(row.id);
+    if (own?.agrees) {
+      list.push({ ...base, href: own.href, automatic: true, state: "agrees", detail: own.detail, check: null });
       continue;
     }
     const check = row.checked_balance !== null && row.note && row.checked_by_email && row.checked_at
       ? { balance: money(row.checked_balance), periodEnd: row.checked_for ?? periodEnd, note: row.note, byEmail: row.checked_by_email, at: row.checked_at }
       : null;
     const same = check !== null && cmp(dec(check.balance), dec(base.balance)) === 0;
-    list.push({ ...base, automatic: false, state: !check || (check.periodEnd !== periodEnd && !same) ? "to_check" : same ? "checked" : "changed", detail: !check ? "" : check.periodEnd === periodEnd ? check.note : `No change since ${monthLabel(check.periodEnd)}: ${check.note}`, check });
+    const standing = check !== null && (check.periodEnd === periodEnd || same);
+    const note = !check || !standing ? "" : check.periodEnd === periodEnd ? check.note : `No change since ${monthLabel(check.periodEnd)}: ${check.note}`;
+    list.push({
+      ...base,
+      href: own?.href ?? base.href,
+      automatic: false,
+      // A difference stands until a person says why it's all right (BC12).
+      state: standing ? (same ? "checked" : "changed") : own ? "differs" : "to_check",
+      detail: [note, own?.detail].filter(Boolean).join(" · "),
+      check: standing ? check : null,
+    });
   }
   return list;
 }

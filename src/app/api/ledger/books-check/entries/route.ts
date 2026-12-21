@@ -1,12 +1,12 @@
 import { json, route, searchParams, withOrganisation } from "@/lib/api/http";
-import { aiEntries } from "@/lib/ledger/books-check-entries";
+import { entriesToCheck } from "@/lib/ledger/books-check-entries";
 
-/** A page of the entries an AI posted, dated on or before `asAt` (BC1-BC3). Bookkeepers. */
+/** A page of the transactions or journals to check (`set`), dated on or before `asAt` (BC1-BC3, BC10). Bookkeepers. */
 export const GET = route(async (request) => {
   const params = searchParams(request);
   return json(
     await withOrganisation(request, params.get("organisationId"), "bookkeeper", (tx) =>
-      aiEntries(tx, { asAt: params.get("asAt"), view: params.get("view") ?? undefined, page: params.get("page") ?? undefined }),
+      entriesToCheck(tx, { asAt: params.get("asAt"), set: params.get("set") ?? undefined, view: params.get("view") ?? undefined, page: params.get("page") ?? undefined }),
     ),
   );
 });
