@@ -325,7 +325,7 @@ export function BankHealth({ organisationId, currency }: { organisationId: strin
             const hasLines = Boolean(account.lastLineDate || account.unreconciledCount);
             const count = account.unreconciledCount;
             const hasGap = Boolean(gap && !isZero(gap));
-            const isReconciled = !count && hasLines && !hasGap && !account.needsOpeningBalance;
+            const isReconciled = !failed && !count && hasLines && !hasGap && !account.needsOpeningBalance;
             const cardTone = failed
               ? styles.accountCardDanger
               : count > 0 || hasGap
@@ -404,6 +404,7 @@ export function HomeTiles({ organisationId }: { organisationId: string }) {
         title={greeting}
         organisation={current?.displayName}
         overview={<BankHealth organisationId={organisationId} currency={summary.currencyCode} />}
+        overviewBelowCards
         hidden={dashboard.hidden}
         onToggleHidden={() => dashboard.setHidden(!dashboard.hidden)}
         customise={
