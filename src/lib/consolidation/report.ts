@@ -6,7 +6,8 @@ import { ForbiddenError, ValidationError } from "@/lib/errors";
 import { financialYearStart } from "@/lib/financial-year";
 import { formatDate, formatMoney } from "@/lib/format";
 import { listedRates } from "@/lib/fx/rates";
-import { add, dec, type Decimal, divide, isNegative, isZero, mul, neg, sub, toFixedString, ZERO_DECIMAL, abs } from "@/lib/money/decimal";
+import { pairSchedule, profitBridge, sourceAmounts, type AdjustmentEffect, type Evidence } from "@/lib/consolidation/workpaper";
+import { add, dec, toPlainString, type Decimal, divide, isNegative, isZero, mul, neg, sub, toFixedString, ZERO_DECIMAL, abs } from "@/lib/money/decimal";
 import { getOrganisation, type OrganisationRecord } from "@/lib/organisations/registry";
 import { PAYABLES_SQL } from "@/lib/reports/aged-payables";
 import { financialYearEndMonth } from "@/lib/reports/financial";
@@ -494,22 +495,38 @@ function pairName(loaded: Loaded, organisationId: string): string {
 }
 
 /** Notices for each pair of organisations whose intercompany amounts don't agree (CO9). */
-function differenceNotices(loaded: Loaded, items: Array<{ from: string; to: string; label: string; signed: Decimal }>): string[] {
-  const pairs = new Map<string, typeof items>();
-  for (const item of items) {
-    // Intercompany accounts and what's owed are each compared on their own, so a notice names only what's out.
-    const key = [item.from, item.to].sort().join("|") + (item.label.includes("(owed") ? "|owed" : "|accounts");
-    pairs.set(key, [...(pairs.get(key) ?? []), item]);
+function eliminateMarked(
+  loaded: Loaded, member: Member, translator: Translator, memberIds: Set<string>,
+  from: string | null, to: string, elims: Map<string, Decimal>, items: Evidence[],
+) {
+  const sources = sourceAmounts(member.days, member.intercompanyAccounts, (id) => {
+    if (!memberIds.has(member.intercompanyAccounts.get(id)!)) return null;
+    const cls = member.accounts.get(id)?.accountClass;
+    if (!cls) return null;
+    if (cls === "revenue" || cls === "expense") return from ? "average" : null;
+    if (from) return null;
+    return cls === "equity" ? "historical" : "current";
+  }, (period, kind) => kind === "current" ? translator.current(period) : translator.weighted(period, kind),
+  from, to, (id) => keyOf(loaded, member.accounts.get(id)!));
+  for (const { accountId, ...source } of sources) {
+    const account = member.accounts.get(accountId)!;
+    const groupKey = keyOf(loaded, account);
+    elims.set(groupKey, sub(elims.get(groupKey) ?? ZERO_DECIMAL, dec(source.group)));
+    items.push({ ...source, from: member.record.id, to: member.intercompanyAccounts.get(accountId)!,
+      label: account.code, groupKey, basis: "accounts" });
   }
+}
+
+function differenceNotices(loaded: Loaded, pairs: ReturnType<typeof pairSchedule>): string[] {
   const notices: string[] = [];
-  for (const list of pairs.values()) {
-    const difference = list.reduce((total, item) => add(total, item.signed), ZERO_DECIMAL);
+  for (const { sources: list, difference: amount } of pairs) {
+    const difference = dec(amount);
     if (isZero(difference)) continue;
     // Books in different currencies: a balance that agreed on the day drifts apart as the rate moves.
     const currencies = [...new Set(list.flatMap((item) => [item.from, item.to]).map((id) => loaded.members.find((member) => member.record.id === id)?.currency ?? ""))].filter(Boolean);
     const drift = currencies.length > 1 ? ` Their books are in different currencies (${currencies.join(" and ")}), so some or all of this can be the exchange rate moving since the amounts were recorded.` : "";
     notices.push(
-      `${list.map((item) => `${pairName(loaded, item.from)} ${item.label} ${formatMoney(money(abs(item.signed)))}`).join(" and ")} don't agree (a difference of ${formatMoney(money(abs(difference)))}). Check them.${drift}`,
+      `${list.map((item) => `${pairName(loaded, item.from)} ${item.label} ${formatMoney(money(abs(dec(item.group))))}`).join(" and ")} don't agree (a difference of ${formatMoney(money(abs(difference)))}). Check them.${drift}`,
     );
   }
   return notices;
@@ -526,22 +543,15 @@ export async function consolidatedProfitAndLoss(user: GroupUser, groupId: unknow
   const perOrg: Signed = new Map();
   const own: Signed = new Map();
   const elims = new Map<string, Decimal>();
-  const items: Array<{ from: string; to: string; label: string; signed: Decimal }> = [];
+  const items: Evidence[] = [];
+  const effects: AdjustmentEffect[] = [];
   const memberIds = new Set(loaded.members.map((member) => member.record.id));
   for (const member of loaded.members) {
     const translator = loaded.translators.get(member.record.id)!;
     const amounts = translatedPnl(loaded, member, translator, from, to);
     for (const [code, amount] of amounts) bump(perOrg, member.record.id, code, amount);
     for (const [code, amount] of ownPnl(loaded, member, from, to)) bump(own, member.record.id, code, amount);
-    for (const [accountId, counterpart] of member.intercompanyAccounts) {
-      const account = member.accounts.get(accountId);
-      if (!account || !memberIds.has(counterpart) || (account.accountClass !== "revenue" && account.accountClass !== "expense")) continue;
-      const lineKey = keyOf(loaded, account);
-      const amount = amounts.get(lineKey) ?? ZERO_DECIMAL;
-      if (isZero(amount)) continue;
-      elims.set(lineKey, sub(elims.get(lineKey) ?? ZERO_DECIMAL, amount));
-      items.push({ from: member.record.id, to: counterpart, label: `${account.code}`, signed: amount });
-    }
+    eliminateMarked(loaded, member, translator, memberIds, from, to, elims, items);
   }
   for (const adjustment of await listAdjustments(loaded.group.id)) {
     if (adjustment.date < from || adjustment.date > to) continue;
@@ -549,6 +559,8 @@ export async function consolidatedProfitAndLoss(user: GroupUser, groupId: unknow
       const account = loaded.members.find((member) => member.record.id === entry.organisationId)?.byCode.get(entry.accountCode.toLowerCase());
       if (!account || (account.accountClass !== "revenue" && account.accountClass !== "expense")) continue;
       const lineKey = keyOf(loaded, account);
+      effects.push({ id: adjustment.id, date: adjustment.date, organisationId: entry.organisationId,
+        accountCode: entry.accountCode, effect: money(sub(dec(entry.credit), dec(entry.debit))) });
       elims.set(lineKey, add(elims.get(lineKey) ?? ZERO_DECIMAL, sub(dec(entry.debit), dec(entry.credit))));
     }
   }
@@ -560,7 +572,8 @@ export async function consolidatedProfitAndLoss(user: GroupUser, groupId: unknow
   const expenses = sectionOf(loaded, "expenses", "Expenses", ["expense", "depreciation"], perOrg, elims, own);
   // Automatic eliminations never change profit: what doesn't agree is put back on its own line (CO9).
   // Adjustments can (unrealised profit, CO12).
-  const difference = items.reduce((total, item) => add(total, item.signed), ZERO_DECIMAL);
+  const pairs = pairSchedule(items);
+  const difference = pairs.reduce((total, pair) => add(total, dec(pair.difference)), ZERO_DECIMAL);
   const sections = [revenue, costOfSales, otherIncome, expenses].filter((section): section is ConsolidatedSection => section !== null);
   if (!isZero(difference)) {
     const differenceLine: ConsolidatedLine = {
@@ -591,7 +604,8 @@ export async function consolidatedProfitAndLoss(user: GroupUser, groupId: unknow
     yearStart,
     sections,
     totals: [gross, net],
-    notices: [...differenceNotices(loaded, items), ...codeNotices(loaded, sections)],
+    workpaper: { pairs, profit: profitBridge(net.amounts, pairs, effects, net.consolidated, lastSection?.total.consolidated ?? "0.00") },
+    notices: [...differenceNotices(loaded, pairs), ...codeNotices(loaded, sections)],
   };
 }
 
@@ -603,7 +617,7 @@ export async function consolidatedBalanceSheet(user: GroupUser, groupId: unknown
   const perOrg: Signed = new Map();
   const own: Signed = new Map();
   const elims = new Map<string, Decimal>();
-  const items: Array<{ from: string; to: string; label: string; signed: Decimal }> = [];
+  const items: Evidence[] = [];
   const memberIds = new Set(loaded.members.map((member) => member.record.id));
   const RETAINED = "__retained";
   const CURRENT = "__current";
@@ -652,15 +666,7 @@ export async function consolidatedBalanceSheet(user: GroupUser, groupId: unknown
     bump(own, id, CURRENT, ownYear);
 
     // Intercompany accounts with another member, and what's owed to and by them (CO6).
-    for (const [accountId, counterpart] of member.intercompanyAccounts) {
-      const account = member.accounts.get(accountId);
-      if (!account || !memberIds.has(counterpart) || !["asset", "liability", "equity"].includes(account.accountClass)) continue;
-      const lineKey = keyOf(loaded, account);
-      const amount = perOrg.get(id)?.get(lineKey) ?? ZERO_DECIMAL;
-      if (isZero(amount)) continue;
-      elims.set(lineKey, sub(elims.get(lineKey) ?? ZERO_DECIMAL, amount));
-      items.push({ from: id, to: counterpart, label: account.code, signed: amount });
-    }
+    eliminateMarked(loaded, member, translator, memberIds, null, asAt, elims, items);
     const systemKeyOf = (systemKey: string) => {
       const account = [...member.accounts.values()].find((each) => each.systemKey === systemKey);
       return account ? keyOf(loaded, account) : undefined;
@@ -672,12 +678,14 @@ export async function consolidatedBalanceSheet(user: GroupUser, groupId: unknown
       if (receivableCode && !isZero(owed.receivable)) {
         const amount = round(mul(owed.receivable, current));
         elims.set(receivableCode, sub(elims.get(receivableCode) ?? ZERO_DECIMAL, amount));
-        items.push({ from: id, to: counterpart, label: `${receivableCode.split("~")[0]} (owed by ${pairName(loaded, counterpart)})`, signed: amount });
+        items.push({ from: id, to: counterpart, label: `${receivableCode.split("~")[0]} (owed by ${pairName(loaded, counterpart)})`, groupKey: receivableCode,
+          basis: "contacts", kind: "current", rate: toPlainString(current), period: asAt, local: money(owed.receivable), group: money(amount) });
       }
       if (payableCode && !isZero(owed.payable)) {
         const amount = neg(round(mul(owed.payable, current)));
         elims.set(payableCode, sub(elims.get(payableCode) ?? ZERO_DECIMAL, amount));
-        items.push({ from: id, to: counterpart, label: `${payableCode.split("~")[0]} (owed to ${pairName(loaded, counterpart)})`, signed: amount });
+        items.push({ from: id, to: counterpart, label: `${payableCode.split("~")[0]} (owed to ${pairName(loaded, counterpart)})`, groupKey: payableCode,
+          basis: "contacts", kind: "current", rate: toPlainString(current), period: asAt, local: money(neg(owed.payable)), group: money(amount) });
       }
     }
   }
@@ -693,7 +701,8 @@ export async function consolidatedBalanceSheet(user: GroupUser, groupId: unknown
   }
   refuseMissing(loaded);
   const ids = loaded.members.map((member) => member.record.id);
-  const difference = items.reduce((total, item) => add(total, item.signed), ZERO_DECIMAL);
+  const pairs = pairSchedule(items);
+  const difference = pairs.reduce((total, pair) => add(total, dec(pair.difference)), ZERO_DECIMAL);
   const assets = sectionOf(loaded, "assets", "Assets", ASSET_TYPES, perOrg, elims, own);
   const liabilities = sectionOf(loaded, "liabilities", "Liabilities", LIABILITY_TYPES, perOrg, elims, own);
   const equity = sectionOf(loaded, "equity", "Equity", ["equity"], perOrg, elims, own);
@@ -723,6 +732,7 @@ export async function consolidatedBalanceSheet(user: GroupUser, groupId: unknown
   const liabilitiesAndEquity = sumLines("Total liabilities and equity", [sections[1].total, sections[2].total], ids);
   return {
     kind: "balance_sheet",
+    workpaper: { pairs },
     group: loaded.group,
     currencyCode: loaded.group.currencyCode,
     from: null,
@@ -730,7 +740,7 @@ export async function consolidatedBalanceSheet(user: GroupUser, groupId: unknown
     yearStart,
     sections,
     totals: [sections[0].total, liabilitiesAndEquity],
-    notices: [...differenceNotices(loaded, items), ...codeNotices(loaded, sections)],
+    notices: [...differenceNotices(loaded, pairs), ...codeNotices(loaded, sections)],
   };
 }
 
@@ -828,4 +838,3 @@ function nextMonth(month: string): string {
   const [year, value] = month.split("-").map(Number);
   return value === 12 ? `${year + 1}-01-01` : `${year}-${String(value + 1).padStart(2, "0")}-01`;
 }
-

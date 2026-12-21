@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Money } from "@/components/books";
 import { useConfirm } from "@/components/confirm-dialog";
+import { ConsolidationWorkpaper, SnapshotDecision } from "@/components/consolidation-workpaper";
 import { ChartMappingTab } from "@/components/consolidation-chart-mapping";
 import { useApiData } from "@/components/hooks";
 import { ReportCommentary } from "@/components/report-commentary";
@@ -309,6 +310,7 @@ function Reports({ group, kind, canEdit }: { group: ConsolidationGroup; kind: "p
               </div>
             ) : null}
             {savedMessage ? <Notice tone={savedMessage.tone}>{savedMessage.text}</Notice> : null}
+            <ConsolidationWorkpaper report={report} />
             <ReportTable report={report} id={`consolidated-${kind}`} showOwn={showOwn} />
           </>
         ) : null}
@@ -819,6 +821,8 @@ function SavedReports({ group }: { group: ConsolidationGroup }) {
                 As saved by {opened.data.snapshot.savedByEmail} from {opened.data.snapshot.groupName} (version {opened.data.snapshot.groupVersion}), in {opened.data.snapshot.currencyCode}. Members:{" "}
                 {opened.data.snapshot.members.map((member) => `${member.name} (${member.effectiveFrom || member.effectiveTo ? `${member.effectiveFrom ?? "start"} to ${member.effectiveTo ?? "now"}` : "always"})`).join(", ")}.
               </p>
+              <ConsolidationWorkpaper key={opened.data.snapshot.id} report={opened.data.snapshot.body} />
+              <SnapshotDecision key={`review-${opened.data.snapshot.id}`} snapshot={opened.data.snapshot} groupId={group.id} reload={opened.reload} />
               <ReportTable report={opened.data.snapshot.body} id={`saved-${openId}`} showOwn={false} />
             </>
           ) : null}

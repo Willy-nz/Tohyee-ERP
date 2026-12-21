@@ -692,7 +692,7 @@ export const READ_TOOLS: readonly AiTool[] = (
     name: "consolidated_report",
     title: "Consolidated report",
     description:
-      "A consolidation group's profit and loss (dates), balance sheet (as at a date) or budget vs actual, in the group's currency: each organisation translated (profit and loss at the month's average rate, assets and liabilities at the current rate, equity at historical rates), with intercompany amounts eliminated and any differences listed.",
+      "A consolidation group's profit and loss (dates), balance sheet (as at a date) or budget vs actual, in the group's currency: each organisation translated (profit and loss at the month's average rate, assets and liabilities at the current rate, equity at historical rates), with intercompany amounts eliminated and any differences listed. P&L and balance sheet include workpaper.pairs (debit positive, credit negative) with source rates. P&L also has workpaper.profit and adjustment IDs. Cite those sources. Net agreement does not confirm transaction matches.",
     inputSchema: schema(
       {
         groupId: { type: "string", description: "From list_consolidations." },

@@ -72,6 +72,8 @@ export type ConsolidatedReport = {
   totals: ConsolidatedLine[];
   /** Plain-English notes: intercompany differences, each with the accounts that don't agree. */
   notices: string[];
+  /** Absent from reports saved before CO17. */
+  workpaper?: import("@/lib/consolidation/workpaper").Workpaper;
 };
 
 export type BudgetVsActualLine = { code: string; name: string; actual: string; budget: string; variance: string };
