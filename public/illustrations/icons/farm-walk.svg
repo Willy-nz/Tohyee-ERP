@@ -1,1 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="farm walk"><g fill="none" stroke="#233E45" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"><path d="M8 49h48M13 41l9-8 10 5 9-12 10 7"/><path fill="#A8D8BF" d="M8 50V24l14-10 12 9 13-10 9 7v30Z"/><path d="m18 32 5-3 5 4m10 9 6-4 5 3"/><circle cx="41" cy="19" r="5" fill="#F3D48B"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <path d="M8 50 Q22 42 36 47 T56 45 L56 54 L8 54 Z" fill="#B9E6CA" stroke="#1C3545" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M22 14 C16 14 14 21 15 28 C16 33 21 35 24 33 C27 31 28 24 27 18 C26 15 24 14 22 14 Z" fill="#E8A838" stroke="#1C3545" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="19" cy="39" r="3.5" fill="#FBE4A8" stroke="#1C3545" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M42 22 C36 22 34 29 35 36 C36 41 41 43 44 41 C47 39 48 32 47 26 C46 23 44 22 42 22 Z" fill="#43A86E" stroke="#1C3545" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="39" cy="47" r="3.5" fill="#B9E6CA" stroke="#1C3545" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

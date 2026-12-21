@@ -1,1 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64"><title>sensors</title><g fill="none" stroke="#233E45" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"><path fill="#A8D8BF" d="M9 52q23-10 46 0v6H9Z"/><path fill="#B9D9EE" d="M28 15h8v31h-8Z"/><circle cx="32" cy="14" r="6" fill="#F3D48B"/><path d="M32 47v11m-7-23h14M18 13q-10 10 0 20m28-20q10 10 0 20M12 6q-17 18 0 34m40-34q17 18 0 34"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <circle cx="32" cy="32" r="5" fill="#498FD6" stroke="#1C3545" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M21 21 C15 27 15 37 21 43 M43 21 C49 27 49 37 43 43" fill="none" stroke="#1C3545" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M14 14 C6 23 6 41 14 50 M50 14 C58 23 58 41 50 50" fill="none" stroke="#43A86E" stroke-width="2.6" stroke-linecap="round"/>
+</svg>

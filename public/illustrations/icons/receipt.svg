@@ -1,1 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><title>Receipt</title><g fill="none" stroke="#233E45" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path fill="#FFFDF7" d="M14 8h36v48l-6-4-6 4-6-4-6 4-6-4-6 4Z"/><path d="M21 18h22M21 26h22M21 34h12"/><rect x="21" y="40" width="22" height="6" rx="2" fill="#A8D8BF"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <path d="M16 10 H48 V52 L42 48 L36 52 L32 48 L26 52 L20 48 L16 52 Z" fill="#FFFDF7" stroke="#1C3545" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <line x1="23" y1="21" x2="41" y2="21" stroke="#1C3545" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <line x1="23" y1="29" x2="41" y2="29" stroke="#1C3545" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <line x1="23" y1="37" x2="34" y2="37" stroke="#1C3545" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

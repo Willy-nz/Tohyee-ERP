@@ -1,1 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><title>Credit note</title><g fill="none" stroke="#233E45" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path fill="#FFFDF7" d="M12 8h26l8 8v40H12Z"/><path fill="#B9D9EE" d="M38 8v9h8"/><path d="M19 24h18M19 32h14M19 40h8"/><circle cx="44" cy="45" r="12" fill="#B9D9EE"/><path d="M38 45h12"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <path d="M14 10 H38 L46 18 V50 C46 52 44 54 42 54 H18 C16 54 14 52 14 50 Z" fill="#FFFDF7" stroke="#1C3545" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <line x1="21" y1="24" x2="36" y2="24" stroke="#1C3545" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <line x1="21" y1="32" x2="32" y2="32" stroke="#1C3545" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="44" cy="43" r="11" fill="#FAD2CC" stroke="#1C3545" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <line x1="39" y1="43" x2="49" y2="43" stroke="#1C3545" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -1,1 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><title>Database</title><g fill="none" stroke="#233E45" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path fill="#FFFDF7" d="M12 16v32c0 8 40 8 40 0V16"/><path fill="#A8D8BF" d="M12 27c0 8 40 8 40 0v10c0 8-40 8-40 0Z"/><ellipse cx="32" cy="16" rx="20" ry="7" fill="#B9D9EE"/><path d="M18 34v2m0 10v2"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <ellipse cx="32" cy="17" rx="19" ry="7" fill="#498FD6" stroke="#1C3545" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M13 17 V47 C13 51 21 54 32 54 C43 54 51 51 51 47 V17" fill="#BDDDF8" stroke="#1C3545" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M13 27 C13 31 21 34 32 34 C43 34 51 31 51 27" fill="none" stroke="#1C3545" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M13 37 C13 41 21 44 32 44 C43 44 51 41 51 37" fill="none" stroke="#1C3545" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

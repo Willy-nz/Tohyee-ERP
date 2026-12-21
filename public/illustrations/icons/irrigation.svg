@@ -1,1 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="irrigation"><g fill="none" stroke="#233E45" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"><path fill="#A8D8BF" d="M5 49h54v8H5Z"/><path d="M11 43V29h42v14M18 29V17h28v12M24 43h16"/><circle cx="16" cy="47" r="5" fill="#F3D48B"/><circle cx="48" cy="47" r="5" fill="#F3D48B"/><path stroke="#5B9BD5" d="m21 13-4-6m15 6V5m11 8 4-6"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <path d="M12 24 Q32 8 52 24" fill="none" stroke="#498FD6" stroke-width="3" stroke-dasharray="4 4" stroke-linecap="round"/>
+    <path d="M18 28 Q32 17 46 28" fill="none" stroke="#BDDDF8" stroke-width="2.6" stroke-dasharray="3 4" stroke-linecap="round"/>
+    <line x1="32" y1="24" x2="32" y2="44" stroke="#1C3545" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="20" y="38" width="24" height="8" rx="3" fill="#43A86E" stroke="#1C3545" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="23" cy="49" r="5" fill="#E8A838" stroke="#1C3545" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="41" cy="49" r="5" fill="#E8A838" stroke="#1C3545" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

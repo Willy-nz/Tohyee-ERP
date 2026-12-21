@@ -1,1 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64"><title>weather</title><g fill="none" stroke="#233E45" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"><circle cx="22" cy="19" r="10" fill="#F3D48B"/><path d="M22 5v3M9 19h3m1-11 3 3m17-3-3 3"/><path fill="#B9D9EE" d="M18 43q-10-2-8-12t12-11q7-15 22-6 8 5 7 13 11 2 10 10t-12 8H18Z"/><path stroke="#5B9BD5" stroke-width="4" d="m19 49-2 9m17-9-2 9m17-9-2 9"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <circle cx="41" cy="22" r="10" fill="#E8A838" stroke="#1C3545" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M16 46 H44 C49 46 52 42 52 37 C52 33 49 29 44 29 C42 23 36 19 30 19 C23 19 18 24 17 30 C13 31 10 34 10 38 C10 43 13 46 16 46 Z" fill="#FFFDF7" stroke="#1C3545" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

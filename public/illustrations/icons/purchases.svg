@@ -1,1 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><title>Purchases</title><g fill="none" stroke="#233E45" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path fill="#F3D48B" d="M15 23h34l5 32H10Z"/><path d="M23 26V16a9 9 0 0 1 18 0v10"/><path fill="#FFFDF7" d="m24 38 5 5 11-12"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <path d="M14 22 H50 L47 52 H17 Z" fill="#FBE4A8" stroke="#1C3545" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M23 22 V17 C23 12 27 9 32 9 C37 9 41 12 41 17 V22" fill="none" stroke="#1C3545" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <line x1="23" y1="33" x2="41" y2="33" stroke="#1C3545" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -1,1 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><title>Mail</title><g fill="none" stroke="#233E45" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="16" width="48" height="35" rx="5" fill="#FFFDF7"/><path fill="#B9D9EE" d="m9 18 23 19 23-19"/><path d="m9 49 16-16m30 16L39 33"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <rect x="8" y="15" width="48" height="34" rx="5" fill="#FFFDF7" stroke="#1C3545" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <polyline points="10,18 32,35 54,18" fill="#BDDDF8" stroke="#1C3545" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

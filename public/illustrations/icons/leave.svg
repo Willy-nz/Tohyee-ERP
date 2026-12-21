@@ -1,1 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><title>Leave</title><g fill="none" stroke="#233E45" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path fill="#F3D48B" d="M8 34Q8 12 32 12t24 22q-8-6-16 0t-16 0-16 0Z"/><path fill="#A8D8BF" d="M32 12q-8 8-8 22 8-6 16 0 0-14-8-22Z"/><path d="M32 34v18q0 4-4 4t-4-4"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <path d="M32 52 V28" stroke="#43A86E" stroke-width="4.4" stroke-linecap="round"/>
+    <path d="M32 28 C20 26 14 20 12 14 C22 14 29 18 32 26 Z" fill="#43A86E" stroke="#1C3545" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M32 28 C44 26 50 20 52 14 C42 14 35 18 32 26 Z" fill="#B9E6CA" stroke="#1C3545" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="15" y="48" width="34" height="5" rx="2.5" fill="#FBE4A8" stroke="#1C3545" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="48" cy="14" r="4.5" fill="#E8A838" stroke="#1C3545" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

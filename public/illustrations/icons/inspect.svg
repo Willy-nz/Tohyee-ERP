@@ -1,1 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><title>Inspect</title><g fill="none" stroke="#233E45" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="34" height="44" rx="4" fill="#FFFDF7"/><path d="M15 18h20M15 26h12M15 34h8M15 42h6"/><circle cx="38" cy="36" r="11" fill="#B9D9EE"/><path d="M33 33h10M33 39h7"/><path d="m46 44 10 10" stroke-width="6"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <path d="M39 39 L53 53" stroke="#E8A838" stroke-width="7" stroke-linecap="round"/>
+    <path d="M39 39 L53 53" stroke="#1C3545" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="28" cy="28" r="16" fill="#BDDDF8" stroke="#1C3545" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <polyline points="21,28 26,33 35,23" fill="none" stroke="#43A86E" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

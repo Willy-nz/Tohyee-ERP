@@ -1,1 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><title>Calendar</title><g fill="none" stroke="#233E45" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="10" y="14" width="44" height="40" rx="5" fill="#FFFDF7"/><path fill="#B9D9EE" d="M15 14h34q5 0 5 5v7H10v-7q0-5 5-5Z"/><path d="M21 9v10M43 9v10M19 35h5m8 0h5m-18 9h5"/><path d="m34 44 5 5 10-12"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <rect x="10" y="14" width="44" height="40" rx="5" fill="#FFFDF7" stroke="#1C3545" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M10 25 H54 V19 C54 16 52 14 49 14 H15 C12 14 10 16 10 19 Z" fill="#498FD6" stroke="#1C3545" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <line x1="22" y1="9" x2="22" y2="17" stroke="#1C3545" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <line x1="42" y1="9" x2="42" y2="17" stroke="#1C3545" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="18" y="32" width="7" height="7" rx="1.5" fill="#B9E6CA" stroke="#1C3545" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="29" y="32" width="7" height="7" rx="1.5" fill="#FBE4A8" stroke="#1C3545" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="40" y="32" width="7" height="7" rx="1.5" fill="#BDDDF8" stroke="#1C3545" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

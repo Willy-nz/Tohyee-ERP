@@ -1,1 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><title>Vehicle</title><g fill="none" stroke="#233E45" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path fill="#B9D9EE" d="M6 22q0-4 4-4h30v28H6Z"/><path fill="#FFFDF7" d="M40 26h9l9 10v10H40Z"/><path fill="#B9D9EE" d="M44 30h4l5 6h-9Z"/><circle cx="18" cy="47" r="6" fill="#F3D48B"/><circle cx="48" cy="47" r="6" fill="#F3D48B"/><path d="M14 28h16"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <path d="M12 32 L18 19 H46 L52 32 V44 H12 Z" fill="#498FD6" stroke="#1C3545" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="19" y="22" width="26" height="9" rx="2" fill="#BDDDF8" stroke="#1C3545" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="21" cy="45" r="6" fill="#8FA3B3" stroke="#1C3545" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="43" cy="45" r="6" fill="#8FA3B3" stroke="#1C3545" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

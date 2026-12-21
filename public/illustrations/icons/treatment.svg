@@ -1,1 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="treatment"><g fill="none" stroke="#233E45" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"><path fill="#B9D9EE" d="M11 19h42v32H11Z"/><path fill="#FFFDF7" d="M25 11h14v8H25Z"/><path strokeWidth="5" stroke="#2B8F70" d="M32 27v16m-8-8h16"/><path d="M11 25h42M21 51v5m22-5v5"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <path d="M44 10 L54 20 M49 15 L43 21" stroke="#1C3545" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M24 22 L42 40 L34 48 L16 30 Z" fill="#FFFDF7" stroke="#1C3545" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M20 26 L38 44 L34 48 L16 30 Z" fill="#BDDDF8" stroke="#1C3545" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M39 17 L47 25 L41 31 L33 23 Z" fill="#498FD6" stroke="#1C3545" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M20 44 L10 54" stroke="#1C3545" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <line x1="26" y1="30" x2="30" y2="26" stroke="#1C3545" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <line x1="31" y1="35" x2="35" y2="31" stroke="#1C3545" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -1,1 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><title>Sales</title><g fill="none" stroke="#233E45" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path fill="#FFFDF7" d="M12 10h25l9 9v35H12Z"/><path fill="#B9D9EE" d="M37 10v10h9"/><path d="M19 27h18m-18 8h12m-12 8h8"/><path fill="#A8D8BF" d="M36 37h10V27l12 15-12 15V47H36Z"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <path d="M14 10 H38 L48 20 V52 H14 Z" fill="#FFFDF7" stroke="#1C3545" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <polyline points="38,10 38,20 48,20" fill="#BDDDF8" stroke="#1C3545" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M24 38 L38 26 M30 26 H38 V34" fill="none" stroke="#43A86E" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

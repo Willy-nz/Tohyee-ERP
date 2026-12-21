@@ -1,1 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="mob out"><g fill="none" stroke="#233E45" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"><path fill="#A8D8BF" d="M7 39h50v16H7Z"/><path d="M9 28v28m46-28v28M9 33h15m16 0h15M9 44h46"/><path fill="#FFFDF7" d="M23 22q-7-7-12-1l6 10v12h26V31l6-10q-6-6-12 1Z"/><path d="M24 30h16m-12 9h8"/><path stroke="#B96A42" strokeWidth="4" d="M50 19 38 8m0 9V8h9"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <rect x="8" y="14" width="22" height="36" rx="4" fill="#FBE4A8" stroke="#1C3545" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <line x1="8" y1="26" x2="30" y2="26" stroke="#1C3545" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <line x1="8" y1="38" x2="30" y2="38" stroke="#1C3545" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M36 32 H56 M49 24 L57 32 L49 40" fill="none" stroke="#E8A838" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M36 32 H56 M49 24 L57 32 L49 40" fill="none" stroke="#1C3545" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

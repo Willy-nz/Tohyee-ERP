@@ -1,1 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><title>Research</title><g fill="none" stroke="#233E45" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path fill="#FFFDF7" d="M27 8v16L12 50q-3 6 4 6h32q7 0 4-6L37 24V8Z"/><path fill="#A8D8BF" d="M17.8 40h28.4L52 50q3 6-4 6H16q-7 0-4-6Z"/><path d="M23 8h18"/><circle cx="28" cy="48" r="2.5" fill="#FFFDF7"/><circle cx="37" cy="31" r="2" fill="#B9D9EE"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <path d="M25 11 H39 M27 11 V25 L14 48 C12.5 51 14.5 54 18 54 H46 C49.5 54 51.5 51 50 48 L37 25 V11" fill="#FFFDF7" stroke="#1C3545" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M20 39 H44 L50 48 C51.5 51 49.5 54 46 54 H18 C14.5 54 12.5 51 14 48 Z" fill="#B9E6CA" stroke="#1C3545" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="29" cy="46" r="2.5" fill="#43A86E"/>
+    <circle cx="37" cy="48" r="2" fill="#498FD6"/>
+</svg>

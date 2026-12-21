@@ -1,1 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="cover reading"><g fill="none" stroke="#233E45" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"><path fill="#A8D8BF" d="M6 48q25-10 52 0v9H6Z"/><path d="M32 10v39m-5-35h10M15 49h34"/><ellipse cx="32" cy="48" rx="18" ry="5" fill="#B9D9EE"/><path d="M25 21h14M25 28h9M25 35h14"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <path d="M10 52 Q32 45 54 52" fill="#B9E6CA" stroke="#1C3545" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <ellipse cx="32" cy="46" rx="16" ry="5" fill="#E8A838" stroke="#1C3545" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="29" y="12" width="6" height="34" rx="2" fill="#FFFDF7" stroke="#1C3545" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <line x1="29" y1="20" x2="35" y2="20" stroke="#1C3545" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <line x1="29" y1="28" x2="35" y2="28" stroke="#1C3545" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <line x1="29" y1="36" x2="35" y2="36" stroke="#1C3545" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="24" y="10" width="16" height="5" rx="2.5" fill="#498FD6" stroke="#1C3545" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

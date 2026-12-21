@@ -1,1 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><title>Card</title><g fill="none" stroke="#233E45" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="15" width="48" height="34" rx="5" fill="#B9D9EE"/><path fill="#A8D8BF" d="M8 23h48v8H8Z"/><rect x="14" y="36" width="10" height="7" rx="2" fill="#F3D48B"/><path d="M32 41h17"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <rect x="8" y="16" width="48" height="32" rx="5" fill="#BDDDF8" stroke="#1C3545" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="8" y="23" width="48" height="7" fill="#1C3545"/>
+    <rect x="14" y="36" width="12" height="6" rx="1.5" fill="#E8A838" stroke="#1C3545" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

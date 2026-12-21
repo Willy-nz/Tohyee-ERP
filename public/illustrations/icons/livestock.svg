@@ -1,1 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64"><title>livestock</title><g fill="none" stroke="#233E45" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"><path fill="#FFFDF7" d="M16 19 7 13 5 24l12 8m31-13 9-6 2 11-12 8"/><path fill="#FFFDF7" d="M16 21q0-11 16-11t16 11l-3 24q-13 10-26 0Z"/><path fill="#B9D9EE" d="M18 38q14-7 28 0l-4 12H22Z"/><path d="M24 31h1m14 0h1M28 44h1m6 0h1"/><path fill="#F3D48B" d="M18 18q-8-5-10 3l9 7m29-10q8-5 10 3l-9 7"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <path d="M16 20 L10 16 C10 24 14 27 18 27 M48 20 L54 16 C54 24 50 27 46 27" fill="#FFFDF7" stroke="#1C3545" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M18 17 C20 12 44 12 46 17 L48 36 H16 Z" fill="#FFFDF7" stroke="#1C3545" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="15" y="33" width="34" height="18" rx="8" fill="#FBE4A8" stroke="#1C3545" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="25" cy="25" r="2.2" fill="#1C3545"/>
+    <circle cx="39" cy="25" r="2.2" fill="#1C3545"/>
+    <circle cx="26" cy="42" r="2" fill="#1C3545"/>
+    <circle cx="38" cy="42" r="2" fill="#1C3545"/>
+</svg>

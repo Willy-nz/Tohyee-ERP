@@ -1,1 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="pond level"><g fill="none" stroke="#233E45" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"><path fill="#A8D8BF" d="M6 38q26-10 52 0v17H6Z"/><path fill="#B9D9EE" d="M8 42q24-8 48 0v9H8Z"/><path d="M20 13v36m-4-30h8m-8 9h8m-8 9h8m-8 9h8"/><path d="M31 47q5-4 10 0t10 0"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <path d="M10 18 V48 C10 51 12 53 15 53 H49 C52 53 54 51 54 48 V18" fill="#FFFDF7" stroke="#1C3545" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M10 31 Q18 27 26 31 T42 31 T54 31 V48 C54 51 52 53 49 53 H15 C12 53 10 51 10 48 Z" fill="#BDDDF8" stroke="#1C3545" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <line x1="44" y1="22" x2="44" y2="46" stroke="#1C3545" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <line x1="40" y1="26" x2="48" y2="26" stroke="#1C3545" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <line x1="40" y1="34" x2="48" y2="34" stroke="#1C3545" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <line x1="40" y1="42" x2="48" y2="42" stroke="#1C3545" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

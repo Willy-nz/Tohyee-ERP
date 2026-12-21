@@ -1,1 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><title>Sync Pending</title><g fill="none" stroke="#233E45" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path fill="#FFFDF7" d="M18 45a11 11 0 0 1-1-22 16 16 0 0 1 29-2 12 12 0 0 1 1 24Z"/><circle cx="43" cy="44" r="13" fill="#F3D48B"/><path d="M43 36v9h6"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <path d="M17 41 H47 C52 41 55 37 55 32 C55 27 51 24 46 24 C44 17 38 13 31 13 C24 13 18 18 17 25 C12 26 9 30 9 34 C9 38 12 41 17 41 Z" fill="#FBE4A8" stroke="#1C3545" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="42" cy="44" r="10" fill="#E8A838" stroke="#1C3545" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <polyline points="42,39 42,44 46,46" fill="none" stroke="#1C3545" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

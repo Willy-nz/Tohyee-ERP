@@ -1,1 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="births"><g fill="none" stroke="#233E45" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"><path fill="#A8D8BF" d="M7 48h50v8H7Z"/><path fill="#FFFDF7" d="M15 26q-5-8-9-3l4 10v11h25V33l4-10q-4-5-9 3Z"/><rect x="14" y="38" width="17" height="8" rx="4" fill="#B9D9EE"/><path fill="#F3D48B" d="M41 38q-3-5-6 0l2 7v6h19v-6l2-7q-3-5-6 0Z"/><path d="M46 46h4"/><path stroke="#2B8F70" strokeWidth="3" d="M45 13v14m-7-7h14"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <path d="M32 53 C32 53 11 40 11 24 C11 16 17 11 24 11 C28 11 31 13 32 16 C33 13 36 11 40 11 C47 11 53 16 53 24 C53 40 32 53 32 53 Z" fill="#B9E6CA" stroke="#1C3545" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M32 23 V39 M24 31 H40" stroke="#43A86E" stroke-width="5" stroke-linecap="round"/>
+    <path d="M32 23 V39 M24 31 H40" stroke="#1C3545" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

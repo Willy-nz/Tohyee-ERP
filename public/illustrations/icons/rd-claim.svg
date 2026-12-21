@@ -1,1 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><title>Research report</title><g fill="none" stroke="#233E45" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="38" height="48" rx="4" fill="#FFFDF7"/><path d="M15 17h22M15 24h14M15 31h16M15 38h10M15 45h8"/><path fill="#A8D8BF" d="M44 28v9l-9 14q-2 5 3 5h18q5 0 3-5l-9-14v-9Z"/><path d="M41 28h12"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <path d="M14 10 H38 L46 18 V52 H14 Z" fill="#FFFDF7" stroke="#1C3545" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M28 24 L22 39 H38 L32 24 Z" fill="#BDDDF8" stroke="#1C3545" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="44" cy="43" r="10" fill="#43A86E" stroke="#1C3545" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <polyline points="39,43 43,47 49,39" fill="none" stroke="#FFFDF7" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

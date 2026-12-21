@@ -1,1 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><title>Offline</title><g fill="none" stroke="#233E45" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path fill="#B9D9EE" d="M18 45a11 11 0 0 1-1-22 16 16 0 0 1 29-2 12 12 0 0 1 1 24Z"/><path d="m10 9 44 46"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <path d="M17 44 H47 C52 44 55 40 55 35 C55 30 51 26 46 26 C44 19 38 15 31 15 C24 15 18 20 17 27 C12 28 9 32 9 36 C9 41 12 44 17 44 Z" fill="#DCE5EC" stroke="#1C3545" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <line x1="13" y1="13" x2="51" y2="51" stroke="#DF5A49" stroke-width="4" stroke-linecap="round"/>
+    <line x1="13" y1="13" x2="51" y2="51" stroke="#1C3545" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
