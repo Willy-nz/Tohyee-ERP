@@ -313,6 +313,7 @@ import { migration as m0340 } from "@/lib/db/migrations/tenant/0340-organisation
 import { migration as m0341 } from "@/lib/db/migrations/tenant/0341-accounting-reviews";
 import { migration as m0342 } from "@/lib/db/migrations/tenant/0342-workshop-back-when-sent";
 import { migration as m0343 } from "@/lib/db/migrations/tenant/0343-retry-orders-paid-in-another-currency";
+import { migration as m0344 } from "@/lib/db/migrations/tenant/0344-books-check";
 import { migration as m0315 } from "@/lib/db/migrations/tenant/0315-tax-decisions";
 import { migration as m0314 } from "@/lib/db/migrations/tenant/0314-sales-platform-cancelled-fulfilments";
 import { migration as m0310 } from "@/lib/db/migrations/tenant/0310-sales-platform-fixes";
@@ -699,4 +700,5 @@ export const tenantMigrations: readonly Migration[] = [
   m0341,
   m0342,
   m0343,
+  m0344,
 ];

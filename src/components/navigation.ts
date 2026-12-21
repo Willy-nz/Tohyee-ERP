@@ -287,6 +287,8 @@ export const MENUS: Menu[] = [
           ...section("Ledger", [
             { href: "/operations/ledger-journals", label: "Journals" },
             { href: "/operations/accounts", label: "Chart of accounts" },
+            // A person going over the AI's work and the month (BC1-BC9).
+            { href: "/operations/books-check", label: "Books check", minRole: "bookkeeper" },
           ]),
           // Prepayments, income in advance and accruals: a month-end job, so it sits with closing.
           ...section("Month end", [{ href: "/operations/spreading", label: "Spreading" }]),

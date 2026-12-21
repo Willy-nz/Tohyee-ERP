@@ -1,0 +1,48 @@
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 12px; }
+.tile {
+  display: grid;
+  gap: 2px;
+  justify-items: start;
+  padding: 14px 16px;
+  text-align: start;
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+.tile:hover { border-color: var(--border-strong); }
+.tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tile[aria-selected="true"] { border-color: var(--accent); box-shadow: inset 0 3px 0 var(--accent); }
+.tileLabel { font-weight: 600; }
+.tileFigure { font-size: 1.6rem; font-weight: 650; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.tileDone { color: var(--success-text); }
+.tileNote { font-size: var(--text-sm); color: var(--text-muted); }
+@media (max-width: 520px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .tile { padding: 12px; } }
+
+.month { min-width: 170px; }
+.bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.views { display: flex; flex-wrap: wrap; gap: 6px; }
+.view {
+  padding: 6px 12px;
+  font: inherit;
+  font-size: var(--text-sm);
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+.view[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+.stack { display: grid; gap: 14px; }
+.reason { display: block; font-size: var(--text-sm); color: var(--warning-text); }
+.sub { display: block; font-size: var(--text-sm); color: var(--text-muted); overflow-wrap: anywhere; }
+.rowActions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.detail { background: var(--surface-sunken); }
+.lines { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 4px 20px; max-width: 620px; font-variant-numeric: tabular-nums; }
+.lines > span:nth-child(3n + 2), .lines > span:nth-child(3n) { text-align: end; }
+.lineHead { font-size: var(--text-sm); color: var(--text-muted); }
+.noteForm { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.noteForm input { flex: 1 1 220px; min-width: 0; }
+@media (pointer: coarse) { .view { min-height: 44px; } }

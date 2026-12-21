@@ -328,6 +328,15 @@ that something happened.
   keeps one org-wide layout). Saved reports are in the picker, with
   favourites; custom reports export like the standard ones. The AI can
   list and run custom reports and start drafts (CR16-CR20, not yet reviewed).
+- **Books check** (Accounting; BC1-BC9, not yet reviewed): a person's
+  month-end review. Every entry an AI posted, with the unusual ones first and
+  why (a new account for that supplier, a possible duplicate, much bigger than usual, a
+  manual journal, an undone entry), to mark checked or queried; what backs up
+  each balance sheet account, compared by Tohyee where it can and signed off by
+  a person where it can't, with the tick lapsing if the balance changes; income
+  and expenses unlike the three months before and last year; and the period close checks. An
+  AI can't tick anything. It doesn't cover the AI matching bank lines to entries
+  that were already there, and doesn't stop a period being closed.
 - **Period close** (Accounting; PC1-PC12, not yet approved by the owner), like
   ERP software's period close checklist: each financial year and its months,
   Open or Closed; for a month, checks Tohyee works out itself (bank accounts
