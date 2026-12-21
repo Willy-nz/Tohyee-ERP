@@ -108,3 +108,29 @@ export function sameAnswers(a: Record<string, unknown>, b: Record<string, unknow
   const plain = (value: unknown) => (value === null || value === undefined ? "" : value);
   return [...new Set([...Object.keys(a), ...Object.keys(b)])].every((key) => plain(a[key]) === plain(b[key]));
 }
+
+export type PayRunTabKey = "people" | "filing" | "pay" | "payslips" | "totals";
+
+/**
+ * The tabs on a pay run, so each step has its own page instead of one long one.
+ * A draft has nothing to file or pay yet. A voided pay run keeps its wage
+ * payments only where the books record them (Accounting on).
+ */
+export function payRunTabs(status: "draft" | "approved" | "voided", accountingOn: boolean): Array<{ key: PayRunTabKey; label: string }> {
+  const tabs: Array<{ key: PayRunTabKey; label: string }> = [{ key: "people", label: "People" }];
+  if (status === "approved") tabs.push({ key: "filing", label: "Payday filing" });
+  if (status === "approved" || (status === "voided" && accountingOn)) tabs.push({ key: "pay", label: "Pay wages" });
+  if (status === "approved") tabs.push({ key: "payslips", label: "Payslips" });
+  tabs.push({ key: "totals", label: status === "draft" ? "Totals" : "Totals and costs" });
+  return tabs;
+}
+
+/**
+ * IRD periods split into those with anything still owing (oldest first: the
+ * next one due is on top) and the finished ones, kept in the order given.
+ */
+export function splitIrdPeriods<T extends { start: string; totalOwing: string }>(periods: readonly T[]): { toPay: T[]; finished: T[] } {
+  const toPay = periods.filter((period) => period.totalOwing !== "0.00").sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0));
+  const finished = periods.filter((period) => period.totalOwing === "0.00");
+  return { toPay, finished };
+}

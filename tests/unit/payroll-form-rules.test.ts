@@ -7,7 +7,9 @@ import {
   kiwiSaverRatesOnStatusChange,
   NZ_TAX_CODES,
   payPeriodEndFor,
+  payRunTabs,
   sameAnswers,
+  splitIrdPeriods,
 } from "@/components/payroll-form-rules";
 import { PAYROLL_TABS } from "@/components/payroll-nav";
 import { cmp, dec } from "@/lib/money/decimal";
@@ -127,6 +129,39 @@ describe("payroll form rules", () => {
         expect(existsSync(page), page).toBe(true);
         expect(readFileSync(page, "utf8").includes("PayrollAccessGate"), `${tab.label} shows the strip`).toBe(true);
       }
+    });
+  });
+
+  describe("a pay run's tabs", () => {
+    const keys = (status: "draft" | "approved" | "voided", accountingOn: boolean) => payRunTabs(status, accountingOn).map((tab) => tab.key);
+
+    it("a draft has its people and its totals: nothing to file or pay yet", () => {
+      expect(keys("draft", true)).toEqual(["people", "totals"]);
+    });
+
+    it("an approved pay run adds payday filing, paying the wages and payslips", () => {
+      expect(keys("approved", true)).toEqual(["people", "filing", "pay", "payslips", "totals"]);
+      // With Accounting off there's still a bank file to make.
+      expect(keys("approved", false)).toEqual(["people", "filing", "pay", "payslips", "totals"]);
+    });
+
+    it("a voided pay run keeps its wage payments only where the books record them", () => {
+      expect(keys("voided", true)).toEqual(["people", "pay", "totals"]);
+      expect(keys("voided", false)).toEqual(["people", "totals"]);
+    });
+  });
+
+  describe("IRD periods: what's still to pay, and what's finished", () => {
+    const period = (start: string, totalOwing: string) => ({ start, totalOwing });
+
+    it("puts periods with anything owing under to pay, oldest first, and the rest under finished", () => {
+      const split = splitIrdPeriods([period("2026-11-01", "120.00"), period("2026-10-01", "0.00"), period("2026-09-01", "35.50"), period("2026-08-01", "0.00")]);
+      expect(split.toPay.map((entry) => entry.start)).toEqual(["2026-09-01", "2026-11-01"]);
+      expect(split.finished.map((entry) => entry.start)).toEqual(["2026-10-01", "2026-08-01"]);
+    });
+
+    it("has nothing to pay when every period is paid", () => {
+      expect(splitIrdPeriods([period("2026-10-01", "0.00")]).toPay).toEqual([]);
     });
   });
 });

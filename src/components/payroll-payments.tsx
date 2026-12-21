@@ -5,9 +5,10 @@ import { useModules } from "@/components/modules";
 
 import { DateInput } from "@/components/date-input";
 import Link from "next/link";
-import { type FormEvent, useState } from "react";
+import { Fragment, type FormEvent, useState } from "react";
 import { AccountSelect, Money, useAccounts } from "@/components/books";
 import { useApiData } from "@/components/hooks";
+import { splitIrdPeriods } from "@/components/payroll-form-rules";
 import { Badge, Button, Card, Empty, Field, Notice, Stat, ui } from "@/components/ui";
 import type { Account } from "@/lib/accounts/service";
 import { api, errorMessage, newIdempotencyKey } from "@/lib/client/api";
@@ -309,12 +310,42 @@ function IrdPeriodPay({
  * approved pay runs (by pay date), the due date, paying it in full or in
  * part, and voiding payments.
  */
+/** One period's payments to IRD, newest first, each with its journal and Void. */
+function IrdPaymentRows({ payments, busy, onVoid }: { payments: IrdPayment[]; busy: boolean; onVoid: (payment: IrdPayment) => void }) {
+  return (
+    <div className={ui.tableWrap}>
+      <table className={ui.stackOnPhone}>
+        <thead><tr><th>Payment</th><th>Date</th><th>Pays</th><th>From</th><th>Amount</th><th>Status</th><th /></tr></thead>
+        <tbody>
+          {payments.map((payment) => (
+            <tr key={payment.id}>
+              <td data-label="Payment">{journalLink(payment.journalId, payment.reference)}</td>
+              <td data-label="Date">{formatDate(payment.paymentDate)}</td>
+              <td data-label="Pays">{payment.lines.map((line) => `${line.label} ${formatMoney(line.amount)}`).join(" · ")}</td>
+              <td data-label="From">{payment.bankAccountCode} · {payment.bankAccountName}</td>
+              <td data-label="Amount"><Money value={payment.amount} /></td>
+              <td data-label="Status"><StatusBadge status={payment.status} voidDate={payment.voidDate} /></td>
+              <td>
+                {payment.status === "active" ? (
+                  <Button disabled={busy} size="small" variant="secondary" onClick={() => onVoid(payment)}>Void</Button>
+                ) : null}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 export function IrdPayments({ organisationId }: { organisationId: string }) {
   // With Accounting off there's no bank feed to show a payment was made, so none is recorded (PAO6): only what's due.
   const accountingOn = useModules(organisationId)?.accounting !== false;
   const loaded = useApiData<{ frequency: "monthly" | "twice_monthly"; periods: IrdPeriodSummary[] }>("/api/payroll/ird-payments", { organisationId });
   const [replaced, setReplaced] = useState<Record<string, IrdPeriodSummary>>({});
   const [open, setOpen] = useState<string | null>(null);
+  const [tab, setTab] = useState<"toPay" | "finished">("toPay");
+  const [shown, setShown] = useState<string | null>(null);
   const [voidKeys] = useState(() => new Map<string, string>());
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ tone: "success" | "error"; text: string } | null>(null);
@@ -323,6 +354,8 @@ export function IrdPayments({ organisationId }: { organisationId: string }) {
   if (loaded.error) return <Notice tone="error">{loaded.error}</Notice>;
   const periods = (loaded.data?.periods ?? []).map((period) => replaced[`${period.start}|${period.end}`] ?? period);
   const today = todayInBrowser();
+  // What still needs paying comes first; finished periods are one line each on their own tab.
+  const { toPay, finished } = splitIrdPeriods(periods);
 
   const voidPayment = async (payment: IrdPayment) => {
     const voidDate = window.prompt(`Void ${payment.reference} on (YYYY-MM-DD)? This posts the exact reversal of its journal.`, today);
@@ -356,72 +389,108 @@ export function IrdPayments({ organisationId }: { organisationId: string }) {
         <Notice tone="info">Accounting is off, so Tohyee shows what each period&apos;s pay runs make due, and you pay IRD yourself. Payments aren&apos;t recorded here.</Notice>
       ) : null}
       {periods.length === 0 ? <Empty>No approved pay runs yet, so nothing is owing to IRD.</Empty> : null}
-      {periods.map((period) => {
-        const id = `${period.start}|${period.end}`;
-        const late = period.totalOwing !== "0.00" && today > period.payBy;
-        return (
-          <Card
-            key={id}
-            title={`${formatDate(period.start)} to ${formatDate(period.end)}`}
-            description={period.payRuns.length ? `Pay runs: ${period.payRuns.map((run) => run.reference).join(", ")}` : "No approved pay runs in this period."}
-            actions={
-              !accountingOn ? null : period.totalOwing === "0.00" ? <Badge tone="green">Paid</Badge> : late ? <Badge tone="red">Late</Badge> : <Badge tone="amber">Owing</Badge>
-            }
-          >
-            {accountingOn ? (
-              <div className={ui.statRow}>
-                <Stat label="Owing" value={formatMoney(period.totalOwing)} />
-                <Stat label="Paid" value={formatMoney(period.totalPaid)} />
-                <Stat label="Due" value={<DueDate period={period} />} />
-              </div>
-            ) : (
-              <div className={ui.statRow}>
-                <Stat label="From pay runs" value={formatMoney(period.totalFromPayRuns)} />
-                <Stat label="Due" value={<DueDate period={period} />} />
-              </div>
-            )}
-            {!accountingOn ? null : open === id ? (
-              <IrdPeriodPay
-                organisationId={organisationId}
-                period={period}
-                onPaid={(summary, text) => {
-                  setReplaced((current) => ({ ...current, [id]: summary }));
-                  setOpen(null);
-                  setMessage({ tone: "success", text });
-                }}
-              />
-            ) : period.totalOwing !== "0.00" ? (
-              <div className={ui.actions}>
-                <Button onClick={() => setOpen(id)}>Pay IRD for this period</Button>
-              </div>
-            ) : null}
-            {period.payments.length ? (
-              <div className={ui.tableWrap}>
-                <table className={ui.stackOnPhone}>
-                  <thead><tr><th>Payment</th><th>Date</th><th>Pays</th><th>From</th><th>Amount</th><th>Status</th><th /></tr></thead>
-                  <tbody>
-                    {period.payments.map((payment) => (
-                      <tr key={payment.id}>
-                        <td data-label="Payment">{journalLink(payment.journalId, payment.reference)}</td>
-                        <td data-label="Date">{formatDate(payment.paymentDate)}</td>
-                        <td data-label="Pays">{payment.lines.map((line) => `${line.label} ${formatMoney(line.amount)}`).join(" · ")}</td>
-                        <td data-label="From">{payment.bankAccountCode} · {payment.bankAccountName}</td>
-                        <td data-label="Amount"><Money value={payment.amount} /></td>
-                        <td data-label="Status"><StatusBadge status={payment.status} voidDate={payment.voidDate} /></td>
-                        <td>
-                          {payment.status === "active" ? (
-                            <Button disabled={busy} size="small" variant="secondary" onClick={() => void voidPayment(payment)}>Void</Button>
-                          ) : null}
-                        </td>
+      {periods.length > 0 && accountingOn ? (
+        <div className={ui.tabs} role="tablist" aria-label="IRD payments">
+          {(
+            [
+              ["toPay", `To pay (${toPay.length})`],
+              ["finished", `Paid (${finished.length})`],
+            ] as const
+          ).map(([value, label]) => (
+            <button key={value} type="button" role="tab" aria-selected={tab === value} className={`${ui.tab} ${tab === value ? ui.tabActive : ""}`} onClick={() => setTab(value)}>
+              {label}
+            </button>
+          ))}
+        </div>
+      ) : null}
+
+      {accountingOn && tab === "toPay" && periods.length > 0 && toPay.length === 0 ? <Empty>Nothing is owing to IRD.</Empty> : null}
+      {accountingOn && tab === "toPay"
+        ? toPay.map((period) => {
+            const id = `${period.start}|${period.end}`;
+            const late = today > period.payBy;
+            return (
+              <Card
+                key={id}
+                title={`${formatDate(period.start)} to ${formatDate(period.end)}`}
+                description={`Pay runs: ${period.payRuns.map((run) => run.reference).join(", ")}`}
+                actions={late ? <Badge tone="red">Late</Badge> : <Badge tone="amber">Owing</Badge>}
+              >
+                <div className={ui.statRow}>
+                  <Stat label="Owing" value={formatMoney(period.totalOwing)} />
+                  <Stat label="Paid" value={formatMoney(period.totalPaid)} />
+                  <Stat label="Due" value={<DueDate period={period} />} />
+                </div>
+                {open === id ? (
+                  <IrdPeriodPay
+                    organisationId={organisationId}
+                    period={period}
+                    onPaid={(summary, text) => {
+                      setReplaced((current) => ({ ...current, [id]: summary }));
+                      setOpen(null);
+                      setMessage({ tone: "success", text });
+                    }}
+                  />
+                ) : (
+                  <div className={ui.actions}>
+                    <Button onClick={() => setOpen(id)}>Pay IRD for this period</Button>
+                  </div>
+                )}
+                {period.payments.length ? <IrdPaymentRows busy={busy} payments={period.payments} onVoid={voidPayment} /> : null}
+              </Card>
+            );
+          })
+        : null}
+
+      {accountingOn && tab === "finished" && finished.length === 0 && periods.length > 0 ? <Empty>No period is fully paid yet.</Empty> : null}
+      {(accountingOn ? tab === "finished" && finished.length > 0 : periods.length > 0) ? (
+        <Card>
+          <div className={ui.tableWrap}>
+            <table className={ui.stackOnPhone}>
+              <thead>
+                <tr>
+                  <th>Period</th>
+                  <th>Pay runs</th>
+                  <th>{accountingOn ? "Paid" : "From pay runs"}</th>
+                  <th>Due</th>
+                  {accountingOn ? <th /> : null}
+                </tr>
+              </thead>
+              <tbody>
+                {(accountingOn ? finished : periods).map((period) => {
+                  const id = `${period.start}|${period.end}`;
+                  return (
+                    <Fragment key={id}>
+                      <tr>
+                        <td data-label="Period">{formatDate(period.start)} to {formatDate(period.end)}</td>
+                        <td data-label="Pay runs">{period.payRuns.length ? period.payRuns.map((run) => run.reference).join(", ") : "None"}</td>
+                        <td data-label={accountingOn ? "Paid" : "From pay runs"}><Money value={accountingOn ? period.totalPaid : period.totalFromPayRuns} /></td>
+                        <td data-label="Due"><DueDate period={period} /></td>
+                        {accountingOn ? (
+                          <td>
+                            {period.payments.length ? (
+                              <Button aria-expanded={shown === id} size="small" variant="secondary" onClick={() => setShown(shown === id ? null : id)}>
+                                {shown === id ? "Hide payments" : "Payments"}
+                              </Button>
+                            ) : null}
+                          </td>
+                        ) : null}
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : null}
-          </Card>
-        );
-      })}
+                      {accountingOn && shown === id ? (
+                        <tr>
+                          <td colSpan={5}>
+                            <IrdPaymentRows busy={busy} payments={period.payments} onVoid={voidPayment} />
+                          </td>
+                        </tr>
+                      ) : null}
+                    </Fragment>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      ) : null}
     </div>
   );
 }
