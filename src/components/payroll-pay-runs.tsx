@@ -6,7 +6,7 @@ import { DateInput } from "@/components/date-input";
 import { useApiData } from "@/components/hooks";
 import { useModules } from "@/components/modules";
 import { MoreMenu } from "@/components/more-menu";
-import { datesAfterPayGroupChange, payPeriodEndFor, type PayRunDateAnswers } from "@/components/payroll-form-rules";
+import { datesAfterPayGroupChange, payPeriodEndFor, payRunTabs, type PayRunDateAnswers, type PayRunTabKey } from "@/components/payroll-form-rules";
 import { PAY_FREQUENCY_LABELS } from "@/components/payroll-groups";
 import { PayRunBankFileCard, PayRunPayslips } from "@/components/payroll-p5";
 import { EmployeePay, PayRunFigures } from "@/components/payroll-pay-run-employee";
@@ -232,6 +232,7 @@ export function PayRunView({ organisationId, payRunId }: { organisationId: strin
   const [message, setMessage] = useState<{ tone: "success" | "error"; text: string } | null>(null);
   const [voidDate, setVoidDate] = useState("");
   const [employeeSearch, setEmployeeSearch] = useState("");
+  const [tab, setTab] = useState<PayRunTabKey>("people");
 
   if (loaded.loading) return <Empty>Loading…</Empty>;
   if (loaded.error) return <Notice tone="error">{loaded.error}</Notice>;
@@ -289,6 +290,9 @@ export function PayRunView({ organisationId, payRunId }: { organisationId: strin
   };
 
   const blockedBySelf = run.status === "draft" && run.approverMustDiffer && run.preparedByMe;
+  // One step to a tab. A tab that goes away (the pay run is voided while on Payslips) falls back to People.
+  const tabs = payRunTabs(run.status, accountingOn);
+  const activeTab = tabs.some((entry) => entry.key === tab) ? tab : "people";
   const payItems = items.data?.payItems ?? [];
   const empQuery = employeeSearch.trim().toLowerCase();
   const visibleEmployees = empQuery
@@ -329,16 +333,6 @@ export function PayRunView({ organisationId, payRunId }: { organisationId: strin
               </>
             ) : null}
           </p>
-        ) : null}
-        {run.status === "approved" ? (
-          <nav aria-label="Pay run steps" className={styles.stepBar}>
-            <a className={styles.stepLink} href="#payday-filing">1. Payday filing</a>
-            <a className={styles.stepLink} href="#bank-file">2. Bank file</a>
-            {accountingOn ? <a className={styles.stepLink} href="#wage-payments">3. Wage payments</a> : null}
-            <a className={styles.stepLink} href="#payslips">{accountingOn ? "4" : "3"}. Payslips</a>
-            <a className={styles.stepLink} href="#employees">{accountingOn ? "5" : "4"}. Employees</a>
-            <a className={styles.stepLink} href="#cost-allocation">{accountingOn ? "6" : "5"}. Cost allocation</a>
-          </nav>
         ) : null}
         {run.status === "draft" ? (
           <>
@@ -388,18 +382,38 @@ export function PayRunView({ organisationId, payRunId }: { organisationId: strin
         ) : null}
       </Card>
 
-      {run.status === "approved" ? <div id="payday-filing"><PayRunPaydayFilingCard key={`${run.id}:payday-filing`} organisationId={organisationId} payRunId={run.id} /></div> : null}
-      {run.status === "approved" ? <div id="bank-file"><PayRunBankFileCard key={`${run.id}:bank-file`} organisationId={organisationId} payRunId={run.id} payDate={run.payDate} /></div> : null}
+      <div className={ui.tabs} role="tablist" aria-label="Pay run">
+        {tabs.map((entry) => (
+          <button
+            key={entry.key}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === entry.key}
+            className={`${ui.tab} ${activeTab === entry.key ? ui.tabActive : ""}`}
+            onClick={() => setTab(entry.key)}
+          >
+            {entry.label}
+          </button>
+        ))}
+      </div>
 
-      {run.status !== "draft" && accountingOn ? <div id="wage-payments"><PayRunWagePayments key={`${run.id}:${run.status}`} organisationId={organisationId} payRunId={run.id} /></div> : null}
+      {activeTab === "filing" ? <PayRunPaydayFilingCard key={`${run.id}:payday-filing`} organisationId={organisationId} payRunId={run.id} /> : null}
 
-      {run.status === "approved" ? <div id="payslips"><PayRunPayslips key={`${run.id}:payslips`} organisationId={organisationId} payRunId={run.id} /></div> : null}
+      {activeTab === "pay" && run.status === "approved" ? (
+        <PayRunBankFileCard key={`${run.id}:bank-file`} organisationId={organisationId} payRunId={run.id} payDate={run.payDate} />
+      ) : null}
+      {activeTab === "pay" && accountingOn ? <PayRunWagePayments key={`${run.id}:${run.status}`} organisationId={organisationId} payRunId={run.id} /> : null}
 
-      <Card title="Totals">
-        <PayRunFigures figures={run.totals} />
-      </Card>
+      {activeTab === "payslips" ? <PayRunPayslips key={`${run.id}:payslips`} organisationId={organisationId} payRunId={run.id} /> : null}
 
-      <div id="employees" className={styles.stack}>
+      {activeTab === "totals" ? (
+        <Card title="Totals">
+          <PayRunFigures figures={run.totals} />
+        </Card>
+      ) : null}
+
+      {activeTab === "people" ? (
+      <div className={styles.stack}>
         {run.employees.length > 3 ? (
           <div className={styles.toolbar}>
             <input
@@ -415,7 +429,7 @@ export function PayRunView({ organisationId, payRunId }: { organisationId: strin
         {visibleEmployees.map((employee) => (
           <EmployeePay
             key={`${employee.employeeId}:${JSON.stringify(employee.lines)}`}
-            defaultExpanded={run.employees.length <= 4}
+            defaultExpanded={false}
             employee={employee}
             organisationId={organisationId}
             payItems={payItems}
@@ -428,9 +442,9 @@ export function PayRunView({ organisationId, payRunId }: { organisationId: strin
         ))}
         {empQuery && visibleEmployees.length === 0 ? <Empty>No employees match &quot;{employeeSearch.trim()}&quot;.</Empty> : null}
       </div>
+      ) : null}
 
-      {run.status !== "draft" ? (
-        <div id="cost-allocation">
+      {activeTab === "totals" && run.status !== "draft" ? (
           <Card
             title="Cost allocation"
             description={
@@ -460,7 +474,6 @@ export function PayRunView({ organisationId, payRunId }: { organisationId: strin
               </div>
             ) : <Empty>No postings.</Empty>}
           </Card>
-        </div>
       ) : null}
     </div>
   );
