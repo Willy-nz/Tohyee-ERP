@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
+import { ILLUSTRATED_BUSINESS_ICONS } from "@/components/app-icon";
 import { BusinessIcon, businessMark, businessMarks, type BusinessMark } from "@/components/business-icon";
 import { businessMenus, quickMenu } from "@/components/business-menu";
 import { ANALYTICS_MENUS, CRM_MENUS, NEW_ACTIONS, MENUS, menuSections, type Menu } from "@/components/navigation";
@@ -29,15 +30,21 @@ test("display grouping cannot restore filtered links or lose new sections", () =
   expect(destinations(businessMenus([filtered])[0])).toEqual(destinations(filtered));
 });
 
-test("icons adapt to the theme and leave the accessible name to the link", () => {
+test("icons are decorative and leave the accessible name to the link; line icons adapt to the theme", () => {
   expect(Object.values(businessMarks).sort((a, b) => a - b)).toEqual(Array.from({ length: 80 }, (_, i) => i));
   for (const name of Object.keys(businessMarks) as BusinessMark[]) {
     const html = renderToStaticMarkup(createElement(BusinessIcon, { name }));
     expect(html).toContain('aria-hidden="true"');
-    expect(html).toContain("<svg");
-    expect(html).toContain('stroke="currentColor"');
-    expect(html).toContain('width="19"');
     expect(html).not.toContain("url(");
+    if (ILLUSTRATED_BUSINESS_ICONS.has(name)) {
+      // Drawn artwork: the same picture in both themes, with no name of its own.
+      expect(html).toContain(`src="/illustrations/icons/${name}.png"`);
+      expect(html).toContain('alt=""');
+    } else {
+      expect(html).toContain("<svg");
+      expect(html).toContain('stroke="currentColor"');
+      expect(html).toContain('width="19"');
+    }
   }
   expect(businessMark("/operations/farm", "farm")).toBeUndefined();
 });

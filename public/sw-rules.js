@@ -33,7 +33,7 @@
   };
   var OFFLINE_PAGES = Object.keys(PAGE_NAMES).concat(["/get-tohyee"]);
   /** Built files (names change with every build), icons, fonts and the manifest. */
-  var STATIC_CACHE = "tohyee-static-v2";
+  var STATIC_CACHE = "tohyee-static-v3";
   var PAGE_CACHE_PREFIX = "tohyee-pages-";
   /** After this long without signing in online, the copies on the device stay locked. Matches a Tohyee session's 14 days without use. */
   var OFFLINE_SESSION_DAYS = 14;
