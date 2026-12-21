@@ -134,9 +134,9 @@ export function PageDashboardFrame({
             <button className={ui.linkButton} type="button" onClick={onToggleHidden}>Show dashboard</button>
           ) : <MoreMenu text="Dashboard options" items={items} />
         } />
-        {overview}
         {!hidden && showCustomise ? <div className={styles.customise}>{customise}</div> : null}
         {!hidden ? <section aria-label="Dashboard" className={styles.businessCards}>{children}</section> : null}
+        {overview}
       </>
     );
   }

@@ -187,24 +187,54 @@
 /* Business Home only. Shared tile components also appear on Farm Home. */
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 228px), 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 14px;
   padding: 0;
   border: 0;
 }
-.grid > .tile { gap: 8px; padding: 16px; box-shadow: none; }
-.grid .mainStat { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 25%, var(--border)); }
+.grid > .tile {
+  gap: 10px;
+  padding: 18px 20px;
+  transition: border-color 140ms ease, box-shadow 140ms ease, transform 140ms ease;
+}
+.grid > .tile:hover {
+  border-color: color-mix(in srgb, var(--accent) 32%, var(--border));
+  box-shadow: var(--shadow);
+  transform: translateY(-1px);
+}
+.tileIconBadge {
+  display: inline-grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  background: var(--surface-sunken);
+  border: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
+}
+.mainStat .tileIconBadge {
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 20%, transparent);
+}
+.grid .mainStat {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 5%, var(--surface)) 0%, var(--surface) 70%);
+  border-color: color-mix(in srgb, var(--accent) 26%, var(--border));
+  box-shadow: inset 0 3px 0 var(--accent), var(--shadow-sm);
+}
 .grid .mainStat .figure { font-size: 28px; line-height: 34px; }
-.grid .tileTitle a { color: var(--text-muted); }
-.split { display: grid; align-items: start; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+.grid .tileTitle a { color: var(--text); }
+.overdueMetric { color: var(--danger-text); }
+.overdueMetric small { color: var(--danger-text); opacity: 0.85; }
+.split { display: grid; align-items: start; gap: 18px; grid-template-columns: minmax(0, 1fr); }
 
-.split .tileTitle { font-size: 16px; line-height: 22px; }
-.split .tileTitle h2 + a { font-size: var(--text-sm); color: var(--link); }
+.split .tileTitle { font-size: 16px; line-height: 22px; align-items: center; }
+.split .tileTitle h2 + a { font-size: var(--text-sm); color: var(--link); font-weight: 550; }
 .split .activity > .tileTitle { margin: 0; }
-.split .row { padding: 9px 0; }
-.split .bank .row { padding: 0; }
+.split .row { padding: 10px 8px; margin-inline: -8px; border-radius: var(--radius-sm); transition: background-color 120ms ease; }
+.split .row:hover { background: color-mix(in srgb, var(--surface-hover) 65%, transparent); }
+.split .bank .row { padding: 0; margin: 0; }
 @media (min-width: 1040px) {
-  .split { grid-template-columns: minmax(0, 1fr) minmax(0, 1.22fr); }
+  .split { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); }
 }
 @container (min-width: 468px) and (max-width: 947px) {
   .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -212,19 +242,76 @@
 
 /* Independent stacks let the journal follow even a one-line task queue. */
 .stack { display: grid; min-width: 0; align-content: start; gap: 16px; }
-.stack > .tile { padding: 18px; gap: 12px; }
+.stack > .tile { padding: 20px 22px; gap: 12px; }
+.attentionTile {
+  border-left: 3px solid var(--warning-border);
+}
+.attentionCount {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 7px;
+  border-radius: var(--radius-pill);
+  background: var(--warning-bg);
+  color: var(--warning-text);
+  border: 1px solid var(--warning-border);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.attentionText {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text);
+  font-weight: 500;
+}
+.attentionText::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--warning-text);
+}
+.attentionAction {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 11px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: var(--text-xs);
+  font-weight: 650;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+.attentionAction:hover {
+  background: var(--accent);
+  color: var(--accent-text);
+  text-decoration: none;
+}
 .grid .tileTitle { align-items: center; }
-.grid .tileTitle > svg { margin-inline-start: auto; }
+.grid .tileTitle > svg,
+.grid .tileTitle > .tileIconBadge { margin-inline-start: auto; }
 .grid .tileTitle a { color: var(--text); }
 .grid .figure { letter-spacing: -.035em; font-weight: 650; }
-.grid .mainStat { background: var(--surface); border-color: var(--border); box-shadow: inset 4px 0 var(--accent); }
 /* The balance stays in the text colour: a red, amber or green brand accent on a money figure would read as a status. */
 /* On a phone the small tiles put the label and the figure side by side: no room for a picture between them. */
 @container (max-width: 467px) {
-  .grid > .tile:not(.mainStat) .tileTitle > svg { display: none; }
+  .grid > .tile:not(.mainStat) .tileTitle > svg,
+  .grid > .tile:not(.mainStat) .tileTitle > .tileIconBadge { display: none; }
 }
-.stack .row { flex-wrap: wrap; }
+.stack .row { flex-wrap: wrap; align-items: center; }
 .stack .row > :last-child { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
+.profit { padding-bottom: 18px; }
+.profit .chartMeta {
+  padding: 2px 9px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-sunken);
+  font-size: 12px;
+  font-weight: 550;
+}
 /* Only the built-in single series. Never override pinned reports. */
 :global([data-business]) .profit { --chart-1: var(--accent); }
 
@@ -235,38 +322,103 @@
     background: var(--surface);
     box-shadow: var(--shadow-sm);
   }
+  :global([data-business]) .grid > .mainStat {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 5%, var(--surface)) 0%, var(--surface) 70%);
+    border-color: color-mix(in srgb, var(--accent) 26%, var(--border));
+    box-shadow: inset 0 3px 0 var(--accent), var(--shadow-sm);
+  }
   :global([data-business]) .grid > .tile .figure {
-    font-size: clamp(1.35rem, 1.1rem + .55vw, 1.65rem);
+    font-size: clamp(1.35rem, 1.1rem + .55vw, 1.7rem);
     font-variant-numeric: tabular-nums;
     font-weight: 650;
     overflow-wrap: anywhere;
   }
   :global([data-business]) .stack :is(h2.tileTitle, .tileTitle > :first-child) {
-    font-weight: 600;
+    font-weight: 650;
     color: var(--text);
   }
   :global([data-business]) .stack h2.tileTitle { margin: 0; }
 }
-.accounts, .accountsGrid { display: grid; min-width: 0; gap: 14px; }
+.accounts { display: grid; min-width: 0; gap: 12px; }
+.accountsGrid {
+  display: grid;
+  min-width: 0;
+  gap: 14px;
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 680px) {
+  .accountsGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* On desktop, use a 6-column track so 1, 2, 3, 4, or 5 accounts always form balanced rows with no lonely orphan card. */
+@media (min-width: 1060px) {
+  .accountsGrid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .accountsGrid > .accountCard { grid-column: span 2; }
+  /* 1 account */
+  .accountsGrid:has(> .accountCard:only-of-type) > .accountCard { grid-column: span 3; }
+  /* 2 accounts: 2 equal columns */
+  .accountsGrid:has(> .accountCard:nth-of-type(2):last-of-type) > .accountCard { grid-column: span 3; }
+  /* 4 accounts: balanced 2x2 grid */
+  .accountsGrid:has(> .accountCard:nth-of-type(4):last-of-type) > .accountCard { grid-column: span 3; }
+  /* 5 accounts: 2 prominent cards across row 1, 3 balanced cards across row 2 */
+  .accountsGrid:has(> .accountCard:nth-of-type(5):last-of-type) > .accountCard:nth-of-type(-n+2) { grid-column: span 3; }
+  .accountsGrid:has(> .accountCard:nth-of-type(5):last-of-type) > .accountCard:nth-of-type(n+3) { grid-column: span 2; }
+}
 .accountHeading, .accountName, .bankActions { display: flex; gap: 10px; align-items: center; }
 .accountHeading { justify-content: space-between; }
-.accountHeading h2 { font-size: 1.1rem; font-weight: 650; margin: 0; }
-.accountsGrid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 324px), 1fr)); }
+.accountHeading h2 { font-size: 1.05rem; font-weight: 650; margin: 0; letter-spacing: -0.012em; }
+.accountHeading a { font-size: var(--text-sm); font-weight: 550; }
 .accountsGrid > p { grid-column: 1 / -1; }
 .accountCard {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 18px;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+  padding: 18px 20px;
   min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 12px;
   overflow-wrap: anywhere;
+  transition: border-color 140ms ease, box-shadow 140ms ease, transform 140ms ease;
+}
+.accountCard:hover {
+  border-color: color-mix(in srgb, var(--accent) 32%, var(--border));
+  box-shadow: var(--shadow);
+  transform: translateY(-1px);
+}
+.accountCardAttention {
+  border-color: color-mix(in srgb, var(--accent) 30%, var(--border));
+  box-shadow: inset 0 3px 0 var(--accent), var(--shadow-sm);
+}
+.accountCardDanger {
+  border-color: var(--danger-border);
+  box-shadow: inset 0 3px 0 var(--danger-text), var(--shadow-sm);
+}
+.accountCardIdle {
+  background: color-mix(in srgb, var(--surface) 78%, var(--surface-sunken));
+}
+.accountIconBadge {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: 9px;
+  background: var(--surface-sunken);
+  border: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
 }
 .accountName { gap: 0; }
-.accountName a { margin: 0 10px; font-size: 1rem; color: var(--text); font-weight: 600; }
-.accountName small { margin-inline-start: auto; color: var(--text-muted); }
+.accountName a { margin: 0 10px; font-size: 0.98rem; color: var(--text); font-weight: 650; }
+.accountName small {
+  margin-inline-start: auto;
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-sunken);
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  font-weight: 650;
+  letter-spacing: 0.03em;
+}
 /* Move a whole balance onto its own line before breaking any digits. */
 .pair { display: flex; flex-wrap: wrap; gap: 12px; }
 .pair > div { font-size: 1.3rem; line-height: 1.35; font-variant-numeric: tabular-nums; flex: 1 1 108px; min-width: min-content; max-width: 100%; overflow-wrap: break-word; }
@@ -274,34 +426,43 @@
 .pair small { display: block; font-size: .8rem; color: var(--text-muted); margin-top: 3px; }
 .balances { margin: 0; display: grid; gap: 6px; }
 .balances > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
-.balances dt { font-size: .875rem; color: var(--text-muted); }
+.balances dt { font-size: .84rem; color: var(--text-muted); }
 .balances dd {
   margin: 0 0 0 auto;
   text-align: end;
-  font-size: 1rem;
+  font-size: .98rem;
   font-variant-numeric: tabular-nums;
-  font-weight: 550;
+  font-weight: 600;
 }
-.difference { border-top: 1px solid var(--border); padding-top: 8px; }
-.difference :is(dt, dd) { font-weight: 600; color: var(--text); }
-.statementDate { font-size: .8125rem; color: var(--text-muted); }
-.bankActions { flex-wrap: wrap; margin: auto -4px -4px; gap: 0; }
+.difference { border-top: 1px dashed var(--border); padding-top: 8px; margin-top: 2px; }
+.difference :is(dt, dd) { font-weight: 650; color: var(--text); }
+.differenceGap dd { color: var(--warning-text); }
+.statementDate { font-size: .78rem; color: var(--text-muted); }
+.bankActions { flex-wrap: wrap; margin: auto -4px -4px; gap: 0; padding-top: 4px; }
 .bankActions .lines { color: var(--link); }
+.bankActions .lines:hover { background: var(--accent-soft); text-decoration: none; }
 .bankActions a {
   margin: 4px;
   display: inline-flex;
   align-items: center;
   min-height: 34px;
-  padding: 6px 10px;
-  font-size: .84rem;
-  border-radius: 5px;
-  font-weight: 550;
+  padding: 6px 12px;
+  font-size: .82rem;
+  border-radius: var(--radius-sm);
+  font-weight: 600;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
 }
-.bankActions .reconcile { background: var(--accent); color: var(--accent-text); }
-.bankActions .reconcile:hover { background: var(--accent-hover); }
-.bankActions .review { border: 1px solid var(--border-strong); color: var(--text); }
-.bankActions .review:hover { background: var(--surface-hover); }
+.bankActions .reconcile { background: var(--accent); color: var(--accent-text); box-shadow: var(--shadow-sm); }
+.bankActions .reconcile:hover { background: var(--accent-hover); text-decoration: none; }
+.bankActions .reconciled {
+  background: var(--success-bg);
+  color: var(--success-text);
+  border: 1px solid var(--success-border);
+}
+.bankActions .reconciled:hover { filter: brightness(0.97); text-decoration: none; }
+.bankActions .review { border: 1px solid color-mix(in srgb, var(--border-strong) 45%, var(--border)); background: var(--surface); color: var(--text); }
+.bankActions .review:hover { background: var(--surface-hover); text-decoration: none; }
 @media (pointer: coarse) { .bankActions a { min-height: 44px; } }
 
-.grid .pair { gap: 8px; }
-.grid .pair > div { font-size: 1.15rem; }
+.grid .pair { gap: 10px; }
+.grid .pair > div { font-size: 1.2rem; font-weight: 650; }

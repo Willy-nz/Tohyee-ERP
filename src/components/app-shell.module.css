@@ -25,7 +25,9 @@
   top: 0;
   z-index: 40;
   border-bottom: 1px solid var(--border);
-  background: var(--surface);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 1px 3px rgba(15, 23, 35, 0.03);
 }
 
 .topRow {
@@ -1006,12 +1008,12 @@
 .shell[data-app] {
   --accent: var(--brand-light);
   --accent-hover: var(--brand-light-hover);
-  --radius: 10px;
-  --radius-sm: 6px;
+  --radius: 12px;
+  --radius-sm: 7px;
   --shadow: var(--shadow-sm);
   --link: var(--accent);
   --focus-ring: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent);
-  --accent-soft: color-mix(in srgb, var(--accent) 9%, var(--surface));
+  --accent-soft: color-mix(in srgb, var(--accent) 10%, var(--surface));
   --accent-soft-text: var(--accent);
   --accent-contrast: var(--accent-text);
   --panel-edge: 1px solid var(--border);
