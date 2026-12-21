@@ -47,3 +47,13 @@ Six-entity demonstration in the unit suite uses fictional rates and translated c
 ## Handoff
 
 Continue from this branch. Check the PR checks and rerun the PostgreSQL integration tests before merging. Verify migration numbering against main. Review CO17 alongside docs/ACCOUNTING-EXAMPLES.md. Start phase 2 in membership.ts, groups.ts and the Group tab. Keep groupOn and requireGroup as access boundaries. Do not bypass refuseCrossing. Re-test the workspace cache, MCP and stored snapshots whenever the report shape changes.
+
+### Phase 1 operating notes
+
+Open either consolidated statement and expand Intercompany reconciliation. Filter by member or code and expand each comparison. The account schedule uses signed debits less credits in the local and group currencies. Monthly lines show the month start, closing lines show the reporting date. Cents are allocated by cumulative rounding in stable account ID order within the marked subtotal of a mapped line. Any mixed-line residual stays on the unmarked portion. Contact evidence uses aggregate balances due. Agreement is at pair and category level only. It cannot rule out offsetting transaction errors. Keep the original source documents.
+
+On the P&L, expand Profit reconciliation. A debit of 1,700 removed from expenses increases profit by 1,700. Restoring that unmatched debit reduces it by 1,700. The adjustments section shows individual profit effects with group entry IDs. Read the same details in consolidated_report under workpaper.pairs and workpaper.profit.
+
+Save a copy as a bookkeeper or above across current and report-date entities. On Saved reports, a different admin or owner across both sets can enter a mandatory note and approve or return the copy. A fresh copy is needed after return. Old snapshots remain readable. Migration 0344 adds one append-only reviewer decision per saved report in its steward database. It does not update prior reports. Approval covers that copy only, never a journal or the period. A new run reads live books and settings. Exact source replay, close locks, transaction-level matching and approval of journal proposals are outstanding.
+
+Local verification used the 0.78.2 dependency environment with the affected sources checked against 0.78.5. Run the current branch in CI for database, build and whole-suite results. The five focused unit files cover CO17, review and rendering, workspace, migration checksums and the human-only screen action. See the PR description for the continuation checklist.
