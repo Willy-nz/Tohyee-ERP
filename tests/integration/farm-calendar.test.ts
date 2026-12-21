@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, it } from "vitest";
+import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import type { SessionUser } from "@/lib/auth/sessions";
 import { setMailFetchForTests } from "@/lib/crm/mail/providers";
 import { saveMailSettings } from "@/lib/crm/mail/service";
@@ -524,7 +524,15 @@ describeWithDatabase("farm calendar from email", () => {
     // Only a hash is kept.
     const stored = await w.as(jade, (tx) => tx.query<{ token_hash: string }>("select token_hash from farm_calendar_links"));
     expect(link.url).not.toContain(stored.rows[0].token_hash);
-    const response = await linkRoute.GET(new Request(link.url), { params: Promise.resolve({ organisationId: w.org, file }) });
+    // The link shows 60 days back, so it's read as at the week of these dates, not on the day the test runs.
+    const feedNow = new Date("2026-10-20T00:00:00Z");
+    vi.useFakeTimers({ toFake: ["Date"], now: feedNow });
+    let response: Response;
+    try {
+      response = await linkRoute.GET(new Request(link.url), { params: Promise.resolve({ organisationId: w.org, file }) });
+    } finally {
+      vi.useRealTimers();
+    }
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toBe("text/calendar; charset=utf-8");
     const feed = (await response.text()).replace(/\r\n /g, "");
@@ -543,7 +551,7 @@ describeWithDatabase("farm calendar from email", () => {
     const second = await w.as(jade, (tx) => makeCalendarLink(tx, "https://tohyee.test"));
     expect(await calendarLinkFeed(w.org, file)).toBeNull();
     const secondFile = second.url.split("/").pop()!;
-    expect(await calendarLinkFeed(w.org, secondFile)).toContain("BEGIN:VCALENDAR");
+    expect(await calendarLinkFeed(w.org, secondFile, feedNow)).toContain("BEGIN:VCALENDAR");
     await w.as(jade, (tx) => setFarmingEnabled(tx, { enabled: false }));
     expect(await calendarLinkFeed(w.org, secondFile)).toBeNull();
     await w.as(jade, (tx) => setFarmingEnabled(tx, { enabled: true }));
@@ -551,14 +559,14 @@ describeWithDatabase("farm calendar from email", () => {
     expect(await calendarLinkFeed(w.org, secondFile)).toBeNull();
     const mereLink = await w.as(mere, (tx) => makeCalendarLink(tx, "https://tohyee.test"));
     const mereFile = mereLink.url.split("/").pop()!;
-    expect(await calendarLinkFeed(w.org, mereFile)).toContain("Pick up drench");
+    expect(await calendarLinkFeed(w.org, mereFile, feedNow)).toContain("Pick up drench");
     // Moved to a role that can't do farm work, the link stops; back again, it works.
     await coreQuery("update organisation_members set role = 'report_viewer' where organisation_id = $1 and user_id = $2", [w.org, mere.id]);
     expect(await calendarLinkFeed(w.org, mereFile)).toBeNull();
     await coreQuery("update organisation_members set role = 'sales_rep' where organisation_id = $1 and user_id = $2", [w.org, mere.id]);
     expect(await calendarLinkFeed(w.org, mereFile)).toBeNull();
     await coreQuery("update organisation_members set role = 'admin' where organisation_id = $1 and user_id = $2", [w.org, mere.id]);
-    expect(await calendarLinkFeed(w.org, mereFile)).toContain("Pick up drench");
+    expect(await calendarLinkFeed(w.org, mereFile, feedNow)).toContain("Pick up drench");
     const removed = await memberRoute.DELETE(
       apiRequest(`/api/organisations/${w.org}/members/${mere.id}`, { method: "DELETE", cookie: await sessionCookieFor(jade) }),
       params({ organisationId: w.org, userId: mere.id }),
