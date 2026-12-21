@@ -27,8 +27,87 @@ export type JournalSourceType =
   | "spreading"
   | "journal";
 
+/**
+ * What kind of thing posted a journal, in a word or two, for a Source column
+ * and its filter (ATX7). Coarser than `JournalSourceType`: a payment for one
+ * invoice and a payment for several are both a customer payment.
+ */
+export const SOURCE_KINDS = {
+  invoice: "Invoice",
+  credit_note: "Credit note",
+  customer_payment: "Customer payment",
+  customer_refund: "Customer refund",
+  bill: "Bill",
+  supplier_credit_note: "Supplier credit note",
+  supplier_payment: "Bill payment",
+  supplier_refund: "Supplier refund",
+  bank_transaction: "Bank transaction",
+  transfer: "Transfer",
+  expense_claim: "Expense claim",
+  fixed_asset: "Fixed asset",
+  payroll: "Payroll",
+  manual_journal: "Manual journal",
+  correction: "Correction",
+  stock: "Stock movement",
+  fx_revaluation: "FX revaluation",
+  opening_balance: "Opening balances",
+  shopify_sale: "Shopify sale",
+  spreading: "Spreading",
+  workshop: "Workshop job cost",
+  journal: "Journal",
+} as const;
+
+export type SourceKind = keyof typeof SOURCE_KINDS;
+
+const KIND_OF_TYPE: Record<Exclude<JournalSourceType, "journal">, SourceKind> = {
+  invoice: "invoice",
+  customer_payment: "customer_payment",
+  customer_payment_batch: "customer_payment",
+  customer_overpayment_refund: "customer_refund",
+  sales_credit_note: "credit_note",
+  sales_credit_note_refund: "customer_refund",
+  bill: "bill",
+  supplier_payment: "supplier_payment",
+  supplier_payment_batch: "supplier_payment",
+  supplier_credit_note: "supplier_credit_note",
+  supplier_credit_note_refund: "supplier_refund",
+  bank_transaction: "bank_transaction",
+  bank_transfer: "transfer",
+  expense_claim: "expense_claim",
+  expense_claim_payment: "expense_claim",
+  fixed_asset_depreciation: "fixed_asset",
+  fixed_asset_disposal: "fixed_asset",
+  spreading: "spreading",
+};
+
+/** A journal with no document behind it, by how it was posted. */
+const KIND_OF_ORIGIN: Record<string, SourceKind> = {
+  manual: "manual_journal",
+  correction: "correction",
+  inventory: "stock",
+  fx_revaluation: "fx_revaluation",
+  opening_balance: "opening_balance",
+  payroll: "payroll",
+  sales_when_sent: "shopify_sale",
+  spreading: "spreading",
+  workshop: "workshop",
+};
+
+/** The source kinds in a comma-separated list, for a filter. Throws nothing: unknown words are dropped. */
+export function parseSourceKinds(input: unknown): SourceKind[] {
+  if (typeof input !== "string" || !input.trim()) return [];
+  const asked = input.split(",").map((word) => word.trim());
+  return (Object.keys(SOURCE_KINDS) as SourceKind[]).filter((kind) => asked.includes(kind));
+}
+
 export type JournalSource = {
   type: JournalSourceType;
+  /** What kind of thing posted it (ATX7), e.g. "bank_transaction". A void keeps its document's kind. */
+  kind: SourceKind;
+  /** The kind in words, e.g. "Bank transaction". */
+  kindLabel: string;
+  /** Its number or reference, e.g. "INV-0001"; "Void of INV-0001" for a void. Blank when it has none. */
+  number: string;
   /** e.g. "Invoice INV-0001", "Void of bill PS-101", "Manual journal OPEN". */
   label: string;
   /** The screen that shows it. */
@@ -165,8 +244,12 @@ export function journalSource(
   if (!row.source_type || !row.source_link_id) {
     const base = ORIGIN_NAMES[journal.origin] ?? "Journal";
     const kind = journal.correctionKind === "reversal" ? "Reversal" : journal.correctionKind === "replacement" ? "Replacement" : base;
+    const sourceKind = KIND_OF_ORIGIN[journal.origin] ?? "journal";
     return {
       type: "journal",
+      kind: sourceKind,
+      kindLabel: SOURCE_KINDS[sourceKind],
+      number: journal.correctionKind ? `${kind} ${journal.reference}` : journal.reference,
       label: `${kind} ${journal.reference}`,
       href: `/operations/ledger-journals?journal=${journal.id}`,
       contactId: null,
@@ -177,8 +260,12 @@ export function journalSource(
   const name = NAMES[row.source_type];
   const number = row.source_number ?? "";
   const text = `${name.label}${number ? ` ${number}` : ""}`;
+  const sourceKind = KIND_OF_TYPE[row.source_type];
   return {
     type: row.source_type,
+    kind: sourceKind,
+    kindLabel: SOURCE_KINDS[sourceKind],
+    number: journal.correctionKind === "reversal" ? `Void of ${number}`.trim() : number,
     label: journal.correctionKind === "reversal" ? `Void of ${text}` : `${text.charAt(0).toUpperCase()}${text.slice(1)}`,
     href: name.href(row.source_link_id),
     contactId: row.source_contact_id,

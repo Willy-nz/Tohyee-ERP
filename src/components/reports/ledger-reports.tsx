@@ -243,7 +243,9 @@ export function AccountTransactionsReport({
         ? initialTrackingValueId
         : "",
   }));
-  const [draft, setDraft] = useState({ accountId, filter });
+  // ATX7: only lines from one kind of source (bills, bank transactions, manual journals...). Blank is every line.
+  const [sourceKind, setSourceKind] = useState("");
+  const [draft, setDraft] = useState({ accountId, filter, sourceKind });
   // VP3: on screen, a journal and its reversal both in the range are left out unless asked for.
   const [hideVoided, setHideVoided] = useState(true);
   const yearEndMonth = useYearEndMonth(organisationId);
@@ -262,6 +264,7 @@ export function AccountTransactionsReport({
     trackingCategoryId: valueId || unassigned ? filter.categoryId : null,
     trackingValueId: valueId || (unassigned ? "unassigned" : null),
     hideVoidedPairs: hideVoided ? "1" : null,
+    sourceKinds: sourceKind || null,
   });
   const data = report.data;
   const save = useSaveAsCustomReport(organisationId, "account_transactions", {
@@ -276,6 +279,7 @@ export function AccountTransactionsReport({
     ? [
         ...(data.accounts.length === 1 ? [`${data.accounts[0].code} · ${data.accounts[0].name}`] : []),
         ...(data.filter ? [`Only lines tagged ${data.filter.label}`] : []),
+        ...(data.sourceFilter ? [`Only lines from: ${data.sourceFilter.map((entry) => entry.label).join(", ")}`] : []),
       ]
     : [];
   return (
@@ -293,6 +297,7 @@ export function AccountTransactionsReport({
             setTo(next.to);
             setAccountId(draft.accountId);
             setFilter(draft.filter);
+            setSourceKind(draft.sourceKind);
           }}
           filters={
             <>
@@ -310,6 +315,16 @@ export function AccountTransactionsReport({
                 </select>
               </Field>
               )}
+              <Field label="Source">
+                <select value={draft.sourceKind} onChange={(event) => setDraft({ ...draft, sourceKind: event.target.value })}>
+                  <option value="">All sources</option>
+                  {(data?.sourceKinds ?? []).map((entry) => (
+                    <option key={entry.kind} value={entry.kind}>
+                      {entry.label}
+                    </option>
+                  ))}
+                </select>
+              </Field>
               <label className={ui.checkbox} style={{ alignSelf: "end" }}>
                 <input type="checkbox" checked={hideVoided} onChange={(event) => setHideVoided(event.target.checked)} /> Leave out voided pairs
               </label>
@@ -374,9 +389,17 @@ export function AccountTransactionsReport({
           these dates. Untick Leave out voided pairs to see them.
         </p>
       ) : null}
+      {data?.sourceFilter ? (
+        <p className={ui.muted}>
+          Other lines are left out, so the debits and credits shown don&apos;t add up to the change in each balance. Each balance is still the account&apos;s
+          own, counting every line.
+        </p>
+      ) : null}
       {report.error ? <Notice tone="error">{report.error}</Notice> : null}
       {report.loading ? <p className={ui.muted}>Loading…</p> : null}
-      {data && data.accounts.length === 0 ? <Empty>Nothing posted to these accounts yet.</Empty> : null}
+      {data && data.accounts.length === 0 ? (
+        <Empty>{data.sourceFilter ? "No lines from that source in these dates." : "Nothing posted to these accounts yet."}</Empty>
+      ) : null}
       {data && data.accounts.length > 0 ? (
         <>
           <div className={ui.tableWrap}>
@@ -385,6 +408,7 @@ export function AccountTransactionsReport({
               <tr>
                 <th>Date</th>
                 <th>Source</th>
+                <th>Reference</th>
                 <th>Description</th>
                 <th>Contact</th>
                 <th className={ui.num}>Debit</th>
@@ -396,12 +420,12 @@ export function AccountTransactionsReport({
               {data.accounts.map((account) => (
                 <Fragment key={account.accountId}>
                   <tr className={ui.reportHeading}>
-                    <td colSpan={7}>
+                    <td colSpan={8}>
                       {account.code} · {account.name}
                     </td>
                   </tr>
                   <tr className={ui.reportSection}>
-                    <td colSpan={6}>Opening balance</td>
+                    <td colSpan={7}>Opening balance</td>
                     <td className={ui.num}>
                       <Balance value={account.opening} />
                     </td>
@@ -410,8 +434,9 @@ export function AccountTransactionsReport({
                     <tr key={`${line.journalId}:${line.lineOrder}`}>
                       <td>{formatDate(line.date)}</td>
                       <td>
-                        <Link href={line.source.href}>{line.source.label}</Link>
+                        <Link href={line.source.href}>{line.source.kindLabel}</Link>
                       </td>
+                      <td>{line.source.number}</td>
                       <td>
                         {line.description}
                         <TrackingTagsText setup={tracking.data} tags={line.tracking} />
@@ -429,7 +454,7 @@ export function AccountTransactionsReport({
                     </tr>
                   ))}
                   <tr className={ui.reportTotal}>
-                    <td colSpan={4}>Closing balance {account.code}</td>
+                    <td colSpan={5}>Closing balance {account.code}</td>
                     <td className={ui.num}>
                       <Money value={account.totalDebit} />
                     </td>
@@ -445,7 +470,7 @@ export function AccountTransactionsReport({
             </tbody>
             <tfoot>
               <tr>
-                <td colSpan={4}>Total ({data.currencyCode})</td>
+                <td colSpan={5}>Total ({data.currencyCode})</td>
                 <td className={ui.num}>
                   <Money value={data.totalDebit} />
                 </td>
