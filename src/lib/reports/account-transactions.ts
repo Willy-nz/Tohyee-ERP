@@ -7,7 +7,17 @@ import { currencyMinorUnits } from "@/lib/money/currency";
 import { add, cmp, dec, type Decimal, sub, sum, toFixedString, ZERO_DECIMAL } from "@/lib/money/decimal";
 import { financialYearEndMonth } from "@/lib/reports/financial";
 import { dayBefore } from "@/lib/reports/ageing";
-import { JOURNAL_SOURCES_SQL, type JournalSource, journalSource, SOURCE_COLUMNS, SOURCE_JOINS, type SourceRow } from "@/lib/reports/journal-sources";
+import {
+  JOURNAL_SOURCES_SQL,
+  type JournalSource,
+  journalSource,
+  parseSourceKinds,
+  SOURCE_COLUMNS,
+  SOURCE_JOINS,
+  SOURCE_KINDS,
+  type SourceKind,
+  type SourceRow,
+} from "@/lib/reports/journal-sources";
 import { parseTrackingFilter } from "@/lib/reports/tracking-filter";
 import type { TrackingTags } from "@/lib/tracking/service";
 
@@ -73,6 +83,10 @@ export type AccountTransactions = {
   totalCredit: string;
   /** With `hideVoidedPairs` (VP3): how many journals and their reversals, both in the range, were left out. */
   hiddenPairs: number;
+  /** Every kind of source with a line in these accounts and dates, in a fixed order: what the Source filter offers (ATX7). */
+  sourceKinds: Array<{ kind: SourceKind; label: string }>;
+  /** The kinds asked for with `sourceKinds`, or null for every line (ATX7). */
+  sourceFilter: Array<{ kind: SourceKind; label: string }> | null;
 };
 
 /** From and to dates: `to` defaults to today and `from` to the start of `to`'s financial year. */
@@ -112,7 +126,7 @@ type LineRow = SourceRow & {
 
 export async function accountTransactions(
   tx: OrgTx,
-  input: { accountId?: unknown; accountIds?: unknown; from?: unknown; to?: unknown; trackingCategoryId?: unknown; trackingValueId?: unknown; hideVoidedPairs?: unknown },
+  input: { accountId?: unknown; accountIds?: unknown; from?: unknown; to?: unknown; trackingCategoryId?: unknown; trackingValueId?: unknown; hideVoidedPairs?: unknown; sourceKinds?: unknown },
 ): Promise<AccountTransactions> {
   const { from, to } = await parseReportPeriod(tx, input.from, input.to);
   const accountId = optionalId(input.accountId, "accountId");
@@ -176,6 +190,11 @@ export async function accountTransactions(
   const byAccount = new Map<string, LineRow[]>();
   for (const row of shown) byAccount.set(row.account_id, [...(byAccount.get(row.account_id) ?? []), row]);
 
+  // ATX7: only lines from the kinds of source asked for. Balances stay the account's own.
+  const wanted = parseSourceKinds(input.sourceKinds);
+  const only = wanted.length ? new Set<SourceKind>(wanted) : null;
+  const present = new Set<SourceKind>();
+
   const accounts: AccountTransactionsAccount[] = [];
   const allDebits: Decimal[] = [];
   const allCredits: Decimal[] = [];
@@ -185,10 +204,15 @@ export async function accountTransactions(
     // One account asked for is always shown; with all accounts, only those with a balance or lines.
     if (!accountId && !accountIds && rows.length === 0 && cmp(start, ZERO_DECIMAL) === 0) continue;
     let balance = start;
-    const lines = rows.map((row): AccountTransactionLine => {
+    const kept: LineRow[] = [];
+    const lines = rows.flatMap((row): AccountTransactionLine[] => {
+      // Every line moves the balance, shown or not: a line's balance is the account's after it.
       balance = add(balance, sub(dec(row.debit_amount), dec(row.credit_amount)));
       const source = journalSource({ id: row.journal_id, origin: row.origin, reference: row.reference, correctionKind: row.correction_kind }, row);
-      return {
+      present.add(source.kind);
+      if (only && !only.has(source.kind)) return [];
+      kept.push(row);
+      return [{
         journalId: row.journal_id,
         lineOrder: row.line_order,
         date: row.posting_date,
@@ -200,10 +224,12 @@ export async function accountTransactions(
         balance: money(balance),
         tracking: row.tracking ?? {},
         customFields: row.custom_fields ?? {},
-      };
+      }];
     });
-    const debits = sum(rows.map((row) => dec(row.debit_amount)));
-    const credits = sum(rows.map((row) => dec(row.credit_amount)));
+    // With every account listed and a source filter, an account with none of those lines is left out.
+    if (only && !accountId && !accountIds && lines.length === 0) continue;
+    const debits = sum(kept.map((row) => dec(row.debit_amount)));
+    const credits = sum(kept.map((row) => dec(row.credit_amount)));
     allDebits.push(debits);
     allCredits.push(credits);
     accounts.push({
@@ -229,5 +255,12 @@ export async function accountTransactions(
     totalDebit: money(sum(allDebits)),
     totalCredit: money(sum(allCredits)),
     hiddenPairs,
+    sourceKinds: named([...present]),
+    sourceFilter: only ? named(wanted) : null,
   };
+}
+
+/** Source kinds with their words, in SOURCE_KINDS' order. */
+function named(kinds: SourceKind[]): Array<{ kind: SourceKind; label: string }> {
+  return (Object.keys(SOURCE_KINDS) as SourceKind[]).filter((kind) => kinds.includes(kind)).map((kind) => ({ kind, label: SOURCE_KINDS[kind] }));
 }

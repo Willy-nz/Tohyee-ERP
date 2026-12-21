@@ -8473,6 +8473,29 @@ Koru Ltd, 50.00 + GST = **57.50**, dated 30 Apr, voided 5 May.
   2026) opens from the first year (20 Mar sale included) and runs on
   without restarting at 1 April; its closing balance is then not the trial
   balance's, and the report says so.
+- **ATX7** What posted each line, and keeping one kind (following common
+  practice, not yet reviewed). Every line carries the **kind of source**
+  that posted it, in a word or two, apart from its number: Invoice, Credit
+  note, Customer payment, Customer refund, Bill, Supplier credit note, Bill
+  payment, Supplier refund, Bank transaction, Transfer, Expense claim,
+  Fixed asset, Payroll, Manual journal, Correction, Stock movement, FX
+  revaluation, Opening balances, Shopify sale, Spreading, Workshop job cost.
+  A payment for one invoice and a payment for several are both a Customer
+  payment; a void keeps its document's kind and its reference says "Void
+  of". The Source column shows the kind and the Reference column the
+  number. Account 1000, 1 Apr - 31 May 2026 (ATX1): 20 Apr **Customer
+  payment** INV-0001; 15 May **Bill payment** PS-101. Account 4000 (ATX2):
+  **Invoice** INV-0001, **Invoice** INV-0002, **Invoice** "Void of
+  INV-0002". The report can keep the lines from chosen kinds only. Nothing
+  else changes: the opening balance, each line's balance and the closing
+  balance are still the account's own, counting the lines left out, and
+  the debit and credit totals are of the lines shown. Account 1000 with
+  only **Bill payment**: opening **5,000.00**; one line, 15 May PS-101
+  credit **230.00**, balance **4,885.00** (not 4,770.00: the 115.00
+  received on 20 Apr still counts); closing **4,885.00**; debits **0.00**,
+  credits **230.00**. With every account listed, an account with no line
+  of that kind is left out: only **Invoice** leaves out 1000. The filter
+  offers the kinds that have a line in the accounts and dates asked for.
 
 - **GL1** The **General ledger** report (Reports › General ledger; not yet reviewed) is Account transactions
   for every account that has an opening balance or a line in the range, in

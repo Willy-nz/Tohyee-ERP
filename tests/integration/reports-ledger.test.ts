@@ -35,7 +35,7 @@ import {
 const noContext = undefined as unknown;
 
 /**
- * Examples AGP1-AGP3 ("Aged payables"), ATX1-ATX5 ("Account transactions")
+ * Examples AGP1-AGP3 ("Aged payables"), ATX1-ATX5 and ATX7 ("Account transactions")
  * and JR1-JR3 ("Journal report") in docs/ACCOUNTING-EXAMPLES.md. Each test
  * gets its own organisation.
  */
@@ -249,6 +249,53 @@ describeWithDatabase("ledger reports", () => {
     ]);
     expect([bank.totalDebit, bank.totalCredit, bank.closing]).toEqual(["115.00", "230.00", "4885.00"]);
     expect((await trialOf(w, "2026-05-31")).get("1000")?.debit).toBe("4885.00");
+  });
+
+  it("ATX7: each line says what kind of source posted it, and the report can keep one kind", async () => {
+    const { w } = await ledger();
+    const ids = new Map(
+      (await w.as((tx) => tx.query<{ id: string; code: string }>("select id::text, code from accounts where code in ('1000', '4000')"))).rows.map((row) => [row.code, row.id]),
+    );
+    const everything = await w.as((tx) => accountTransactions(tx, { accountId: ids.get("1000"), from: "2026-04-01", to: "2026-05-31" }));
+    expect(everything.accounts[0].lines.map((l) => [l.source.kind, l.source.kindLabel, l.source.number])).toEqual([
+      ["customer_payment", "Customer payment", "INV-0001"],
+      ["supplier_payment", "Bill payment", "PS-101"],
+    ]);
+    expect(everything.sourceKinds).toEqual([
+      { kind: "customer_payment", label: "Customer payment" },
+      { kind: "supplier_payment", label: "Bill payment" },
+    ]);
+    expect(everything.sourceFilter).toBeNull();
+
+    // Only bill payments: the other line is left out, and the balances are still the account's own.
+    const paid = await w.as((tx) => accountTransactions(tx, { accountId: ids.get("1000"), from: "2026-04-01", to: "2026-05-31", sourceKinds: "supplier_payment" }));
+    const bank = paid.accounts[0];
+    expect(bank.lines.map((l) => [l.date, l.source.kindLabel, l.source.number, l.debit, l.credit, l.balance])).toEqual([
+      ["2026-05-15", "Bill payment", "PS-101", "0.00", "230.00", "4885.00"],
+    ]);
+    expect([bank.opening, bank.totalDebit, bank.totalCredit, bank.closing]).toEqual(["5000.00", "0.00", "230.00", "4885.00"]);
+    expect(paid.sourceFilter).toEqual([{ kind: "supplier_payment", label: "Bill payment" }]);
+    // The filter still offers every kind in these dates, not only the one showing.
+    expect(paid.sourceKinds).toEqual(everything.sourceKinds);
+
+    // A void keeps its document's kind, and says so in its reference.
+    const sales = await w.as((tx) => accountTransactions(tx, { accountId: ids.get("4000"), from: "2026-04-01", to: "2026-05-31", sourceKinds: "invoice" }));
+    expect(sales.accounts[0].lines.map((l) => [l.source.kind, l.source.number])).toEqual([
+      ["invoice", "INV-0001"],
+      ["invoice", "INV-0002"],
+      ["invoice", "Void of INV-0002"],
+    ]);
+
+    // Every account, one kind: accounts with none of those lines are left out, and every line shown is that kind.
+    const invoices = await w.as((tx) => accountTransactions(tx, { from: "2026-04-01", to: "2026-05-31", sourceKinds: "invoice" }));
+    expect(invoices.accounts.length).toBeGreaterThan(0);
+    expect(invoices.accounts.map((account) => account.code)).not.toContain("1000");
+    expect(invoices.accounts.every((account) => account.lines.length > 0 && account.lines.every((l) => l.source.kind === "invoice"))).toBe(true);
+
+    // A word that isn't a kind is ignored: every line.
+    const unknown = await w.as((tx) => accountTransactions(tx, { accountId: ids.get("1000"), from: "2026-04-01", to: "2026-05-31", sourceKinds: "nonsense" }));
+    expect(unknown.sourceFilter).toBeNull();
+    expect(unknown.accounts[0].lines).toHaveLength(2);
   });
 
   it("P1/P2: P&L activity and balance sheet balances match the linked account transactions", async () => {

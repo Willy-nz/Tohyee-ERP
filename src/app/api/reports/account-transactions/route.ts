@@ -7,7 +7,9 @@ import { accountTransactions } from "@/lib/reports/account-transactions";
  * commas), or every account when both are left out;
  * `trackingCategoryId` with `trackingValueId` keeps only lines tagged with
  * that value or one under it. `hideVoidedPairs=1` leaves out journals
- * and their reversals when both are in the range (VP3).
+ * and their reversals when both are in the range (VP3). `sourceKinds`
+ * (e.g. `bill,bank_transaction`) keeps only lines posted by those kinds of
+ * source, leaving balances as the account's own (ATX7).
  */
 export const GET = route(async (request) => {
   const params = searchParams(request);
@@ -20,6 +22,7 @@ export const GET = route(async (request) => {
       trackingCategoryId: params.get("trackingCategoryId"),
       trackingValueId: params.get("trackingValueId"),
       hideVoidedPairs: params.get("hideVoidedPairs"),
+      sourceKinds: params.get("sourceKinds"),
     }),
   );
   return json(report);
