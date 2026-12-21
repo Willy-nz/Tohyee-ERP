@@ -244,6 +244,9 @@ describeWithDatabase("consolidation (CO1-CO11, FX1)", () => {
         { organisationId: w.ids.retail, accountCode: "1410", credit: "500.00" },
       ],
     });
+    const bridge = (await consolidatedProfitAndLoss(w.user, made.id, { from: "2026-10-01", to: "2026-10-31" })).workpaper!.profit!;
+    expect(bridge).toMatchObject({ combined: "8540.00", adjustments: "-500.00", consolidated: "8040.00", unexplained: "0.00" });
+    expect(bridge.entries.map((e) => e.effect).sort()).toEqual(["-1500.00", "1000.00"]);
     // Profit and net assets both drop by 500.00.
     expect(await net()).toBe("8040.00");
     expect(await stock()).toEqual(["4000.00", "41450.00", "41450.00"]);
@@ -521,6 +524,29 @@ describeWithDatabase("consolidation (CO1-CO11, FX1)", () => {
     expect(lines(stale, "expenses").find((line) => line[0] === "7100")).toEqual(["7100", "Office rent", "0.00", "3400.00", "3400.00"]);
     expect(stale.notices).toEqual(["Some chart mapping no longer fits (1 in Test co16-us): the parent's account was removed or changed kind. Those accounts are back on their own codes. Check Chart mapping."]);
     expect((await getChartMapping(user, made.id, ids.us)).accounts.find((each) => each.id === usRent)).toMatchObject({ mappedTo: null, stale: true });
+
+    // CO17. Several accounts on one line must not eliminate unrelated trading.
+    await setChartMapping(user, made.id, { organisationId: ids.us, maps: [{ accountId: usRent, parentAccountId: advertising }] });
+    const mark = (accounts: string[]) => as(ids.us, (tx) => setIntercompany(tx, {
+      accounts: accounts.map((accountId) => ({ accountId, counterpartOrganisationId: ids.nz })),
+    }));
+    await mark([marketing]);
+    const mixed = await consolidatedProfitAndLoss(user, made.id, october);
+    expect(lines(mixed, "expenses").find(([code]) => code === "6910")).toEqual(["6910", "Advertising", "300.00", "5100.00", "3700.00"]);
+    expect(mixed.workpaper?.profit).toMatchObject({ combined: "-6100.00", automatic: "1700.00", restored: "-1700.00", unexplained: "0.00" });
+    expect(mixed.workpaper?.pairs[0]).toMatchObject({ status: "one_sided", sources: [{ label: "6500", groupKey: "6910", local: "1000.00", group: "1700.00" }] });
+    expect((await consolidatedProfitAndLoss(user, made.id, october)).workpaper).toEqual(mixed.workpaper);
+    await mark([marketing, usRent]);
+    expect((await consolidatedProfitAndLoss(user, made.id, october)).workpaper?.profit?.automatic).toBe("5100.00");
+    // A bank balance on the same asset line is external. Only the
+    // USD 1,500 deposit is removed, leaving USD 15,500 × 1.70.
+    const bankId = mapping.accounts.find((a) => a.code === "1000")!.id;
+    await setChartMapping(user, made.id, { organisationId: ids.us, maps: [{ accountId: bankId, parentAccountId: deposits }] });
+    await mark([usDeposits]);
+    const mixedAssets = await consolidatedBalanceSheet(user, made.id, { asAt: october.to });
+    expect(lines(mixedAssets, "assets").find(([code]) => code === "1290")).toEqual(["1290", "Deposits", "0.00", "28900.00", "26350.00"]);
+    expect(mixedAssets.totals[0].consolidated).toBe(mixedAssets.totals[1].consolidated);
+    await mark([]);
 
     // Taking a map away puts the account back on its own code.
     await setChartMapping(user, made.id, { organisationId: ids.us, maps: [{ accountId: marketing, parentAccountId: null }, { accountId: usRent, parentAccountId: null }] });
