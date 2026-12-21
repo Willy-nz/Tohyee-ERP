@@ -168,13 +168,14 @@ const icons = {
 export type IconName = keyof typeof icons;
 
 // Illustrated business/accounting PNG icons in public/illustrations/icons/<name>.png.
-// Farm icons and the 9 pending CRM/people icons keep their inline vectors below.
+// Farm icons keep their inline vectors below.
 export const ILLUSTRATED_BUSINESS_ICONS: ReadonlySet<IconName> = new Set<IconName>([
   "home", "chat", "accounting", "banking", "sales", "purchases", "payroll", "reports", "settings",
   "receipt", "awaiting", "credit-note", "price", "fees", "overdue", "payables", "coins", "wallet",
   "assets", "depreciation", "equity", "cashflow", "forecast", "bankrec", "budget", "transactions", "trial",
   "journals", "statements", "transfer", "tax", "tax-return", "tax-code", "scales", "approval", "inspect",
   "flask", "tagged-receipt", "rd-claim", "leave", "signing", "form", "documents", "checklist", "calendar",
+  "crm", "contacts", "team", "pipeline", "mail", "phone", "social", "reassign", "duplicates",
   "inventory", "jobs", "workshop", "shop", "vehicle", "location", "maps", "safety", "clock",
   "analytics", "funnel", "ai", "database", "csv", "spreadsheet", "search", "apps", "key",
   "card", "currency", "repeat", "synced", "sync-pending", "offline", "photo", "camera", "sensors",
