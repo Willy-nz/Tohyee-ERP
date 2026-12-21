@@ -100,6 +100,7 @@ export function PageDashboardFrame({
   title,
   organisation,
   overview,
+  overviewBelowCards = false,
   hidden,
   onToggleHidden,
   children,
@@ -108,6 +109,8 @@ export function PageDashboardFrame({
   title?: string;
   organisation?: string;
   overview?: ReactNode;
+  /** Home shows its headline cards first; other pages keep the overview on top. */
+  overviewBelowCards?: boolean;
   hidden: boolean;
   onToggleHidden: () => void;
   children: ReactNode;
@@ -134,9 +137,10 @@ export function PageDashboardFrame({
             <button className={ui.linkButton} type="button" onClick={onToggleHidden}>Show dashboard</button>
           ) : <MoreMenu text="Dashboard options" items={items} />
         } />
-        {overview}
+        {overviewBelowCards ? null : overview}
         {!hidden && showCustomise ? <div className={styles.customise}>{customise}</div> : null}
         {!hidden ? <section aria-label="Dashboard" className={styles.businessCards}>{children}</section> : null}
+        {overviewBelowCards ? overview : null}
       </>
     );
   }

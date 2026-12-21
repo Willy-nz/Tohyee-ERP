@@ -1907,10 +1907,10 @@
 }
 
 @media screen {
-  .welcome { display: grid; justify-items: start; gap: 3px; min-width: 0; }
-  .dateStamp { color: var(--text-muted); font-size: .85rem; }
+  .welcome { display: grid; justify-items: start; gap: 4px; min-width: 0; }
+  .dateStamp { color: var(--text-muted); font-size: .875rem; font-weight: 450; }
   :global([data-app]) .pageHeading > svg { color: var(--accent); }
-  :global([data-app]) .badge { border-radius: var(--radius-sm); }
+  :global([data-app]) .badge { border-radius: var(--radius-pill); padding: 2px 9px; }
   :global([data-app]) :is(.card, .crmCard, .tableWrap) {
     border: var(--panel-edge);
     border-radius: var(--radius);
@@ -1918,17 +1918,18 @@
   }
   :global([data-app]) .button {
     border-radius: var(--radius-sm);
-    box-shadow: none;
+    box-shadow: var(--shadow-sm);
     font-weight: 550;
     font-size: .875rem;
     white-space: normal;
   }
   :global([data-app]) .button.primary { background: var(--accent); color: var(--accent-text); }
   :global([data-app]) .button.primary:hover:not(:disabled) { background: var(--accent-hover); }
-  :global([data-app]) .button.secondary { color: var(--text); border: 1px solid color-mix(in srgb, var(--border-strong) 40%, var(--border)); }
+  :global([data-app]) .button.secondary { color: var(--text); border: 1px solid color-mix(in srgb, var(--border-strong) 45%, var(--border)); }
   :global([data-app]) .button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   :global([data-app]) :is(.table, .stackOnPhone):not(.statement) thead th {
-    font-size: .8125rem;
+    font-size: .8rem;
+    letter-spacing: .015em;
     background: var(--surface-sunken);
     color: var(--text-muted);
     font-weight: 600;

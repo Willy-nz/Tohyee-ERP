@@ -47,7 +47,11 @@ export function SectionTitle({ children }: { children: ReactNode }) {
 }
 
 function TileIcon({ name }: { name: BusinessMark }) {
-  return <BusinessIcon name={name} />;
+  return (
+    <span className={styles.tileIconBadge} aria-hidden="true">
+      <BusinessIcon name={name} size={24} />
+    </span>
+  );
 }
 
 function CashInBankTile({ summary }: { summary: HomeSummary }) {
@@ -90,7 +94,7 @@ export function AmountsDueTile({
       ) : (
         <div className={styles.pair}>
           <div><Money value={due.total} /><small>{due.count} awaiting payment</small></div>
-          <div><Money value={due.overdueTotal} /><small>{due.overdueCount} overdue</small></div>
+          <div className={due.overdueCount > 0 ? styles.overdueMetric : undefined}><Money value={due.overdueTotal} /><small>{due.overdueCount} overdue</small></div>
         </div>
       )}
       {footer ? <small className={ui.muted}>{footer}</small> : null}
@@ -209,16 +213,19 @@ export function NeedsAttention({ summary }: { summary: HomeSummary }) {
     { count: summary.toDo.draftsToApprove, text: plural(summary.toDo.draftsToApprove, "1 draft to approve", "# drafts to approve"), action: "Review", href: "/operations/invoices" },
   ].filter((item) => item.count > 0);
   return (
-    <section className={styles.tile}>
-      <h2 className={styles.tileTitle}>Needs attention</h2>
+    <section className={`${styles.tile} ${items.length > 0 ? styles.attentionTile : ""}`}>
+      <div className={styles.tileTitle}>
+        <h2>Needs attention</h2>
+        {items.length > 0 ? <span className={styles.attentionCount}>{items.length}</span> : null}
+      </div>
       {items.length === 0 ? (
-        <p className={ui.muted}>You&apos;re up to date.</p>
+        <p className={styles.quiet}>You&apos;re up to date.</p>
       ) : (
         <div className={styles.rows}>
           {(showAll ? items : items.slice(0, 5)).map((item) => (
             <div key={item.action} className={styles.row}>
-              <span>{item.text}</span>
-              <Link href={item.href}>{item.action}</Link>
+              <span className={styles.attentionText}>{item.text}</span>
+              <Link className={styles.attentionAction} href={item.href}>{item.action}</Link>
             </div>
           ))}
         </div>
@@ -289,7 +296,9 @@ export function BankHealth({ organisationId, currency }: { organisationId: strin
             const failed = feedOf(account)?.lastSyncStatus === "failed";
             const heading = (
               <div className={styles.accountName}>
-                <BusinessIcon name={account.accountType === "credit_card" ? "card" : "banking"} size={21} />
+                <span className={styles.accountIconBadge} aria-hidden="true">
+                  <BusinessIcon name={account.accountType === "credit_card" ? "card" : "banking"} size={22} />
+                </span>
                 <Link href={href}>{account.name}</Link>
                 <small>{account.statementCurrency || currency}</small>
               </div>
@@ -315,13 +324,22 @@ export function BankHealth({ organisationId, currency }: { organisationId: strin
             const gap = statement != null && books != null ? abs(sub(dec(statement), dec(books))) : null;
             const hasLines = Boolean(account.lastLineDate || account.unreconciledCount);
             const count = account.unreconciledCount;
+            const hasGap = Boolean(gap && !isZero(gap));
+            const isReconciled = !failed && !count && hasLines && !hasGap && !account.needsOpeningBalance;
+            const cardTone = failed
+              ? styles.accountCardDanger
+              : count > 0 || hasGap
+                ? styles.accountCardAttention
+                : !hasLines
+                  ? styles.accountCardIdle
+                  : "";
             return (
-              <article key={account.id} className={styles.accountCard}>
+              <article key={account.id} className={`${styles.accountCard} ${cardTone}`}>
                 {heading}
                 <dl className={styles.balances}>
                   <div><dt>Statement balance</dt><dd>{statement == null ? "—" : formatMoney(statement, scale)}</dd></div>
                   <div><dt>Balance in Tohyee</dt><dd>{books == null ? "—" : formatMoney(books, scale)}</dd></div>
-                  <div className={styles.difference}>
+                  <div className={`${styles.difference} ${hasGap ? styles.differenceGap : ""}`}>
                     <dt>Balance difference</dt><dd>{gap ? formatMoney(toFixedString(gap, scale), scale) : "—"}</dd>
                   </div>
                 </dl>
@@ -331,9 +349,9 @@ export function BankHealth({ organisationId, currency }: { organisationId: strin
                 {failed ? <p className={styles.bad}>Bank feed needs reconnecting</p> : null}
                 {account.needsOpeningBalance ? <p className={ui.muted}>Opening balance needed</p> : null}
                 <div className={styles.bankActions}>
-                  <Link className={count ? styles.reconcile : styles.review} href={hasLines ? href : `${href}?tab=import`}>
+                  <Link className={count ? styles.reconcile : isReconciled ? styles.reconciled : styles.review} href={hasLines ? href : `${href}?tab=import`}>
                     {count ? `Reconcile ${count} ${count === 1 ? "item" : "items"}` : !hasLines ? "No statement yet: import one" :
-                      gap && !isZero(gap) ? "Review difference" : account.needsOpeningBalance ? "Review balance" : "All reconciled"}
+                      hasGap ? "Review difference" : account.needsOpeningBalance ? "Review balance" : "All reconciled"}
                   </Link>
                   {hasLines ? <Link className={styles.lines} href={`${href}?tab=lines`}>Statement lines</Link> : null}
                 </div>
@@ -386,6 +404,7 @@ export function HomeTiles({ organisationId }: { organisationId: string }) {
         title={greeting}
         organisation={current?.displayName}
         overview={<BankHealth organisationId={organisationId} currency={summary.currencyCode} />}
+        overviewBelowCards
         hidden={dashboard.hidden}
         onToggleHidden={() => dashboard.setHidden(!dashboard.hidden)}
         customise={
@@ -429,6 +448,7 @@ export function HomeTiles({ organisationId }: { organisationId: string }) {
             <Chart
               spec={{ kind: "column", category: "month", series: [{ field: "netProfit", label: "Net profit" }], valueFormat: "money", currency: summary.currencyCode }}
               rows={chartRows}
+              height={356}
             />
           </section>
         </div>
