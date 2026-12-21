@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { iconForDestination, iconForMenu } from "@/components/navigation-art";
 import { MENUS, CRM_MENUS, ANALYTICS_MENUS, FARM_MENUS, type Menu } from "@/components/navigation";
 import { IllustratedIcon, type IllustratedIconName } from "@/components/illustrated-icon";
+import { ILLUSTRATED_BUSINESS_ICONS } from "@/components/app-icon";
 import { SERVER_LINKS } from "@/components/server-shell";
 import { PageHeader } from "@/components/ui";
 
@@ -148,15 +149,20 @@ describe("illustrated module navigation", () => {
     expect(crowded("Example", ["/operations/invoices", "/operations/sales", "/operations/sales/x"])).toHaveLength(1);
     expect(Object.values(SHARED_ALLOWED).flat().length).toBeLessThanOrEqual(3);
   });
-  it("renders every menu destination offline with a decorative vector", () => {
+  it("renders every menu destination with decorative art (illustrated PNG for business icons, inline vector for farm and pending icons)", () => {
     const icons = new Set([...MENUS, ...CRM_MENUS, ...ANALYTICS_MENUS, ...FARM_MENUS]
       .flatMap(menu => menu.groups.flatMap(group => group.links.map(link => iconForDestination(link.href)))));
     for (const name of icons) {
       if (!name) continue;
       const html = renderToStaticMarkup(createElement(IllustratedIcon, { name, size: 28 }));
       expect(html, name).toContain('aria-hidden="true"');
-      expect(html, name).toContain('viewBox="0 0 24 24"');
-      expect(html, name).not.toMatch(/<img|href=|url\(/);
+      if (ILLUSTRATED_BUSINESS_ICONS.has(name)) {
+        expect(html, name).toContain(`src="/illustrations/icons/${name}.png"`);
+        expect(html, name).toContain('alt=""');
+      } else {
+        expect(html, name).toContain('viewBox="0 0 24 24"');
+        expect(html, name).not.toMatch(/<img|href=|url\(/);
+      }
     }
   });
 });

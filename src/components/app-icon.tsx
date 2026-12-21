@@ -167,7 +167,35 @@ const icons = {
 
 export type IconName = keyof typeof icons;
 
+// Illustrated business/accounting PNG icons in public/illustrations/icons/<name>.png.
+// Farm icons and the 9 pending CRM/people icons keep their inline vectors below.
+export const ILLUSTRATED_BUSINESS_ICONS: ReadonlySet<IconName> = new Set<IconName>([
+  "home", "chat", "accounting", "banking", "sales", "purchases", "payroll", "reports", "settings",
+  "receipt", "awaiting", "credit-note", "price", "fees", "overdue", "payables", "coins", "wallet",
+  "assets", "depreciation", "equity", "cashflow", "forecast", "bankrec", "budget", "transactions", "trial",
+  "journals", "statements", "transfer", "tax", "tax-return", "tax-code", "scales", "approval", "inspect",
+  "flask", "tagged-receipt", "rd-claim", "leave", "signing", "form", "documents", "checklist", "calendar",
+  "inventory", "jobs", "workshop", "shop", "vehicle", "location", "maps", "safety", "clock",
+  "analytics", "funnel", "ai", "database", "csv", "spreadsheet", "search", "apps", "key",
+  "card", "currency", "repeat", "synced", "sync-pending", "offline", "photo", "camera", "sensors",
+]);
+
 export function AppIcon({ name, size = 28 }: { name: IconName; size?: number }) {
+  if (ILLUSTRATED_BUSINESS_ICONS.has(name)) {
+    return (
+      /* eslint-disable-next-line @next/next/no-img-element */
+      <img
+        data-app-icon={name}
+        src={`/illustrations/icons/${name}.png`}
+        alt=""
+        aria-hidden="true"
+        width={size}
+        height={size}
+        decoding="async"
+        style={{ width: size, height: size, objectFit: "contain", flex: "0 0 auto", display: "block" }}
+      />
+    );
+  }
   const Icon = icons[name];
   const pixels = size <= 28 ? Math.min(size, 19) : Math.round(size * 0.7);
   return (
