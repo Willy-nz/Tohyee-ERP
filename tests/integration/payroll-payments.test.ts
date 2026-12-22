@@ -14,6 +14,7 @@ import { reconcileStatementLine, suggestionsForLine, unreconcileStatementLine } 
 import type { SessionUser } from "@/lib/auth/sessions";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { coreQuery } from "@/lib/db/transactions";
+import { comparedAccounts } from "@/lib/ledger/books-check-compared";
 import { correctJournal, getJournal, type JournalWithLines } from "@/lib/ledger/journals";
 import { updatePeriodControls } from "@/lib/ledger/period-controls";
 import { createEmployee } from "@/lib/payroll/employees";
@@ -280,6 +281,14 @@ describeWithDatabase("payroll: paying wages and IRD (PPAY1-PPAY12)", () => {
         ["1000", "Net pay", "0.00", "3699.50"],
       ]);
       expect(await payments(ben, run1)).toMatchObject({ paid: "3699.50", unpaid: "0.00", paidAs: "whole" });
+      // BC13: Books check compares wages payable and PAYE with payroll. PAYRUN-2's 2,590.50 is still to pay.
+      const compared = async (asAt: string, code: string) => {
+        const id = (await asUser(jade, (tx) => tx.query<{ id: string }>("select id::text from accounts where code = $1", [code]))).rows[0].id;
+        return (await asUser(ben, (tx) => comparedAccounts(tx, asAt, [], []))).get(id);
+      };
+      expect(await compared("2026-10-14", "2240")).toMatchObject({ agrees: true, detail: "Pay runs less payments 2,590.50." });
+      expect(await compared("2026-10-14", "2200")).toMatchObject({ agrees: true });
+      expect(await compared("2026-10-13", "2240")).toBeUndefined();
       const retry = await pay(ben, run1, { amount: "3699.50", idempotencyKey });
       expect(retry.status).toBe(200);
       expect((retry.body.payment as WagePayment).id).toBe(payment.id);

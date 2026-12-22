@@ -748,6 +748,7 @@ export const SCREEN_COVERAGE: Record<string, ScreenCoverage> = {
   "POST /api/ledger/journals": {"tool": "post_journal"},
   "POST /api/ledger/journals/void": {"tool": "void_journals"},
   "POST /api/ledger/period-close": {"next": "accounting"},
+  "POST /api/ledger/books-check": {"person": "Books check is a person looking over the AI's work; the AI can't check itself (BC5)."},
   "PATCH /api/ledger/period-controls": {"tool": "set_lock_date"},
   "POST /api/ledger/revaluations/[revaluationId]/void": {"next": "accounting"},
   "POST /api/ledger/revaluations": {"next": "accounting"},

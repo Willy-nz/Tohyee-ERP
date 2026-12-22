@@ -62,7 +62,7 @@ const ROUTES: Array<[string, IllustratedIconName]> = [
   ["/operations/items", "inventory"], ["/operations/inventory", "inventory"],
   ["/operations/stock", "inventory"], ["/operations/fixed-assets", "vehicle"],
   ["/operations/spreading", "calendar"],
-  ["/operations/period-close", "calendar"], ["/operations/accounts", "checklist"],
+  ["/operations/books-check", "inspect"], ["/operations/period-close", "calendar"], ["/operations/accounts", "checklist"],
   ["/operations/contacts", "crm"], ["/operations/ai", "ai"],
   ["/operations/bank-accounts", "banking"], ["/operations/bank-rules", "funnel"],
   ["/operations/exchange-rates", "currency"], ["/operations/fx-revaluation", "currency"],
