@@ -1,6 +1,6 @@
 {
   "name": "tohyee",
-  "version": "0.78.6",
+  "version": "0.78.7",
   "private": true,
   "scripts": {
     "dev": "next dev",
