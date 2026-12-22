@@ -16,7 +16,7 @@ import styles from "./books-check.module.css";
 
 type Tab = "transactions" | "journals" | "matches" | "balances" | "unusual" | "month";
 
-/** Accounting > Books check (BC1-BC13): a person goes over a month, starting with what the AI did. */
+/** Accounting > Books check (BC1-BC13): a person goes over a month. */
 export function BooksCheckScreen({ organisationId }: { organisationId: string }) {
   const { can } = useWorkspace();
   const allowed = can("bookkeeper");
@@ -35,9 +35,9 @@ export function BooksCheckScreen({ organisationId }: { organisationId: string })
 
   const tiles: Array<{ key: Tab; label: string; figure: number | null; note: string }> = check
     ? [
-        { key: "transactions", label: "AI transactions", ...counted(check.transactions) },
+        { key: "transactions", label: "Transactions", ...counted(check.transactions) },
         { key: "journals", label: "Journals", ...counted(check.journals) },
-        { key: "matches", label: "AI bank matches", ...counted(check.matches) },
+        { key: "matches", label: "Bank matches", ...counted(check.matches) },
         { key: "balances", label: "Balances", figure: toDo.length, note: `${check.balances.length - toDo.length} of ${check.balances.length} agreed` },
         { key: "unusual", label: "Unusual amounts", figure: check.unusual?.length ?? null, note: check.unusual ? "Unlike other months" : "Not enough history yet" },
         { key: "month", label: "Month-end checks", figure: warnings, note: warnings ? "Need attention" : "Nothing needs attention" },

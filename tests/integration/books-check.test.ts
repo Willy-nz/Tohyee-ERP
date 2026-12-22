@@ -68,7 +68,7 @@ describeWithDatabase("books check", () => {
     return { org, asPerson, asAi, bill, journal, entries, journals, check };
   }
 
-  it("BC1, BC2: lists what the AI posted, with the unusual ones to look at first and why", async () => {
+  it("BC1, BC2: lists what the AI and people posted, with the unusual ones to look at first and why", async () => {
     const w = await setup();
     await w.bill(w.asPerson, "2026-03-01", "100.00");
     await w.bill(w.asPerson, "2026-04-01", "100.00");
@@ -91,7 +91,9 @@ describeWithDatabase("books check", () => {
       ["2026-05-10", [expect.stringMatching(/^First time Paw Supplies has gone to 6020 /)]],
     ]);
     // Dated after the month end: not this month's.
-    expect((await w.entries("look", "2026-04-30")).counts).toEqual({ look: 0, routine: 0, query: 0, checked: 0 });
+    // April has the person's own bill. June has none of theirs, but still the AI's nobody has checked.
+    expect((await w.entries("routine", "2026-04-30")).entries).toMatchObject([{ postingDate: "2026-04-01", via: null, postedByEmail: owner.email }]);
+    expect((await w.entries("look", "2026-06-30")).counts).toEqual({ look: 3, routine: 1, query: 0, checked: 0 });
   });
 
   it("BC1: an AI's voided entry is left out, but its void of a person's entry is listed", async () => {
@@ -99,7 +101,7 @@ describeWithDatabase("books check", () => {
     const own = await w.bill(w.asAi, "2026-05-01", "120.00");
     const persons = await w.bill(w.asPerson, "2026-05-02", "80.00");
     await w.asAi((tx) => voidBill(tx, own, { voidDate: "2026-05-03", idempotencyKey: key("void") }));
-    expect((await w.entries("look")).counts).toEqual({ look: 0, routine: 0, query: 0, checked: 0 });
+    expect((await w.entries("look")).counts).toEqual({ look: 0, routine: 1, query: 0, checked: 0 });
     await w.asAi((tx) => voidBill(tx, persons, { voidDate: "2026-05-03", idempotencyKey: key("void") }));
     const look = await w.entries("look");
     expect(look.entries.map((entry) => entry.reasons)).toEqual([["Undid an entry the AI didn't make"]]);
@@ -124,11 +126,9 @@ describeWithDatabase("books check", () => {
     const w = await setup();
     const first = await w.journal(w.asAi, "2026-05-01", "6010", "3000", "10.00");
     const second = await w.journal(w.asAi, "2026-05-02", "6010", "3000", "20.00");
-    await w.bill(w.asPerson, "2026-05-02", "30.00");
-    const persons = (await w.asPerson((tx) => tx.query<{ id: string }>("select max(id)::text as id from ledger_journals where origin = 'bill'"))).rows[0].id;
     await expect(w.asAi((tx) => checkEntries(tx, { ids: [first], status: "checked" }))).rejects.toThrow("an AI can't check its own work");
     await expect(w.asPerson((tx) => checkEntries(tx, { ids: [second], status: "query" }))).rejects.toThrow("Say what needs looking into");
-    await expect(w.asPerson((tx) => checkEntries(tx, { ids: [persons], status: "checked" }))).rejects.toThrow("Only an AI's entries and manual journals");
+    await expect(w.asPerson((tx) => checkEntries(tx, { ids: ["999999"], status: "checked" }))).rejects.toThrow("wasn't found");
     await w.asPerson((tx) => checkEntries(tx, { ids: [first], status: "checked" }));
     await w.asPerson((tx) => checkEntries(tx, { ids: [second], status: "query", note: "Is this drawings?" }));
     const query = await w.journals("query");
@@ -215,7 +215,7 @@ describeWithDatabase("books check", () => {
     expect((await w.entries("look")).counts).toEqual({ look: 0, routine: 0, query: 0, checked: 0 });
   });
 
-  it("BC11: bank lines the AI matched, and why one might be wrong", async () => {
+  it("BC11: matched bank lines, and why one might be wrong", async () => {
     const w = await setup();
     const bankId = (await w.asPerson((tx) => listBankAccounts(tx)))[0].id;
     const made = [
@@ -237,6 +237,14 @@ describeWithDatabase("books check", () => {
     await expect(w.asAi((tx) => checkMatches(tx, { ids, status: "checked" }))).rejects.toThrow("an AI can't check");
     await w.asPerson((tx) => checkMatches(tx, { ids, status: "checked" }));
     expect((await w.check()).matches).toEqual({ look: 0, routine: 1, query: 0, checked: 1 });
+    // A person's match is listed for its month only.
+    const own = await w.journal(w.asPerson, "2026-05-06", "1000", "3000", "60.00");
+    await w.asPerson((tx) => importStatementFile(tx, bankId, { source: "test", idempotencyKey: key("import"), fileName: "more.csv", fileBase64: Buffer.from("Date,Amount,Payee,Description\n06/05/2026,60.00,Aroha,Deposit\n").toString("base64") }));
+    const line = (await w.asPerson((tx) => listStatementLines(tx, bankId, {}))).lines.find((entry) => entry.amount === "60.00")!;
+    const ownLine = (await w.asPerson((tx) => tx.query<{ id: string }>("select id::text from ledger_journal_lines where journal_id = $1 and debit_amount > 0", [own]))).rows[0].id;
+    await w.asPerson((tx) => reconcileStatementLine(tx, line.id, { source: "test", idempotencyKey: key("match"), kind: "match", journalLineIds: [ownLine] }));
+    expect((await w.asPerson((tx) => matchesToCheck(tx, { asAt: MAY, view: "routine" }))).matches[0]).toMatchObject({ amount: "60.00", via: null, matchedByEmail: owner.email });
+    expect((await w.check("2026-06-30")).matches).toEqual({ look: 0, routine: 1, query: 0, checked: 1 });
   });
 
   it("BC11: compares the bank's name with the contact's the way banks write them", () => {

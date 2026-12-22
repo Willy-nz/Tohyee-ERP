@@ -10,7 +10,7 @@ import styles from "./books-check.module.css";
 
 type ListProps = { organisationId: string; asAt: string; onChanged: () => void };
 
-/** What the AI posted, or journals by the AI and by people (BC1-BC5, BC10). */
+/** Transactions or journals, by the AI and by people (BC1-BC5, BC10). */
 export function EntriesToCheck({ set, ...props }: ListProps & { set: EntrySet }) {
   return (
     <CheckList<EntryPage>
@@ -41,9 +41,7 @@ function entryRows(data: EntryPage, set: EntrySet): CheckPage {
           { content: (
             <>
               <Link href={entry.source.href}>{name}</Link>
-              {set === "journals"
-                ? <span className={styles.sub}>{[entry.description, entry.via ? "by AI" : entry.postedByEmail].filter(Boolean).join(" · ")}</span>
-                : entry.source.contactName ? <span className={styles.sub}>{entry.source.contactName}</span> : null}
+              <span className={styles.sub}>{[set === "journals" ? entry.description : entry.source.contactName, entry.via ? "by AI" : entry.postedByEmail].filter(Boolean).join(" · ")}</span>
             </>
           ) },
           { content: accounts.length > 4 ? `${accounts.slice(0, 3).join(", ")} and ${accounts.length - 3} more` : accounts.join(", ") },
@@ -72,7 +70,7 @@ function Lines({ entry }: { entry: EntryToCheck }) {
   );
 }
 
-/** Bank lines the AI matched, beside what it matched them to (BC11). */
+/** Matched bank lines, beside what they're matched to (BC11). */
 export function MatchesToCheck(props: ListProps) {
   return (
     <CheckList<MatchPage>
@@ -95,7 +93,7 @@ function matchRows(data: MatchPage): CheckPage {
       check: match.check,
       cells: [
         { content: formatDate(match.lineDate) },
-        { content: <>{match.bankText}<span className={styles.sub}><Link href={`/operations/bank-accounts/${match.accountId}?tab=lines`}>{match.accountName}</Link></span></> },
+        { content: <>{match.bankText}<span className={styles.sub}><Link href={`/operations/bank-accounts/${match.accountId}?tab=lines`}>{match.accountName}</Link>{` · ${match.via ? "by AI" : match.matchedByEmail ?? "Tohyee"}`}</span></> },
         { content: match.matched.map((entry, index) => (
           <div key={index}>
             <Link href={entry.source.href}>{`${entry.source.kindLabel} ${entry.source.number}`.trim()}</Link>

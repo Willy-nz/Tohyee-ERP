@@ -12342,13 +12342,13 @@ Accounting > Books check is a person's month-end review: what an AI posted,
 what it matched at the bank, the month's journals, what backs up each balance
 sheet account, and what doesn't look like a usual month. It posts nothing. Bookkeepers and up.
 
-- **BC1** AI transactions: every entry with a document or the bank behind it
-  that an AI app or key posted, dated on or before the month end. Not the
-  person's own. An AI entry that has been voided
-  is left out, and so is an AI's void of its own entry; an AI's void of a
+- **BC1** Transactions: every entry with a document or the bank behind it,
+  whoever posted it, dated in the month; and an AI's from any earlier month
+  too, until a person has checked them. Each says who posted it. A voided entry
+  is left out, and so is its void; but an AI's void of a
   **person's** entry is listed ("Undid an entry the AI didn't make").
 - **BC2** Look closely or routine. Paw Supplies has bills of 100.00 + GST to
-  6010 on 1 Mar and 1 Apr 2026. The AI approves four more: 1 May 2026, 120.00
+  6010 on 1 Mar and 1 Apr 2026, from a person, so May doesn't list them. The AI approves four more: 1 May 2026, 120.00
   + GST to 6010 (**routine**); 10 May, 130.00 + GST to 6020 ("First time Paw
   Supplies has gone to 6020 ..."); 20 May, 6,000.00 + GST to 6010 ("Much bigger
   than usual for Paw Supplies": 500.00 or more, and at least twice its biggest
@@ -12361,8 +12361,7 @@ sheet account, and what doesn't look like a usual month. It posts nothing. Bookk
 - **BC4** A person marks an entry checked and it leaves the list. Marking it as a
   query needs a note. Either can be undone, and each is in the audit log with who.
 - **BC5** An AI can't check anything here, through an app, a key or an agent
-  account, and a viewer can't either. Only an AI's entries and manual
-  journals can be marked.
+  account, and a viewer can't either.
 - **BC6** Balances Tohyee compares itself: with the period close checks (PC3,
   PC5, PC7, PC9), bank and credit card accounts, receivables, payables,
   inventory and the opening balance account; with the register, each fixed asset
@@ -12395,13 +12394,13 @@ sheet account, and what doesn't look like a usual month. It posts nothing. Bookk
   stock, payroll, opening balance and Spreading accounts); one with no
   description anywhere; and one posted more than 45 days after its date
   ("Backdated").
-- **BC11** AI bank matches: each bank line an AI matched to something in the
-  books, beside it. A line of 5 May for 50.00 matched to an entry of 14 Apr says
+- **BC11** Bank matches: each bank line in the month matched to something in
+  the books, beside it, and an AI's from earlier months too, as in BC1. A line of 5 May for 50.00 matched to an entry of 14 Apr says
   "21 days apart" (more than 10 is looked at); one of 4 May for 40.00 on the same
   day is routine. So is a line written "RIDGEVIEWVET DD 8841" for Ridgeview Vets
   Ltd, but "COUNTDOWN MOSGIEL" isn't ("The bank's name doesn't look like
   Ridgeview Vets Ltd"). A match with a difference written off is looked at too. A
-  line the AI coded as new spending or income is a transaction (BC1), not a match.
+  line coded as new spending or income is a transaction (BC1), not a match.
 - **BC12** Prepayments, income in advance and the accruals against the Spreading
   worksheet. 1,200.00 of insurance in 1200 on 1 May 2026, spread over 12 months:
   before May is posted it says 1 item hasn't been posted up to this month;

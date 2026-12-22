@@ -8,9 +8,9 @@ import { JOURNAL_SOURCES_SQL, type JournalSource, journalSource, SOURCE_COLUMNS,
 import { optionalString, requireOneOf } from "@/lib/validation";
 
 /**
- * Books check, bank matches (BC11): each bank line an AI matched to something
- * in the books, side by side. The amounts always agree, or Tohyee refuses the
- * match, so what's left to judge is whether it's the right one. A line the AI
+ * Books check, bank matches (BC11): each bank line matched to something in the
+ * books, side by side: by an AI, or by anyone in the month. The amounts always agree, or Tohyee refuses the
+ * match, so what's left to judge is whether it's the right one. A line
  * coded as new spending or income is an entry, not a match.
  */
 
@@ -25,7 +25,9 @@ export type MatchToCheck = {
   accountId: string;
   accountName: string;
   matched: Array<{ source: JournalSource; date: string; amount: string; description: string | null }>;
-  via: string;
+  /** The AI app or key, or null when it wasn't one. */
+  via: string | null;
+  matchedByEmail: string | null;
   reasons: string[];
   check: { status: "checked" | "query"; note: string | null; byEmail: string; at: string } | null;
 };
@@ -40,7 +42,8 @@ type Row = SourceRow & {
   amount: string;
   account_id: string;
   account_name: string;
-  via: string;
+  via: string | null;
+  actor_email: string | null;
   adjusted: boolean;
   days_apart: number;
   item_amount: string;
@@ -81,27 +84,30 @@ export function looksLike(bankText: string, contactName: string, number: string)
 async function loadMatches(tx: OrgTx, asAt: string): Promise<Array<{ view: EntryView; match: MatchToCheck }>> {
   const { rows } = await tx.query<Row>(
     `with ${JOURNAL_SOURCES_SQL},
-     ai as (
-       select distinct on (e.details->>'reconciliationId') (e.details->>'reconciliationId')::bigint as reconciliation_id, e.details->>'via' as via,
+     logged as (
+       select distinct on (e.details->>'reconciliationId') (e.details->>'reconciliationId')::bigint as reconciliation_id,
+              case when e.details->>'via' ~ '^AI (key|app) "' then e.details->>'via' end as via, e.actor_email,
               coalesce((e.details->>'adjusted')::boolean, false) as adjusted
          from audit_events e
-        where e.entity_type = 'bank_statement_line' and e.event_type = 'statement_line.reconciled' and e.details->>'via' ~ '^AI (key|app) "'
+        where e.entity_type = 'bank_statement_line' and e.event_type = 'statement_line.reconciled'
         order by e.details->>'reconciliationId', e.id
      )
      select r.id::text as reconciliation_id, b.line_date::text, coalesce(nullif(b.payee, ''), b.description) as bank_text,
             concat_ws(' ', b.payee, b.description, b.particulars, b.code, b.reference) as bank_words,
-            b.amount::text, a.id::text as account_id, a.name as account_name, ai.via, ai.adjusted,
+            b.amount::text, a.id::text as account_id, a.name as account_name, logged.via, logged.actor_email, coalesce(logged.adjusted, false) as adjusted,
             abs(b.line_date - j.posting_date) as days_apart, i.amount::text as item_amount,
             j.id::text as journal_id, j.posting_date::text, j.origin, j.reference, j.correction_kind, j.description, ${SOURCE_COLUMNS},
             k.status as check_status, k.note as check_note, k.checked_by_email, k.checked_at
-       from ai join bank_reconciliations r on r.id = ai.reconciliation_id and r.status = 'active' and r.kind <> 'bank_transaction'
+       from bank_reconciliations r left join logged on logged.reconciliation_id = r.id
        join bank_statement_lines b on b.id = r.statement_line_id and b.line_date <= $1
+        and (logged.via is not null or b.line_date >= date_trunc('month', $1::date))
        join accounts a on a.id = b.account_id
        join bank_reconciliation_items i on i.reconciliation_id = r.id
        join ledger_journal_lines l on l.id = i.journal_line_id
        join ledger_journals j on j.id = l.journal_id
        ${SOURCE_JOINS}
        left join bank_match_checks k on k.reconciliation_id = r.id
+      where r.status = 'active' and r.kind <> 'bank_transaction'
       order by b.line_date desc, r.id desc, i.id`,
     [asAt],
   );
@@ -112,7 +118,7 @@ async function loadMatches(tx: OrgTx, asAt: string): Promise<Array<{ view: Entry
       row, unlike: [], far: 0,
       match: {
         reconciliationId: row.reconciliation_id, lineDate: row.line_date, bankText: row.bank_text, amount: money(row.amount),
-        accountId: row.account_id, accountName: row.account_name, matched: [], via: row.via, reasons: [],
+        accountId: row.account_id, accountName: row.account_name, matched: [], via: row.via, matchedByEmail: row.actor_email, reasons: [],
         check: row.check_status && row.checked_by_email && row.checked_at ? { status: row.check_status, note: row.check_note, byEmail: row.checked_by_email, at: row.checked_at } : null,
       },
     };

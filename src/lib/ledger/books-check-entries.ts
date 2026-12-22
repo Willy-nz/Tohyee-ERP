@@ -10,10 +10,9 @@ import { JOURNAL_SOURCES_SQL, type JournalSource, journalSource, SOURCE_COLUMNS,
 import { optionalString, requireArray, requireId, requireOneOf } from "@/lib/validation";
 
 /**
- * Books check, entries (BC1-BC5, BC10): what an AI app or key posted, for a
- * person to look over, in two lists. Transactions have a document or the bank
- * behind them. Journals don't, so people's manual journals for the month are
- * there too. The ones with something unusual about them come first. Nothing
+ * Books check, entries (BC1-BC5, BC10): what an AI and people posted, for
+ * a person to look over, in two lists. Transactions have a document or the bank
+ * behind them; journals don't. The ones with something unusual about them come first. Nothing
  * here changes a journal.
  */
 
@@ -52,7 +51,7 @@ export type EntryToCheck = {
   total: string;
   description: string | null;
   source: JournalSource;
-  /** The AI app or key, e.g. 'AI app "Claude"', or null for a person's own journal. */
+  /** The AI app or key, e.g. 'AI app "Claude"', or null when it wasn't one. */
   via: string | null;
   postedByEmail: string | null;
   /** Why it's worth a closer look, in words; none for a routine entry. */
@@ -94,7 +93,8 @@ type Row = SourceRow & {
  * `ai`: the journals an AI posted. Left out: an AI entry that has been
  * voided, and an AI's void of its own entry, as the two come to nothing. An
  * AI's void of a person's entry stays in. `entries` are one of the two lists
- * ($2), up to $1; a person's manual journals are in it for $1's month only.
+ * ($2), up to $1. What people posted is in it for $1's month only, as years of
+ * it may already have been gone over; of journals, just the ones they wrote.
  */
 const ENTRIES_SQL = `
 ai (journal_id, via) as (
@@ -108,7 +108,7 @@ entries as (
     from ledger_journals j left join ai on ai.journal_id = j.id
    where j.posting_date <= $1::date
      and (ai.journal_id is not null
-       or (j.origin in ('manual', 'correction') and j.posting_date >= date_trunc('month', $1::date) and not exists (select 1 from sources s where s.journal_id = j.id)))
+       or (j.posting_date >= date_trunc('month', $1::date) and ($2 = 'transactions' or j.origin in ('manual', 'correction'))))
      and $2 = case when j.origin in ('inventory', 'sales_when_sent', 'recode') then 'transactions'
                    when exists (select 1 from sources s where s.journal_id = j.id and s.source_type not in ('fixed_asset_depreciation', 'fixed_asset_disposal', 'spreading')) then 'transactions'
                    else 'journals' end
@@ -300,12 +300,8 @@ export async function checkEntries(tx: OrgTx, input: { ids: unknown; status: unk
   const note = optionalString(input.note, "note", { maxLength: 500 });
   if (status === "query" && !note) throw new ValidationError("Say what needs looking into.");
   const known = await tx.query(
-    `select 1 from ledger_journals j where j.id = any($1::bigint[]) and (j.origin in ('manual', 'correction') or exists (
-       select 1 from audit_events e where e.entity_type = 'ledger_journal' and e.entity_id = j.id::text
-          and e.event_type = 'ledger.journal_posted' and e.details->>'via' ~ '^AI (key|app) "'))`,
-    [ids],
-  );
-  if (known.rowCount !== ids.length) throw new ValidationError("Only an AI's entries and manual journals are checked here. Reload the page and try again.");
+    "select 1 from ledger_journals where id = any($1::bigint[])", [ids]);
+  if (known.rowCount !== ids.length) throw new ValidationError("An entry here wasn't found. Reload the page and try again.");
   for (const id of ids) {
     await tx.query(
       `insert into journal_checks (journal_id, status, note, checked_by_user_id, checked_by_email) values ($1, $2, $3, $4, $5)
