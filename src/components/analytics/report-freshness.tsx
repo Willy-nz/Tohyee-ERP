@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { useApiData } from "@/components/hooks";
 import { Button, Notice } from "@/components/ui";
@@ -33,7 +34,19 @@ function sourceText(source: SourceFreshness): string {
   return source.refreshedAt ? `${source.name} refreshed ${formatDateTime(source.refreshedAt)}${through}.` : `${source.name}: when it was last loaded isn't recorded${through}.`;
 }
 
-/** Under a report's dates: each source's freshness, failed refreshes as stale, and a note when sources are from different times. */
+/**
+ * The one line shown until someone opens the rest: when the up-to-date
+ * sources were loaded (the oldest of them, so it never claims too much), and
+ * how many sources aren't up to date.
+ */
+export function freshnessSummary(sources: SourceFreshness[]): { refreshed: string; outOfDate: string } {
+  const failed = sources.filter((source) => source.failedAt && !source.running).length;
+  const loaded = sources.filter((source) => !source.failedAt && !source.running && source.refreshedAt).map((source) => source.refreshedAt!).sort();
+  const refreshed = sources.some((source) => source.running) ? "Refreshing now" : loaded.length ? `Refreshed ${formatDateTime(loaded[0])}` : "";
+  return { refreshed, outOfDate: failed ? `${failed} out of date` : "" };
+}
+
+/** Under a report's dates: one line on how fresh it is, opening to each source's own. */
 export function ReportFreshnessLine({ organisationId, dashboardId, version }: { organisationId: string; dashboardId: string; version?: string }) {
   const loaded = useApiData<ReportFreshness>(`/api/analytics/dashboards/${dashboardId}/freshness`, { organisationId, ...(version ? { version } : {}) });
   const { can } = useWorkspace();
@@ -57,28 +70,27 @@ export function ReportFreshnessLine({ organisationId, dashboardId, version }: { 
   if (!freshness || !Array.isArray(freshness.sources) || freshness.sources.length === 0) return null;
   const stale = freshness.sources.filter((source) => source.failedAt);
   const fine = freshness.sources.filter((source) => !source.failedAt);
+  const summary = freshnessSummary(freshness.sources);
   return (
-    <div className={styles.freshness}>
-      {stale.map((source, index) => (
-        <Notice key={source.name} tone="warning">
-          {freshnessText(source)}
-          {index === 0 && !version && can("admin") ? (
-            <>
-              {" "}
-              <Button size="small" variant="secondary" disabled={busy} onClick={() => void tryAgain()}>
-                {busy ? "Refreshing…" : "Try again"}
-              </Button>
-            </>
-          ) : null}
-        </Notice>
-      ))}
-      {error ? <Notice tone="error">Refreshing didn&apos;t work: {error}</Notice> : null}
-      {fine.length ? (
-        <p className={styles.line}>
-          {fine.map((source) => freshnessText(source)).join(" ")}
-          {freshness.mixed ? " These sources were refreshed at different times, so the tiles may not agree with each other." : ""}
-        </p>
-      ) : null}
-    </div>
+    <details className={styles.freshness}>
+      <summary className={styles.summary}>
+        {summary.refreshed || (summary.outOfDate ? "" : "Data sources")}
+        {summary.refreshed && summary.outOfDate ? " · " : ""}
+        {summary.outOfDate ? <span className={styles.stale}>{summary.outOfDate}</span> : null}
+      </summary>
+      <div className={styles.details}>
+        {[...stale, ...fine].map((source) => <p key={source.name}>{freshnessText(source)}</p>)}
+        {freshness.mixed ? <p>These sources were refreshed at different times, so the tiles may not agree with each other.</p> : null}
+        {stale.length && !version && can("admin") ? (
+          <div className={styles.actions}>
+            <Button size="small" variant="secondary" disabled={busy} onClick={() => void tryAgain()}>
+              {busy ? "Refreshing…" : "Try again"}
+            </Button>
+            <Link href="/analytics/sources">Data sources</Link>
+          </div>
+        ) : null}
+        {error ? <Notice tone="error">Refreshing didn&apos;t work: {error}</Notice> : null}
+      </div>
+    </details>
   );
 }
