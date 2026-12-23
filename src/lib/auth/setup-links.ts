@@ -98,6 +98,8 @@ export async function emailConfirmationInvite(
   link: { url: string; localOnly: boolean },
   invitedBy: { email: string; displayName: string },
   organisationName: string,
+  /** For someone who already uses this login: confirms the address and leaves how they sign in alone. */
+  confirmUrl: string | null = null,
 ): Promise<boolean> {
   try {
     await sendEmail({
@@ -108,6 +110,15 @@ export async function emailConfirmationInvite(
         "",
         `${invitedBy.displayName} (${invitedBy.email}) has invited you to ${organisationName} in Tohyee.`,
         "There's already a Tohyee login for this email address on this server. Before you can join, we need to check the address is yours.",
+        ...(confirmUrl
+          ? [
+              "",
+              `If you already use this login, open this link within ${SETUP_LINK_DAYS} days and sign in. Your password and authenticator app stay as they are:`,
+              confirmUrl,
+              "",
+              "Only if you can't sign in to it, or it was never yours, use this one instead.",
+            ]
+          : []),
         `Open this link within ${SETUP_LINK_DAYS} days and set up your login again: choose a password and set up two-step sign-in. Anyone else signed in to this login is signed out.`,
         link.url,
         ...(link.localOnly ? ["", "The link only works on the same network as the Tohyee server."] : []),
@@ -133,6 +144,28 @@ export async function emailSetupLink(to: { email: string; displayName: string },
         `${adminEmail} has given you a login for Tohyee. To set it up, open this link within ${SETUP_LINK_DAYS} days, choose your password and set up two-step sign-in with an authenticator app on your phone:`,
         link.url,
         ...(link.localOnly ? ["", "The link only works on the same network as the Tohyee server."] : []),
+        "",
+        "The link works once. If you weren't expecting this, ignore this email.",
+      ].join("\n"),
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Forgotten password, for a login that was never finished: its setup link again. Says whether it was sent. */
+export async function emailSetupLinkAgain(to: { email: string; displayName: string }, link: { url: string }): Promise<boolean> {
+  try {
+    await sendEmail({
+      to: to.email,
+      subject: "Tohyee: finish setting up your login",
+      text: [
+        `Hi ${to.displayName},`,
+        "",
+        "Someone asked for a new password for your Tohyee login, but it hasn't been set up yet.",
+        `To set it up, open this link within ${SETUP_LINK_DAYS} days, choose your password and set up two-step sign-in. Any earlier setup link has stopped working:`,
+        link.url,
         "",
         "The link works once. If you weren't expecting this, ignore this email.",
       ].join("\n"),

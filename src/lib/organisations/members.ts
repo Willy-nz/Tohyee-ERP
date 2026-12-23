@@ -22,7 +22,8 @@ import {
 } from "@/lib/organisations/access-window";
 import { getOrganisation, memberAccessCurrentSql } from "@/lib/organisations/registry";
 import { removePayrollAccess, removePayrollAccessOnJoin } from "@/lib/payroll/access";
-import { holdInvitation } from "@/lib/organisations/waiting-members";
+import { createConfirmEmailUrl } from "@/lib/auth/account-recovery";
+import { holdInvitation, markWaitingEmailed, WAITING_DAYS } from "@/lib/organisations/waiting-members";
 
 export type Member = {
   userId: string;
@@ -38,6 +39,8 @@ export type Member = {
   invited: boolean;
   /** When the invitation was last sent (null unless invited). */
   invitationSentAt: string | null;
+  /** When the invitation's link stops (null: it was used, or has expired, so only Resend helps), and whether it was emailed. */
+  invitationLink: { expiresAt: string; emailed: boolean } | null;
   /**
    * Their login was never finished (no two-step sign-in set up) and isn't an
    * invitation of this organisation's: People and roles offers Send setup
@@ -67,6 +70,8 @@ type MemberRow = {
   created_at: string;
   invited: boolean;
   invitation_sent_at: string | null;
+  link_expires_at: string | null;
+  link_emailed: boolean | null;
   setup_unfinished: boolean;
   access_starts_at: string | null;
   access_ends_at: string | null;
@@ -97,6 +102,7 @@ function toMember(row: MemberRow): Member {
     addedAt: row.created_at,
     invited: row.invited,
     invitationSentAt: row.invited && row.invitation_sent_at ? new Date(row.invitation_sent_at).toISOString() : null,
+    invitationLink: row.invited && row.link_expires_at ? { expiresAt: new Date(row.link_expires_at).toISOString(), emailed: row.link_emailed === true } : null,
     setupUnfinished: row.setup_unfinished && !row.invited,
     ...accessFields(row.access_starts_at, row.access_ends_at),
     agentOf: row.agent_of_user_id ? { userId: row.agent_of_user_id, displayName: row.agent_of_name ?? "" } : null,
@@ -106,12 +112,17 @@ function toMember(row: MemberRow): Member {
 const MEMBER_SELECT = `
   select m.user_id, u.email, u.display_name, m.role, u.is_active, m.created_at, m.access_starts_at, m.access_ends_at,
          (i.user_id is not null and u.last_login_at is null) as invited, i.last_sent_at as invitation_sent_at,
+         l.expires_at as link_expires_at, l.proves_email as link_emailed,
          -- An agent account has no login to set up.
          (u.totp_enabled_at is null and u.is_active and not u.is_server_admin and not u.google_only and u.agent_of_user_id is null) as setup_unfinished,
          u.agent_of_user_id::text, (select p.display_name from users p where p.id = u.agent_of_user_id) as agent_of_name
     from organisation_members m
     join users u on u.id = m.user_id
-    left join organisation_invitations i on i.organisation_id = m.organisation_id and i.user_id = m.user_id`;
+    left join organisation_invitations i on i.organisation_id = m.organisation_id and i.user_id = m.user_id
+    left join lateral (
+      select s.expires_at, s.proves_email from user_setup_links s
+       where s.user_id = m.user_id and s.used_at is null and s.expires_at > now()
+       order by s.expires_at desc limit 1) l on true`;
 
 export async function listMembers(organisationId: string): Promise<Member[]> {
   const result = await coreQuery<MemberRow>(
@@ -218,6 +229,82 @@ async function sendInvitation(
   };
 }
 
+type WaitingLinks = { setup: Awaited<ReturnType<typeof createSetupLink>>; confirmUrl: string | null } | null;
+
+/**
+ * What a waiting invitation's email carries: for a login that's in use, a
+ * link that only confirms the address; and always a setup link, for the
+ * person whose address it is when someone else holds the login. Null when the login is off.
+ */
+async function waitingLinks(client: DbClient, userId: string, login: { is_active: boolean; in_use: boolean }, auth: AuthContext): Promise<WaitingLinks> {
+  if (!login.is_active) return null;
+  return { setup: await createSetupLink(client, userId, auth.user), confirmUrl: login.in_use ? await createConfirmEmailUrl(client, userId) : null };
+}
+
+async function emailWaiting(auth: AuthContext, organisationId: string, userId: string, person: { email: string; displayName: string }, links: WaitingLinks): Promise<boolean> {
+  let emailed = false;
+  if (links) {
+    const organisation = await getOrganisation(organisationId);
+    emailed = await emailConfirmationInvite(person, links.setup, auth.user, organisation?.displayName ?? organisationId, links.confirmUrl);
+    if (emailed) await markSetupLinkEmailed(links.setup.token);
+  }
+  await markWaitingEmailed(organisationId, userId, emailed);
+  return emailed;
+}
+
+/** Locks a waiting invitation (they haven't joined yet), or null when there isn't one. */
+async function lockWaiting(client: DbClient, organisationId: string, userId: string) {
+  if (!/^[0-9a-f-]{36}$/i.test(userId)) return null;
+  const found = await client.query<{ email: string; display_name: string; role: Role; is_active: boolean; in_use: boolean }>(
+    `select u.email, u.display_name, w.role, u.is_active, (u.totp_enabled_at is not null or u.google_only) as in_use
+       from organisation_waiting_members w join users u on u.id = w.user_id
+      where w.organisation_id = $1 and w.user_id = $2 and w.invited_at > now() - ($3::int * interval '1 day')
+      for update of u, w`,
+    [organisationId, userId, WAITING_DAYS],
+  );
+  return found.rows[0] ?? null;
+}
+
+/** Resend, for an invitation waiting on a confirmed address: new links to their mailbox. Null when there's none waiting. */
+export async function resendWaiting(auth: AuthContext, actorRole: Role, organisationId: string, userId: string): Promise<WaitingOutcome | null> {
+  const done = await withCoreTransaction(async (client) => {
+    await client.query("select pg_advisory_xact_lock(hashtext($1))", [`members:${organisationId}`]);
+    const waiting = await lockWaiting(client, organisationId, userId);
+    if (!waiting) return null;
+    assertCanManage(actorRole, waiting.role, null);
+    if (!waiting.is_active) throw new ValidationError(`${waiting.email}'s login has been turned off by a server admin.`);
+    await assertInviteRate(client, organisationId);
+    await client.query("update organisation_waiting_members set invited_at = now() where organisation_id = $1 and user_id = $2", [organisationId, userId]);
+    await writeAdminAuditEvent(client, { userId: auth.user.id, email: auth.user.email }, {
+      eventType: "organisation.invitation_resent",
+      entityType: "organisation",
+      entityId: organisationId,
+      details: { email: waiting.email, userId, waiting: true },
+    });
+    return { waiting, links: await waitingLinks(client, userId, waiting, auth) };
+  });
+  if (!done) return null;
+  return { emailed: await emailWaiting(auth, organisationId, userId, { email: done.waiting.email, displayName: done.waiting.display_name }, done.links) };
+}
+
+/** Cancel, for an invitation that's waiting: they won't join. Their login isn't touched. False when there's none waiting. */
+export async function cancelWaiting(auth: AuthContext, actorRole: Role, organisationId: string, userId: string): Promise<boolean> {
+  return withCoreTransaction(async (client) => {
+    await client.query("select pg_advisory_xact_lock(hashtext($1))", [`members:${organisationId}`]);
+    const waiting = await lockWaiting(client, organisationId, userId);
+    if (!waiting) return false;
+    assertCanManage(actorRole, waiting.role, null);
+    await client.query("delete from organisation_waiting_members where organisation_id = $1 and user_id = $2", [organisationId, userId]);
+    await writeAdminAuditEvent(client, { userId: auth.user.id, email: auth.user.email }, {
+      eventType: "organisation.invitation_cancelled",
+      entityType: "organisation",
+      entityId: organisationId,
+      details: { email: waiting.email, userId, loginRemoved: false, waiting: true },
+    });
+    return true;
+  });
+}
+
 export async function inviteMember(
   auth: AuthContext,
   actorRole: Role,
@@ -251,8 +338,8 @@ export async function inviteMember(
     const newUserId = created.rows[0]?.id;
     if (newUserId && !displayName) throw new ValidationError("Enter their name.");
     if (!newUserId) {
-      const existing = await client.query<{ id: string; confirmed: boolean; is_active: boolean; display_name: string; is_agent: boolean }>(
-        "select id, email_confirmed_at is not null as confirmed, is_active, display_name, agent_of_user_id is not null as is_agent from users where email = $1 for update",
+      const existing = await client.query<{ id: string; confirmed: boolean; is_active: boolean; display_name: string; is_agent: boolean; in_use: boolean }>(
+        "select id, email_confirmed_at is not null as confirmed, is_active, display_name, (totp_enabled_at is not null or google_only) as in_use, agent_of_user_id is not null as is_agent from users where email = $1 for update",
         [email],
       );
       // An agent account joins when its person makes a key or connects an AI app for this organisation, never by invitation.
@@ -277,8 +364,8 @@ export async function inviteMember(
           entityId: organisationId,
           details: { email, role, userId, reason: "email not confirmed", ...windowDetails },
         });
-        const link = existing.rows[0].is_active ? await createSetupLink(client, userId, auth.user) : null;
-        return { member: null, link: null, confirm: { link, person: { email, displayName: existing.rows[0].display_name } } };
+        const links = await waitingLinks(client, userId, existing.rows[0], auth);
+        return { member: null, link: null, confirm: { links, userId, person: { email, displayName: existing.rows[0].display_name } } };
       }
       // They have a login already: added as before, and nothing is sent to it.
       await client.query("delete from organisation_waiting_members where organisation_id = $1 and user_id = $2", [organisationId, userId]);
@@ -319,13 +406,7 @@ export async function inviteMember(
     return { member: await readMember(client, organisationId, newUserId), link, confirm: null };
   });
   if (done.confirm) {
-    const link = done.confirm.link;
-    let emailed = false;
-    if (link) {
-      const organisation = await getOrganisation(organisationId);
-      emailed = await emailConfirmationInvite(done.confirm.person, link, auth.user, organisation?.displayName ?? organisationId);
-      if (emailed) await markSetupLinkEmailed(link.token);
-    }
+    const emailed = await emailWaiting(auth, organisationId, done.confirm.userId, done.confirm.person, done.confirm.links);
     return { member: null, invited: false, invitation: null, waiting: { emailed } };
   }
   if (!done.member) throw new Error("inviteMember: no member");

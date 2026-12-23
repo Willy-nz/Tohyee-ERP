@@ -2,6 +2,7 @@ import { json, readJson, requireAuth, route } from "@/lib/api/http";
 import { requireOrganisationRole } from "@/lib/auth/guard";
 import { assertDemoAllows } from "@/lib/demo/guard";
 import { inviteMember, listMembers } from "@/lib/organisations/members";
+import { listWaitingMembers } from "@/lib/organisations/waiting-members";
 import { parseOrganisationId } from "@/lib/organisations/registry";
 
 type Context = { params: Promise<{ organisationId: string }> };
@@ -11,7 +12,7 @@ export const GET = route<Context>(async (request, context) => {
   const organisationId = parseOrganisationId((await context.params).organisationId);
   const membership = await requireOrganisationRole(auth, organisationId, "admin");
   assertDemoAllows(request, membership.organisation);
-  return json({ members: await listMembers(organisationId) });
+  return json({ members: await listMembers(organisationId), waiting: await listWaitingMembers(organisationId) });
 });
 
 export const POST = route<Context>(async (request, context) => {

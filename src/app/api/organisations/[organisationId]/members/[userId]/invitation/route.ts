@@ -1,7 +1,7 @@
 import { json, requireAuth, route } from "@/lib/api/http";
 import { requireOrganisationRole } from "@/lib/auth/guard";
 import { assertDemoAllows } from "@/lib/demo/guard";
-import { cancelInvitation, resendInvitation } from "@/lib/organisations/members";
+import { cancelInvitation, cancelWaiting, resendInvitation, resendWaiting } from "@/lib/organisations/members";
 import { parseOrganisationId } from "@/lib/organisations/registry";
 
 type Context = { params: Promise<{ organisationId: string; userId: string }> };
@@ -13,6 +13,8 @@ export const POST = route<Context>(async (request, context) => {
   const organisationId = parseOrganisationId(params.organisationId);
   const membership = await requireOrganisationRole(auth, organisationId, "admin");
   assertDemoAllows(request, membership.organisation);
+  const waiting = await resendWaiting(auth, membership.role, organisationId, params.userId);
+  if (waiting) return json({ invitation: null, waiting });
   return json({ invitation: await resendInvitation(auth, membership.role, organisationId, params.userId) });
 });
 
@@ -23,5 +25,6 @@ export const DELETE = route<Context>(async (request, context) => {
   const organisationId = parseOrganisationId(params.organisationId);
   const membership = await requireOrganisationRole(auth, organisationId, "admin");
   assertDemoAllows(request, membership.organisation);
+  if (await cancelWaiting(auth, membership.role, organisationId, params.userId)) return json({ loginRemoved: false });
   return json(await cancelInvitation(auth, membership.role, organisationId, params.userId));
 });
