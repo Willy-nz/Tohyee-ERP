@@ -205,7 +205,7 @@ async function fullSessionReplacing(client: DbClient, state: SessionState, meta:
   const ended = await client.query("delete from sessions where id = $1", [state.sessionId]);
   if (ended.rowCount !== 1) throw new UnauthorizedError("Sign in with your password again.");
   await client.query(
-    "update users set failed_login_count = 0, two_step_failed_count = 0, locked_until = null, last_login_at = now() where id = $1",
+    "update users set failed_login_count = 0, two_step_failed_count = 0, locked_until = null, password_reset_by_email_at = null, last_login_at = now() where id = $1",
     [state.user.id],
   );
   const session = await createSession(client, state.user.id, meta);
@@ -405,6 +405,19 @@ export async function resetTwoStep(
   });
 }
 
+/**
+ * Whether a two-step reset can be emailed to them: not straight after their
+ * password was replaced by an emailed link, or reading their mail would be
+ * enough to get in. Signing in once with a code (or a server admin) ends that.
+ */
+export async function emailedTwoStepResetAllowed(userId: string): Promise<boolean> {
+  const found = await coreQuery("select 1 from users where id = $1 and password_reset_by_email_at is null", [userId]);
+  return found.rowCount === 1;
+}
+
+const PASSWORD_JUST_EMAILED =
+  "Your password was just reset by email, so two-step sign-in can't be reset by email too. Use a backup code, or ask a server admin to reset two-step sign-in from Users.";
+
 function hashResetToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
@@ -416,6 +429,7 @@ function hashResetToken(token: string): string {
  */
 export async function emailTwoStepReset(state: SessionState, publicOrigin: string): Promise<void> {
   requireStage(state, "verify");
+  if (!(await emailedTwoStepResetAllowed(state.user.id))) throw new ConflictError(PASSWORD_JUST_EMAILED);
   const token = randomBytes(32).toString("base64url");
   const created = await withCoreTransaction(async (client) => {
     await client.query("select 1 from users where id = $1 for update", [state.user.id]);
@@ -455,7 +469,7 @@ export async function completeTwoStepReset(input: { token: unknown; password: un
   const found = await coreQuery<{ user_id: string; email: string; display_name: string; is_server_admin: boolean; password_hash: string }>(
     `select t.user_id, u.email, u.display_name, u.is_server_admin, u.password_hash
        from two_step_reset_tokens t join users u on u.id = t.user_id
-      where t.token_hash = $1 and t.used_at is null and t.expires_at > now() and u.is_active`,
+      where t.token_hash = $1 and t.used_at is null and t.expires_at > now() and u.is_active and u.password_reset_by_email_at is null`,
     [hashResetToken(token)],
   );
   const row = found.rows[0];

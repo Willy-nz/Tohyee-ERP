@@ -41,6 +41,33 @@ export async function holdInvitation(client: DbClient, waiting: WaitingInvitatio
   );
 }
 
+/** An invitation that's waiting, as People and roles shows it. Only what the inviter already knew: never the login's name. */
+export type WaitingMember = { userId: string; email: string; role: Role; invitedByEmail: string; invitedAt: string; emailedAt: string | null; expiresAt: string };
+
+export async function listWaitingMembers(organisationId: string): Promise<WaitingMember[]> {
+  const found = await coreQuery<{ user_id: string; email: string; role: Role; invited_by_email: string; invited_at: Date; emailed_at: Date | null; expires_at: Date }>(
+    `select w.user_id::text, u.email, w.role, w.invited_by_email, w.invited_at, w.emailed_at, w.invited_at + ($2::int * interval '1 day') as expires_at
+       from organisation_waiting_members w join users u on u.id = w.user_id
+      where w.organisation_id = $1 and w.invited_at > now() - ($2::int * interval '1 day')
+      order by w.invited_at desc`,
+    [organisationId, WAITING_DAYS],
+  );
+  return found.rows.map((row) => ({
+    userId: row.user_id,
+    email: row.email,
+    role: row.role,
+    invitedByEmail: row.invited_by_email,
+    invitedAt: new Date(row.invited_at).toISOString(),
+    emailedAt: row.emailed_at ? new Date(row.emailed_at).toISOString() : null,
+    expiresAt: new Date(row.expires_at).toISOString(),
+  }));
+}
+
+/** Notes whether the waiting invitation's email went out. */
+export async function markWaitingEmailed(organisationId: string, userId: string, emailed: boolean): Promise<void> {
+  await coreQuery("update organisation_waiting_members set emailed_at = case when $3 then now() else null end where organisation_id = $1 and user_id = $2", [organisationId, userId, emailed]);
+}
+
 /** Marks a login's email address as confirmed. True when it wasn't before. */
 export async function confirmEmail(client: DbClient, userId: string): Promise<boolean> {
   const updated = await client.query("update users set email_confirmed_at = now() where id = $1 and email_confirmed_at is null", [userId]);

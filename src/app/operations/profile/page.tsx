@@ -10,6 +10,7 @@ import { useWorkspace } from "@/components/workspace";
 import { ROLE_LABELS } from "@/lib/auth/roles";
 import { api, errorMessage } from "@/lib/client/api";
 import { googleSignInMessage } from "@/lib/auth/google-messages";
+import type { EmailConfirmationStatus } from "@/lib/auth/account-recovery";
 import type { GoogleSignInStatus } from "@/lib/auth/google-sign-in";
 import type { SignedInSession } from "@/lib/auth/session-list";
 import type { TwoStepStatus } from "@/lib/auth/two-step";
@@ -283,6 +284,42 @@ function ConnectedAppsCard() {
   );
 }
 
+/** Only shown while the address isn't confirmed: confirming it changes nothing about signing in. */
+function ConfirmEmailCard() {
+  const status = useApiData<EmailConfirmationStatus>("/api/auth/email-confirmation");
+  const [message, setMessage] = useState<{ tone: "success" | "error"; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  if (!status.data || status.data.confirmed) return null;
+  const { email, canEmail } = status.data;
+
+  async function send() {
+    setBusy(true);
+    try {
+      await api("/api/auth/email-confirmation", { method: "POST" });
+      setMessage({ tone: "success", text: `A link is on its way to ${email}. Open it while you're signed in.` });
+    } catch (caught) {
+      setMessage({ tone: "error", text: errorMessage(caught) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card title="Confirm your email address" description="Other organisations can only add you once it's confirmed. Your password and authenticator app stay as they are.">
+      {message ? <Notice tone={message.tone}>{message.text}</Notice> : null}
+      {canEmail ? (
+        <div>
+          <Button variant="secondary" disabled={busy} onClick={() => void send()}>
+            {busy ? "Sending…" : "Email me a link"}
+          </Button>
+        </div>
+      ) : (
+        <p className={ui.muted}>This server can&apos;t email links yet. A server admin needs to set up email and the public address in Server settings.</p>
+      )}
+    </Card>
+  );
+}
+
 export default function ProfilePage() {
   const { user, organisations } = useWorkspace();
   const google = useApiData<{ google: GoogleSignInStatus }>("/api/auth/google");
@@ -334,6 +371,7 @@ export default function ProfilePage() {
           </table>
         </div>
       </Card>
+      <ConfirmEmailCard />
       {google.data && (google.data.google.available || google.data.google.linked) ? <GoogleCard google={google.data.google} reload={google.reload} /> : null}
       <PasskeysCard />
       {googleOnly ? null : <TwoStepCard />}

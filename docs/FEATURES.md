@@ -159,6 +159,9 @@ that something happened.
   email, the inviter is shown the link to pass on. Only owners invite
   owners. An organisation can add or invite 30 people an hour. Audited.
   The demo farm refuses it. Server › Users still manages every login.
+  Each invitation says whether its link was emailed and when it stops. An
+  invitation held until the person confirms their address shows under
+  **Waiting to join**, with Resend and Cancel.
 - **Time-limited access**: when inviting someone, or
   later on People and roles, an owner or admin can choose **Access from**
   and **Access until** (a date, and a time if wanted; New Zealand time).
@@ -1679,6 +1682,16 @@ that something happened.
   plus 10 one-use backup codes; wrong-code limits and lockout; lost-phone
   reset by emailed link, by a server admin, or from the command line; new
   backup codes from your profile.
+- **Forgotten password**: a link on the sign-in page emails the login's own
+  address (30 minutes, one use). It replaces the password only: the
+  authenticator app and backup codes stay, and one of them is still needed
+  to sign in. Until it has been, two-step sign-in can't also be reset by
+  email, so reading someone's mail is never enough. The answer never says
+  whether an address has a login. Needs server email and the public address;
+  otherwise a server admin resets it from Users.
+- **Confirm your email address** from Your account, or from an invitation,
+  by an emailed link opened while signed in. It changes nothing about how
+  the person signs in, and any organisation waiting for them adds them.
 - **Sign in with Google for invited people**:
   a setup link offers **Continue with Google** (for the Google account with
   the invited address) instead of a password; people with a password link a
