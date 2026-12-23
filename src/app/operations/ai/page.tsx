@@ -77,6 +77,11 @@ function desktopConfig(url: string, key: string): string {
   );
 }
 
+function geminiConfig(url: string, key: string | null): string {
+  const server = key ? { url, headers: { Authorization: `Bearer ${key}` } } : { url };
+  return JSON.stringify({ mcpServers: { tohyee: server } }, null, 2);
+}
+
 /** A box with text to copy and a Copy button. */
 function CopyBox({ label, value, extra }: { label: string; value: string; extra?: ReactNode }) {
   const [copied, setCopied] = useState<string | null>(null);
@@ -469,6 +474,33 @@ function AiConnect({ organisationId }: { organisationId: string }) {
 
       </details>
       <div className={styles.more}>
+        <More title="Set up Gemini (Antigravity or Gemini CLI)">
+          <ol className={styles.steps}>
+            <li>
+              In Antigravity open <strong>Additional Options (…) › MCP Servers</strong> (or edit <code>~/.gemini/config/mcp_config.json</code>). For
+              Gemini CLI, edit <code>~/.gemini/settings.json</code>.
+            </li>
+            <li>
+              {signInUrl && !newToken ? (
+                <>
+                  With Remote access on, add this to sign in to Tohyee through OAuth (no personal key needed):
+                  <pre className={styles.snippet}>{geminiConfig(signInUrl, null)}</pre>
+                  Or, to connect with a personal key instead (putting your key in place of <code>tohyee_ai_your-key-here</code>):
+                  <pre className={styles.snippet}>{geminiConfig(shownUrl, keyForSnippet)}</pre>
+                </>
+              ) : (
+                <>
+                  Add this entry{newToken ? " (it has your new key in it)" : ", putting your key in place of tohyee_ai_your-key-here"}:
+                  <pre className={styles.snippet}>{geminiConfig(shownUrl, keyForSnippet)}</pre>
+                </>
+              )}
+              If the file already has <code>mcpServers</code>, add the <code>tohyee</code> entry inside it. Gemini connects directly over Streamable HTTP,
+              so no Node.js bridge is needed.
+            </li>
+            <li>Reload MCP servers, then ask Gemini something like “What was our profit last month?”.</li>
+          </ol>
+        </More>
+
         <More title="Set up Claude Desktop with a key">
           <ol className={styles.steps}>
             <li>
