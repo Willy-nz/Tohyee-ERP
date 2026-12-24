@@ -471,6 +471,8 @@ export async function revokeUserAiKeys(client: DbClient, userId: string): Promis
   const revoked = await client.query("update ai_access_tokens set revoked_at = now() where user_id = $1 and revoked_at is null", [userId]);
   // Farm app keys (FA2) stop for the same reason; they're counted with the AI keys.
   const apps = await client.query("update farm_app_keys set revoked_at = now() where user_id = $1 and revoked_at is null", [userId]);
+  // Calendar screens (SC9) stop too: whoever had the account may have set one up.
+  await client.query("update calendar_screen_keys set revoked_at = now() where user_id = $1 and revoked_at is null", [userId]);
   // Connections are rows above, so they end too; a code handed out but not yet swapped for tokens stops as well.
   await client.query("update oauth_authorization_codes set used_at = now() where user_id = $1 and used_at is null", [userId]);
   return (revoked.rowCount ?? 0) + (apps.rowCount ?? 0);
