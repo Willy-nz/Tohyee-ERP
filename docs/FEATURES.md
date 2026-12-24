@@ -772,6 +772,13 @@ that something happened.
   download as an .ics calendar file (one way); the CRM's calendar connection
   is read-only, so they aren't pushed to it. Not built: adding visit photos
   to the invoice email straight from the visit.
+- **Shared calendar** (Sales and Workshop menus; SC1-SC9, tenant migration
+  0345, core migration 0037, not yet reviewed): one calendar everyone in the
+  organisation sees, with a Family or business label, events of several days,
+  repeats, and Workshop due days worked out from the jobs. **Screens** makes a
+  key for a screen on a wall, which reads and changes this same calendar over
+  `/api/screens/v1` and gets a few counts, never customers or money. Not yet:
+  AI tools for it, and a link for phone calendar apps.
 - **Customer payments** against one approved sales invoice at a time:
   recording a payment posts Dr the bank account / Cr accounts receivable on
   the payment date, and voiding it posts the exact reversal on the void date.

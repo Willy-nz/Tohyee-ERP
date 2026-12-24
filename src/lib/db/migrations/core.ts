@@ -34,6 +34,7 @@ import { migration as m0032 } from "@/lib/db/migrations/core/0032-ai-connection-
 import { migration as m0034 } from "@/lib/db/migrations/core/0034-ai-emergency-stop";
 import { migration as m0035 } from "@/lib/db/migrations/core/0035-phone-photo-keys";
 import { migration as m0036 } from "@/lib/db/migrations/core/0036-account-recovery";
+import { migration as m0037 } from "@/lib/db/migrations/core/0037-calendar-screen-keys";
 import { migration as m0033 } from "@/lib/db/migrations/core/0033-agent-accounts";
 
 /**
@@ -88,4 +89,5 @@ export const coreMigrations: readonly Migration[] = [
   m0034,
   m0035,
   m0036,
+  m0037,
 ];
