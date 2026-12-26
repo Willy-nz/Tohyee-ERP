@@ -1,6 +1,7 @@
 import { roleAtLeast } from "@/lib/auth/roles";
 import { json, readJson, route, withCrm } from "@/lib/api/http";
-import { accountForSync, listAccounts, syncAccount } from "@/lib/crm/mail/service";
+import { accountForSync, listAccounts } from "@/lib/crm/mail/service";
+import { syncAccount } from "@/lib/crm/mail/sync";
 
 type Context = { params: Promise<{ accountId: string }> };
 

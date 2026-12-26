@@ -704,11 +704,13 @@ export async function removeMember(
       details: { userId, role: current, aiKeysRevoked: revoked.rowCount, farmAppKeysRevoked: appKeys.rowCount, ...(agentsRemoved.rowCount ? { agentAccountsRemoved: agentsRemoved.rowCount } : {}) },
     });
   });
-  // Their farm mailboxes, and everything read from them (FC15).
+  // Their farm mailboxes, and everything read from them (FC15); and their CRM mailboxes' tokens (MAIL11).
   const organisation = await getOrganisation(organisationId);
   if (organisation && organisation.provisioningStatus === "ready" && organisation.migrationStatus === "current") {
     const { disconnectMemberFarmMail } = await import("@/lib/farming/calendar");
     await disconnectMemberFarmMail(organisation, userId);
+    const { disconnectMemberMail } = await import("@/lib/crm/mail/service");
+    await disconnectMemberMail(organisation, userId);
   }
 }
 

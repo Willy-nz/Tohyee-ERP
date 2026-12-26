@@ -46,7 +46,7 @@ proves it". Test names start with the example IDs they cover:
   `tests/integration/items.test.ts` (IT1-IT9) and
   `tests/integration/stock.test.ts` (ST1-ST12) and
   `tests/integration/crm.test.ts` (MOD1, CRM1-CRM10) and
-  `tests/integration/crm-mail.test.ts` (MAIL1-MAIL9) and
+  `tests/integration/crm-mail.test.ts` (MAIL1-MAIL9, MAIL11, MAIL12) and
   `tests/integration/crm-replies.test.ts` (MAIL10, RPL1-RPL5, not yet
   reviewed) and
   `tests/integration/sales-platforms.test.ts` (SPC1-SPC10) and
@@ -6412,6 +6412,18 @@ Ngata (aroha@manukavets.nz); the owner connects jade@glenmore.nz.
 - **MAIL9** Disconnecting removes the account and its synced emails and
   meetings from the timeline. Three failed syncs in a row pause it with the
   last error shown.
+- **MAIL11** Leaving (following common practice, not yet reviewed): Ben
+  connected his mailbox and one email with Aroha is on the timeline. Once
+  his access dates have ended, or his login is turned off, nothing more is
+  read from it; it carries on if he's let back in. When he's removed from the
+  organisation its tokens are deleted, and the email already on the timeline
+  stays. A bank feed, bills inbox, lead mailbox or report mailbox that read
+  from it shows why it stopped at its next check.
+- **MAIL12** How far a mailbox has been read goes by when emails arrived,
+  never later than now. An email that arrived on 20 September 2026 but says it
+  was sent in 2038 shows as 20 September, and the next sync starts from then.
+  With 2,100 emails waiting, one sync reads the oldest 2,000 and the next one
+  the other 100.
 
 ### Leads' emails and replies (MAIL10, RPL1-RPL5)
 
@@ -21559,7 +21571,8 @@ Gmail; times are New Zealand time.
 - **FC15 Disconnecting.** Disconnecting deletes the mailbox's tokens and
   everything read from it (its items and the list of emails read). A member
   who leaves the organisation has their farm mailboxes disconnected the
-  same way. A mailbox that can't be read three times running is paused
+  same way. While someone's access dates have ended or their login is off,
+  theirs aren't read. A mailbox that can't be read three times running is paused
   until it's reconnected.
 - **FC16 Not included in the first version** (as  said): attachments,
   sharing with the farm team, repeating arrangements, adding items to

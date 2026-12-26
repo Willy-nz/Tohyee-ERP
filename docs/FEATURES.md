@@ -1445,7 +1445,8 @@ that something happened.
   Microsoft 365 mailbox (read-only unless they allow sending; through the organisation's own Google or Microsoft app, tokens encrypted); every 15 minutes Tohyee keeps only the
   emails and meetings with known people, companies and open leads (subject and a short preview, never full bodies or attachments; leads' since) and shows them on timelines and lead pages,
   with each mailbox choosing whether the team sees subjects or only that
-  something happened (MAIL1-MAIL9).
+  something happened (MAIL1-MAIL9). A mailbox stops being read when its
+  owner's access ends, and its tokens are deleted when they leave (MAIL11).
 - **CRM duplicates**: CRM › Duplicates suggests
   companies with the same name (ignoring case, accents, punctuation and
   endings like Ltd), email or phone, and people with the same email or the
