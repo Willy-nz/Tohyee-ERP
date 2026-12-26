@@ -240,6 +240,26 @@ describeWithDatabase("two-step sign-in (authenticator app and backup codes)", ()
     expect((await post(verifyRoute, "/api/auth/two-step/verify", pending, { code: codes[1] })).status).toBe(400);
   });
 
+  it("wrong codes for new backup codes count towards the account's lock, as at sign-in", async () => {
+    later();
+    await coreQuery("update users set two_step_failed_count = 0, locked_until = null where email = 'jade@example.com'");
+    const ask = (code: string) => post(backupCodesRoute, "/api/auth/two-step/backup-codes", adminCookie, { code });
+    const wrong = totpCode(secret, currentStep() + 500);
+    const answers: number[] = [];
+    for (let tries = 0; tries < 12; tries += 1) answers.push((await ask(wrong)).status);
+    expect(answers).toEqual([...Array(9).fill(400), 429, 429, 429]);
+    // Locked, so a right code isn't checked either, and signing in waits too.
+    expect((await ask(totpCode(secret, currentStep()))).status).toBe(429);
+    expect((await login("jade@example.com")).status).toBe(429);
+    later(16);
+    expect((await ask(totpCode(secret, currentStep()))).status).toBe(200);
+    // The same code again, or an older one, isn't taken twice.
+    expect((await ask(totpCode(secret, currentStep()))).status).toBe(400);
+    const count = await coreQuery<{ count: number }>("select two_step_failed_count as count from users where email = 'jade@example.com'");
+    expect(count.rows[0].count).toBe(1);
+    await coreQuery("update users set two_step_failed_count = 0, locked_until = null where email = 'jade@example.com'");
+  });
+
   it("a lost phone: an emailed link (with the password again) resets two-step and starts setting it up again", async () => {
     await updateEmailSettings(
       { user: { id: "00000000-0000-0000-0000-000000000000", email: "jade@example.com", isServerAdmin: true } },
