@@ -3316,7 +3316,9 @@ that something happened.
   dividends paid (credits at most 28/72, a different ratio from the year's
   first dividend flagged), dividends received, RWT, refunds and other
   entries, with a running balance. A debit balance at 31 March shows
-  further income tax and the 10% penalty due 20 June.
+  further income tax and the 10% penalty due 20 June. A typed opening
+  balance replaces every entry before its date, and the page lists what it
+  left out (ITX70).
 - **IRD documents read by the connected AI** (examples ITX30-ITX35, tenant migration 0154): owners and admins
   upload IRD files (assessments, statements, letters from myIR) on the
   Income tax page. The organisation's own AI, when its key's owner is an
@@ -3352,7 +3354,8 @@ that something happened.
   date rule (SPS 24/01), and provisional tax dates follow the Income Tax Act
   2007 schedule 3 part A for every balance date month. End-of-year tax for
   April to September balance dates is due in February (April with a tax
-  agent) of the calendar year after the balance date.
+  agent) of the calendar year after the balance date. When the month is
+  January, it's due on the 15th (ITX43).
 - **Use-of-money interest estimate** (examples ITX44-ITX48): the Income tax page estimates interest so far and if
   everything's paid on its due date, at IRD's dated rates, simple and daily,
   with the $60,000 rules for the standard option and nothing on $100 or

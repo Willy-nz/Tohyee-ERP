@@ -20671,6 +20671,19 @@ to the books and nothing is filed.
   shows who typed it; a typed entry can be removed, and the history keeps
   it.
 
+- **ITX70 An opening balance replaces what's before it** (built by Claude 27
+  Dec 2026, following common practice, not yet reviewed). Income tax of
+  6,000.00 was paid on 28 Aug 2024 and 6,000.00 on 15 Jan 2025, and an
+  opening balance of 5,000.00 is typed at 1 Apr 2025. The opening balance is
+  the balance at the **start** of its day, so it already includes everything
+  before it: box 41 for the 2026 ICA year is **5,000.00**, not 17,000.00.
+  Entries on the day itself count on top: 100.00 paid on 1 Apr 2025 makes
+  5,100.00. With 7,000.00 paid on 28 Aug 2025 the year closes at
+  **12,100.00**, which opens the 2027 ICA year. The two older payments are
+  kept: the 2025 ICA year still shows them (closing 12,000.00), and later
+  years list them as left out. An opening balance typed partway through a
+  year leaves out that year's earlier entries the same way.
+
 ## Income tax stage 5: IRD documents read by the connected AI, checked by a person (ITX30-ITX35; chosen by Claude 16 Oct 2026 following the bills inbox, not yet reviewed)
 
 The owner asked (16 Oct 2026) for a way to get IRD's figures in "manually or with
@@ -20788,6 +20801,11 @@ The owner said "ok keep going". Replaces ITX1's "31 March only". Tested in
   **April to September** balance dates the columns also say February and
   April: in the calendar year after the balance date.
   31 May 2026: **7 Feb 2027**, or 7 Apr 2027; 30 June 2027: **7 Feb 2028**.
+  When the month is January it's the **15th**, not the 7th (Income Tax Act
+  2007 s RA 13(1)(b), read 27 Dec 2026; this example left it out before): 28
+  February 2026 with no agent, **15 Jan 2027**; 31 December 2026 with an
+  agent's extension, **15 Jan 2028**, a Saturday, so on time by Monday 17 Jan
+  2028. Use-of-money interest starts the day after.
   Suggested income years for payments from the books (ITX38)
   are only for 31 March.
 
