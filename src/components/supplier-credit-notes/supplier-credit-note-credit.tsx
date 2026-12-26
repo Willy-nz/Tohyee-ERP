@@ -1,5 +1,6 @@
 "use client";
 
+import { AmountInput } from "@/components/amount-input";
 import { DateInput } from "@/components/date-input";
 import Link from "next/link";
 import { type FormEvent, useState } from "react";
@@ -144,12 +145,11 @@ function ApplyCreditForm({
                   <Money value={bill.amountDue ?? "0"} />
                 </td>
                 <td>
-                  <input
+                  <AmountInput negative={false}
                     aria-label={`Amount to apply to ${bill.supplierInvoiceNumber}`}
-                    inputMode="decimal"
                     className={ui.num}
                     value={amounts[bill.id] ?? ""}
-                    onChange={(event) => setAmounts((current) => ({ ...current, [bill.id]: event.target.value }))}
+                    onChange={(typed) => setAmounts((current) => ({ ...current, [bill.id]: typed }))}
                   />
                 </td>
               </tr>
@@ -337,7 +337,7 @@ function RefundForm({
           label={`Amount (${creditNote.currencyCode})`}
           hint={`${formatMoney(creditNote.remainingCredit)} of credit is left.`}
         >
-          <input inputMode="decimal" value={fields.amount} onChange={(event) => set("amount", event.target.value)} required />
+          <AmountInput negative={false} value={fields.amount} onChange={(typed) => set("amount", typed)} required />
         </Field>
         {foreign ? (
           <ExchangeRateField currencyCode={creditNote.currencyCode} baseCurrency={baseCurrency} suggested={suggestedRate} value={typedRate} onChange={setTypedRate} />

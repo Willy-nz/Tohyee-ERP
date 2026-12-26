@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { AmountInput } from "@/components/amount-input";
 import { AccountSelect, Money, RequireOrganisation } from "@/components/books";
 import { useConfirm } from "@/components/confirm-dialog";
 import { useApiData } from "@/components/hooks";
@@ -183,16 +184,16 @@ function SettingsCard({ organisationId, settings, canEdit, onSaved }: { organisa
       {message ? <Notice tone={message.tone}>{message.text}</Notice> : null}
       <fieldset disabled={!canEdit || busy} style={{ border: 0, padding: 0, margin: 0, display: "grid", gap: 12 }}>
         <Field label="Fee (before any GST)" hint="Charged once on each overdue invoice, with GST like the sale. Leave blank for none.">
-          <input inputMode="decimal" value={form.feeAmount} onChange={(event) => set({ feeAmount: event.target.value })} placeholder="e.g. 25.00" />
+          <AmountInput value={form.feeAmount} onChange={(typed) => set({ feeAmount: typed })} placeholder="e.g. 25.00" />
         </Field>
         <Field label="Interest, % a year" hint="Simple interest on what's owing each day after the due date. Exempt from GST. Leave blank for none.">
-          <input inputMode="decimal" value={form.interestRate} onChange={(event) => set({ interestRate: event.target.value })} placeholder="e.g. 12" />
+          <AmountInput value={form.interestRate} onChange={(typed) => set({ interestRate: typed })} placeholder="e.g. 12" />
         </Field>
         <Field label="Days of grace" hint="How many days late before anything's charged.">
           <input inputMode="numeric" value={form.graceDays} onChange={(event) => set({ graceDays: event.target.value })} />
         </Field>
         <Field label="Only when at least this is owing" hint="The fee and this amount are in your own currency. For an invoice in another currency, both are converted at the exchange rate for the charge date.">
-          <input inputMode="decimal" value={form.minimumOverdue} onChange={(event) => set({ minimumOverdue: event.target.value })} />
+          <AmountInput value={form.minimumOverdue} onChange={(typed) => set({ minimumOverdue: typed })} />
         </Field>
         {accounts.data ? (
           <>

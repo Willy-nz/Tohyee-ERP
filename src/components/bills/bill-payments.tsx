@@ -1,5 +1,6 @@
 "use client";
 
+import { AmountInput } from "@/components/amount-input";
 import { DateInput } from "@/components/date-input";
 import Link from "next/link";
 import { type FormEvent, useState } from "react";
@@ -124,7 +125,7 @@ function RecordPaymentForm({
               : `${formatMoney(bill.amountDue)} is due.`
           }
         >
-          <input inputMode="decimal" value={fields.amount} onChange={(event) => set("amount", event.target.value)} required />
+          <AmountInput negative={false} value={fields.amount} onChange={(typed) => set("amount", typed)} required />
         </Field>
         {foreign ? (
           <ExchangeRateField currencyCode={bill.currencyCode} baseCurrency={baseCurrency} suggested={suggestedRate} value={typedRate} onChange={setTypedRate} />

@@ -1,6 +1,7 @@
 "use client";
 
 import { DocumentToolbar, useDocumentList } from "@/components/document-list-controls";
+import { DocumentPhoneRows, phoneRowStyles } from "@/components/document-phone-rows";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
@@ -74,7 +75,20 @@ function BillList({ organisationId, filter, search, visible, sort, onSort }: { o
   return (
     <>
       {moreError ? <Notice tone="error">{moreError}</Notice> : null}
-      <div className={ui.tableWrap}>
+      <DocumentPhoneRows
+        sort={sort}
+        onSort={onSort}
+        rows={bills.map((bill) => ({
+          id: bill.id,
+          href: `/operations/bills/${bill.id}`,
+          name: bill.contactName,
+          number: bill.supplierInvoiceNumber ?? "(no number yet)",
+          due: bill.dueDate,
+          total: bill.total,
+          status: bill.paidStatus ? <PaidStatusBadge status={bill.paidStatus} /> : <BillStatusBadge status={bill.status} />,
+        }))}
+      />
+      <div className={`${ui.tableWrap} ${phoneRowStyles.notOnPhone}`}>
         <table className={ui.table}>
           <thead>
             <tr>

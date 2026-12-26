@@ -1,5 +1,6 @@
 "use client";
 
+import { AmountInput } from "@/components/amount-input";
 import { useSaveAsCustomReport } from "@/components/reports/save-as-custom-report";
 import Link from "next/link";
 import { Fragment, useState } from "react";
@@ -230,11 +231,11 @@ function QuickFill({
         </Field>
         {method === "same" ? (
           <Field label="Amount">
-            <input inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} />
+            <AmountInput value={amount} onChange={(typed) => setAmount(typed)} />
           </Field>
         ) : null}
         <Field label={method === "same" ? "% change each month" : "% change"}>
-          <input placeholder="Optional" inputMode="decimal" value={percent} onChange={(event) => setPercent(event.target.value)} />
+          <AmountInput placeholder="Optional" value={percent} onChange={(typed) => setPercent(typed)} />
         </Field>
         <Button onClick={() => void fill()} disabled={busy || !accountCode || (method === "same" && !amount.trim())}>
           {busy ? "Filling…" : "Fill"}
@@ -371,12 +372,11 @@ export function BudgetEditor({ organisationId, budgetId }: { organisationId: str
                             <span className={ui.muted}> *</span>
                           </span>
                         ) : editable && account.isActive ? (
-                          <input
+                          <AmountInput
                             aria-label={`${account.code} ${monthLabel(month)}`}
-                            inputMode="decimal"
                             size={9}
                             value={edits[key] ?? (account.amounts[index] === "0.00" ? "" : account.amounts[index])}
-                            onChange={(event) => setEdits({ ...edits, [key]: event.target.value })}
+                            onChange={(typed) => setEdits({ ...edits, [key]: typed })}
                           />
                         ) : (
                           <Money value={account.amounts[index]} blankZero />

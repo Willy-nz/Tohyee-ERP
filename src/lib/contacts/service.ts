@@ -139,7 +139,7 @@ type ContactDetails = Pick<Contact, "name" | "isCustomer" | "isSupplier" | "emai
 
 const DETAIL_FIELDS = ["name", "isCustomer", "isSupplier", "email", "phone", "postalAddress", "gstNumber"] as const;
 
-type ContactRow = {
+export type ContactRow = {
   id: string;
   request_hash: string;
   name: string;
@@ -187,13 +187,13 @@ const PRIMARY_PERSON = `(select p.id from crm_people p where p.contact_id = cont
   (select nullif(concat_ws(' ', p.first_name, p.last_name), '') from crm_people p where p.contact_id = contacts.id and p.is_primary) as primary_person_name,
   (select p.email from crm_people p where p.contact_id = contacts.id and p.is_primary) as primary_person_email`;
 
-const COLUMNS = `${OWN_COLUMNS}, ${PRIMARY_PERSON},
+export const COLUMNS = `${OWN_COLUMNS}, ${PRIMARY_PERSON},
   (select t.code from tax_codes t where t.id = contacts.default_sales_tax_code_id) as default_sales_tax_code,
   (select t.code from tax_codes t where t.id = contacts.default_purchase_tax_code_id) as default_purchase_tax_code,
   (select r.name from crm_record_types r where r.id = contacts.record_type_id) as record_type_name,
   ${CONTACT_DEFAULT_COLUMNS}`;
 
-function toContact(row: ContactRow): Contact {
+export function toContact(row: ContactRow): Contact {
   return {
     id: row.id,
     name: row.name,

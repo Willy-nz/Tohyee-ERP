@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRecorder } from "@/components/offline-recorders";
 import { useOnline } from "@/components/offline-support";
 import { Badge, Button, ui } from "@/components/ui";
 import { useWorkspace } from "@/components/workspace";
@@ -16,8 +17,13 @@ import styles from "./offline-queue.module.css";
  * until they can go, and the honest list of what's waiting.
  */
 
-/** The page's queue for this person and organisation, and its items (re-rendered on every change). */
-export function useOfflineQueue(organisationId: string): { queue: OfflineQueue | null; items: QueueItem[]; problem: string | null; failed: boolean } {
+/**
+ * The page's queue for this person and organisation, and its items
+ * (re-rendered on every change). `records: false` for something that only
+ * shows what's waiting: the offline banner says records are kept here only
+ * while something that records is on screen.
+ */
+export function useOfflineQueue(organisationId: string, { records = true }: { records?: boolean } = {}): { queue: OfflineQueue | null; items: QueueItem[]; problem: string | null; failed: boolean } {
   const { user } = useWorkspace();
   const [state, setState] = useState<{ key: string; queue: OfflineQueue | null; items: QueueItem[]; problem: string | null; failed: boolean }>({ key: "", queue: null, items: [], problem: null, failed: false });
   const key = `${user.id}|${organisationId}`;
@@ -40,7 +46,9 @@ export function useOfflineQueue(organisationId: string): { queue: OfflineQueue |
       stop();
     };
   }, [key, user.id, organisationId]);
-  return state.key === key ? state : { queue: null, items: [], problem: null, failed: false };
+  const known = state.key === key;
+  useRecorder(!records || !known ? null : state.failed || state.problem ? "storage_problem" : "keeps");
+  return known ? state : { queue: null, items: [], problem: null, failed: false };
 }
 
 export type SubmitResult = { state: "synced"; result: unknown; item: QueueItem } | { state: "waiting" | "unsaved"; item: QueueItem };
@@ -152,7 +160,7 @@ function LetGo({ item, queue }: { item: QueueItem; queue: OfflineQueue }) {
  * Synced records stay listed for the day so people can see they went.
  */
 export function QueuedWork({ organisationId, farmId, kinds, title = "Recorded on this device", onSynced }: { organisationId: string; farmId: string; kinds?: string[]; title?: string; onSynced?: () => void }) {
-  const { queue, items, problem } = useOfflineQueue(organisationId);
+  const { queue, items, problem } = useOfflineQueue(organisationId, { records: false });
   // Something reached Tohyee: the screen's server records are read again.
   const syncedCount = items.filter((item) => item.status === "synced").length;
   useEffect(() => {

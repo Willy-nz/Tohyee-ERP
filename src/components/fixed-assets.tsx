@@ -1,5 +1,6 @@
 "use client";
 
+import { AmountInput } from "@/components/amount-input";
 import { InfoTip } from "@/components/info-tip";
 import { DateInput } from "@/components/date-input";
 import Link from "next/link";
@@ -342,10 +343,10 @@ export function FixedAssetForm({
           <DateInput value={draft.purchaseDate} disabled={locked} onChange={(event) => set({ purchaseDate: event.target.value })} required={!draft.billLineId} />
         </Field>
         <Field label="Cost excluding GST">
-          <input inputMode="decimal" value={draft.cost} disabled={locked} onChange={(event) => set({ cost: event.target.value })} required={!draft.billLineId} />
+          <AmountInput value={draft.cost} disabled={locked} onChange={(typed) => set({ cost: typed })} required={!draft.billLineId} />
         </Field>
         <Field label="Residual value" hint="Optional: depreciation stops here.">
-          <input inputMode="decimal" value={draft.residualValue} disabled={locked} onChange={(event) => set({ residualValue: event.target.value })} />
+          <AmountInput value={draft.residualValue} disabled={locked} onChange={(typed) => set({ residualValue: typed })} />
         </Field>
       </div>
       <div className={ui.grid2}>
@@ -359,7 +360,7 @@ export function FixedAssetForm({
         </Field>
         {draft.method === "dv" || draft.method === "sl" ? (
           <Field label="Annual rate %" hint="Check IRD's current rates for this kind of asset.">
-            <input inputMode="decimal" value={draft.rate} disabled={locked} onChange={(event) => set({ rate: event.target.value })} required />
+            <AmountInput value={draft.rate} disabled={locked} onChange={(typed) => set({ rate: typed })} required />
           </Field>
         ) : null}
       </div>
@@ -370,7 +371,7 @@ export function FixedAssetForm({
             <DateInput value={draft.openingDate} disabled={locked} onChange={(event) => set({ openingDate: event.target.value })} />
           </Field>
           <Field label="Accumulated depreciation at that date">
-            <input inputMode="decimal" value={draft.openingAccumulatedDepreciation} disabled={locked} onChange={(event) => set({ openingAccumulatedDepreciation: event.target.value })} />
+            <AmountInput value={draft.openingAccumulatedDepreciation} disabled={locked} onChange={(typed) => set({ openingAccumulatedDepreciation: typed })} />
           </Field>
         </div>
       </details>
@@ -449,7 +450,7 @@ function DisposeForm({ organisationId, asset, onDone }: { organisationId: string
           <DateInput value={disposalDate} onChange={(event) => setDisposalDate(event.target.value)} />
         </Field>
         <Field label="Proceeds excluding GST" hint="Blank for a write-off.">
-          <input inputMode="decimal" value={proceeds} onChange={(event) => setProceeds(event.target.value)} />
+          <AmountInput value={proceeds} onChange={(typed) => setProceeds(typed)} />
         </Field>
         {proceeds ? (
           <Field label="Sale was coded to" hint="The account the sale's invoice or receive money went to; the proceeds are cleared from it.">
@@ -871,7 +872,7 @@ function TypeForm({ organisationId, type, onSaved, onCancel }: { organisationId:
         </Field>
         {draft.method !== "none" ? (
           <Field label="Default annual rate %" hint="Check IRD's current rates.">
-            <input inputMode="decimal" value={draft.rate} onChange={(event) => set({ rate: event.target.value })} required />
+            <AmountInput value={draft.rate} onChange={(typed) => set({ rate: typed })} required />
           </Field>
         ) : null}
       </div>

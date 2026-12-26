@@ -1,6 +1,7 @@
 "use client";
 
 import { type FormEvent, useState } from "react";
+import { AmountInput } from "@/components/amount-input";
 import { AccountSelect, useAccounts } from "@/components/books";
 import { useApiData } from "@/components/hooks";
 import { Badge, Button, Card, Empty, Field, Notice, ui } from "@/components/ui";
@@ -329,7 +330,7 @@ function ItemForm({
       </Field>
       <div className={ui.grid4}>
         <Field label="Sale price (excl. GST)">
-          <input inputMode="decimal" value={draft.salePrice} onChange={(event) => set({ salePrice: event.target.value })} />
+          <AmountInput value={draft.salePrice} onChange={(typed) => set({ salePrice: typed })} />
         </Field>
         <Field label="Income account">
           <AccountSelect accounts={accounts} value={draft.incomeAccountCode} onChange={(code) => set({ incomeAccountCode: code })} filter={(account) => account.accountClass === "revenue"} placeholder="None" />
@@ -342,7 +343,7 @@ function ItemForm({
       {draft.itemType !== "kit" ? (
         <div className={ui.grid4}>
           <Field label="Purchase price (excl. GST)">
-            <input inputMode="decimal" value={draft.purchasePrice} onChange={(event) => set({ purchasePrice: event.target.value })} />
+            <AmountInput value={draft.purchasePrice} onChange={(typed) => set({ purchasePrice: typed })} />
           </Field>
           <Field label="Purchase account">
             <AccountSelect accounts={accounts} value={draft.purchaseAccountCode} onChange={(code) => set({ purchaseAccountCode: code })} filter={(account) => billLineAccountProblem(account) === null} placeholder="None" />
@@ -382,7 +383,7 @@ function ItemForm({
                 <input value={unitName} onChange={(event) => setUnitName(event.target.value)} maxLength={30} placeholder="Box of 12" />
               </Field>
               <Field label={`How many ${item.baseUnit}`}>
-                <input inputMode="decimal" value={unitFactor} onChange={(event) => setUnitFactor(event.target.value)} placeholder="12" />
+                <AmountInput value={unitFactor} onChange={(typed) => setUnitFactor(typed)} placeholder="12" />
               </Field>
               <Button size="small" variant="secondary" onClick={() => void addUnit()} disabled={!unitName || !unitFactor}>
                 Add unit
@@ -423,11 +424,10 @@ function ItemForm({
               .filter((level) => level.isActive || draft.levelPrices[level.id])
               .map((level) => (
                 <Field key={level.id} label={`${level.name} (${level.markupPercent}%)`}>
-                  <input
-                    inputMode="decimal"
+                  <AmountInput
                     disabled={!advanced}
                     value={draft.levelPrices[level.id] ?? ""}
-                    onChange={(event) => set({ levelPrices: { ...draft.levelPrices, [level.id]: event.target.value } })}
+                    onChange={(typed) => set({ levelPrices: { ...draft.levelPrices, [level.id]: typed } })}
                   />
                 </Field>
               ))}
@@ -454,7 +454,7 @@ function ItemForm({
                 </select>
               </Field>
               <Field label="Their price">
-                <input disabled={!advanced} inputMode="decimal" value={entry.price} onChange={(event) => set({ suppliers: draft.suppliers.map((s, i) => (i === index ? { ...s, price: event.target.value } : s)) })} />
+                <AmountInput disabled={!advanced} value={entry.price} onChange={(typed) => set({ suppliers: draft.suppliers.map((s, i) => (i === index ? { ...s, price: typed } : s)) })} />
               </Field>
               <Field label="Their code">
                 <input disabled={!advanced} value={entry.supplierItemCode} maxLength={50} onChange={(event) => set({ suppliers: draft.suppliers.map((s, i) => (i === index ? { ...s, supplierItemCode: event.target.value } : s)) })} />
@@ -500,7 +500,7 @@ function ItemForm({
                 </select>
               </Field>
               <Field label="Quantity">
-                <input disabled={!advanced} inputMode="decimal" value={entry.quantity} onChange={(event) => set({ components: draft.components.map((c, i) => (i === index ? { ...c, quantity: event.target.value } : c)) })} />
+                <AmountInput disabled={!advanced} value={entry.quantity} onChange={(typed) => set({ components: draft.components.map((c, i) => (i === index ? { ...c, quantity: typed } : c)) })} />
               </Field>
               {advanced ? (
                 <Button size="small" variant="secondary" onClick={() => set({ components: draft.components.filter((_, i) => i !== index) })}>

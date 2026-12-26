@@ -1,5 +1,6 @@
 "use client";
 
+import { AmountInput } from "@/components/amount-input";
 import { DateInput } from "@/components/date-input";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -309,10 +310,9 @@ export function NewPaymentBatch({ kind, organisationId }: { kind: BatchKind; org
                         </td>
                         <td className={ui.num} data-label={on ? "Paying" : ""}>
                           {on ? (
-                            <input
-                              inputMode="decimal"
+                            <AmountInput negative={false}
                               value={amounts[document.id]}
-                              onChange={(event) => setAmounts((current) => ({ ...current, [document.id]: event.target.value }))}
+                              onChange={(typed) => setAmounts((current) => ({ ...current, [document.id]: typed }))}
                               style={{ width: 110, textAlign: "right" }}
                               aria-label={`Amount for ${document.number}`}
                             />
@@ -344,7 +344,7 @@ export function NewPaymentBatch({ kind, organisationId }: { kind: BatchKind; org
                   : "The amounts above must add up to exactly this."
               }
             >
-              <input inputMode="decimal" value={amount} onChange={(event) => setReceived(event.target.value)} required />
+              <AmountInput negative={false} value={amount} onChange={(typed) => setReceived(typed)} required />
             </Field>
             {foreign ? (
               <ExchangeRateField currencyCode={currency} baseCurrency={baseCurrency} suggested={suggestedRate} value={typedRate} onChange={setTypedRate} />

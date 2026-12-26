@@ -39,10 +39,16 @@
   tried with a real X" honesty notes, accounting labels (excl./incl. GST,
   GST return box numbers in IRD's wording, account codes) and notes that
   explain why a control is locked.
-- Browser-safe value modules also include `chat/rules`, `ui/info-tip`, `ui/menu-keys`, `bank/mixed-use-rules`, `analytics/date-ranges` and `reports/report-dates`.
+- Browser-safe value modules also include `chat/rules`, `ui/info-tip`, `ui/menu-keys`, `bank/mixed-use-rules`, `analytics/date-ranges`, `reports/report-dates`, `money/typed-amount` and `offline/form-drafts`.
 - Standard reports use `ReportFrame`, `ReportToolbar` and `StatementHeading` (`src/components/reports/report-frame.tsx`) and the `statement` table class: dates and filters apply on Update, Export is the shared menu, explanations go behind the toolbar's (i).
 - One primary button per screen; less-used actions go in the "⋯" `MoreMenu`
   (`src/components/more-menu.tsx`).
+
+## Forms
+
+- An amount, quantity or price goes in `AmountInput` (`src/components/amount-input.tsx`): it takes "$1,250.50" and marks a bad one beside the box. The server still takes plain decimal strings only.
+- Choosing a customer or supplier uses `ContactPicker` (`src/components/contact-picker.tsx`), which searches the server. Don't load every contact for a drop-down.
+- A form someone types more than a line into uses `useUnsavedForm` (`src/components/use-unsaved-form.ts`), so leaving asks first; with a draft slot it also survives Back and a reload.
 
 ## Organisation data
 
@@ -93,6 +99,10 @@
   a file past that, split it first (a screen into its sections, a service into
   its parts) rather than adding to it. Generated or data files are the
   exception.
+- `tests/unit/file-sizes.test.ts` fails when a file already over 800 lines
+  grows by more than a few lines. After splitting one, or merging branches
+  that each added a little, count them again:
+  `npx tsx scripts/file-size-baseline.ts`.
 
 ## Tests
 

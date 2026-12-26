@@ -63,7 +63,7 @@ async function upload(organisationId: string, farmId: string, file: File) {
  */
 export function EquipmentCard({ organisationId, farm, openEquipment }: { organisationId: string; farm: Farm; openEquipment: string | null }) {
   const data = useApiData<EquipmentData>("/api/farming/safety/equipment", { organisationId, farmId: farm.id });
-  const { items: queued } = useOfflineQueue(organisationId);
+  const { items: queued } = useOfflineQueue(organisationId, { records: false });
   // A check sent from this device (the signal came back): read the machines again so it shows.
   const sent = sentChecks(queued, farm.id);
   const { reload } = data;

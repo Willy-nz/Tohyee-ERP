@@ -10,7 +10,9 @@
  *   Only Tohyee saying this same account is signed in renews those 14 days
  *  , never opening a page.
  * - Every other page needs Tohyee: with no connection it says so and links
- *   the pages saved on this device.
+ *   the pages saved on this device. A page that's only slow is never called
+ *   offline: its saved copy opens after 8 seconds if there is one, otherwise
+ *   Tohyee gets 30 seconds before the person is asked to try again.
  * - The API is never cached here: farm information for offline use is kept
  *   by the page in IndexedDB, where permissions and expiry
  *   are applied.
@@ -207,6 +209,37 @@ function htmlResponse(html, status) {
   return new Response(html, { status: status || 503, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
 }
 
+var SLOW_MS = 8000;
+var GIVE_UP_MS = 30000;
+
+/** This account's saved copy of a page, only while its offline session is open. Null when there isn't one to show. */
+function savedCopy(pathname) {
+  return readContext().then(function (ctx) {
+    if (!ctx || ctx.farming === false || !R.isOfflinePage(pathname) || !R.sessionState(ctx.verifiedAt, Date.now()).open) return null;
+    return currentPageCache().then(function (name) {
+      return caches.open(name).then(function (cache) {
+        return cache.match(pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname).then(function (hit) {
+          return hit || null;
+        });
+      });
+    });
+  });
+}
+
+/** What to show for a page still on its way after SLOW_MS: a slow answer isn't "offline". */
+function slowNavigation(pathname, network) {
+  return savedCopy(pathname)
+    .catch(function () {
+      return null;
+    })
+    .then(function (copy) {
+      if (copy) return copy;
+      return withTimeout(network, GIVE_UP_MS - SLOW_MS).catch(function (error) {
+        return isTimeout(error) ? htmlResponse(R.slowPageHtml(), 504) : offlineNavigation(pathname);
+      });
+    });
+}
+
 /** What to show for a page with no connection. */
 function offlineNavigation(pathname) {
   return readContext().then(function (ctx) {
@@ -235,6 +268,10 @@ function offlineNavigation(pathname) {
       });
     });
   });
+}
+
+function isTimeout(error) {
+  return Boolean(error && error.message === "timeout");
 }
 
 function withTimeout(promise, ms) {
@@ -436,15 +473,16 @@ self.addEventListener("fetch", function (event) {
 
   if (req.mode !== "navigate") return;
   var offlinePage = R.isOfflinePage(url.pathname);
+  var network = fetch(req).then(function (response) {
+    // Kept for offline use, even when it came too late to show; this never renews the offline session.
+    if (offlinePage && R.isSignedInPage(response)) event.waitUntil(keepPage(url.pathname.replace(/\/+$/, "") || "/", response.clone()));
+    return response;
+  });
+  // Holds the worker open while a slow page may still arrive.
+  event.waitUntil(network.catch(function () {}));
   event.respondWith(
-    withTimeout(fetch(req), 8000)
-      .then(function (response) {
-        // Kept for offline use; this never renews the offline session.
-        if (offlinePage && R.isSignedInPage(response)) event.waitUntil(keepPage(url.pathname.replace(/\/+$/, "") || "/", response.clone()));
-        return response;
-      })
-      .catch(function () {
-        return offlineNavigation(url.pathname);
-      }),
+    withTimeout(network, SLOW_MS).catch(function (error) {
+      return isTimeout(error) ? slowNavigation(url.pathname, network) : offlineNavigation(url.pathname);
+    }),
   );
 });

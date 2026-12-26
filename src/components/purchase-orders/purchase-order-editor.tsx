@@ -19,6 +19,7 @@ import { CustomFieldInputs, startingValues, useCustomFields } from "@/components
 import { useApiData } from "@/components/hooks";
 import { useItems } from "@/components/items";
 import { useTracking } from "@/components/tracking";
+import { useUnsavedForm } from "@/components/use-unsaved-form";
 import { Badge, Button, Field, Notice, ui } from "@/components/ui";
 import type { Account } from "@/lib/accounts/service";
 import { api, errorMessage, newIdempotencyKey } from "@/lib/client/api";
@@ -136,6 +137,8 @@ function PurchaseOrderForm({
   const [busy, setBusy] = useState(false);
   const supplierOptions = data.contacts.filter((contact) => contact.isSupplier && !contact.isArchived);
 
+  const form = useUnsavedForm({ contactId, orderDate, deliveryDate, deliveryAddress, deliveryInstructions, reference, amountsMode, customFields, lines });
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
@@ -248,7 +251,7 @@ function PurchaseOrderForm({
         <Button type="submit" disabled={busy}>
           {busy ? "Saving…" : "Save draft"}
         </Button>
-        <Button variant="secondary" onClick={onCancel}>
+        <Button variant="secondary" onClick={() => void form.discard(onCancel)}>
           Cancel
         </Button>
         <span className={ui.muted}>Purchase orders post nothing. Approve it to number it, then copy it to a bill when the supplier&apos;s invoice arrives.</span>

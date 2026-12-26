@@ -1708,7 +1708,7 @@ installable; `public/sw.js` (rules in `public/sw-rules.js`, tested in
 
 - Built files (`/_next/static/`), icons and the manifest: cache first, in
   `tohyee-static-v1`.
-- The farm pages and `/get-tohyee`: network first (8 seconds), and a copy
+- The farm pages and `/get-tohyee`: network first (8 seconds, then the saved copy if there is one), and a copy
   kept in `tohyee-pages-<hash of server and account>`; with no connection
   the copy, only within 14 days of the last online sign-in. Every other
   page: network only, with a page saying it needs a connection.
