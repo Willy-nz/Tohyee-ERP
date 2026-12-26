@@ -20997,6 +20997,38 @@ Tohyee doesn't carry it anywhere and says to check. Made-up figures:
 Tested in `tests/unit/tax-credits.test.ts`, `tests/integration/income-tax.test.ts`
 and `tests/integration/ird-documents.test.ts`.
 
+- **ITX72 Credits on dividends are income too** (built by Claude 27 Dec
+  2026, following common practice, not yet reviewed; ITX58-ITX61 start from
+  taxable income, so they don't change). A dividend is taxable with its
+  imputation credits. Tohyee can't tell whether the books hold the cash or
+  the full dividend, so when credits are typed for a year the person says.
+  A company receives 7,200.00 with 2,800.00 of credits and nothing else.
+  **Only the cash is in the books:** the credits are added on their own line,
+  taxable income **10,000.00**, tax 2,800.00, less credits 2,800.00: RIT
+  **0.00**, loss carried forward **0.00**. **The books already hold
+  10,000.00:** nothing is added, and the result is the same. An individual
+  with 207,200.00 of other income including the cash: RIT **58,177.50**, not
+  57,085.50 (2,800.00 at 39% is 1,092.00). A trust: taxable 10,000.00, tax
+  3,300.00, RIT **500.00**. Credits brought forward from last year (ITX65)
+  are never added: 300.00 this year and 400.00 brought forward adds 300.00.
+- **ITX73 Not answered.** Every year typed before 27 Dec 2026 starts this
+  way, and nothing changes by itself. The company above still shows taxable
+  income 7,200.00, with a warning on every page that the tax can be too low,
+  and the loss carried forward (it would come to 2,800.00, which is false)
+  shows "Not known yet". Typing a different amount of credits without an
+  answer makes the year not answered again. The credits typed should be
+  allowable ones: the page says the limit for each dividend isn't checked.
+- **ITX74 RWT on interest or dividends recorded after tax.** A company's bank
+  pays 1,000.00 of interest less 280.00 RWT, and 720.00 is in the books. With
+  280.00 typed in tax credits and as "RWT not yet in income", taxable income
+  is **1,000.00**, tax 280.00, and nothing is left to pay or refund. Without
+  it, 78.40 would look refundable. It can't be more than the tax credits
+  (PAYE isn't added). Left blank it counts as not answered, and a note says
+  so.
+
+Tested in `tests/unit/dividend-credits.test.ts` and
+`tests/integration/income-tax-years.test.ts`.
+
 ## Income tax stage 13: next year's provisional tax on the returns, and imputation credits brought forward (ITX62-ITX65; from IRD's 2026 IR4 guide (Question 33) and IR3 guide (Questions 34 and 39), read by Claude 17 Oct 2026, not yet reviewed)
 
 IR4 boxes 33A and 33B, and IR3 boxes 39A and 39B: when the return's RIT

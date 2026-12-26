@@ -61,7 +61,7 @@ export const TAX_READ_TOOLS: readonly AiTool[] = [
     level: "read",
     minRole: "admin",
     description:
-      "What's typed for an income year (the 2026 income year is 1 April 2025 to 31 March 2026): IRD's assessed RIT and filing date, losses brought forward, tax credits, other income, payments to IRD towards that year, and the year's provisional tax option (standard, estimation with its estimates, ratio with IRD's ratio, or AIM through other software, where Tohyee works out no instalments or interest). Don't assume the standard option. Owners and admins only.",
+      "What's typed for an income year (the 2026 income year is 1 April 2025 to 31 March 2026): IRD's assessed RIT and filing date, losses brought forward, tax credits, imputation credits (imputationBasis says whether income already includes them: gross, net, or null when nobody has said, and then the tax can't be relied on), other income, payments to IRD towards that year, and the year's provisional tax option (standard, estimation with its estimates, ratio with IRD's ratio, or AIM through other software, where Tohyee works out no instalments or interest). Don't assume the standard option. Owners and admins only.",
     inputSchema: schema({ incomeYear: { type: "integer", minimum: 2025, maximum: 2100 } }, ["incomeYear"]),
     async run(tx, args, context) {
       requireTaxRole(context);

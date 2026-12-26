@@ -12,6 +12,7 @@ import { add, cmp, dec, type Decimal, isPositive, isZero, parseDecimalInput, sub
 import { accountTotals, financialYearEndMonth, naturalAmount } from "@/lib/reports/financial";
 import { assetAdjustments, listTaxAssets, type TaxAsset } from "@/lib/tax/income/assets";
 import { buildIca, type Ica } from "@/lib/tax/income/ica";
+import { ALLOWABLE_CREDITS_NOTE, IMPUTATION_UNANSWERED_WARNING, RWT_UNANSWERED_NOTE } from "@/lib/tax/income/dividend-credits";
 import { type LeaveAddBack, leaveAddBackNotes } from "@/lib/tax/income/leave-add-back";
 import { loadLeaveAddBack } from "@/lib/tax/income/leave-add-back-load";
 import { ir3Return, type Ir3Return } from "@/lib/tax/income/ir3";
@@ -464,6 +465,8 @@ async function pastWorkpaper(tx: OrgTx, type: TaxpayerType, year: number, today:
     lossesBroughtForward: dec(typed.lossesBroughtForward),
     taxCredits: dec(typed.taxCredits),
     imputationCredits: dec(typed.imputationCredits),
+    imputationBasis: typed.imputationBasis,
+    rwtNotInIncome: typed.rwtNotInIncome === null ? null : dec(typed.rwtNotInIncome),
     overseasTaxPaid: dec(typed.overseasTaxPaid),
     imputationBroughtForward: dec(typed.imputationBroughtForward),
     trust: type === "trust" ? await trustInput(tx, year) : undefined,
@@ -529,6 +532,8 @@ export async function buildIncomeTax(tx: OrgTx, input: { incomeYear?: unknown; t
     lossesBroughtForward: dec(typed.lossesBroughtForward),
     taxCredits: dec(typed.taxCredits),
     imputationCredits: dec(typed.imputationCredits),
+    imputationBasis: typed.imputationBasis,
+    rwtNotInIncome: typed.rwtNotInIncome === null ? null : dec(typed.rwtNotInIncome),
     overseasTaxPaid: dec(typed.overseasTaxPaid),
     imputationBroughtForward: dec(typed.imputationBroughtForward),
     trust: type === "trust" ? await trustInput(tx, incomeYear) : undefined,
@@ -670,6 +675,9 @@ export async function buildIncomeTax(tx: OrgTx, input: { incomeYear?: unknown; t
     thisYearAdjustments: adjustments,
   });
   const notes: string[] = [...leaveAddBackNotes(leaveAddBack)];
+  if (paper.imputationUnanswered) notes.push(IMPUTATION_UNANSWERED_WARNING);
+  if (!isZero(dec(typed.imputationCredits))) notes.push(ALLOWABLE_CREDITS_NOTE);
+  if (!isZero(dec(typed.taxCredits)) && typed.rwtNotInIncome === null) notes.push(RWT_UNANSWERED_NOTE);
   const ratesNote = taxRatesNote(incomeYear);
   if (ratesNote) notes.push(ratesNote);
   if (endMonth !== 3) notes.push(`The ${incomeYear} income year runs ${shortDate(start)} to ${shortDate(end)} (IRD SPS 24/01). The provisional tax dates follow the balance date (Income Tax Act 2007 schedule 3).`);
@@ -700,7 +708,8 @@ export async function buildIncomeTax(tx: OrgTx, input: { incomeYear?: unknown; t
   let lastYearExcessImputation: string | null = null;
   if (type === "individual") {
     const last = await pastWorkpaper(tx, type, lastYearNumber, today);
-    if (last && !isZero(dec(last.excessImputationCredits))) lastYearExcessImputation = last.excessImputationCredits;
+    if (last?.imputationUnanswered) notes.push(`${lastYearNumber}: ${IMPUTATION_UNANSWERED_WARNING}`);
+    else if (last && !isZero(dec(last.excessImputationCredits))) lastYearExcessImputation = last.excessImputationCredits;
     if (lastYearExcessImputation && cmp(dec(lastYearExcessImputation), dec(typed.imputationBroughtForward)) !== 0) {
       notes.push(`Tohyee works out ${money(dec(lastYearExcessImputation))} of excess imputation credits for the ${lastYearNumber} income year, but ${money(dec(typed.imputationBroughtForward))} is typed as brought forward. Use the figure in IRD's excess imputation credits letter.`);
     }
@@ -712,6 +721,7 @@ export async function buildIncomeTax(tx: OrgTx, input: { incomeYear?: unknown; t
   if (cmp(dec(paper.overseasTaxPaid), dec(paper.tax)) > 0) notes.push("The overseas tax paid is more than the tax, so only part of it comes off. Tohyee doesn't carry the rest anywhere; check what IRD allows (the IR3 guide's \"Tax paid overseas\" section, for an individual).");
   if (paper.trust) {
     notes.push(...paper.trust.notes, ...(paper.trustReturn?.notes ?? []));
+    if (paper.imputationAdded !== "0.00" || paper.rwtAdded !== "0.00") notes.push("Credits added to income stay with the trustee unless the beneficiaries' amounts include them. Check the allocations.");
     notes.push("Type the trust's credits in full: Tohyee takes off the share passed to beneficiaries with their income.");
   }
   if (type === "individual") notes.push("The ACC earners' levy, independent earner tax credit, Working for Families and student loan repayments aren't worked out.");

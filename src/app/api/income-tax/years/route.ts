@@ -12,6 +12,8 @@ export const PUT = route(async (request) => {
       lossesBroughtForward: body.lossesBroughtForward,
       taxCredits: body.taxCredits,
       imputationCredits: body.imputationCredits,
+      imputationBasis: body.imputationBasis,
+      rwtNotInIncome: body.rwtNotInIncome,
       overseasTaxPaid: body.overseasTaxPaid,
       imputationBroughtForward: body.imputationBroughtForward,
       otherIncome: body.otherIncome,

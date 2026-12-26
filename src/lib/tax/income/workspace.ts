@@ -1,3 +1,4 @@
+import { IMPUTATION_UNANSWERED_WARNING } from "@/lib/tax/income/dividend-credits";
 import { formatDate, formatMoney } from "@/lib/format";
 import { dec, isPositive, isZero } from "@/lib/money/decimal";
 import type { DueDate, IncomeTaxReport } from "@/lib/tax/income/service";
@@ -71,6 +72,9 @@ export function taxTasks(report: Supported): TaxTask[] {
   const incomplete = forecastIncomplete(report);
   if (incomplete) {
     tasks.push({ key: "forecast", text: "No income or expenses were found for this year, in the books or the overall budget. Add them, or a budget, before relying on the forecast.", view: "forecast" });
+  }
+  if (report.workpaper.imputationUnanswered) {
+    tasks.push({ key: "imputation", text: IMPUTATION_UNANSWERED_WARNING, view: "payments" });
   }
   for (const entry of overdueInstalments(report, report.interest.soFar.asAt)) {
     tasks.push({ key: `overdue-${entry.number}`, text: overdueText(entry), view: "payments" });

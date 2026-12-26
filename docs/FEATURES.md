@@ -3390,7 +3390,11 @@ that something happened.
   income year takes imputation credits received and overseas tax paid apart
   from the refundable tax credits, in the IR4 and IR3's order. A company's
   excess imputation credits become a loss carried forward; an individual's
-  carry forward as credits.
+  carry forward as credits. When credits are typed, a person says whether
+  income already includes them; if only the cash dividend is in, they're
+  added to income on their own line, and until someone answers the page
+  warns and doesn't show a loss carried forward (ITX72, ITX73). RWT on
+  interest or dividends recorded after tax can be added the same way (ITX74).
 - **Imputation credits brought forward** (ITX65): a sole
   trader types last year's excess imputation credits from IRD's letter
   (IR3 box 34); Tohyee says if its own figure for last year differs.

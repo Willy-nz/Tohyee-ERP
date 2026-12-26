@@ -1,5 +1,6 @@
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { ValidationError } from "@/lib/errors";
+import type { ImputationBasis } from "@/lib/tax/income/dividend-credits";
 import { FIRST_SUPPORTED_INCOME_YEAR, isSupportedIncomeYear } from "@/lib/tax/income/rules";
 
 /* What IRD has for an income year, as typed (ITX3-ITX6). Saving it is in year-save.ts. */
@@ -13,6 +14,10 @@ export type IncomeTaxYear = {
   taxCredits: string;
   /** Imputation credits on dividends received (IR4 and IR3 box 14). */
   imputationCredits: string;
+  /** Whether income already includes those credits (ITX72); null until someone says. */
+  imputationBasis: ImputationBasis | null;
+  /** RWT in the tax credits that isn't in income yet (ITX74); null until someone says. */
+  rwtNotInIncome: string | null;
   /** Overseas tax paid (IR4 box 18A, IR3 box 17A). */
   overseasTaxPaid: string;
   /** An individual's excess imputation credits brought forward, from IRD's letter (IR3 box 34). */
@@ -33,6 +38,8 @@ export type YearRow = {
   losses_brought_forward: string;
   tax_credits: string;
   imputation_credits: string;
+  imputation_basis: ImputationBasis | null;
+  rwt_not_in_income: string | null;
   overseas_tax_paid: string;
   imputation_brought_forward: string;
   other_income: string;
@@ -42,7 +49,7 @@ export type YearRow = {
   updated_at: string;
 };
 
-export const YEAR_COLUMNS = "income_year, assessed_rit::text, return_filed_on::text, losses_brought_forward::text, tax_credits::text, imputation_credits::text, overseas_tax_paid::text, imputation_brought_forward::text, other_income::text, multiple_activity, version, updated_by_email, updated_at";
+export const YEAR_COLUMNS = "income_year, assessed_rit::text, return_filed_on::text, losses_brought_forward::text, tax_credits::text, imputation_credits::text, imputation_basis, rwt_not_in_income::text, overseas_tax_paid::text, imputation_brought_forward::text, other_income::text, multiple_activity, version, updated_by_email, updated_at";
 
 export function toYear(row: YearRow): IncomeTaxYear {
   return {
@@ -52,6 +59,8 @@ export function toYear(row: YearRow): IncomeTaxYear {
     lossesBroughtForward: row.losses_brought_forward,
     taxCredits: row.tax_credits,
     imputationCredits: row.imputation_credits,
+    imputationBasis: row.imputation_basis,
+    rwtNotInIncome: row.rwt_not_in_income,
     overseasTaxPaid: row.overseas_tax_paid,
     imputationBroughtForward: row.imputation_brought_forward,
     otherIncome: row.other_income,
@@ -63,7 +72,7 @@ export function toYear(row: YearRow): IncomeTaxYear {
 }
 
 export function emptyYear(incomeYear: number): IncomeTaxYear {
-  return { incomeYear, assessedRit: null, returnFiledOn: null, lossesBroughtForward: "0.00", taxCredits: "0.00", imputationCredits: "0.00", overseasTaxPaid: "0.00", imputationBroughtForward: "0.00", otherIncome: "0.00", multipleActivity: false, version: 0, updatedByEmail: null, updatedAt: null };
+  return { incomeYear, assessedRit: null, returnFiledOn: null, lossesBroughtForward: "0.00", taxCredits: "0.00", imputationCredits: "0.00", imputationBasis: null, rwtNotInIncome: null, overseasTaxPaid: "0.00", imputationBroughtForward: "0.00", otherIncome: "0.00", multipleActivity: false, version: 0, updatedByEmail: null, updatedAt: null };
 }
 
 export function requireIncomeYear(input: unknown): number {

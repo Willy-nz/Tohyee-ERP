@@ -2,6 +2,7 @@ import { addDays } from "@/lib/financial-year";
 import { incomeYearDates as rdIncomeYearDates, incomeYearOf as rdIncomeYearOf } from "@/lib/rd/amounts";
 import { add, cmp, dec, type Decimal, divide, isNegative, isPositive, isZero, mul, roundHalfUp, sub, toFixedString, truncate, toPlainString, ZERO_DECIMAL } from "@/lib/money/decimal";
 import { onTimeBy, type OnTimeBy } from "@/lib/tax/payment-dates";
+import { creditsInIncome, type ImputationBasis, totalAdded } from "@/lib/tax/income/dividend-credits";
 import { type Beneficiary, type TrustKind, type TrustTax, trustTax } from "@/lib/tax/income/trusts";
 import { type BeneficiaryYear, type TrustClass, type TrustReturn, trusteeAfterCredits, trustReturn } from "@/lib/tax/income/trust-return";
 
@@ -552,6 +553,13 @@ export type Workpaper = {
   netProfit: string;
   adjustments: Adjustment[];
   otherIncome: string;
+  /** This year's imputation credits, and RWT, added to income because the books hold what was received (ITX72, ITX74). */
+  imputationAdded: string;
+  rwtAdded: string;
+  /** Credits are typed but not whether income includes them: the tax, and any loss or credits carried forward, can't be relied on (ITX73). */
+  imputationUnanswered: boolean;
+  /** An individual's typed other income and added credits: in the total, but not the business's (IR3 box 24, IR10 box 29). */
+  outsideBusiness: string;
   beforeLosses: string;
   lossesBroughtForward: string;
   lossesUsed: string;
@@ -616,7 +624,7 @@ function adjustmentText(account: WorkpaperAccount): string {
 
 const COMPANY_RATE = dec("0.28");
 
-/** Accounting profit to taxable income, tax and RIT (ITX3, ITX4, ITX58-ITX61). */
+/** Accounting profit to taxable income, tax and RIT (ITX3, ITX4, ITX58-ITX61, ITX72-ITX74). */
 export function workpaper(input: {
   type: TaxpayerType;
   year: number;
@@ -627,6 +635,9 @@ export function workpaper(input: {
   taxCredits: Decimal;
   overseasTaxPaid?: Decimal;
   imputationCredits?: Decimal;
+  /** Whether income already includes them; null when nobody has said, left out when the income given is already taxable income. */
+  imputationBasis?: ImputationBasis | null;
+  rwtNotInIncome?: Decimal | null;
   /** Individuals only; ignored for a company. */
   imputationBroughtForward?: Decimal;
   /** A trust's kind and beneficiary income (TRU1-TRU11). */
@@ -657,7 +668,9 @@ export function workpaper(input: {
     adjustments.push({ description: typed.description, amount: money(typed.amount), accountId: null });
   }
   const otherIncome = input.type === "individual" ? input.otherIncome : ZERO_DECIMAL;
-  const beforeLosses = add(add(netProfit, adjusted), otherIncome);
+  const credited = creditsInIncome({ imputationCredits: input.imputationCredits ?? ZERO_DECIMAL, basis: input.imputationBasis, rwtNotInIncome: input.rwtNotInIncome });
+  const withCredits = add(otherIncome, totalAdded(credited));
+  const beforeLosses = add(add(netProfit, adjusted), withCredits);
   let lossesUsed = ZERO_DECIMAL;
   let taxable = beforeLosses;
   let carried = input.lossesBroughtForward;
@@ -738,6 +751,10 @@ export function workpaper(input: {
     netProfit: money(netProfit),
     adjustments,
     otherIncome: money(otherIncome),
+    imputationAdded: money(credited.imputationAdded),
+    rwtAdded: money(credited.rwtAdded),
+    imputationUnanswered: credited.imputationUnanswered,
+    outsideBusiness: money(input.type === "individual" ? withCredits : ZERO_DECIMAL),
     beforeLosses: money(beforeLosses),
     lossesBroughtForward: money(input.lossesBroughtForward),
     lossesUsed: money(lossesUsed),

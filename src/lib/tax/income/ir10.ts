@@ -148,7 +148,7 @@ export async function buildIr10(
   box.set(27, sub(get(11), get(25)));
 
   // Tax adjustments (ITX21): taxable profit before losses brought forward and other income.
-  const taxable = sub(dec(input.workpaper.beforeLosses), dec(input.workpaper.otherIncome));
+  const taxable = sub(dec(input.workpaper.beforeLosses), dec(input.workpaper.outsideBusiness));
   box.set(29, taxable);
   box.set(28, sub(taxable, get(27)));
 

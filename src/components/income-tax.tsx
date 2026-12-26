@@ -9,6 +9,7 @@ import { formatDate } from "@/lib/format";
 import { incomeYearLabel } from "@/lib/tax/income/rules";
 import { IR3_BOX_LABELS,IR3_BOXES } from "@/lib/tax/income/ir3";
 import { IR4_BOX_LABELS,IR4_BOXES } from "@/lib/tax/income/ir4";
+import { IMPUTATION_UNANSWERED_WARNING } from "@/lib/tax/income/dividend-credits";
 import { residentialRentalWarning } from "@/lib/tax/income/residential-rental";
 import type { IncomeTaxReport } from "@/lib/tax/income/service";
 import { forecastIncomplete } from "@/lib/tax/income/workspace";
@@ -34,6 +35,11 @@ function Report({ organisationId, report, reload, view, gst }: { organisationId:
         <Notice tone="warning">
           <strong>Forecast incomplete.</strong> No income or expenses were found for this year, in the books or the overall budget, and nothing&apos;s been typed or adjusted, so the tax isn&apos;t shown as $0.00.{" "}
           <Link href="/operations/budgets">Add a budget</Link> or <Link href={viewHref("calculation", report.incomeYear)}>check the calculation</Link>.
+        </Notice>
+      ) : null}
+      {report.workpaper.imputationUnanswered && view !== "overview" ? (
+        <Notice tone="warning">
+          {IMPUTATION_UNANSWERED_WARNING} <Link href={viewHref("payments", report.incomeYear)}>IRD&apos;s figures</Link>
         </Notice>
       ) : null}
       {view === "overview" ? <Overview report={report} incomplete={incomplete} /> : null}

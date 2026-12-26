@@ -281,6 +281,22 @@ export function Workpaper({ organisationId, report, onSaved }: { organisationId:
               </td>
             </tr>
           ) : null}
+          {paper.imputationAdded !== "0.00" ? (
+            <tr>
+              <td>Imputation credits on dividends, added to income</td>
+              <td className={ui.num}>
+                <Money value={paper.imputationAdded} />
+              </td>
+            </tr>
+          ) : null}
+          {paper.rwtAdded !== "0.00" ? (
+            <tr>
+              <td>RWT on interest and dividends, added to income</td>
+              <td className={ui.num}>
+                <Money value={paper.rwtAdded} />
+              </td>
+            </tr>
+          ) : null}
           <tr className={ui.reportTotal}>
             <td>Taxable income before losses</td>
             <td className={ui.num}>
@@ -336,12 +352,12 @@ export function Workpaper({ organisationId, report, onSaved }: { organisationId:
             </td>
           </tr>
           <tr>
-            <td>Loss carried forward{paper.imputationLoss !== "0.00" ? ` (including ${formatMoney(paper.imputationLoss)} from excess imputation credits)` : ""}</td>
+            <td>Loss carried forward{!paper.imputationUnanswered && paper.imputationLoss !== "0.00" ? ` (including ${formatMoney(paper.imputationLoss)} from excess imputation credits)` : ""}</td>
             <td className={ui.num}>
-              <Money value={paper.lossCarriedForward} />
+              {paper.imputationUnanswered ? <span className={ui.muted}>Not known yet</span> : <Money value={paper.lossCarriedForward} />}
             </td>
           </tr>
-          {paper.excessImputationCredits !== "0.00" && paper.imputationLoss === "0.00" ? (
+          {!paper.imputationUnanswered && paper.excessImputationCredits !== "0.00" && paper.imputationLoss === "0.00" ? (
             <tr>
               <td>Excess imputation credits carried forward</td>
               <td className={ui.num}>

@@ -16,7 +16,7 @@ export type Ir3Box = (typeof IR3_BOXES)[number];
 
 export const IR3_BOX_LABELS: Record<Ir3Box, string> = {
   "24": "Self-employed net income",
-  other: "Other income typed in Tohyee (put it in its own box: 11B, 13B, 14B, 23, 27…)",
+  other: "Other income typed in Tohyee, and credits added to income (put it in its own box: 11B, 13B, 14B, 23, 27…)",
   "28": "Total income",
   "29": "Other expenses claimed",
   "30": "Income after expenses",
@@ -64,7 +64,7 @@ const unsigned = (value: Decimal) => (isNegative(value) ? neg(value) : value);
  */
 export function ir3Return(input: { incomeYear: number; workpaper: Workpaper; paidTowardsYear: Decimal }): Ir3Return {
   const paper = input.workpaper;
-  const other = dec(paper.otherIncome);
+  const other = dec(paper.outsideBusiness);
   const box28 = dec(paper.beforeLosses);
   const box24 = sub(box28, other);
   const box29 = ZERO_DECIMAL;
@@ -126,7 +126,7 @@ export function ir3Return(input: { incomeYear: number; workpaper: Workpaper; pai
     notes: [
       "Box 24 holds all the books' income after tax adjustments. Interest, dividends, rents and property sales belong in their own boxes (13, 14, 22, 23, 25) instead. Moving a profit there doesn't change box 28.",
       rentalBoxNote("28"),
-      "The other income typed in Tohyee is one figure, so put it in the box that fits it (salary or wages from your summary of income in 11B, interest in 13B, and so on). It's in box 28 either way.",
+      "The other income typed in Tohyee is one figure, so put it in the box that fits it (salary or wages from your summary of income in 11B, interest in 13B, and so on). It's in box 28 either way. Imputation credits and RWT added to income are in it too: they go with the dividends or interest they came on.",
       "Worksheet box 12 is the tax credits typed for the year (the box 21A subtotal: PAYE, RWT and other credits); 5 the overseas tax paid and 7 the imputation credits received, as typed. Imputation credits more than worksheet 6 carry forward to next year's box 34 (the guide's excess imputation credits worksheet), shown on the workpaper. Worksheet 8 is the excess brought forward typed from IRD's letter.",
       "Tohyee doesn't work out the independent earner tax credit (worksheet 3), PIE income (35), the ACC earners' levy, Working for Families or student loan repayments, so those are 0.00 or left out. Donations are claimed on an IR526, not in the IR3.",
       "Box 29 is 0.00 because the business's expenses are already in box 24.",
