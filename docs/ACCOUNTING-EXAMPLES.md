@@ -23698,6 +23698,10 @@ Tested in `tests/unit/fuel-refund.test.ts` and
   - The farmer can change what any line is, or mark it not fuel.
 - **FUEL3 Litres.**
   - Litres written in the description ("400L", "400 litres") are used.
+    A comma counts only as thousands: "1,250 L" is **1,250.00**, "10,000L"
+    is **10,000.00** and "1,250.5 litres" is **1,250.50**. "45,50 L" isn't
+    a thousands comma and "0 L" is no figure, so neither is used. For
+    1,250 L all used off the road the refund is **$1,006.60**.
   - Otherwise, when the quantity is more than 1, the quantity is taken as
     the litres (fuel bills are usually litres × price per litre).
   - Otherwise the litres are blank and must be typed.
