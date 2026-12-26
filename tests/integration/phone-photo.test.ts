@@ -3,9 +3,11 @@ import * as keys from "@/app/api/ai-workspace/photo-key/route";
 import * as photos from "@/app/api/ai-workspace/photos/route";
 import * as preview from "@/app/api/ai-workspace/files/[fileId]/route";
 import { aiFilePicture, listAiFiles } from "@/lib/ai-workspace/files";
+import { changeOwnPassword } from "@/lib/auth/service";
 import { coreQuery } from "@/lib/db/transactions";
+import { removeMember } from "@/lib/organisations/members";
 import type { SessionUser } from "@/lib/auth/sessions";
-import { apiRequest, createTestOrganisation, createTestUser, describeWithDatabase, inOrganisation, sessionCookieFor, startTestServer, type TestServer } from "../helpers/test-server";
+import { apiRequest, createTestOrganisation, createTestUser, describeWithDatabase, inOrganisation, sessionCookieFor, startTestServer, TEST_PASSWORD, type TestServer } from "../helpers/test-server";
 
 describeWithDatabase("iPhone photo inbox", () => {
   let server: TestServer;
@@ -51,5 +53,25 @@ describeWithDatabase("iPhone photo inbox", () => {
     const replacement = await issue();
     expect((await keys.DELETE(manage("DELETE"), undefined)).status).toBe(200);
     expect((await send(replacement)).status).toBe(401);
+  });
+
+  it("stops when its owner's password changes, or they're removed from the organisation", async () => {
+    const sam = await createTestUser("photo-sam@example.com");
+    const join = () => coreQuery("insert into organisation_members (organisation_id, user_id, role) values ($1, $2, 'bookkeeper')", [org, sam.id]);
+    await join();
+    const issue = async () => {
+      const response = await keys.POST(apiRequest(path, { method: "POST", cookie: await sessionCookieFor(sam), body: { organisationId: org } }), undefined);
+      return String((await response.json()).key);
+    };
+    const first = await issue();
+    expect((await send(first)).status).toBe(201);
+    await changeOwnPassword(sam.id, "00000000-0000-0000-0000-000000000000", { currentPassword: TEST_PASSWORD, newPassword: "another long made-up password 42" });
+    expect((await send(first)).status).toBe(401);
+    const second = await issue();
+    expect((await send(second)).status).toBe(201);
+    await removeMember({ user: owner, sessionId: "test" }, "owner", org, sam.id);
+    // Added back later, the old key doesn't come back to life.
+    await join();
+    expect((await send(second)).status).toBe(401);
   });
 });
