@@ -37,6 +37,8 @@ export type PrintedDocument = {
   dueDate: string | null;
   expiryDate: string | null;
   reference: string | null;
+  /** Credit notes only: the invoices it corrects, as far as Tohyee knows (PD9). There can be none or several. */
+  invoiceNumbers: string[];
   terms: string | null;
   amountsMode: AmountsMode;
   currencyCode: string;
@@ -73,6 +75,28 @@ function printedLines(lines: Array<Pick<InvoiceLine, "lineOrder" | "description"
     lineAmount: line.lineAmount,
     taxAmount: line.taxAmount,
   }));
+}
+
+/**
+ * PD9: the invoices a credit note corrects: the one its goods were returned
+ * from and the ones its credit is applied to now.
+ */
+export async function creditNoteInvoiceNumbers(tx: OrgTx, creditNoteId: string): Promise<string[]> {
+  const found = await tx.query<{ invoice_number: string }>(
+    `select i.invoice_number from sales_invoices i
+      where i.invoice_number is not null
+        and (i.id = (select return_invoice_id from sales_credit_notes where id = $1)
+             or i.id in (select a.invoice_id from sales_credit_note_applications a where a.credit_note_id = $1 and a.status = 'active'))
+      order by i.invoice_date, i.id`,
+    [creditNoteId],
+  );
+  return found.rows.map((row) => row.invoice_number);
+}
+
+/** PD9: shown on screen when nothing says what a credit note corrects. Null when it's linked, or has a reference that may say. */
+export function creditNoteLinkWarning(creditNote: { status: string; reference: string | null }, invoiceNumbers: readonly string[]): string | null {
+  if (creditNote.status === "voided" || invoiceNumbers.length > 0 || (creditNote.reference ?? "").trim() !== "") return null;
+  return "Nothing on this credit note says which invoice or invoices it corrects. Apply it to them, or put their numbers in its reference.";
 }
 
 /** The date that decides whether a document is a tax document. */
@@ -121,6 +145,9 @@ export async function printedDocument(tx: OrgTx, kindInput: unknown, id: unknown
     ),
     buyerIdentifier: identifier,
   });
+  const invoiceNumbers = loaded.kind === "credit_note" ? await creditNoteInvoiceNumbers(tx, document.id) : [];
+  const linkWarning = loaded.kind === "credit_note" ? creditNoteLinkWarning(loaded.document, invoiceNumbers) : null;
+  if (linkWarning) labels.warnings.push(linkWarning);
   const base = {
     kind,
     labels,
@@ -128,6 +155,7 @@ export async function printedDocument(tx: OrgTx, kindInput: unknown, id: unknown
     customer,
     status: document.status,
     reference: document.reference,
+    invoiceNumbers,
     amountsMode: document.amountsMode,
     currencyCode: document.currencyCode,
     lines: printedLines(document.lines),
