@@ -31,8 +31,15 @@ import { requireId } from "@/lib/validation";
  * inside one.
  */
 export const DEFAULT_PAYPAL_HOURS = 6;
-/** PayPal says a transaction can take up to three hours to appear; later syncs look back three days. */
-const OVERLAP_DAYS = 3;
+/**
+ * Later syncs look back 30 days (as Akahu's do), since a payment can clear
+ * long after it started. PayPal's documents don't say whether its date
+ * filter goes by when a payment started or when it changed, so one seen while
+ * pending is also remembered, and read back to until it's finished with (PP11).
+ */
+const OVERLAP_DAYS = 30;
+/** A pending payment that never finishes stops holding the sync back after this long. */
+const PENDING_DAYS = 180;
 const DAY_MS = 86_400_000;
 
 export type PayPalBalanceOption = PayPalBalance & { linkedAccountId: string | null };
@@ -361,12 +368,12 @@ export function linesFromPayPal(transaction: PayPalTransaction): ParsedStatement
 
 export type PayPalSyncResult = { status: "ok" | "failed"; added: number; duplicates: number; possibleDuplicates: number; error: string | null };
 
-type ActiveLink = { account_id: string; currency_code: string; start_date: string; last_line: string | null };
+type ActiveLink = { account_id: string; currency_code: string; start_date: string; last_line: string | null; oldest_pending: string | null };
 
 /**
  * Syncs every linked currency (PP3-PP9): the balances, then each currency's
- * transactions in 31-day pieces from three days before its last line (or its
- * start date), added as lines in one transaction per account.
+ * transactions in 31-day pieces from 30 days before its last line (or its
+ * start date, or a payment still pending, PP11), added as lines in one transaction per account.
  */
 export async function syncPayPal(
   organisation: OrganisationRecord,
@@ -383,9 +390,11 @@ export async function syncPayPal(
     const links = await tx.query<ActiveLink>(
       `select l.account_id::text, l.currency_code, l.start_date::text,
               (select max(b.line_date)::text from bank_statement_lines b join bank_statement_imports i on i.id = b.import_id
-                where b.account_id = l.account_id and i.source = 'paypal' and b.status <> 'deleted') as last_line
+                where b.account_id = l.account_id and i.source = 'paypal' and b.status <> 'deleted') as last_line,
+              (select min(p.initiated_on)::text from paypal_pending_transactions p
+                where p.account_id = l.account_id and p.initiated_on > $2::date - ${PENDING_DAYS}) as oldest_pending
          from paypal_links l where l.active and l.connection_id = $1 order by l.account_id`,
-      [row.id],
+      [row.id, now.toISOString().slice(0, 10)],
     );
     return {
       connectionId: row.id,
@@ -407,10 +416,13 @@ export async function syncPayPal(
   for (const link of prepared.links) {
     let linkError = error;
     const lines: ParsedStatementLine[] = [];
+    const pending = new Map<string, string>();
+    const finished: string[] = [];
     if (!linkError && token) {
-      const back = link.last_line
+      const overlap = link.last_line
         ? new Date(Date.parse(`${link.last_line}T00:00:00Z`) - OVERLAP_DAYS * DAY_MS).toISOString().slice(0, 10)
         : link.start_date;
+      const back = link.oldest_pending && link.oldest_pending < overlap ? link.oldest_pending : overlap;
       const fromDate = back > link.start_date ? back : link.start_date;
       // A day early, so the start date is covered whatever the PayPal account's time zone.
       let from = Date.parse(`${fromDate}T00:00:00Z`) - DAY_MS;
@@ -420,6 +432,10 @@ export async function syncPayPal(
           const to = Math.min(from + MAX_DAYS_PER_REQUEST * DAY_MS, now.getTime());
           for (const transaction of await listTransactions(token, link.currency_code, new Date(from), new Date(to))) {
             if (text(transaction.transaction_info?.transaction_amount?.currency_code)?.toUpperCase() !== link.currency_code) continue;
+            const id = text(transaction.transaction_info?.transaction_id);
+            const started = text(transaction.transaction_info?.transaction_initiation_date)?.slice(0, 10);
+            if (id && transaction.transaction_info?.transaction_status !== "P") finished.push(id);
+            else if (id && started && /^\d{4}-\d{2}-\d{2}$/.test(started) && started >= link.start_date) pending.set(id, started);
             for (const line of linesFromPayPal(transaction)) {
               if (line.date < link.start_date || seen.has(line.externalId!)) continue;
               seen.add(line.externalId!);
@@ -471,6 +487,15 @@ export async function syncPayPal(
           totals.duplicates += counts.duplicates;
           totals.possibleDuplicates += counts.possibleDuplicates;
         }
+        for (const [id, started] of pending) {
+          await tx.query("insert into paypal_pending_transactions (account_id, transaction_id, initiated_on) values ($1, $2, $3) on conflict do nothing", [link.account_id, id, started]);
+        }
+        await tx.query("delete from paypal_pending_transactions where account_id = $1 and (transaction_id = any($2::text[]) or initiated_on <= $3::date - $4::int)", [
+          link.account_id,
+          finished,
+          now.toISOString().slice(0, 10),
+          PENDING_DAYS,
+        ]);
         if (balance) {
           // PayPal's total balance for the currency (PP9).
           await tx.query(

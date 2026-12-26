@@ -833,7 +833,7 @@ that something happened.
   customer), links to PayPal's page, and records PayPal payments into the
   PayPal bank account for the invoice's currency. Only invoices in a
   currency whose PayPal balance is linked offer it.
-- **Direct debit with GoCardless** (Settings, Online payments; GC1-GC10, tenant migration 0113): an admin connects the
+- **Direct debit with GoCardless** (Settings, Online payments; GC1-GC13, tenant migrations 0113 and 0351): an admin connects the
   organisation's own GoCardless account with an access token and chooses
   a clearing bank account, the payout bank account and a fees account. A
   contact gets a link to GoCardless's page to sign a BECS NZ authority.
@@ -841,7 +841,9 @@ that something happened.
   date unless ticked "don't collect this one"; confirmed collections are
   recorded as payments into the clearing account, failures are voided and
   shown on the invoice and in the top bar with "Try again" (no automatic
-  retry), and payouts are posted with their fees (without GST). Tested
+  retry), and payouts are posted with their fees (without GST). One
+  cancelled in GoCardless isn't asked for again until "Try again" (GC11),
+  and a revoked token can be replaced without disconnecting (GC12). Tested
   against a pretend GoCardless only.
 - **Farm calendar from email** (Farm › Farm calendar, FC1-FC16, tenant migration 0162, not yet reviewed): each member
   connects their own Gmail or Microsoft mailbox, read-only, and Tohyee reads
@@ -930,7 +932,7 @@ that something happened.
   two short steps, kept in the tab while moving around; WorkSafe's
   questions as Yes / No with unanswered never taken as No; large check
   choices; and actions not on a report listed under Other actions.
-- **My mail: a private copy of an Owner's own mail** (user menu › My mail; 250, PM1-PM29, tenant migrations 0168, 0169 and 0180, not yet reviewed; not tried with a real mailbox): an Owner of any
+- **My mail: a private copy of an Owner's own mail** (user menu › My mail; 250, PM1-PM31, tenant migrations 0168, 0169, 0180 and 0352, not yet reviewed; not tried with a real mailbox): an Owner of any
   organisation keeps a copy of their own Gmail or Microsoft mail, from the
   folders or labels they tick on the farm calendar's one connection and
   folder choice (nothing until they tick one; drafts, spam and trash only
@@ -1008,6 +1010,9 @@ that something happened.
     means the server was off or its sync job isn't running.
   - "Needs reconnecting" now counts failed SimpleFIN, Stripe, PayPal and
     Wise feeds as well as Akahu's.
+  - Other stopped connections (shops, payment checks, statement file and
+    bills mailboxes, a member's own mailboxes) each have a line in the top
+    bar too, for the people who can put them right (CON1).
   - There's no re-authorisation link: Akahu feeds use tokens an admin
     pastes in.
 - **Accounting as a module** (MOD2-MOD7 approved by the owner 8 Oct 2026, tenant migration 0111): a server admin chooses an
@@ -1056,7 +1061,7 @@ that something happened.
   usual; a locked period leaves it waiting with the reason. Nobody approves
   their own document. The connected AI can submit and list, never approve.
   Repeating bills under a rule are submitted instead.
-- **Bills inbox** (Purchases, `/operations/bills/inbox`; BI1-BI7, tenant migration 0097): supplier
+- **Bills inbox** (Purchases, `/operations/bills/inbox`; BI1-BI8, tenant migration 0097): supplier
   bills and receipts (PDF, JPG, PNG, HEIC) waiting to be entered, uploaded
   several at a time or read from a **mailbox folder or Gmail label** (an
   admin's own CRM mailbox or IMAP, every hour or with Check now, each email
@@ -1187,14 +1192,15 @@ that something happened.
   which can bring in history from a chosen start date (as far back as Akahu
   and the bank allow) and then syncs in the background, re-reading the last
   30 days so late-settling transactions arrive; lines deleted from any API
-  feed stay deleted (BK29). **Automatic
+  feed stay deleted (BK29); an account Akahu has lost its bank connection to
+  shows as failed (BK47). **Automatic
   statement files**: for banks without a feed, each account can read new
   statement files by itself from a folder inside the organisation's bank
   files folder (chosen by a server admin) or from a mailbox folder or Gmail
   label (the admin's own CRM mailbox, or IMAP with an app password), every
   6 hours by default (1-24) or with Check now. Each file is imported as if
   by hand, read again only when it changes; CSV and Excel files must match
-  the columns of the last file imported by hand, or they wait (examples BF1-BF10). **SimpleFIN bank feeds** for overseas
+  the columns of the last file imported by hand, or they wait (examples BF1-BF13); a check says when files are left for the next one, and which rows it left out for having no date. **SimpleFIN bank feeds** for overseas
   accounts (mostly US banks): the organisation connects its own SimpleFIN
   Bridge account with a setup token, links each account (its currency must
   match, so USD accounts work), chooses the bank's time zone, and transactions
@@ -1208,7 +1214,7 @@ that something happened.
   ID and secret (stored encrypted; PayPal has no read-only credentials, which
   the screen says), each completed payment with its fee as a separate line,
   refunds, chargebacks, holds, currency conversions and withdrawals as PayPal
-  reports them (examples PP1-PP10). **Wise as a bank
+  reports them, reading back 30 days and to any payment still pending (examples PP1-PP11). **Wise as a bank
   feed**: each currency balance of the organisation's Wise business account
   (based in NZ, Australia, the US, Canada, Singapore or Malaysia), connected
   with a personal API token stored encrypted, with Wise's fees split onto
@@ -1833,7 +1839,8 @@ that something happened.
   tax codes; untaxed lines take the zero-rated or exempt code chosen, or
   the GST code when GST is in their price (SPC52).
   Guest checkouts go to the customer contact chosen for them, or are
-  refused (SPC24). An order paid in another currency comes in at the
+  refused (SPC24). A refund still going through waits and is read again
+  until it's done (SPC59). An order paid in another currency comes in at the
   shop's own amounts, which are what its payout pays, and the log says what
   was paid (SPC54, tenant migration 0343 tries the ones refused before
   again); one whose converted lines don't add up to its total is

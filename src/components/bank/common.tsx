@@ -53,7 +53,7 @@ export function isStatementAccount(account: Account): boolean {
 /** A feed that hasn't tried to sync for 2 days: stopped rather than failed. */
 function StaleBadge({ name, at }: { name: string; at: string | null }) {
   return (
-    <span title={at ? `No sync since ${formatDateTime(at)}. Check that Tohyee's server is running.` : undefined}>
+    <span title={at ? `Last synced ${formatDateTime(at)}, and nothing has come from the bank for days. Check the feed's own connection to the bank, and that Tohyee's server is running.` : undefined}>
       <Badge tone="amber">{name} not syncing</Badge>
     </span>
   );

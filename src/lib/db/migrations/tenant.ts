@@ -321,6 +321,9 @@ import { migration as m0310 } from "@/lib/db/migrations/tenant/0310-sales-platfo
 import { migration as m0346 } from "@/lib/db/migrations/tenant/0346-location-notice-ai";
 import { migration as m0347 } from "@/lib/db/migrations/tenant/0347-mob-classes-and-returned-animals";
 import { migration as m0348 } from "@/lib/db/migrations/tenant/0348-pay-run-earnings-entry";
+import { migration as m0350 } from "@/lib/db/migrations/tenant/0350-read-missed-mail-and-refunds-again";
+import { migration as m0351 } from "@/lib/db/migrations/tenant/0351-gocardless-creditor-and-cancellations";
+import { migration as m0352 } from "@/lib/db/migrations/tenant/0352-feed-health-and-outlook-ids";
 import { migration as m0358 } from "@/lib/db/migrations/tenant/0358-mailboxes-of-people-who-leave";
 
 /**
@@ -710,5 +713,8 @@ export const tenantMigrations: readonly Migration[] = [
   m0346,
   m0347,
   m0348,
+  m0350,
+  m0351,
+  m0352,
   m0358,
 ];

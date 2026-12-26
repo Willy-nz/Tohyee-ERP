@@ -99,25 +99,30 @@ export function goCardlessProblem(error: unknown): Error {
 }
 
 export type GcCreditor = { id: string; name: string };
-export type GcBillingRequest = { id: string; status: string; links?: { mandate_request_mandate?: string | null; customer?: string | null } };
+export type GcBillingRequest = { id: string; status: string; links?: { mandate_request_mandate?: string | null; customer?: string | null; creditor?: string | null } };
 export type GcFlow = { id: string; authorisation_url: string; expires_at: string | null };
-export type GcMandate = { id: string; status: string; next_possible_charge_date: string | null };
+export type GcMandate = { id: string; status: string; next_possible_charge_date: string | null; links?: { creditor?: string | null } };
 export type GcPayment = {
   id: string;
   amount: number;
   currency: string;
   charge_date: string | null;
   status: string;
-  links?: { mandate?: string };
+  links?: { mandate?: string; creditor?: string | null };
+  metadata?: Record<string, string>;
 };
 export type GcPayout = { id: string; amount: number; deducted_fees: number; currency: string; status: string; arrival_date: string | null; reference: string | null; payout_type?: string; created_at: string };
 
+/** The creditors the token can use, never empty: checks the token (GC1, GC12). */
+export async function listCreditors(credentials: GoCardlessCredentials): Promise<GcCreditor[]> {
+  const data = await call<{ creditors?: GcCreditor[] }>(credentials, "GET", "/creditors?limit=100");
+  if (!data.creditors?.length) throw new GoCardlessError(400, "GoCardless has no creditor for this access token.");
+  return data.creditors;
+}
+
 /** The creditor the token belongs to (GC1): checks the token and gives its name. */
 export async function getCreditor(credentials: GoCardlessCredentials): Promise<GcCreditor> {
-  const data = await call<{ creditors?: GcCreditor[] }>(credentials, "GET", "/creditors?limit=1");
-  const creditor = data.creditors?.[0];
-  if (!creditor) throw new GoCardlessError(400, "GoCardless has no creditor for this access token.");
-  return creditor;
+  return (await listCreditors(credentials))[0];
 }
 
 /** Asks for a BECS NZ direct debit authority (GC2): a billing request, then GoCardless's page for the customer. */
@@ -152,7 +157,7 @@ export async function getMandate(credentials: GoCardlessCredentials, id: string)
 /** A payment from a mandate (GC3). Amount in cents; a charge date of null means as soon as possible. */
 export async function createPayment(
   credentials: GoCardlessCredentials,
-  input: { amountCents: number; chargeDate: string | null; mandateId: string; description: string; invoiceId: string; idempotencyKey: string },
+  input: { amountCents: number; chargeDate: string | null; mandateId: string; description: string; organisationId: string; invoiceId: string; idempotencyKey: string },
 ): Promise<GcPayment> {
   try {
     return (
@@ -166,7 +171,7 @@ export async function createPayment(
             currency: "NZD",
             ...(input.chargeDate ? { charge_date: input.chargeDate } : {}),
             description: input.description.slice(0, 100),
-            metadata: { tohyee_invoice: input.invoiceId },
+            metadata: { tohyee_invoice: input.invoiceId, tohyee_organisation: input.organisationId },
             links: { mandate: input.mandateId },
           },
         },
@@ -184,6 +189,21 @@ export async function createPayment(
 
 export async function getPayment(credentials: GoCardlessCredentials, id: string): Promise<GcPayment> {
   return (await call<{ payments: GcPayment }>(credentials, "GET", `/payments/${encodeURIComponent(id)}`)).payments;
+}
+
+/** Every payment asked for on an authority (GC13). */
+export async function listMandatePayments(credentials: GoCardlessCredentials, mandateId: string): Promise<GcPayment[]> {
+  const payments: GcPayment[] = [];
+  let after: string | null = null;
+  do {
+    const query = new URLSearchParams({ mandate: mandateId, limit: "500" });
+    if (after) query.set("after", after);
+    const data: { payments?: GcPayment[]; meta?: { cursors?: { after?: string | null } } } = await call(credentials, "GET", `/payments?${query.toString()}`);
+    if (!Array.isArray(data.payments)) throw new GoCardlessError(500, "GoCardless didn't list the payments on this authority.");
+    payments.push(...data.payments);
+    after = data.meta?.cursors?.after ?? null;
+  } while (after);
+  return payments;
 }
 
 /** Cancels a payment not yet sent to the banks (GC9); GoCardless refuses once it has been. */

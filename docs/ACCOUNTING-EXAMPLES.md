@@ -1704,6 +1704,17 @@ history to bring in.
   lines are not brought back. Lines from files are different: deleting an
   OFX import and importing the file again by hand brings its lines back
   (BK12, BF6).
+- **BK47** (following common practice, not yet reviewed) Akahu still answers
+  for 1000 but says the account is **inactive**: it has lost its connection
+  to the bank. It gives one line that hadn't come in yet, -12.50, and a
+  balance of 900.00. The line is saved, the feed shows as failed with
+  "Reconnect it at my.akahu.nz", the top bar counts it, and the statement
+  balance stays 1,000.00 at its earlier date. Once it's active again the
+  next sync takes the 900.00.
+- **BK48** (following common practice, not yet reviewed) A balance is dated
+  when Akahu got it from the bank, not when Tohyee asked. If Akahu last heard
+  from the bank 5 days ago, the feed shows as not syncing although every sync
+  worked; at 3 days (a long weekend) it doesn't.
 
 ### Automatic statement files: a folder and a mailbox per bank account
 
@@ -1817,6 +1828,26 @@ subfolder `ANZ business`.
   them.
 - **BF10** Removing a feed keeps every import it made and what's been seen,
   so linking the same subfolder again doesn't import old files twice.
+- **BF11** (following common practice, not yet reviewed) An IMAP mailbox
+  gives the same kinds of file as a Gmail one. A message in its Inbox has
+  `K-200.pdf` and `june.ofx` with two lines (-46.00 Z ENERGY, 115.00 KORU
+  LTD): the check imports **2** lines and ignores the PDF. Before this only
+  spreadsheet and text files were seen there, and the message was marked
+  read. After the update (tenant migration 0350) each IMAP message that gave
+  no lines is read once more; one that did, and every Gmail and Microsoft
+  message, isn't. A line already in the account is still recognised (BK2).
+- **BF12** (following common practice, not yet reviewed) A folder has 202
+  dated files nobody moves away. A check reads at most **200** new files,
+  oldest first, and says "2 more files wait for the next check", which reads
+  them. Files already read are passed over first, so the 203rd is read as
+  soon as it arrives.
+- **BF13** (following common practice, not yet reviewed) `missing-date.csv`
+  has `02/07/2026,-5.00,PARKING`, then `,-46.00,Z ENERGY` with no date, then
+  `Total,-51.00`. The 5.00 line is added. The total is passed over, as the
+  whole of a cell says it's a total or a balance. The 46.00 can't be added
+  without a date, so the file's result and the preview by hand both say "1
+  row has an amount but no date, so it was left out (row 3: -46.00 Z
+  ENERGY)", and the feed says a row was left out.
 
 **Questions for the owner (automatic statement files), decided**:
 1. Every 6 hours by default, 1 to 24 as Akahu: **yes**.
@@ -1826,7 +1857,9 @@ subfolder `ANZ business`.
    Analytics, and organisation admins pick subfolders of it (BF9): **yes**
   .
 
-Tests: `tests/integration/bank-file-feeds.test.ts`.
+Tests: `tests/integration/bank-file-feeds.test.ts`; BF11:
+`tests/integration/imap-bills-and-bank-files.test.ts`. BK47-BK48:
+`tests/integration/akahu-lost-connection.test.ts`.
 
 Not supported yet (refused rather than guessed): zipped statement files;
 Tohyee's own email addresses (no relay); checking a file's account number
@@ -2162,6 +2195,15 @@ PayPal (NZD), 1070 PayPal USD (USD), Koru Ltd with INV-0011 for 115.00 due.
   the bank reconciliation report (BK20) shows any gap.
 - **PP10** Disconnecting deletes the secret. Lines stay. Connecting again and
   relinking adds no line twice: the ids are PayPal's.
+- **PP11** (following common practice, not yet reviewed; not proven against
+  a real PayPal account) An 80.00 eCheck starts on 10 Oct and is still
+  pending at the next sync; by the time it clears, 1060's newest line is
+  1 Dec. Each sync reads back 30 days (to 1 Nov), and also to the oldest
+  payment it has seen pending, so the 80.00 comes in dated 10 Oct. After
+  that the syncs read back 30 days again. One still pending after 180 days
+  is let go. PayPal's documents don't say whether its date filter goes by
+  when a payment started or when it changed; this covers both, as long as
+  PayPal keeps the payment's id when it clears.
 
 Only admins connect, link, unlink and disconnect; bookkeepers press Sync now;
 viewers see the last sync, as BK15.
@@ -7351,12 +7393,29 @@ approve. The 60 days are counted back from the day the orders are read.
   before GST), which is more than the 40.00 INV-0001 put in sales. Once the
   11.50 is invoiced (SPC57), the 50.00 is moved from sales to 2350 in one
   journal, as SWS13 does.
+- **SPC59 A refund still going through** (following common practice, not yet
+  reviewed). #1001 (46.00) has 23.00 refunded on 6 Oct, and Shopify says the
+  refund's payment is **pending**. Nothing is posted; the log says it's
+  still going through, and the order is read again at each sync, whether or
+  not it changes in the shop. When it succeeds, one credit note of 23.00 is
+  made and paid back (SPC14): sales go from 40.00 to 20.00 and GST from 6.00
+  to 3.00. If it fails, nothing is posted. A refund sent back as 10.00 and
+  13.00 with only the 10.00 through waits for both, then makes one credit
+  note of 23.00.
+- **SPC60 Refunds missed before SPC59.** They were kept as finished with no
+  credit note. After the update (tenant migration 0350) their orders are
+  read again at the next sync: one that has since gone through is posted,
+  once, as SPC59; one that returned no money is left as it was. If an
+  approved credit note entered by hand has the same customer and total and
+  is dated on or after the invoice, the refund isn't posted: the log says
+  "#1001's refund of 23.00 looks like CN-0001, which was entered by hand".
 
 Built. Tests: `tests/integration/shopify-order-history.test.ts` (SPC47-SPC51)
 and `tests/unit/sales-platform-order-history.test.ts`. SPC54-SPC55:
 `tests/unit/sales-platform-orders.test.ts` and
 `tests/integration/sales-platform-orders.test.ts`. SPC56-SPC58:
-`tests/integration/sales-platform-order-edits.test.ts`. Not built: posting
+`tests/integration/sales-platform-order-edits.test.ts`. SPC59-SPC60:
+`tests/integration/sales-platform-pending-refund.test.ts`. Not built: posting
 the added lines and their payment without a person (see issue #136).
 
 ### Shopify products as stock or non-stock (SSD1-SSD3; the details are Claude's, not yet reviewed)
@@ -10098,6 +10157,13 @@ connected AI key at the draft level owned by the owner (admin).
   when and why.
 - **BI7** An AI key at the read level can list and read the inbox but not
   make drafts; a viewer can see the inbox but not change it.
+- **BI8** (following common practice, not yet reviewed) The bills mailbox is
+  an IMAP one. An email with `K-200.pdf` adds **1** item, as a Gmail one
+  does (BI2). Before this an IMAP mailbox's PDFs and pictures weren't seen,
+  and the email was marked read with nothing added. After the update (tenant
+  migration 0350) each IMAP email that added nothing is read once more, so
+  older bills can arrive in the inbox now; one whose file is already on a
+  bill says so (DU1). An email that did add a file isn't read again.
 
 ### Duplicate bills
 
@@ -18259,6 +18325,45 @@ debit authority through GoCardless's page.
   cancelled (as PN10).
 - **GC10** The same notice twice from GoCardless changes nothing (as the
   other providers' duplicate protection).
+- **GC11** (following common practice, not yet reviewed) Someone cancels
+  the 115.00 collection in GoCardless itself, and Koru Cafe's authority is
+  still active. The invoice says "Cancelled in GoCardless" and stays due;
+  Tohyee doesn't ask again by itself, however many checks run. "Try again"
+  makes the next check ask for a new one. Cancellations of Tohyee's own
+  (GC8, GC9) and those that come with a cancelled authority (GC7) work as
+  before: after GC8, the new amount is asked for at the same check.
+- **GC12** (following common practice, not yet reviewed) The access token is
+  revoked while 115.00 is on its way. "Replace token" takes a new one for
+  the same GoCardless account; one for another account, or for sandbox
+  instead of live, is refused and nothing changes. The accounts, the
+  collection and the day payouts are read from stay as they were, so the
+  collection is recorded (Dr 1070 115.00, Cr 1100 115.00) and a payout paid
+  while the token was dead is posted, once (GC5).
+- **GC13** (following common practice, not yet reviewed) Two organisations
+  share a GoCardless account and each has an invoice with the same number
+  inside Tohyee's database, 115.00 each. Two payments are asked for, one on
+  each customer's authority. Before every new collection Tohyee looks
+  through the payments on the customer's authority: one already there for
+  the invoice (its answer was lost, or it was asked for before this was
+  built) is kept instead of asking twice. A payment that is for another
+  authority, invoice or organisation is never recorded; one kept by mistake
+  before says so on the invoice and waits for "Try again".
+
+### Connections that stop (CON1; following common practice, not yet reviewed)
+
+- **CON1** Every connection that has stopped and needs a person has one line
+  in the top bar, and nothing is emailed. Shopify is paused after three
+  failures, the Stripe, PayPal and GoCardless payment checks fail, 1000's
+  bank files folder and a mailbox feed can't be read, and neither can the
+  bills inbox's mailbox: a bookkeeper sees those **7** lines, each linking to
+  its screen, and a viewer sees none. A mailbox new leads come from is said
+  to admins; a member's own CRM or farm calendar mailbox only to them. A
+  stopped private copy (My mail) is said only to its owner: another owner
+  sees nothing at all about it. A module that's off says nothing, and a line
+  goes when its connection works again. Bank feeds by API and failed
+  collections keep their own counted lines.
+
+Test: `tests/integration/connections-needing-attention.test.ts`.
 
 Questions for the owner:
 1. Collect every invoice for a customer with an authority automatically on
@@ -22363,6 +22468,18 @@ nothing else names the private tables) and
   is refused there ("Read back between 30 and 365 days.") while My mail
   takes up to 36,500 and refuses 36,501. Test:
   `tests/integration/private-mail.test.ts` (PM30).
+- **PM31 Outlook emails that move** (following common practice, not yet
+  reviewed; not tried with a real mailbox). An Outlook email's ordinary id
+  changes when it's moved, so Tohyee now asks for the one that doesn't.
+  Three emails were copied before that. The first is still where it was: its
+  fixed id is added. The second was moved to another ticked folder: it's
+  recognised by its conversation, time and exact text, and isn't copied
+  twice. The third was moved to a folder that isn't ticked: its old id leads
+  nowhere, which doesn't prove it was deleted, so it stays, unmarked and
+  readable, until the owner deletes it or it turns up in a ticked folder.
+  The encryption isn't touched. From then on a move out removes the email
+  (PM6), and one Outlook no longer has is marked deleted when two syncs in a
+  row, at least 10 minutes apart, say so.
 
 ## Farming: the co-op share register (CSR1-CSR10; Codex, delegated by owner, 20 October 2026, not yet reviewed)
 

@@ -7,7 +7,7 @@ export const GET = route(async (request) => {
   return json({ gocardless });
 });
 
-/** GC1: connects with an access `token` (`environment` "live" or "sandbox"), checked with GoCardless outside any transaction. Admins. */
+/** GC1: connects with an access `token` (`environment` "live" or "sandbox"), checked with GoCardless outside any transaction. Already connected, it replaces the token, for the same GoCardless account only (GC12). Admins. */
 export const POST = route(async (request) => {
   const body = await readJson(request);
   const { organisation, actor } = await withOrganisation(request, body.organisationId, "admin", async (_tx, { auth, membership }) => ({

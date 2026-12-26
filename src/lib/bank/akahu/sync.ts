@@ -62,6 +62,15 @@ export function lineFromAkahu(transaction: AkahuTransaction): ParsedStatementLin
   });
 }
 
+/** A time Akahu gave, or null when it's missing, unreadable or still to come. */
+function akahuTime(value: string | undefined): string | null {
+  const at = value ? Date.parse(value) : Number.NaN;
+  return Number.isFinite(at) && at <= Date.now() + 60_000 ? new Date(Math.min(at, Date.now())).toISOString() : null;
+}
+
+/** BK47: said on the account when Akahu can't reach the bank any more. */
+const LOST_CONNECTION = "Akahu has lost its connection to this bank, so nothing new is coming in. Reconnect it at my.akahu.nz.";
+
 export type SyncResult = { added: number; duplicates: number; possibleDuplicates: number; syncedAt: string };
 
 /** Syncs one linked account. Failures are kept on the account and rethrown. */
@@ -73,6 +82,7 @@ export async function syncBankFeedAccount(
 ): Promise<SyncResult> {
   let login: { connectionId: string; loginName: string } | null = null;
   let gone = false;
+  let refreshedAt: string | null = null;
   try {
     const prepared = await withOrganisationTransaction(organisation, actor, async (tx) => {
       const link = await akahuCredentialsForAccount(tx, accountId);
@@ -105,7 +115,11 @@ export async function syncBankFeedAccount(
     // Akahu signs a credit card's current balance negative when money is owed ("The Account Model", read
     // 3 Nov 2026), as statement lines do, so it's kept as it comes; a card in credit stays positive.
     const balance = current === null ? null : toFixedString(current, 2);
-    return await withOrganisationTransaction(organisation, actor, async (tx) => {
+    // BK47: Akahu answers with what it last had, even for an account whose bank connection is gone.
+    const inactive = (akahuAccount.status ?? "").toUpperCase() === "INACTIVE";
+    refreshedAt = akahuTime(akahuAccount.refreshed?.transactions) ?? akahuTime(akahuAccount.refreshed?.balance);
+    const balanceAt = akahuTime(akahuAccount.refreshed?.balance);
+    const result = await withOrganisationTransaction(organisation, actor, async (tx) => {
       await lockStatementAccount(tx, accountId, "feed");
       const counts = await addStatementLines(tx, accountId, null, lines, { dryRun: true });
       if (counts.added > 0) {
@@ -123,20 +137,23 @@ export async function syncBankFeedAccount(
           details: { accountId, added: counts.added, duplicates: counts.duplicates },
         });
       }
+      // Akahu answered with these tokens, so they work.
+      await tx.query("update akahu_connections set tokens_checked_at = now() where id = $1 and status = 'active'", [prepared.connectionId]);
+      if (inactive) return { ...counts, syncedAt: "" };
       const synced = await tx.query<{ at: string }>(
         `update bank_account_settings
             set last_synced_at = now(), last_sync_status = 'ok', last_sync_error = null, last_sync_ok_at = now(), last_sync_added = $3,
                 statement_balance = coalesce($2::numeric, statement_balance),
-                statement_balance_at = case when $2::numeric is null then statement_balance_at else now() end,
-                updated_at = now()
+                statement_balance_at = case when $2::numeric is null then statement_balance_at else coalesce($4::timestamptz, now()) end,
+                feed_refreshed_at = $5, updated_at = now()
           where account_id = $1
           returning last_synced_at as at`,
-        [accountId, balance, counts.added],
+        [accountId, balance, counts.added, balanceAt, refreshedAt],
       );
-      // Akahu answered with these tokens, so they work.
-      await tx.query("update akahu_connections set tokens_checked_at = now() where id = $1 and status = 'active'", [prepared.connectionId]);
       return { ...counts, syncedAt: synced.rows[0].at };
     });
+    if (inactive) throw new ValidationError(result.added > 0 ? `${LOST_CONNECTION} The last ${result.added === 1 ? "line" : `${result.added} lines`} Akahu had ${result.added === 1 ? "was" : "were"} added.` : LOST_CONNECTION);
+    return result;
   } catch (error) {
     let problem = akahuProblem(error);
     // Only a 401 means the tokens are wrong or revoked; a 403 is a permission problem.
@@ -147,9 +164,9 @@ export async function syncBankFeedAccount(
         if (refused && login) problem = new ValidationError(`${await markAkahuTokenProblem(tx, login.connectionId)} ${problem.message}`);
         await tx.query(
           `update bank_account_settings set last_synced_at = now(), last_sync_status = 'failed', last_sync_error = $2,
-                  feed_active = feed_active and not $3, updated_at = now()
+                  feed_active = feed_active and not $3, feed_refreshed_at = coalesce($4, feed_refreshed_at), updated_at = now()
             where account_id = $1`,
-          [accountId, problem.message.slice(0, 500), gone],
+          [accountId, problem.message.slice(0, 500), gone, refreshedAt],
         );
       });
     } catch {

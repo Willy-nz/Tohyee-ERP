@@ -3,10 +3,8 @@ import { todayIsoDate } from "@/lib/dates";
 import { type Actor, type OrgTx, withOrganisationTransaction } from "@/lib/db/org-transaction";
 import { ConflictError, NotFoundError, UnavailableError, ValidationError } from "@/lib/errors";
 import { addDays } from "@/lib/financial-year";
-import { recordPayment, voidPayment } from "@/lib/invoices/payments";
 import { getInvoice } from "@/lib/invoices/service";
-import { postJournal } from "@/lib/ledger/journals";
-import { add, cmp, type Decimal, dec, divide, neg, toFixedString } from "@/lib/money/decimal";
+import { cmp, dec, toFixedString } from "@/lib/money/decimal";
 import { listOrganisationsForJobs } from "@/lib/organisations/admin";
 import { ACCOUNTING_ON_SQL } from "@/lib/organisations/accounting-switch";
 import type { OrganisationRecord } from "@/lib/organisations/registry";
@@ -19,6 +17,7 @@ import {
   getMandate,
   getPayment,
   type GoCardlessCredentials,
+  GoCardlessError,
   type GoCardlessEnvironment,
   goCardlessProblem,
   listPaidPayouts,
@@ -26,11 +25,22 @@ import {
   retryPayment,
   startAuthority,
 } from "@/lib/payments/gocardless-client";
+import {
+  centsOf,
+  dollarsOf,
+  type FollowedCollection,
+  followPayment,
+  type GoCardlessCheck,
+  postPayout,
+  SCHEDULED,
+  setRight,
+} from "@/lib/payments/gocardless-follow";
+import { authorityKey, collectionKey, type KnownRecord, paymentMismatch, sameCreditor, unrecordedPayment } from "@/lib/payments/gocardless-guards";
 import { decryptSecret, encryptSecret, secretsAvailable } from "@/lib/secrets";
 import { optionalBoolean, requireId } from "@/lib/validation";
 
 /**
- * Direct debit with GoCardless, BECS NZ (stage 10, examples GC1-GC10). A customer signs an authority on GoCardless's page; then
+ * Direct debit with GoCardless, BECS NZ (stage 10, examples GC1-GC13). A customer signs an authority on GoCardless's page; then
  * every approved NZD invoice of theirs is collected on its due date (unless
  * ticked "don't collect"), recorded as a payment into a clearing bank
  * account once GoCardless confirms it, and voided again if it fails. A
@@ -42,6 +52,7 @@ import { optionalBoolean, requireId } from "@/lib/validation";
 export const GC_CHECK_MINUTES = 15;
 /** Collections are asked for this many days before the due date, so later changes to an invoice still count. */
 const LEAD_DAYS = 3;
+export type { GoCardlessCheck };
 /** Collections are watched this long after their charge date for a late failure or chargeback. */
 const WATCH_DAYS = 60;
 const ACTOR: Actor = { userId: null, email: "gocardless@tohyee" };
@@ -67,6 +78,7 @@ export type GoCardlessStatus = {
 type SettingsRow = {
   environment: GoCardlessEnvironment;
   access_token_ciphertext: string | null;
+  creditor_id: string | null;
   creditor_name: string | null;
   enabled: boolean;
   clearing_code: string | null;
@@ -83,7 +95,7 @@ type SettingsRow = {
 async function settingsRow(tx: OrgTx, lock = false): Promise<SettingsRow> {
   return (
     await tx.query<SettingsRow>(
-      `select s.environment, s.access_token_ciphertext, s.creditor_name, s.enabled,
+      `select s.environment, s.access_token_ciphertext, s.creditor_id, s.creditor_name, s.enabled,
               c.code as clearing_code, p.code as payout_code, f.code as fees_code,
               s.connected_at, s.connected_by_email, s.last_check_at, s.last_check_status, s.last_check_error, s.lease_until
          from gocardless_settings s
@@ -98,6 +110,15 @@ async function settingsRow(tx: OrgTx, lock = false): Promise<SettingsRow> {
 function credentialsOf(row: SettingsRow): GoCardlessCredentials | null {
   if (!row.access_token_ciphertext || !secretsAvailable()) return null;
   return { token: decryptSecret(row.access_token_ciphertext), environment: row.environment };
+}
+
+/** The stored token, or null when there's none or it can't be read any more (the server's key changed). */
+function readableCredentials(row: SettingsRow): GoCardlessCredentials | null {
+  try {
+    return credentialsOf(row);
+  } catch {
+    return null;
+  }
 }
 
 function requireSecrets(): void {
@@ -152,7 +173,22 @@ export async function getGoCardlessStatus(tx: OrgTx): Promise<GoCardlessStatus> 
   };
 }
 
-/** GC1: connects with an access token (checked with GoCardless first). Admins. */
+/** Something the organisation already has in GoCardless, newest first (GC12). */
+async function knownRecord(tx: OrgTx): Promise<KnownRecord | null> {
+  const found = await tx.query<KnownRecord>(
+    `(select 'payment' as kind, provider_payment_id as id from gocardless_collections order by gocardless_collections.id desc limit 1)
+     union all (select 'mandate', mandate_id from gocardless_authorities where mandate_id is not null order by gocardless_authorities.id desc limit 1)
+     union all (select 'billing_request', billing_request_id from gocardless_authorities order by gocardless_authorities.id desc limit 1)`,
+  );
+  return found.rows[0] ?? null;
+}
+
+/**
+ * GC1: connects with an access token (checked with GoCardless first). Already
+ * connected, it replaces the token in place (GC12): only for the same
+ * creditor and environment, keeping the accounts, what's on its way and the
+ * date payouts are read from. Admins.
+ */
 export async function connectGoCardless(
   organisation: OrganisationRecord,
   actor: Actor,
@@ -161,20 +197,36 @@ export async function connectGoCardless(
   requireSecrets();
   const token = parseAccessToken(input.token);
   const environment: GoCardlessEnvironment = input.environment === "sandbox" ? "sandbox" : "live";
+  const before = await withOrganisationTransaction(organisation, actor, async (tx) => ({ row: await settingsRow(tx), known: await knownRecord(tx) }));
+  const replacing = before.row.access_token_ciphertext !== null;
+  if (replacing && before.row.environment !== environment) {
+    throw new ConflictError(`GoCardless is connected to a ${before.row.environment} account, and this token is for a ${environment} one. Disconnect it first to change.`);
+  }
   let creditor;
   try {
-    creditor = await getCreditor({ token, environment });
+    creditor = replacing
+      ? await sameCreditor({ next: { token, environment }, current: readableCredentials(before.row), creditorId: before.row.creditor_id, known: before.known })
+      : await getCreditor({ token, environment });
   } catch (error) {
     throw goCardlessProblem(error);
   }
   return withOrganisationTransaction(organisation, actor, async (tx) => {
     const row = await settingsRow(tx, true);
-    if (row.access_token_ciphertext) throw new ConflictError("GoCardless is already connected. Disconnect it first to use another token.");
+    if (row.access_token_ciphertext !== before.row.access_token_ciphertext) throw new ConflictError("GoCardless's connection was changed just now. Reload and try again.");
+    if (replacing) {
+      await tx.query(
+        `update gocardless_settings set access_token_ciphertext = $1, creditor_id = $2, creditor_name = $3, last_check_at = null, last_check_status = null,
+                last_check_error = null, updated_by_email = $4, updated_at = now() where id = true`,
+        [encryptSecret(token), creditor.id, creditor.name.slice(0, 200), tx.actor.email],
+      );
+      await writeAuditEvent(tx, { eventType: "gocardless.token_replaced", entityType: "gocardless", entityId: "1", details: { environment, creditor: creditor.name } });
+      return getGoCardlessStatus(tx);
+    }
     await tx.query(
-      `update gocardless_settings set environment = $1, access_token_ciphertext = $2, creditor_name = $3, connected_at = now(),
+      `update gocardless_settings set environment = $1, access_token_ciphertext = $2, creditor_name = $3, creditor_id = $5, connected_at = now(),
               connected_by_email = $4, last_check_at = null, last_check_status = null, last_check_error = null, updated_by_email = $4, updated_at = now()
         where id = true`,
-      [environment, encryptSecret(token), creditor.name.slice(0, 200), tx.actor.email],
+      [environment, encryptSecret(token), creditor.name.slice(0, 200), tx.actor.email, creditor.id],
     );
     await writeAuditEvent(tx, { eventType: "gocardless.connected", entityType: "gocardless", entityId: "1", details: { environment, creditor: creditor.name } });
     return getGoCardlessStatus(tx);
@@ -245,7 +297,7 @@ export async function disconnectGoCardless(tx: OrgTx): Promise<GoCardlessStatus>
     );
   }
   await tx.query(
-    "update gocardless_settings set access_token_ciphertext = null, enabled = false, creditor_name = null, updated_by_email = $1, updated_at = now() where id = true",
+    "update gocardless_settings set access_token_ciphertext = null, enabled = false, creditor_id = null, creditor_name = null, updated_by_email = $1, updated_at = now() where id = true",
     [tx.actor.email],
   );
   await writeAuditEvent(tx, { eventType: "gocardless.disconnected", entityType: "gocardless", entityId: "1" });
@@ -331,7 +383,7 @@ export async function startDirectDebit(organisation: OrganisationRecord, actor: 
       await tx.query("update gocardless_authorities set status = 'ended', ended_reason = 'The link expired before it was used.', updated_at = now() where id = $1", [current.id]);
     }
     const attempt = (await tx.query<{ count: string }>("select count(*)::text as count from gocardless_authorities where contact_id = $1", [contactId])).rows[0].count;
-    return { credentials, name: contact.name, email: contact.email, key: `tohyee-authority-${contactId}-${attempt}` };
+    return { credentials, name: contact.name, email: contact.email, key: authorityKey(organisation.id, contactId, attempt) };
   });
   let started;
   try {
@@ -367,7 +419,7 @@ export type InvoiceDirectDebit = {
   available: boolean;
   skipped: boolean;
   collections: DirectDebitCollection[];
-  /** The latest collection failed and can be tried again (GC6). */
+  /** The latest collection failed (GC6), or was cancelled in GoCardless (GC11), and can be tried again. */
   canRetry: boolean;
 };
 
@@ -379,8 +431,8 @@ export async function getInvoiceDirectDebit(tx: OrgTx, invoiceIdInput: unknown):
     [invoiceId],
   );
   const skipped = await tx.query("select 1 from gocardless_invoice_skips where invoice_id = $1", [invoiceId]);
-  const collections = await tx.query<{ amount: string; charge_date: string | null; status: DirectDebitCollection["status"]; provider_status: string | null; failure_reason: string | null; notice: string | null; retries: number }>(
-    "select amount::text, charge_date::text, status, provider_status, failure_reason, notice, retries from gocardless_collections where invoice_id = $1 order by id",
+  const collections = await tx.query<{ amount: string; charge_date: string | null; status: DirectDebitCollection["status"]; provider_status: string | null; failure_reason: string | null; notice: string | null; retries: number; stopped_in_gocardless: boolean }>(
+    "select amount::text, charge_date::text, status, provider_status, failure_reason, notice, retries, stopped_in_gocardless from gocardless_collections where invoice_id = $1 order by id",
     [invoiceId],
   );
   const list = collections.rows.map((entry) => ({
@@ -397,7 +449,7 @@ export async function getInvoiceDirectDebit(tx: OrgTx, invoiceIdInput: unknown):
     available: row.enabled && row.access_token_ciphertext !== null && (active.rowCount ?? 0) > 0,
     skipped: (skipped.rowCount ?? 0) > 0,
     collections: list,
-    canRetry: last?.status === "failed" && last.retries < 3 && (active.rowCount ?? 0) > 0,
+    canRetry: ((last?.status === "failed" && last.retries < 3) || collections.rows.at(-1)?.stopped_in_gocardless === true) && (active.rowCount ?? 0) > 0,
   };
 }
 
@@ -416,22 +468,40 @@ export async function setInvoiceDirectDebitSkip(tx: OrgTx, invoiceIdInput: unkno
   return getInvoiceDirectDebit(tx, invoiceId);
 }
 
-/** GC6 "Try again": asks GoCardless to retry the failed collection (at most three times). Bookkeepers and up. */
+/**
+ * GC6 "Try again": asks GoCardless to retry the failed collection (at most
+ * three times). One cancelled in GoCardless can't be retried there, so the
+ * next check asks for a new one (GC11). Bookkeepers and up.
+ */
 export async function retryDirectDebit(organisation: OrganisationRecord, actor: Actor, invoiceIdInput: unknown): Promise<InvoiceDirectDebit> {
   const invoiceId = requireId(invoiceIdInput, "invoiceId");
   const prepared = await withOrganisationTransaction(organisation, actor, async (tx) => {
     const state = await getInvoiceDirectDebit(tx, invoiceId);
     if (!state.canRetry) throw new ConflictError("There's no failed collection to try again for this invoice (or it has been tried three times, or the authority isn't active).");
-    const row = (await tx.query<{ id: string; provider_payment_id: string }>(
-      "select id::text, provider_payment_id from gocardless_collections where invoice_id = $1 order by gocardless_collections.id desc limit 1 for update",
+    const row = (await tx.query<{ id: string; provider_payment_id: string; stopped_in_gocardless: boolean }>(
+      "select id::text, provider_payment_id, stopped_in_gocardless from gocardless_collections where invoice_id = $1 order by gocardless_collections.id desc limit 1 for update",
       [invoiceId],
     )).rows[0];
     const credentials = credentialsOf(await settingsRow(tx));
     if (!credentials) throw new ValidationError("GoCardless isn't connected.");
-    return { row, credentials };
+    if (row.stopped_in_gocardless) {
+      if (!state.available) throw new ValidationError("Direct debit is off (Settings › Online payments).");
+      if (state.skipped) throw new ConflictError("This invoice is marked \"don't collect\". Untick it first.");
+      await tx.query("update gocardless_collections set stopped_in_gocardless = false, notice = $2, updated_at = now() where id = $1", [
+        row.id,
+        "Cancelled in GoCardless. Tohyee asks for it again within 15 minutes.",
+      ]);
+      await writeAuditEvent(tx, { eventType: "gocardless.collection_retried", entityType: "sales_invoice", entityId: invoiceId, details: { afterCancelled: row.provider_payment_id } });
+      return { done: await getInvoiceDirectDebit(tx, invoiceId) };
+    }
+    const mandate = (await tx.query<{ mandate_id: string | null }>("select a.mandate_id from gocardless_authorities a join gocardless_collections g on g.authority_id = a.id where g.id = $1", [row.id])).rows[0];
+    return { row, credentials, mandateId: mandate?.mandate_id ?? "" };
   });
+  if ("done" in prepared) return prepared.done!;
   let payment: GcPayment;
   try {
+    const wrong = paymentMismatch(await getPayment(prepared.credentials, prepared.row.provider_payment_id), { organisationId: organisation.id, invoiceId, mandateId: prepared.mandateId });
+    if (wrong) throw new ConflictError(`GoCardless payment ${prepared.row.provider_payment_id} isn't this invoice's (${wrong}), so it can't be tried again.`);
     payment = await retryPayment(prepared.credentials, prepared.row.provider_payment_id);
   } catch (error) {
     throw goCardlessProblem(error);
@@ -449,17 +519,11 @@ export async function retryDirectDebit(organisation: OrganisationRecord, actor: 
 
 // ---------------------------------------------------------------- the check
 
-const SCHEDULED = new Set(["pending_customer_approval", "pending_submission", "submitted"]);
-const CONFIRMED = new Set(["confirmed", "paid_out"]);
-const FAILED = new Set(["failed", "charged_back", "customer_approval_denied"]);
-
 function authorityStatus(mandateStatus: string): "pending" | "active" | "ended" {
   if (mandateStatus === "active") return "active";
   if (["failed", "cancelled", "expired", "consumed", "blocked"].includes(mandateStatus)) return "ended";
   return "pending";
 }
-
-export type GoCardlessCheck = { collected: number; recorded: number; failed: number; payouts: number; error: string | null };
 
 /**
  * The 15-minute check (and Check now): refreshes authorities, follows each
@@ -484,6 +548,12 @@ export async function checkGoCardless(organisation: OrganisationRecord, actor: A
   const run = <T>(work: (tx: OrgTx) => Promise<T>) => withOrganisationTransaction(organisation, actor, work);
 
   try {
+    // GC12: a connection made before the creditor was kept: noted while its token works. The rest of the check reports one that doesn't.
+    if (!row.creditor_id) {
+      const creditor = await getCreditor(credentials).catch(() => null);
+      if (creditor) await run((tx) => tx.query("update gocardless_settings set creditor_id = $1 where id = true and creditor_id is null", [creditor.id]));
+    }
+
     // 1. Authorities (GC2, GC7).
     const authorities = await run((tx) => tx.query<AuthorityRow>(`${AUTHORITY_SELECT} where status in ('pending', 'active') order by gocardless_authorities.id`));
     for (const authority of authorities.rows) {
@@ -515,18 +585,23 @@ export async function checkGoCardless(organisation: OrganisationRecord, actor: A
 
     // 2. Collections on their way, and recent ones for a late failure (GC4, GC6, GC7).
     const watched = await run((tx) =>
-      tx.query<{ id: string; invoice_id: string; provider_payment_id: string; amount: string; status: string; provider_status: string | null; customer_payment_id: string | null; retries: number }>(
-        `select id::text, invoice_id::text, provider_payment_id, amount::text, status, provider_status, customer_payment_id::text, retries from gocardless_collections
-          where status = 'scheduled' or (status = 'confirmed' and (charge_date is null or charge_date >= $1::date))
-          order by gocardless_collections.id`,
+      tx.query<FollowedCollection>(
+        `select g.id::text, g.invoice_id::text, g.provider_payment_id, g.amount::text, g.status, g.provider_status, g.customer_payment_id::text, g.retries,
+                g.cancelling_because, g.notice, a.mandate_id
+           from gocardless_collections g join gocardless_authorities a on a.id = g.authority_id
+          where g.status = 'scheduled' or (g.status = 'confirmed' and (g.charge_date is null or g.charge_date >= $1::date))
+          order by g.id`,
         [addDays(today, -WATCH_DAYS)],
       ),
     );
     for (const collection of watched.rows) {
       try {
         const payment = await getPayment(credentials, collection.provider_payment_id);
+        if (!(await run((tx) => setRight(tx, organisation.id, collection, payment)))) continue;
         if (payment.status === collection.provider_status) continue;
-        await run((tx) => followPayment(tx, collection, payment, row.clearing_code, today, result));
+        // GC11: with its authority still active, a payment Tohyee didn't cancel was cancelled by someone in GoCardless.
+        const stopped = payment.status === "cancelled" && !collection.cancelling_because && collection.mandate_id !== null && authorityStatus((await getMandate(credentials, collection.mandate_id)).status) !== "ended";
+        await run((tx) => followPayment(tx, collection, payment, row.clearing_code, today, result, stopped));
       } catch (error) {
         note(error);
       }
@@ -549,21 +624,26 @@ export async function checkGoCardless(organisation: OrganisationRecord, actor: A
       });
       if (!unwanted) continue;
       try {
+        // Written down first: if the answer is lost, the next check knows the cancellation was Tohyee's (GC11).
+        await run((tx) => tx.query("update gocardless_collections set cancelling_because = $2, updated_at = now() where id = $1", [collection.id, unwanted.slice(0, 500)]));
         const cancelled = await cancelPayment(credentials, collection.provider_payment_id);
         await run(async (tx) => {
-          await tx.query("update gocardless_collections set status = 'cancelled', provider_status = $2, notice = $3, updated_at = now() where id = $1", [
+          await tx.query("update gocardless_collections set status = 'cancelled', provider_status = $2, notice = $3, cancelling_because = null, updated_at = now() where id = $1", [
             collection.id,
             cancelled.status,
             `Cancelled because ${unwanted}.`,
           ]);
           await writeAuditEvent(tx, { eventType: "gocardless.collection_cancelled", entityType: "sales_invoice", entityId: collection.invoice_id, details: { reason: unwanted } });
         });
-      } catch {
+      } catch (error) {
+        // No answer, or the token was refused: it may or may not be cancelled, so the next check looks.
+        if (!(error instanceof GoCardlessError) || error.status < 400 || error.status >= 500 || [401, 403, 429].includes(error.status)) {
+          note(error);
+          continue;
+        }
         // Already sent to the banks: it goes ahead, and a person sorts out the difference.
         const text = `GoCardless had already sent this collection to the bank when ${unwanted}, so it couldn't be cancelled. If it's collected, refund the difference in GoCardless.`;
-        if (collection.notice !== text) {
-          await run((tx) => tx.query("update gocardless_collections set notice = $2, updated_at = now() where id = $1", [collection.id, text]));
-        }
+        await run((tx) => tx.query("update gocardless_collections set notice = $2, cancelling_because = null, updated_at = now() where id = $1", [collection.id, text]));
       }
     }
 
@@ -579,6 +659,9 @@ export async function checkGoCardless(organisation: OrganisationRecord, actor: A
               and not exists (select 1 from gocardless_invoice_skips s where s.invoice_id = i.id)
               and not exists (select 1 from gocardless_collections g where g.invoice_id = i.id and g.status in ('scheduled', 'failed'))
               and not exists (select 1 from gocardless_collections g where g.invoice_id = i.id and g.status = 'confirmed' and g.customer_payment_id is null)
+              -- GC11: cancelled in GoCardless, and nobody has chosen Try again.
+              and not exists (select 1 from gocardless_collections g where g.invoice_id = i.id and g.stopped_in_gocardless
+                                 and not exists (select 1 from gocardless_collections later where later.invoice_id = g.invoice_id and later.id > g.id))
             order by i.due_date, i.id`,
           [organisation.baseCurrency, addDays(today, LEAD_DAYS)],
         ),
@@ -590,26 +673,36 @@ export async function checkGoCardless(organisation: OrganisationRecord, actor: A
           if (cmp(amountDue, dec("0")) <= 0) continue;
           const earliest = entry.next_possible_charge_date ?? addDays(today, 1);
           const chargeDate = entry.due_date > earliest ? entry.due_date : earliest;
-          const cents = Number(toFixedString(amountDue, 2).replace(".", ""));
-          const payment = await createPayment(credentials, {
+          const cents = centsOf(amountDue);
+          // GC13: one GoCardless already has for this invoice (a lost answer, or an older key) is kept, whatever became of it.
+          const recorded = await run((tx) => tx.query<{ id: string }>("select provider_payment_id as id from gocardless_collections where invoice_id = $1", [entry.invoice_id]));
+          const expected = { organisationId: organisation.id, invoiceId: entry.invoice_id, mandateId: entry.mandate_id };
+          const existing = await unrecordedPayment(credentials, expected, new Set(recorded.rows.map((item) => item.id)));
+          const payment = existing ?? await createPayment(credentials, {
             amountCents: cents,
             chargeDate,
             mandateId: entry.mandate_id,
             description: `Invoice ${entry.invoice_number ?? entry.invoice_id}`,
+            organisationId: organisation.id,
             invoiceId: entry.invoice_id,
-            idempotencyKey: `tohyee-invoice-${entry.invoice_id}-${entry.attempts}`,
+            idempotencyKey: collectionKey(organisation.id, entry.invoice_id, entry.attempts),
           });
+          const wrong = paymentMismatch(payment, expected) ?? (existing || payment.amount === cents ? null : "its amount is different");
+          if (wrong) throw new ConflictError(`GoCardless answered ${entry.invoice_number ?? "an invoice"} with a payment that isn't its own (${wrong}), so it wasn't kept. Check ${payment.id} in GoCardless.`);
+          const amount = toFixedString(dollarsOf(payment.amount), 2);
+          // Past its first steps already: left for the next check to follow, as any collection.
+          const providerStatus = SCHEDULED.has(payment.status) ? payment.status : null;
           await run(async (tx) => {
             await tx.query(
               `insert into gocardless_collections (invoice_id, authority_id, provider_payment_id, amount, charge_date, status, provider_status, created_by_email)
                values ($1, $2, $3, $4::numeric, $5, 'scheduled', $6, $7) on conflict (provider_payment_id) do nothing`,
-              [entry.invoice_id, entry.authority_id, payment.id, toFixedString(amountDue, 2), payment.charge_date ?? chargeDate, payment.status, tx.actor.email],
+              [entry.invoice_id, entry.authority_id, payment.id, amount, payment.charge_date ?? chargeDate, providerStatus, tx.actor.email],
             );
             await writeAuditEvent(tx, {
               eventType: "gocardless.collection_requested",
               entityType: "sales_invoice",
               entityId: entry.invoice_id,
-              details: { payment: payment.id, amount: toFixedString(amountDue, 2), chargeDate: payment.charge_date ?? chargeDate },
+              details: { payment: payment.id, amount, alreadyInGoCardless: existing !== null, chargeDate: payment.charge_date ?? chargeDate },
             });
           });
           result.collected += 1;
@@ -641,127 +734,6 @@ export async function checkGoCardless(organisation: OrganisationRecord, actor: A
     );
   }
   return result;
-}
-
-/** Brings one collection up to date with GoCardless's payment. */
-async function followPayment(
-  tx: OrgTx,
-  collection: { id: string; invoice_id: string; provider_payment_id: string; amount: string; customer_payment_id: string | null; retries: number },
-  payment: GcPayment,
-  clearingCode: string | null,
-  today: string,
-  result: GoCardlessCheck,
-): Promise<void> {
-  if (SCHEDULED.has(payment.status)) {
-    await tx.query("update gocardless_collections set provider_status = $2, charge_date = coalesce($3, charge_date), updated_at = now() where id = $1", [
-      collection.id,
-      payment.status,
-      payment.charge_date,
-    ]);
-    return;
-  }
-  if (CONFIRMED.has(payment.status)) {
-    let paymentId = collection.customer_payment_id;
-    let notice: string | null = null;
-    if (!paymentId) {
-      if (!clearingCode) {
-        notice = "Collected, but no clearing account is chosen in Settings › Online payments, so the payment wasn't recorded.";
-      } else {
-        try {
-          const recorded = await recordPayment(tx, collection.invoice_id, {
-            source: "gocardless",
-            // Each try of a payment (GC6 "Try again") is recorded with its own key, as the earlier one may have been voided.
-            idempotencyKey: `gocardless-${collection.provider_payment_id}-${collection.id}-${collection.retries}`,
-            paymentDate: payment.charge_date ?? today,
-            amount: money(collection.amount),
-            bankAccountCode: clearingCode,
-            reference: `GoCardless ${collection.provider_payment_id}`,
-          });
-          paymentId = recorded.payment.id;
-          result.recorded += 1;
-        } catch (error) {
-          notice = `Collected ${money(collection.amount)}, but it couldn't be recorded: ${error instanceof Error ? error.message : String(error)} Record it by hand into the clearing account.`.slice(0, 1000);
-        }
-      }
-    }
-    await tx.query(
-      "update gocardless_collections set status = 'confirmed', provider_status = $2, customer_payment_id = $3, notice = $4, updated_at = now() where id = $1",
-      [collection.id, payment.status, paymentId, notice],
-    );
-    if (paymentId && !collection.customer_payment_id) {
-      await writeAuditEvent(tx, { eventType: "invoice.paid_by_direct_debit", entityType: "sales_invoice", entityId: collection.invoice_id, details: { payment: collection.provider_payment_id, paymentId } });
-    }
-    return;
-  }
-  if (FAILED.has(payment.status)) {
-    // GC6: the payment recorded for it, if any, is voided; the invoice is due again.
-    if (collection.customer_payment_id) {
-      await voidPayment(tx, collection.invoice_id, collection.customer_payment_id, {
-        source: "gocardless",
-        idempotencyKey: `gocardless-void-${collection.provider_payment_id}-${collection.customer_payment_id}`,
-        voidDate: today,
-      });
-    }
-    const reason = payment.status === "charged_back" ? "The customer's bank reversed it (a chargeback)." : payment.status === "customer_approval_denied" ? "The customer didn't approve it." : "GoCardless says it failed.";
-    await tx.query(
-      "update gocardless_collections set status = 'failed', provider_status = $2, failure_reason = $3, customer_payment_id = null, updated_at = now() where id = $1",
-      [collection.id, payment.status, reason],
-    );
-    await writeAuditEvent(tx, { eventType: "gocardless.collection_failed", entityType: "sales_invoice", entityId: collection.invoice_id, details: { payment: collection.provider_payment_id, status: payment.status } });
-    result.failed += 1;
-    return;
-  }
-  // Cancelled by GoCardless (an authority cancelled, GC7) or in its dashboard.
-  await tx.query("update gocardless_collections set status = 'cancelled', provider_status = $2, notice = coalesce(notice, $3), updated_at = now() where id = $1", [
-    collection.id,
-    payment.status,
-    `GoCardless says the collection is ${payment.status}.`,
-  ]);
-}
-
-/** GC5: Dr payout bank account, fees to their account, Cr the clearing account. Once per payout. */
-async function postPayout(tx: OrgTx, payout: { id: string; amount: number; deducted_fees: number; arrival_date: string | null; reference: string | null }, row: SettingsRow): Promise<boolean> {
-  const seen = await tx.query("select 1 from gocardless_payouts where payout_id = $1", [payout.id]);
-  if ((seen.rowCount ?? 0) > 0) return false;
-  // Cents from GoCardless are whole numbers; turned into dollars with the decimal library, never floats.
-  const cents = (value: number) => {
-    if (!Number.isSafeInteger(value)) throw new ValidationError(`GoCardless sent an amount that isn't whole cents (${value}).`);
-    return divide(dec(String(value)), dec("100"), 2);
-  };
-  const amountDec = cents(payout.amount);
-  const feesDec = cents(payout.deducted_fees);
-  const grossDec = add(amountDec, feesDec);
-  const fixed = (value: Decimal) => toFixedString(value, 2);
-  const amount = amountDec;
-  const fees = feesDec;
-  const gross = grossDec;
-  const lines = [
-    { accountCode: row.payout_code, debitAmount: fixed(amount), creditAmount: "0", description: `GoCardless payout ${payout.reference ?? payout.id}` },
-    ...(payout.deducted_fees !== 0
-      ? [
-          {
-            accountCode: row.fees_code,
-            debitAmount: payout.deducted_fees > 0 ? fixed(fees) : "0",
-            creditAmount: payout.deducted_fees < 0 ? fixed(neg(fees)) : "0",
-            description: "GoCardless fees",
-          },
-        ]
-      : []),
-    { accountCode: row.clearing_code, debitAmount: "0", creditAmount: fixed(gross), description: `GoCardless payout ${payout.reference ?? payout.id}` },
-  ];
-  const posted = await postJournal(tx, {
-    source: "gocardless",
-    idempotencyKey: `gocardless-payout-${payout.id}`,
-    postingDate: payout.arrival_date,
-    reference: `GoCardless ${payout.reference ?? payout.id}`.slice(0, 100),
-    description: "GoCardless payout: collected direct debits less fees",
-    lines,
-  });
-  await tx.query(
-    "insert into gocardless_payouts (payout_id, amount, fees, arrival_date, reference, journal_id) values ($1, $2::numeric, $3::numeric, $4, $5, $6)",
-    [payout.id, fixed(amount), fixed(fees), payout.arrival_date, payout.reference, posted.journal.id],
-  );
-  return true;
 }
 
 let running = false;

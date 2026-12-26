@@ -57,11 +57,16 @@ export type TableLayout = {
   invertAmounts: boolean;
 };
 
+/** A row left out of a statement: its row number, its amount as the file has it, and its other text. */
+export type SkippedRow = { row: number; amount: string; text: string };
+
 export type TableReadResult = {
   headers: string[];
   layout: TableLayout;
   lines: ParsedStatementLine[];
   errors: string[];
+  /** Rows with an amount but no date, left out (BF13). */
+  skipped: SkippedRow[];
   /** Currencies the file says it's in (a currency column, or an amount heading like "Amount (USD)"). */
   currencies: string[];
 };
@@ -205,7 +210,26 @@ function negate(amount: string): string {
   return amount.startsWith("-") ? amount.slice(1) : `-${amount}`;
 }
 
-/** Reads the transactions out of table rows with a layout. Rows without a date or an amount are skipped. */
+const TOTAL_ROW = /^(?:grand |sub-?\s?)?totals?(?: (?:debits?|credits?|withdrawals?|deposits?|payments?|receipts?|amounts?|money in|money out|in|out|for .*))?\s*:?$/i;
+const BALANCE_ROW = /^(?:(?:opening|closing|current|available|ledger|cleared|final|starting|ending|previous|account|statement|running)\s)*balance(?: (?:brought|carried) forward| [bc]\/?f(?:wd)?| (?:as )?at .*| on .*)?\s*:?$/i;
+
+/**
+ * Whether a row with no date is one a bank adds under or over the
+ * transactions ("Closing balance", "Total debits"). The whole of a cell has
+ * to say so, so a payment to "Total Tools" isn't taken for one.
+ */
+export function isSummaryRow(cells: readonly string[]): boolean {
+  return cells.some((cell) => TOTAL_ROW.test(cell.trim()) || BALANCE_ROW.test(cell.trim()));
+}
+
+/** What a feed and a preview say about rows left out (BF13), or null when there are none. */
+export function skippedRowsText(skipped: readonly SkippedRow[]): string | null {
+  if (skipped.length === 0) return null;
+  const listed = skipped.slice(0, 5).map((entry) => `row ${entry.row}: ${entry.amount}${entry.text ? ` ${entry.text}` : ""}`).join("; ");
+  return `${skipped.length} ${skipped.length === 1 ? "row has" : "rows have"} an amount but no date, so ${skipped.length === 1 ? "it was" : "they were"} left out (${listed}${skipped.length > 5 ? "; …" : ""}).`;
+}
+
+/** Reads the transactions out of table rows with a layout. Blank, zero and total rows are passed over; one with an amount but no date is left out and listed. */
 export function readTable(rows: string[][], layoutInput?: TableLayout | null): TableReadResult {
   const layout = layoutInput ?? detectLayout(rows);
   const headers = headersFor(rows, layout.headerRow);
@@ -223,8 +247,9 @@ export function readTable(rows: string[][], layoutInput?: TableLayout | null): T
   if (index.date < 0) errors.push("Choose the date column.");
   if (index.amount < 0 && index.debit < 0 && index.credit < 0) errors.push("Choose the amount column, or the money in and out columns.");
   const lines: ParsedStatementLine[] = [];
+  const skipped: SkippedRow[] = [];
   const currencies = new Set<string>();
-  if (errors.length > 0) return { headers, layout, lines, errors, currencies: [] };
+  if (errors.length > 0) return { headers, layout, lines, errors, skipped, currencies: [] };
   for (const field of ["amount", "debit", "credit"] as const) {
     const code = headingCurrency(layout.columns[field]);
     if (code) currencies.add(code);
@@ -242,8 +267,14 @@ export function readTable(rows: string[][], layoutInput?: TableLayout | null): T
     try {
       const date = parseBankDate(dateText, layout.dateOrder);
       if (!date) {
-        // Summary rows ("Closing balance", totals) have text where the date should be and nothing else useful.
-        if (!/\d/.test(dateText)) return;
+        if (!/\d/.test(dateText)) {
+          const amounts = [amountText, debitText, creditText].filter((value) => /[1-9]/.test(value));
+          if (amounts.length > 0 && !isSummaryRow(row)) {
+            const text = [dateText, ...(["payee", "description", "particulars", "code", "reference"] as const).map((field) => cell(row, field))].filter(Boolean).join(" ");
+            skipped.push({ row: rowIndex + 1, amount: amounts.join(" / ").slice(0, 60), text: text.slice(0, 100) });
+          }
+          return;
+        }
         throw new RowError(`"${dateText}" isn't a date.`);
       }
       let amount: string | null;
@@ -289,7 +320,7 @@ export function readTable(rows: string[][], layoutInput?: TableLayout | null): T
       throw error;
     }
   });
-  return { headers, layout, lines, errors, currencies: [...currencies].sort() };
+  return { headers, layout, lines, errors, skipped, currencies: [...currencies].sort() };
 }
 
 /** Splits CSV (or semicolon, tab or pipe separated) text into rows, following RFC 4180 quoting. */

@@ -6,7 +6,8 @@ import { waitingHandover } from "@/lib/organisations/handover";
 import { listFailedCollections } from "@/lib/payments/gocardless";
 import { accountingEnabled } from "@/lib/organisations/accounting-switch";
 import type { OrgTx } from "@/lib/db/org-transaction";
-import { STALE_FEED_HOURS } from "@/lib/bank/accounts";
+import { AKAHU_LAST_HEARD_SQL, STALE_FEED_HOURS } from "@/lib/bank/accounts";
+import { connectionsNeedingAttention } from "@/lib/notices/connections";
 import { accessEndingNotices } from "@/lib/organisations/access";
 
 export type TopBarNotice = {
@@ -24,7 +25,7 @@ export async function listTopBarNotices(tx: OrgTx, role: Role | null = null): Pr
     : [];
   // Time-limited access ending within 3 days: admins see everyone's, a member their own.
   const accessNotices = await accessEndingNotices(tx, role);
-  return [...handoverNotice, ...accessNotices, ...(await aiKeyNotices(tx)), ...(await aiActionNotices(tx, role)), ...(await accountingNotices(tx)), ...(await analyticsNotices(tx, role))];
+  return [...handoverNotice, ...accessNotices, ...(await aiKeyNotices(tx)), ...(await aiActionNotices(tx, role)), ...(await accountingNotices(tx)), ...(await connectionsNeedingAttention(tx, role)), ...(await analyticsNotices(tx, role))];
 }
 
 
@@ -88,7 +89,7 @@ async function accountingNotices(tx: OrgTx): Promise<TopBarNotice[]> {
   // Every feed provider: failed ones need new logins or tokens; ones that haven't tried for 2 days have stopped.
   const feeds = await tx.query<{ failed: string; stale: string }>(
     `with feeds as (
-       select s.last_sync_status as status, s.last_synced_at as at from bank_account_settings s join accounts a on a.id = s.account_id where a.is_active and s.feed_active
+       select s.last_sync_status as status, ${AKAHU_LAST_HEARD_SQL} as at from bank_account_settings s join accounts a on a.id = s.account_id where a.is_active and s.feed_active
        union all select l.last_sync_status, l.last_synced_at from simplefin_links l join accounts a on a.id = l.account_id where a.is_active and l.active
        union all select l.last_sync_status, l.last_synced_at from stripe_links l join accounts a on a.id = l.account_id where a.is_active and l.active
        union all select l.last_sync_status, l.last_synced_at from paypal_links l join accounts a on a.id = l.account_id where a.is_active and l.active
