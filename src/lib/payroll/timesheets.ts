@@ -417,7 +417,7 @@ async function buildTimesheet(tx: OrgTx, sheet: SheetRow, employee: EmployeeRow,
     usedBy: used,
     isOwn: access.own,
     canEnter: enter,
-    canSubmit: enter && rows.length > 0,
+    canSubmit: enter,
     canApprove: (access.payroll || access.approver) && !access.own && sheet.status === "submitted",
     canReopen: access.payroll && sheet.status === "approved" && used.length === 0,
     employeeStartDate: employee.start_date,
@@ -764,13 +764,16 @@ export async function saveTimesheetEntries(
   return { timesheet: await getTimesheet(tx, role, sheet.id) };
 }
 
-/** Submits a draft for approval (TS4): the employee themselves or someone with payroll access. */
-export async function submitTimesheet(tx: OrgTx, role: Role, sheetIdInput: unknown): Promise<{ timesheet: Timesheet }> {
+/**
+ * Submits a draft for approval (TS4): the employee themselves or someone with payroll access. A week nothing was worked
+ * in has to be said (`noHours`), so an empty timesheet is never sent by mistake (LTF5).
+ */
+export async function submitTimesheet(tx: OrgTx, role: Role, sheetIdInput: unknown, input: { noHours?: unknown } = {}): Promise<{ timesheet: Timesheet }> {
   const { sheet, employee, access } = await readable(tx, role, sheetIdInput, true);
   if (!access.own && !access.payroll) throw new ForbiddenError("Only the employee, or someone with payroll access, can submit this timesheet.");
   if (sheet.status !== "draft") throw new ConflictError(`This timesheet is already ${sheet.status}.`);
   const hours = await tx.query<{ count: string }>("select count(*)::text as count from payroll_timesheet_entries where timesheet_id = $1 and status = 'active'", [sheet.id]);
-  if (hours.rows[0].count === "0") throw new ValidationError("There are no hours to submit.");
+  if (hours.rows[0].count === "0" && input.noHours !== true) throw new ValidationError("There are no hours to submit.");
   await tx.query(
     "update payroll_timesheets set status = 'submitted', submitted_at = now(), submitted_by_user_id = $2, submitted_by_email = $3, updated_at = now() where id = $1",
     [sheet.id, tx.actor.userId, tx.actor.email],
@@ -982,6 +985,8 @@ export type TimesheetCoverage = {
   coveredDays: number;
   /** Every day of the period is in an approved timesheet's week (TS8). */
   allDaysCovered: boolean;
+  /** The same, counting weeks approved with no hours: nothing was worked in them (LTF5). They don't change how costs split. */
+  allDaysKnown: boolean;
   /** Covered hours in the period, on every row including "other work". */
   totalHours: string;
   otherHours: string;
@@ -1009,12 +1014,16 @@ export async function timesheetCoverage(
           where employee_id = $1 and status = 'approved' and week_start <= $3 and week_start + 6 >= $2 order by week_start`,
     options.timesheetIds ? [options.timesheetIds] : [employeeId, periodStart, periodEnd],
   );
-  const entries = (await loadEntries(tx, sheets.rows.map((row) => row.id))).filter(
-    (entry) => entry.status === "active" && entry.work_date >= periodStart && entry.work_date <= periodEnd,
+  const active = (await loadEntries(tx, sheets.rows.map((row) => row.id))).filter((entry) => entry.status === "active");
+  const entries = active.filter(
+    (entry) => entry.work_date >= periodStart && entry.work_date <= periodEnd,
   );
   const withHours = sheets.rows.filter((sheet) => entries.some((entry) => entry.timesheet_id === sheet.id));
   const covered = new Set<string>();
   for (const sheet of withHours) for (const day of weekDays(sheet.week_start)) if (day >= periodStart && day <= periodEnd) covered.add(day);
+  const nil = sheets.rows.filter((sheet) => !active.some((entry) => entry.timesheet_id === sheet.id));
+  const known = new Set(covered);
+  for (const sheet of nil) for (const day of weekDays(sheet.week_start)) if (day >= periodStart && day <= periodEnd) known.add(day);
   let periodDays = 0;
   for (let day = periodStart; day <= periodEnd; day = addDays(day, 1)) periodDays += 1;
 
@@ -1052,10 +1061,11 @@ export async function timesheetCoverage(
     }));
   const total = add(sum(ordered.map((row) => dec(row.hours))), other);
   return {
-    timesheetIds: withHours.map((sheet) => sheet.id),
+    timesheetIds: [...withHours, ...nil].map((sheet) => sheet.id),
     periodDays,
     coveredDays: covered.size,
     allDaysCovered: periodDays > 0 && withHours.length > 0 && covered.size === periodDays,
+    allDaysKnown: periodDays > 0 && known.size === periodDays,
     totalHours: money2(total),
     otherHours: money2(other),
     rows: ordered,

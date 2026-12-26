@@ -14755,7 +14755,7 @@ redundancy and field 14 the lump sum indicator: XP9, XP13.) The file is named
   employer contributions **66.03** (94.23 less ESCT); ESCT **28.20**; total
   amounts deducted 898.58 + 94.23 + 66.03 + 28.20 = **1,087.04** (what
   PAYRUN-1 owes IRD in PPAY12). Pay cycle `FT`; hours 0 because
-  both are on a salary. Kiri's 8-digit IRD number gets a
+  both are on a salary (and still 0 in a period with leave, LTF9). Kiri's 8-digit IRD number gets a
   leading 0. Final return N, nil return N, no PAYE intermediary.
 
 - **PF2 Hourly, overtime, allowance, reimbursement and a deduction
@@ -15128,9 +15128,11 @@ default allocation, for those days only:
   821.25 as P3 always does. Approving splits the 821.25 Operations
   821.25 × 30 / 36.5 = **675.00**, C1 821.25 × 6.5 / 36.5 = **146.25**;
   R&D counts **146.25** to C1. Only an hourly employee whose **every day**
-  of the period is covered gets their hours from timesheets, and only
-  Ordinary time (hours over 32 aren't made overtime: that depends on the
-  employment agreement); a period not fully covered (the week of 13 Jul,
+  of the period is covered gets their hours from timesheets. Sione has no
+  agreed extras, so it's only Ordinary time (hours over 32 aren't made
+  overtime: that depends on the employment agreement). Overtime and
+  allowances already agreed in someone's usual week stay for the days they
+  worked (LTF2; clarified 27 Dec 2026); a period not fully covered (the week of 13 Jul,
   not approved) gets 32 × 22.50 = **720.00** as in PRUN11. Hours are taken
   when the draft is made; a timesheet approved later still changes the
   split when the pay run is approved but not the hours (edit the draft's
@@ -16344,7 +16346,7 @@ amount paid.
   calendar weeks before the end of the last pay period ÷ the number of whole
   or part days worked or on paid holidays or leave in them (s9A(2)). Cara:
   41,600.00 ÷ 208 days = **200.00**. Days she didn't work and wasn't paid
-  for aren't counted. Unlike AWE, ADP keeps the 52 calendar weeks, because
+  for aren't counted, even inside a leave booking (LTF6). Unlike AWE, ADP keeps the 52 calendar weeks, because
   s9A(2) says so. Like AWE, ADP is slow to reflect a pay rise. other accounting software lets you
   switch between RDP and ADP on the payslip to compare them. In Tohyee RDP
   or ADP is **set per employee**, with the reason for ADP recorded (Cara:
@@ -16653,7 +16655,7 @@ amount paid.
     would have been 250.00.
   - Had it still been untaken when he left on Fri 18 Dec 2026, it would be
     paid at his RDP for his last day (a Friday), **250.00**, in his final
-    pay (s60(2)(b)).
+    pay (s60(2)(b)). The final 8% is on it too (LTF4).
   - Exchanging it for money (s61): only if Ben asks, only once 12 months
     have passed since it arose (from 26 Oct 2027), and only if the employer
     agrees, for "the amount agreed" (s61(3)). The Act gives no formula, so
@@ -27015,3 +27017,95 @@ Nothing here posts to the ledger.
 - **SC9 When a key stops:** at once when it's stopped, when its person leaves
   the organisation, or when their password or two-step sign-in is reset. If
   their role drops to viewer it can still look but not change.
+
+## Leave and timesheets in pay runs (LTF1-LTF9; built by Claude 27 Dec 2026, following common practice, not yet reviewed)
+
+These settle how leave, timesheets and pay lines fit together. Employment NZ's
+pages were read on 27 Dec 2026 through a summarising fetch tool, so check them.
+Approved pay runs are never worked out again. Everyone is on **30.00** an hour,
+8 hours Monday to Friday, unless it says otherwise. Labour Day is Mon 26 Oct 2026.
+
+Tested in `tests/integration/payroll-leave-timesheet-fixes.test.ts`,
+`tests/unit/payroll-leave-days-paid.test.ts` and `tests/unit/payroll-leave.test.ts`.
+
+- **LTF1 Unpaid leave comes off the pay.** Mia has parental leave from Mon 12 to
+  Wed 21 Oct 2026. The week of 12 Oct pays **0.00**; the week of 19 Oct pays
+  Thursday and Friday, 16 × 30.00 = **480.00**. A pay run of nothing can be
+  approved (later leave needs it) and has no journal.
+  - *Public holidays inside it.* A holiday is paid only if it would otherwise
+    have been a working day. Employment NZ says that's not so in parental leave,
+    and normally not in planned unpaid time off, so Tohyee doesn't pay it and
+    says so. Sal (salary 62,400.00) has other unpaid leave from Mon 26 Oct:
+    **0.00**. For unpaid sick, bereavement, family violence, volunteers and ACC
+    leave it depends on the case, so the pay run waits for a recorded decision:
+    yes pays the day (**240.00**), no pays nothing. A decision settles parental
+    and other leave too.
+    ([Employment NZ](https://www.employment.govt.nz/leave-and-holidays/public-holidays/public-holiday-falls-within-leave-period))
+  - *Hours that vary, or typed by hand.* Tohyee can't tell what to take off, so
+    the pay run can't be approved until someone saves the pay after the leave
+    was recorded, or approved timesheets give the hours.
+  - *Clashes* are refused: timesheet hours or booked leave on an unpaid day.
+  - Unpaid leave is whole days. For part of a day, the timesheet has the hours.
+- **LTF2 Agreed extras stay with timesheets.** Ben's usual week has 5 hours'
+  overtime at time and a half on Thursday and a 10.00 shift allowance each day:
+  1,200.00 + 225.00 + 50.00 = **1,475.00**, and the same with his approved
+  timesheet of 8, 8, 8, 13 and 8 hours.
+  - With 8, 8, 8, 10 and 0 hours: 32 ordinary **960.00**, 2 overtime **90.00**
+    and 4 allowances **40.00**. A day's hours fill its ordinary hours first.
+  - With 4 more hours on Saturday, Tohyee can't tell whether they're overtime or
+    earn an allowance. The pay run waits until someone enters the pay by hand.
+    So do more hours than usual on any day when the usual week has overtime.
+    Without agreed extras they're ordinary time (TS8).
+- **LTF3 A holiday worked is paid once.** Cas's hours vary. His timesheet has
+  six 8-hour days, Labour Day among them, otherwise a working day. Ordinary time
+  is the other 40 hours, **1,200.00**; Labour Day is 8 × 30.00 × 1.5 =
+  **360.00**; total **1,560.00**, and an alternative holiday arises.
+  - Not worked, with four 8-hour days: **960.00** and the holiday at average
+    daily pay, **240.00**.
+  - If only one week of a fortnight has a timesheet, the starting 80 hours may
+    or may not have the holiday in them. The pay run waits, as in LTF1.
+  - A timesheet with 8 hours and a holiday record with 4 are refused until
+    they agree.
+- **LTF4 The final 8% is on untaken alternative holidays.** Ted works 5 weeks
+  from Mon 5 Oct 2026, and 8 hours on Labour Day. Gross earnings are 5 ×
+  1,200.00 + 120.00 = 6,120.00. His untaken alternative holiday is paid
+  **240.00**, so the 8% is (6,120.00 + 240.00) × 8% = **508.80** (s 23), not
+  489.60. After an entitlement it's the same (s 25): HL16 with HL33's 250.00
+  untaken is (66,144.62 + 250.00) × 8% = **5,311.57**, and the total 9,526.19.
+  Both of [Employment NZ's final pay examples](https://www.employment.govt.nz/pay-and-hours/pay-and-wages/final-pay)
+  include them.
+  - The last pay counts once. Uma works 3 weeks to Sun 25 Oct: 3,600.00 × 8% =
+    **288.00**. If someone types 20 hours for her last week, 3,000.00 × 8% =
+    **240.00**.
+- **LTF5 A week with no work is known, or refused.** Average daily pay needs the
+  days worked. Ivy's hours vary, with 24 agreed a week. She works 3 days
+  (720.00), then takes the whole agreed week as annual holidays (720.00). Those
+  bookings explain the week with no timesheet: 1,440.00 ÷ 6 = **240.00**.
+  - Kit has a week with nothing recorded. It's refused, never taken as no work.
+    Someone submits a timesheet with **no hours**, saying so, and it's approved:
+    720.00 ÷ 3 = **240.00**. An approved week like that gives an hourly employee
+    0 hours. It doesn't change how costs are split (TS6).
+- **LTF6 Only the leave's own days count.** Leave on Fri 20 and Mon 23 Nov 2026
+  is **2** days, not 4. Jo works 10 days for 2,400.00 and is paid 432.00 for the
+  2 days (in advance, 2 of 5 days at 2,160.00 ÷ 2 a week): 2,832.00 ÷ **12** =
+  **236.00**. The days are kept with the pay when it's made. Older pays use the
+  booking's own days, or the usual week's.
+- **LTF7 A month adds up to the salary.** A monthly salary of 62,400.00 is
+  **5,200.00** a month. A day's leave or a public holiday is still paid at
+  62,400.00 ÷ 52 ÷ 5 = **240.00** (s 9), and comes off the ordinary pay at the
+  same 240.00. February 2026 with Waitangi Day and a sick day: 4,720.00 + 240.00
+  + 240.00 = **5,200.00**. The other months do the same.
+  - A month isn't always the salary. A holiday worked for 8 hours pays 360.00
+    for the day, so October is **5,320.00**. Average daily pay, and annual
+    holidays at average weekly earnings, can add to it as well.
+  - Unpaid days come off by the month's share: 1 of November's 21 days leaves
+    5,200.00 × 20 ÷ 21 = **4,952.38**, and a whole month leaves **0.00**.
+  - Weekly, fortnightly and four-weekly pay is unchanged: it already adds up.
+- **LTF8 Leave is never paid at 0.00.** Noa's hours vary, and she books annual
+  holidays in her first pay period. There's no earlier pay to work a week's pay
+  out from, so the pay run is refused until she has a usual week or the booking
+  is cancelled. Cash-ups and average daily pay are the same.
+- **LTF9 Payday file hours for a salary are 0 throughout.** IRD's file takes 0
+  when hours aren't held. A 2,400.00 fortnight with Labour Day files **0**, not
+  the holiday's 8.00 alone. An hourly employee's 72 hours and 8 of holiday file
+  **80.00**.

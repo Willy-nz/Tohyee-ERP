@@ -5,7 +5,7 @@ import { formatDate } from "@/lib/format";
 import { add, dec, type Decimal, isPositive, mul, toFixedString, toPlainString, ZERO_DECIMAL } from "@/lib/money/decimal";
 import type { PayFrequency } from "@/lib/payroll/groups";
 import { type AnniversaryRule, annualEntitlement, divisorReduction, employedTwelveMonths, entitlementYear, type UnpaidLeave } from "@/lib/payroll/leave/annual";
-import { addDays, addMonths, eachDay, laterOf } from "@/lib/payroll/leave/dates";
+import { addDays, addMonths, laterOf } from "@/lib/payroll/leave/dates";
 import {
   averageDailyPay,
   averageWeeklyEarnings,
@@ -18,11 +18,12 @@ import {
   type PeriodEarnings,
   twelveMonthsTo,
 } from "@/lib/payroll/leave/earnings";
-import { annualDatesWithOpening, openingDaysBetween, type OpeningEarningsRow } from "@/lib/payroll/leave/opening";
+import { annualDatesWithOpening, type OpeningEarningsRow } from "@/lib/payroll/leave/opening";
 import { addLeave, type LeaveQuantity, leaveHours, leaveUnits, NO_LEAVE, subtractLeave } from "@/lib/payroll/leave/quantity";
 import { NOT_SUPPORTED } from "@/lib/payroll/leave/rules";
 import { type DayLeaveEvent, days, familyViolenceLeaveBalance, hoursTestMet, sickEntitlementDates, sickLeaveBalance } from "@/lib/payroll/leave/sick";
 import { ordinaryWeeklyPay, relevantDailyPay, usualHoursOn, weekHours, type PayRateBasis } from "@/lib/payroll/leave/work-pattern";
+import { daysWorkedOrPaid, leaveDays, leaveHoursOn } from "@/lib/payroll/leave-days-paid";
 import type { LeaveSettings } from "@/lib/payroll/leave-settings";
 import { payRateOn } from "@/lib/payroll/pay-rates";
 import { payRunReference } from "@/lib/payroll/pay-run-reference";
@@ -68,6 +69,11 @@ export type LeaveLine = {
   amount: string;
   description: string | null;
   basis: Record<string, unknown>;
+  /** The days it paid and their hours, kept with the line; for older lines, the booking's own days (LTF6). */
+  dates?: Record<string, string> | null;
+  /** The booking's first and last day. */
+  bookedFrom?: string | null;
+  bookedTo?: string | null;
 };
 
 export type ApprovedPeriod = PeriodEarnings & {
@@ -113,8 +119,12 @@ export type EmployeeFacts = {
   lines: LeaveLine[];
   /** Approved timesheets: hours each day, and the weeks (Mondays) they cover. */
   timesheetHours: Map<string, string>;
-  /** Every day of the weeks with an approved timesheet with hours (any first day of the week). */
+  /** Every day of the weeks with an approved timesheet (any first day of the week). */
   timesheetDays: Set<string>;
+  /** The days of weeks whose approved timesheet has no hours: reviewed, nothing worked (LTF5). */
+  nilTimesheetDays: Set<string>;
+  /** The ISO weekday timesheet weeks start on. */
+  timesheetFirstDay: number;
   settings: LeaveSettings[];
   noCashUps: boolean;
   organisationRegion: string | null;
@@ -142,6 +152,9 @@ type LineRow = {
   amount: string;
   description: string | null;
   leave_basis: Record<string, unknown> | null;
+  day_hours: Record<string, string> | null;
+  booked_from: string | null;
+  booked_to: string | null;
 };
 
 /** Loads an employee's facts. `excludeRunId` leaves out a pay run (a draft being worked out is never approved anyway). */
@@ -181,8 +194,10 @@ export async function loadEmployeeFacts(tx: OrgTx, employeeId: string, settings:
   const lines = await tx.query<LineRow>(
     `select l.pay_run_id::text, r.run_number::text, r.pay_date::text, l.leave_type, l.leave_booking_id::text, l.leave_from::text, l.leave_to::text,
             l.leave_hours::text, l.leave_unit_hours::text, l.leave_units::text, l.leave_in_advance, l.holiday_date::text, l.cash_up_id::text,
-            l.exchange_id::text, l.amount::text, l.description, l.leave_basis
+            l.exchange_id::text, l.amount::text, l.description, l.leave_basis,
+            b.day_hours, b.start_date::text as booked_from, b.end_date::text as booked_to
        from payroll_pay_run_lines l join payroll_pay_runs r on r.id = l.pay_run_id and r.status = 'approved'
+       left join payroll_leave_bookings b on b.id = l.leave_booking_id
       where l.employee_id::text = $1 and l.leave_type is not null
       order by coalesce(l.leave_from, l.holiday_date, r.period_start), r.run_number, l.line_number`,
     [employeeId],
@@ -199,16 +214,19 @@ export async function loadEmployeeFacts(tx: OrgTx, employeeId: string, settings:
       group by t.week_start, e.work_date`,
     [employeeId],
   );
-  const organisation = await tx.query<{ payroll_anniversary_region: string | null; payroll_no_cash_ups: boolean }>(
-    "select payroll_anniversary_region, payroll_no_cash_ups from organisation_settings where id = true",
+  const organisation = await tx.query<{ payroll_anniversary_region: string | null; payroll_no_cash_ups: boolean; payroll_timesheet_first_day: number }>(
+    "select payroll_anniversary_region, payroll_no_cash_ups, payroll_timesheet_first_day from organisation_settings where id = true",
   );
   const opening = await loadOpening(tx, employeeId);
   const timesheetHours = new Map<string, string>();
   const timesheetDays = new Set<string>();
+  const nilTimesheetDays = new Set<string>();
   for (const entry of timesheets.rows) {
-    if (entry.work_date && entry.hours) {
-      timesheetHours.set(entry.work_date, entry.hours);
-      for (let index = 0; index < 7; index += 1) timesheetDays.add(addDays(entry.week_start, index));
+    const nil = !entry.work_date || !entry.hours;
+    if (!nil) timesheetHours.set(entry.work_date!, entry.hours!);
+    for (let index = 0; index < 7; index += 1) {
+      timesheetDays.add(addDays(entry.week_start, index));
+      if (nil) nilTimesheetDays.add(addDays(entry.week_start, index));
     }
   }
   const approvedPeriods: ApprovedPeriod[] = periods.rows.map((period) => ({
@@ -254,6 +272,7 @@ export async function loadEmployeeFacts(tx: OrgTx, employeeId: string, settings:
     unpaid: unpaid.rows.map((leave) => ({
       start: leave.start_date,
       end: leave.end_date,
+      reason: leave.reason,
       statutory: leave.reason !== "other",
       agreedToCount: leave.agreed_to_count,
       anniversaryRule: leave.anniversary_rule,
@@ -262,6 +281,8 @@ export async function loadEmployeeFacts(tx: OrgTx, employeeId: string, settings:
     lines: lines.rows.map(toLeaveLine),
     timesheetHours,
     timesheetDays,
+    nilTimesheetDays,
+    timesheetFirstDay: Number(organisation.rows[0]?.payroll_timesheet_first_day ?? 1),
     settings,
     noCashUps: organisation.rows[0]?.payroll_no_cash_ups ?? false,
     organisationRegion: organisation.rows[0]?.payroll_anniversary_region ?? null,
@@ -348,6 +369,9 @@ function toLeaveLine(row: LineRow): LeaveLine {
     amount: row.amount,
     description: row.description,
     basis: row.leave_basis ?? {},
+    dates: (row.leave_basis?.leaveDates as Record<string, string> | undefined) ?? row.day_hours,
+    bookedFrom: row.booked_from,
+    bookedTo: row.booked_to,
   };
 }
 
@@ -451,10 +475,12 @@ export function assertEarningsKnown(facts: EmployeeFacts, from: string, windowEn
 
 /** How a day weighs when a pay period is only partly inside a window: timesheet hours in weeks with an approved timesheet, else usual hours. */
 export function dayWeight(facts: EmployeeFacts): DayWeight {
+  let away: ReturnType<typeof leaveDays> | null = null;
   return (date) => {
+    if (facts.nilTimesheetDays.has(date)) return leaveHoursOn((away ??= leaveDays(facts)), date, true);
     if (facts.timesheetDays.has(date)) return dec(facts.timesheetHours.get(date) ?? "0");
     const settings = settingsOn(facts, date) ?? facts.settings.at(-1) ?? null;
-    if (!settings || settings.pattern.kind !== "fixed") return null;
+    if (!settings || settings.pattern.kind !== "fixed") return leaveHoursOn((away ??= leaveDays(facts)), date, false);
     return usualHoursOn(settings.pattern, date);
   };
 }
@@ -553,7 +579,7 @@ export async function dailyRateOn(
     const gross = earningsBetween(facts.periods, window.from, window.to, dayWeight(facts)).gross;
     const days = daysWorkedOrPaid(facts, laterOf(window.from, facts.startDate), window.to);
     const adp = averageDailyPay({ gross, days });
-    if (!adp) throw new ValidationError(`${NOT_SUPPORTED}: average daily pay for ${facts.name}, who has no days worked or paid in the 52 weeks to ${formatDate(windowEnd)}.`);
+    if (!adp || !isPositive(adp)) throw new ValidationError(`${NOT_SUPPORTED}: average daily pay for ${facts.name}, who has no ${adp ? "pay" : "days worked or paid"} in the 52 weeks to ${formatDate(windowEnd)}.`);
     return { rate: adp, method: "adp", basis: { gross: toFixedString(gross, 6), days, from: window.from, to: window.to } };
   }
   if (settings.pattern.kind === "fixed") {
@@ -566,47 +592,6 @@ export async function dailyRateOn(
     method: "rdp",
     basis: { hours: input.dayHours, hourlyRate: rate.hourlyRate },
   };
-}
-
-/**
- * The whole or part days worked or on paid leave (s 9A(2) "b"): days with
- * approved timesheet hours or paid leave in weeks with timesheets; the usual
- * working days of a fixed week otherwise (less unpaid leave). Refused for
- * hours that vary without timesheets.
- */
-export function daysWorkedOrPaid(facts: EmployeeFacts, from: string, to: string): number {
-  const paidLeave = new Set<string>();
-  for (const line of facts.lines) {
-    if (line.leaveType === "public_holiday" && line.holidayDate) paidLeave.add(line.holidayDate);
-    if (["annual", "sick", "bereavement", "family_violence", "alternative"].includes(line.leaveType) && line.from && line.to) {
-      for (const date of eachDay(line.from, line.to)) paidLeave.add(date);
-    }
-  }
-  const unpaid = new Set<string>();
-  for (const leave of facts.unpaid) for (const date of eachDay(leave.start, leave.end)) unpaid.add(date);
-  let count = openingDaysBetween(
-    facts.opening?.earnings.filter((row) => row.periodEnd >= from && row.periodStart <= to) ?? [],
-    from,
-    to,
-  );
-  for (const period of facts.periods) {
-    if (period.openingDays !== undefined) continue;
-    for (const date of eachDay(laterOf(period.periodStart, from), period.periodEnd < to ? period.periodEnd : to)) {
-      if (date < facts.startDate || (facts.finishDate && date > facts.finishDate)) continue;
-      if (facts.timesheetDays.has(date)) {
-        if (isPositive(dec(facts.timesheetHours.get(date) ?? "0")) || paidLeave.has(date)) count += 1;
-        continue;
-      }
-      const settings = settingsOn(facts, date);
-      if (!settings || settings.pattern.kind !== "fixed") {
-        throw new ValidationError(
-          `${NOT_SUPPORTED}: average daily pay for ${facts.name}, whose hours vary, without approved timesheets for ${formatDate(period.periodStart)} to ${formatDate(period.periodEnd)} (the days worked aren't known).`,
-        );
-      }
-      if (isPositive(usualHoursOn(settings.pattern, date)) && !unpaid.has(date)) count += 1;
-    }
-  }
-  return count;
 }
 
 /** Gross earnings from `from` to `to` (s 23, s 25), from approved pay runs. */

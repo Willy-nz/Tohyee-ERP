@@ -1,7 +1,7 @@
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { ValidationError } from "@/lib/errors";
 import { formatDate, formatMoney } from "@/lib/format";
-import { add, cmp, dec, type Decimal, divide, isPositive, isZero, mul, sub, toFixedString, toPlainString, ZERO_DECIMAL } from "@/lib/money/decimal";
+import { add, cmp, dec, type Decimal, divide, isPositive, mul, sub, toFixedString, toPlainString, ZERO_DECIMAL } from "@/lib/money/decimal";
 import type { PayFrequency } from "@/lib/payroll/groups";
 import { annualHolidayPay, checkCashUp, earnedTowardsNext, terminationHolidayPay } from "@/lib/payroll/leave/annual";
 import { addDays, eachDay, earlierOf, laterOf } from "@/lib/payroll/leave/dates";
@@ -13,12 +13,10 @@ import { EMPLOYMENT_LEAVE_ACT_STARTS, NOT_SUPPORTED } from "@/lib/payroll/leave/
 import { BEREAVEMENT_DAYS, type BereavementKind, dayLeaveTaken, partDaySickPay } from "@/lib/payroll/leave/sick";
 import {
   isUsualWorkingDay,
-  patternDayHours,
   payForTimeWorked as payForTime,
   relevantDailyPay,
   usualHoursOn,
   weekHours,
-  type WorkPattern,
 } from "@/lib/payroll/leave/work-pattern";
 import {
   advancePaidSince,
@@ -41,9 +39,19 @@ import {
   whyLeaveNotKept,
 } from "@/lib/payroll/leave-facts";
 import { leaveSettingsOn, type LeaveSettings, settingsChangeInside } from "@/lib/payroll/leave-settings";
-import { lineAmount, salaryForPeriod } from "@/lib/payroll/pay-calculation";
 import type { PayItemKind } from "@/lib/payroll/pay-items";
 import { payRunReference } from "@/lib/payroll/pay-run-reference";
+import {
+  coveredByTimesheets,
+  earningsAreTohyees,
+  earningsEntry,
+  earningsToCheck,
+  holidayInUnpaidLeave,
+  timesheetHoursLessHolidays,
+  unpaidLeaveNotes,
+  unpaidOn,
+  usualPayLines,
+} from "@/lib/payroll/usual-pay";
 
 /**
  * Leave on a draft pay run (payroll stage P8):
@@ -80,6 +88,8 @@ export type LeaveWorkResult = {
   problem: string | null;
   notes: string[];
   kept: boolean;
+  /** What only matters for the earnings Tohyee worked out: a person's own lines settle it (LTF1-LTF3). */
+  earnings?: { problems: string[]; notes: string[]; varies: boolean; timesheetHours: string | null };
 };
 
 type Booking = {
@@ -115,6 +125,9 @@ const LEAVE_KIND: Record<string, PayItemKind> = {
   exchange: "alternative_holiday_payout",
   termination: "termination_holiday_pay",
 };
+
+/** Leave lines for days that Ordinary time must leave out. */
+const DAYS_AWAY: LeaveLineType[] = ["annual", "sick", "bereavement", "family_violence", "alternative", "public_holiday", "public_holiday_worked"];
 
 const DAY_LEAVE_LABEL: Record<string, string> = {
   sick: "Sick leave",
@@ -297,6 +310,15 @@ async function workOutKept(tx: OrgTx, run: DraftRun, facts: EmployeeFacts, recor
     const decision = decisions.get(holiday.date);
     const fromTimesheet = timesheetHoursOn(holiday.date);
     let otherwiseWorking = decision ? decision.otherwise_working : pattern.kind === "fixed" ? isUsualWorkingDay(pattern, holiday.date) : null;
+    const unpaid = unpaidOn(facts, holiday.date);
+    if (unpaid && !decision && otherwiseWorking !== false) {
+      otherwiseWorking = holidayInUnpaidLeave(unpaid);
+      if (otherwiseWorking === null) {
+        problems.push(`Confirm whether ${holiday.name} on ${formatDate(holiday.date)} would otherwise have been a working day for ${name}: it's inside their unpaid leave.`);
+        continue;
+      }
+      notes.push(`${holiday.name} on ${formatDate(holiday.date)} is inside ${name}'s unpaid leave, so it isn't paid. If it would otherwise have been a working day, record that on this pay.`);
+    }
     if (otherwiseWorking === null) {
       const suggestion = suggestOtherwiseWorkingDay(holiday.date, Object.fromEntries(facts.timesheetHours));
       problems.push(
@@ -400,6 +422,11 @@ async function workOutKept(tx: OrgTx, run: DraftRun, facts: EmployeeFacts, recor
     });
     if (days.length === 0) continue;
     const label = `LEAVE-${booking.booking_number}`;
+    const unpaidDay = days.find((date) => unpaidOn(facts, date));
+    if (unpaidDay) {
+      problems.push(`${label} and unpaid leave are both recorded for ${name} on ${formatDate(unpaidDay)}. Cancel one.`);
+      continue;
+    }
     if (booking.leave_type === "annual") {
       if (!(settingsOn(facts, booking.start_date) ?? facts.settings.at(-1))!.annualPaidInPeriod) {
         problems.push(
@@ -428,6 +455,10 @@ async function workOutKept(tx: OrgTx, run: DraftRun, facts: EmployeeFacts, recor
         if (!isPositive(hours)) continue;
         const inAdvance = part === "advance";
         const weeklyRate = await weeklyRateOn(tx, facts, { date: booking.start_date, anchorPeriodStart: anchor, recordsStart, inAdvance, what: "Pay for annual holidays" });
+        if (!isPositive(weeklyRate.rate)) {
+          problems.push(noWeeklyPay(name, label));
+          continue;
+        }
         const pay = annualHolidayPay({ hours, weekHours: weekly, weeklyRate: weeklyRate.rate });
         const line = leaveLine({
           leaveType: "annual",
@@ -440,6 +471,8 @@ async function workOutKept(tx: OrgTx, run: DraftRun, facts: EmployeeFacts, recor
           inAdvance,
           amount: pay.amount,
           basis: {
+            // The days paid, kept so a booking changed later can't alter this pay (LTF6).
+            leaveDates: Object.fromEntries(days.map((date) => [date, toPlainString(dayHoursFor(booking, date))])),
             section: inAdvance ? "s 22" : "s 21",
             holidayStarts: booking.start_date,
             weeks: fixed(pay.weeks),
@@ -617,6 +650,10 @@ async function workOutKept(tx: OrgTx, run: DraftRun, facts: EmployeeFacts, recor
       throw error;
     }
     const weeklyRate = await weeklyRateOn(tx, facts, { date: cashUp.agreed_on, anchorPeriodStart: anchor, recordsStart, inAdvance: false, what: "A cash-up" });
+    if (!isPositive(weeklyRate.rate)) {
+      problems.push(noWeeklyPay(name, `CASHUP-${cashUp.cash_up_number}`));
+      continue;
+    }
     const pay = annualHolidayPay({ hours: cashUp.hours, weekHours: cashUp.week_hours, weeklyRate: weeklyRate.rate });
     const line = leaveLine({
       leaveType: "cash_up",
@@ -672,14 +709,33 @@ async function workOutKept(tx: OrgTx, run: DraftRun, facts: EmployeeFacts, recor
   }
 
   // Usual pay from the usual week.
-  const usualPay = usualPayLines(run, facts, pattern, rate, from, to, holidayDays, dayOwner, partDays);
+  const usual = usualPayLines({ frequency: run.pay_frequency, facts, pattern, rate, from, to, holidayDays, booked: new Set(dayOwner.keys()), partDays });
+  const usualPay = usual.lines;
+  const covered = coveredByTimesheets(facts, rate, from, to);
 
   // Holiday pay on finishing (s 23-s 26, s 40(3), s 60(2)(b)).
   if (facts.finishDate && facts.finishDate >= run.period_start && facts.finishDate <= run.period_end) {
     const termination = await terminationLines(tx, run, facts, recordsStart, region, extra, usualPay, notes);
     leave.push(...termination);
   }
-  return { usualPay, leave, problem: problems.length > 0 ? problems.join(" ") : null, notes, kept: true };
+  return {
+    usualPay,
+    leave,
+    problem: problems.length > 0 ? problems.join(" ") : null,
+    notes,
+    kept: true,
+    earnings: {
+      problems: usual.problems,
+      notes: unpaidLeaveNotes(facts, from, to),
+      varies: pattern.kind !== "fixed",
+      timesheetHours: covered ? toFixedString(timesheetHoursLessHolidays(facts, from, to, holidayDays), 2) : null,
+    },
+  };
+}
+
+/** Leave can't be paid at $0.00 a week (LTF8). */
+function noWeeklyPay(name: string, label: string): string {
+  return `${label}: ${name} has no earlier pay to work out a week's holiday pay from, so it would be $0.00. Set their usual week under Employees › Leave, or cancel it.`;
 }
 
 /** Days of a booking paid by approved pay runs before `date`. */
@@ -690,129 +746,6 @@ async function approvedBookingDays(tx: OrgTx, run: DraftRun, booking: Booking, d
     [booking.id, run.id, date],
   );
   return Number(paid.rows[0].count);
-}
-
-/**
- * The usual pay for the days worked: the usual week's
- * ordinary hours and extras on each day of the period the employee works,
- * leaving out leave, public holidays (paid by their own lines) and the part
- * of a part day not worked. Salaries are the period's salary × the share of
- * the usual ordinary hours worked. Null when hours vary. With approved
- * timesheets covering every day, an hourly employee's ordinary time is the
- * timesheets' hours less public holiday hours (P9).
- */
-function usualPayLines(
-  run: DraftRun,
-  facts: EmployeeFacts,
-  pattern: WorkPattern,
-  rate: { payBasis: "salary" | "hourly"; annualSalary: string | null; hourlyRate: string | null },
-  from: string,
-  to: string,
-  holidayDays: Map<string, { otherwiseWorking: boolean; hoursWorked: Decimal }>,
-  dayOwner: Map<string, Booking>,
-  partDays: Map<string, Decimal>,
-): WorkedLine[] | null {
-  if (pattern.kind !== "fixed") return null;
-  const days = eachDay(from, to);
-  const coveredByTimesheets = rate.payBasis === "hourly" && days.length > 0 && days.every((date) => facts.timesheetDays.has(date));
-  if (coveredByTimesheets) {
-    let hours = ZERO_DECIMAL;
-    for (const date of days) {
-      if (holidayDays.has(date)) continue;
-      hours = add(hours, dec(facts.timesheetHours.get(date) ?? "0"));
-    }
-    return [
-      {
-        kind: "ordinary_time",
-        payItemId: null,
-        source: "usual_pay",
-        quantity: toFixedString(hours, 2),
-        rate: rate.hourlyRate!,
-        amount: lineAmount(toFixedString(hours, 2), rate.hourlyRate!),
-        description: "From approved timesheets",
-        regular: null,
-        leave: null,
-      },
-    ];
-  }
-  let ordinary = ZERO_DECIMAL;
-  let allOrdinary = ZERO_DECIMAL;
-  const extras = new Map<string, { kind: "overtime" | "allowance"; name: string; hours: Decimal; multiplier: string | null; amount: Decimal; count: number; regular: boolean }>();
-  for (const date of days) {
-    const day = pattern.days[(new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7];
-    allOrdinary = add(allOrdinary, dec(day.ordinaryHours));
-    if (!isPositive(patternDayHours(day))) continue;
-    if (holidayDays.has(date)) continue;
-    const part = partDays.get(date);
-    if (dayOwner.has(date) && !part) continue;
-    let available = part ?? patternDayHours(day);
-    const ordinaryToday = cmp(available, dec(day.ordinaryHours)) < 0 ? available : dec(day.ordinaryHours);
-    ordinary = add(ordinary, ordinaryToday);
-    available = sub(available, ordinaryToday);
-    for (const extra of day.extras) {
-      const entry = extras.get(extra.payItemId) ?? { kind: extra.kind, name: extra.name, hours: ZERO_DECIMAL, multiplier: extra.multiplier, amount: ZERO_DECIMAL, count: 0, regular: extra.regular };
-      if (extra.kind === "overtime") {
-        const hours = cmp(available, dec(extra.hours ?? "0")) < 0 ? available : dec(extra.hours ?? "0");
-        available = sub(available, hours);
-        entry.hours = add(entry.hours, hours);
-      } else {
-        entry.amount = add(entry.amount, dec(extra.amount ?? "0"));
-        entry.count += 1;
-      }
-      extras.set(extra.payItemId, entry);
-    }
-  }
-  const lines: WorkedLine[] = [];
-  if (rate.payBasis === "hourly") {
-    const hours = toFixedString(ordinary, 2);
-    lines.push({
-      kind: "ordinary_time",
-      payItemId: null,
-      source: "usual_pay",
-      quantity: hours,
-      rate: rate.hourlyRate!,
-      amount: lineAmount(hours, rate.hourlyRate!),
-      description: "From the usual week",
-      regular: null,
-      leave: null,
-    });
-  } else {
-    const salary = dec(salaryForPeriod(rate.annualSalary!, run.pay_frequency));
-    const amount = isZero(allOrdinary) ? ZERO_DECIMAL : cmp(ordinary, allOrdinary) === 0 ? salary : divide(mul(salary, ordinary), allOrdinary, 2);
-    lines.push({
-      kind: "ordinary_time",
-      payItemId: null,
-      source: "usual_pay",
-      quantity: null,
-      rate: null,
-      amount: toFixedString(amount, 2),
-      description: cmp(ordinary, allOrdinary) === 0 ? "From the usual week" : `From the usual week: ${hoursText(ordinary)} of ${hoursText(allOrdinary)} ordinary hours`,
-      regular: null,
-      leave: null,
-    });
-  }
-  // Overtime before allowances, as pay runs order kinds.
-  for (const [payItemId, entry] of [...extras].sort((a, b) => (a[1].kind === b[1].kind ? 0 : a[1].kind === "overtime" ? -1 : 1))) {
-    if (entry.kind === "overtime") {
-      if (!isPositive(entry.hours)) continue;
-      const lineRate = toFixedString(mul(dec(rate.hourlyRate!), dec(entry.multiplier ?? "1")), 6);
-      const hours = toFixedString(entry.hours, 2);
-      lines.push({ kind: "overtime", payItemId, source: "usual_pay", quantity: hours, rate: lineRate, amount: lineAmount(hours, lineRate), description: "From the usual week", regular: entry.regular, leave: null });
-    } else if (isPositive(entry.amount)) {
-      lines.push({
-        kind: "allowance",
-        payItemId,
-        source: "usual_pay",
-        quantity: null,
-        rate: null,
-        amount: toFixedString(entry.amount, 2),
-        description: `From the usual week: ${entry.count} day${entry.count === 1 ? "" : "s"}`,
-        regular: entry.regular,
-        leave: null,
-      });
-    }
-  }
-  return lines;
 }
 
 /** The final pay's holiday pay on finishing: parts of s 23-s 26, s 40(3) and s 60(2)(b), each a line. */
@@ -835,6 +768,7 @@ async function terminationLines(
   const weekly = toPlainString(weekHours(pattern));
   const untaken = entitled && signOfLeave(balance) > 0 ? balance : new Map();
   const rate = await weeklyRateOn(tx, facts, { date: finish, anchorPeriodStart: run.period_start, recordsStart, inAdvance: false, what: "Holiday pay on finishing" });
+  if (signOfLeave(untaken) > 0 && !isPositive(rate.rate)) throw new ValidationError(noWeeklyPay(facts.name, "Untaken annual holidays"));
   const payRate = await rateOn(tx, facts, finish);
   const holidays: Array<{ date: string; name: string; pay: Decimal }> = [];
   if (entitled && signOfLeave(untaken) > 0) {
@@ -921,13 +855,18 @@ async function draftGross(tx: OrgTx, run: DraftRun, employeeId: string, usualPay
   const systemCounts = new Map<string, boolean>();
   for (const item of counting.values()) systemCounts.set(item.kind, systemCounts.get(item.kind) ?? item.counts_for_holiday_pay);
   let total = ZERO_DECIMAL;
-  const typed = await tx.query<{ pay_item_id: string; amount: string; source: string }>(
-    "select pay_item_id::text, amount::text, source from payroll_pay_run_lines where pay_run_id::text = $1 and employee_id::text = $2 and source = 'typed'",
-    [run.id, employeeId],
+  // Tohyee's usual pay counts only while it's what the pay will have; the untouched starting line it replaces doesn't.
+  const entry = await earningsEntry(tx, run.id, employeeId);
+  const replaces = usualPay !== null && earningsAreTohyees(entry);
+  const startingLine = replaces && entry.entry === "default";
+  const typed = await tx.query<{ pay_item_id: string; amount: string }>(
+    `select pay_item_id::text, amount::text from payroll_pay_run_lines
+      where pay_run_id::text = $1 and employee_id::text = $2 and source = 'typed' and (back_pay_for_pay_run_id is not null or not $3::boolean)`,
+    [run.id, employeeId, startingLine],
   );
   for (const line of typed.rows) if (counting.get(line.pay_item_id)?.counts_for_holiday_pay) total = add(total, dec(line.amount));
-  if (usualPay) {
-    for (const line of usualPay) {
+  if (replaces) {
+    for (const line of usualPay!) {
       const counts = line.payItemId ? counting.get(line.payItemId)?.counts_for_holiday_pay : systemCounts.get(line.kind);
       if (counts) total = add(total, dec(line.amount));
     }
@@ -946,24 +885,11 @@ async function draftGross(tx: OrgTx, run: DraftRun, employeeId: string, usualPay
 }
 
 /** The employee's leave lines as stored on a draft, for comparing with what's worked out now. */
-type StoredLine = { kind: PayItemKind; pay_item_id: string; source: string; amount: string; quantity: string | null; description: string | null; leave_type: string | null; leave_from: string | null; holiday_date: string | null; leave_hours: string | null };
+type StoredLine = { kind: PayItemKind; pay_item_id: string; source: string; amount: string; quantity: string | null; description: string | null; leave_type: string | null; leave_from: string | null; holiday_date: string | null; leave_hours: string | null; leave_dates: Record<string, string> | null };
 
-function signature(line: { kind: string; amount: string; quantity: string | null; leaveType: string | null; from: string | null; holiday: string | null; hours: string | null; payItemId?: string | null }): string {
-  return [line.kind, line.payItemId ?? "", toFixedString(dec(line.amount), 2), line.quantity ? toFixedString(dec(line.quantity), 2) : "", line.leaveType ?? "", line.from ?? "", line.holiday ?? "", line.hours ? toPlainString(dec(line.hours)) : ""].join("|");
-}
-
-/**
- * Whether the usual pay is still Tohyee's to work out: it is
- * while the draft has Tohyee's usual pay lines, or nothing typed by hand.
- */
-async function usualPayIsTohyees(tx: OrgTx, runId: string, employeeId: string): Promise<boolean> {
-  const lines = await tx.query<{ usual: string; typed: string }>(
-    `select count(*) filter (where source = 'usual_pay')::text as usual,
-            count(*) filter (where source = 'typed' and back_pay_for_pay_run_id is null)::text as typed
-       from payroll_pay_run_lines where pay_run_id::text = $1 and employee_id::text = $2`,
-    [runId, employeeId],
-  );
-  return lines.rows[0].usual !== "0" || lines.rows[0].typed === "0";
+function signature(line: { kind: string; amount: string; quantity: string | null; leaveType: string | null; from: string | null; holiday: string | null; hours: string | null; payItemId?: string | null; dates?: unknown }): string {
+  const dates = Object.entries((line.dates ?? {}) as Record<string, string>).map(([date, hours]) => `${date}=${hours}`).sort().join(",");
+  return [dates, line.kind, line.payItemId ?? "", toFixedString(dec(line.amount), 2), line.quantity ? toFixedString(dec(line.quantity), 2) : "", line.leaveType ?? "", line.from ?? "", line.holiday ?? "", line.hours ? toPlainString(dec(line.hours)) : ""].join("|");
 }
 
 /**
@@ -992,25 +918,27 @@ async function systemItems(tx: OrgTx): Promise<Map<PayItemKind, string>> {
 /**
  * Works out and saves an employee's usual pay and leave on a draft
  *: replaces their leave lines, and their usual pay when
- * no line has been typed by hand (`initial` treats the draft's first line as
+ * no line has been typed by hand (the draft's untouched first line is
  * Tohyee's). Saves the problem and notes with the employee.
  */
-export async function updateEmployeeLeave(tx: OrgTx, run: DraftRun, employeeId: string, options: { initial?: boolean } = {}): Promise<LeaveWorkResult> {
+export async function updateEmployeeLeave(tx: OrgTx, run: DraftRun, employeeId: string): Promise<LeaveWorkResult> {
   if (run.status !== "draft") throw new Error("Leave is only worked out on drafts.");
   const result = await workOutLeave(tx, run, employeeId);
-  const replaceUsual = result.usualPay !== null && (options.initial || (await usualPayIsTohyees(tx, run.id, employeeId)));
+  const entry = await earningsEntry(tx, run.id, employeeId);
+  const replaceUsual = result.usualPay !== null && earningsAreTohyees(entry);
   const items = await systemItems(tx);
   await tx.query("delete from payroll_pay_run_lines where pay_run_id::text = $1 and employee_id::text = $2 and source = 'leave'", [run.id, employeeId]);
   if (replaceUsual) {
     await tx.query(
       `delete from payroll_pay_run_lines where pay_run_id::text = $1 and employee_id::text = $2
           and (source = 'usual_pay' or ($3::boolean and source = 'typed' and back_pay_for_pay_run_id is null))`,
-      [run.id, employeeId, options.initial ?? false],
+      [run.id, employeeId, entry.entry === "default"],
     );
-  } else if (result.usualPay !== null && result.leave.some((line) => line.leave && ["annual", "sick", "bereavement", "family_violence", "alternative", "public_holiday", "public_holiday_worked"].includes(line.leave.leaveType))) {
+    await tx.query("update payroll_pay_run_employees set earnings_entry = 'worked_out' where pay_run_id::text = $1 and employee_id::text = $2", [run.id, employeeId]);
+  } else if (result.usualPay !== null && result.leave.some((line) => line.leave && DAYS_AWAY.includes(line.leave.leaveType))) {
     result.notes.push("Earnings were typed by hand, so Tohyee didn't take leave and public holidays off the usual pay: check the hours.");
   }
-  if (result.usualPay === null && result.kept && result.leave.some((line) => line.leave && ["annual", "sick", "bereavement", "family_violence", "alternative", "public_holiday", "public_holiday_worked"].includes(line.leave.leaveType))) {
+  if (result.usualPay === null && result.kept && result.leave.some((line) => line.leave && DAYS_AWAY.includes(line.leave.leaveType))) {
     result.notes.push("Hours vary, so Tohyee didn't take leave and public holidays off Ordinary time: enter the hours worked.");
   }
   // Line numbers: keep the rest in order, then usual pay, then leave.
@@ -1068,6 +996,8 @@ export async function updateEmployeeLeave(tx: OrgTx, run: DraftRun, employeeId: 
       ],
     );
   }
+  if (replaceUsual) result.notes.push(...(result.earnings?.notes ?? []));
+  result.problem = await problemFor(tx, run, employeeId, result);
   await tx.query("update payroll_pay_run_employees set leave_problem = $3, leave_notes = $4::jsonb where pay_run_id::text = $1 and employee_id::text = $2", [
     run.id,
     employeeId,
@@ -1077,16 +1007,39 @@ export async function updateEmployeeLeave(tx: OrgTx, run: DraftRun, employeeId: 
   return result;
 }
 
+/** The leave problem, and what a person must check about the earnings now on the draft (LTF1-LTF3). */
+async function problemFor(tx: OrgTx, run: DraftRun, employeeId: string, result: LeaveWorkResult): Promise<string | null> {
+  const problems = result.problem ? [result.problem] : [];
+  const entry = await earningsEntry(tx, run.id, employeeId);
+  const varies = result.earnings?.varies ?? false;
+  const tohyees = earningsAreTohyees(entry);
+  if (tohyees || (varies && entry.entry !== "by_hand")) problems.push(...(result.earnings?.problems ?? []));
+  // Lines Tohyee worked out just now need no check; anything else might not leave the days out.
+  if (result.usualPay === null || !entry.hasUsual) {
+    // When the leave couldn't be worked out at all, that problem comes first.
+    if (!result.earnings && result.kept) return problems.join(" ") || null;
+    const name = (await tx.query<{ name: string }>("select first_name || ' ' || last_name as name from payroll_employees where id::text = $1", [employeeId])).rows[0].name;
+    const check = await earningsToCheck(tx, run, employeeId, name, {
+      varies,
+      hasLeave: result.leave.some((line) => line.leave && DAYS_AWAY.includes(line.leave.leaveType)),
+      timesheetHours: result.earnings?.timesheetHours ?? null,
+    });
+    if (check) problems.push(check);
+  }
+  return problems.length > 0 ? problems.join(" ") : null;
+}
+
 /**
  * Whether the leave saved on a draft is what Tohyee works out now (checked on approval). Null when it is, otherwise why not.
  */
 export async function leaveOutOfDate(tx: OrgTx, run: DraftRun, employeeId: string, name: string): Promise<string | null> {
   const result = await workOutLeave(tx, run, employeeId);
-  if (result.problem) return result.problem;
+  const problem = await problemFor(tx, run, employeeId, result);
+  if (problem) return problem;
   const stored = (
     await tx.query<StoredLine>(
       `select p.kind, l.pay_item_id::text, l.source, l.amount::text, l.quantity::text, l.description, l.leave_type, l.leave_from::text,
-              l.holiday_date::text, l.leave_hours::text
+              l.holiday_date::text, l.leave_hours::text, l.leave_basis -> 'leaveDates' as leave_dates
          from payroll_pay_run_lines l join payroll_pay_items p on p.id = l.pay_item_id
         where l.pay_run_id::text = $1 and l.employee_id::text = $2 and l.source in ('leave', 'usual_pay')
         order by l.line_number`,
@@ -1105,6 +1058,7 @@ export async function leaveOutOfDate(tx: OrgTx, run: DraftRun, employeeId: strin
         from: line.leave?.from ?? null,
         holiday: line.leave?.holidayDate ?? null,
         hours: line.leave?.hours ?? null,
+        dates: line.leave?.basis.leaveDates,
       }),
     )
     .sort();
@@ -1120,6 +1074,7 @@ export async function leaveOutOfDate(tx: OrgTx, run: DraftRun, employeeId: strin
         from: line.leave_from,
         holiday: line.holiday_date,
         hours: line.leave_hours,
+        dates: line.leave_dates,
       }),
     )
     .sort();

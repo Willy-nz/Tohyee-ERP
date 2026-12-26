@@ -52,14 +52,14 @@ import { migration as m0050 } from "@/lib/db/migrations/tenant/0050-tax-code-ava
 import { migration as m0051 } from "@/lib/db/migrations/tenant/0051-payroll-employees";
 import { migration as m0052 } from "@/lib/db/migrations/tenant/0052-not-for-profit-module";
 import { migration as m0053 } from "@/lib/db/migrations/tenant/0053-crm-custom-fields";
-import { migration as m0057 } from "@/lib/db/migrations/tenant/0057-payroll-allocation-rates-access";
 import { migration as m0055 } from "@/lib/db/migrations/tenant/0055-sales-orders";
 import { migration as m0056 } from "@/lib/db/migrations/tenant/0056-sales-platform-connections";
+import { migration as m0057 } from "@/lib/db/migrations/tenant/0057-payroll-allocation-rates-access";
+import { migration as m0058 } from "@/lib/db/migrations/tenant/0058-payroll-pay-runs";
 import { migration as m0059 } from "@/lib/db/migrations/tenant/0059-crm-record-types";
 import { migration as m0060 } from "@/lib/db/migrations/tenant/0060-rdti-register-and-tags";
-import { migration as m0058 } from "@/lib/db/migrations/tenant/0058-payroll-pay-runs";
-import { migration as m0062 } from "@/lib/db/migrations/tenant/0062-payroll-payments";
 import { migration as m0061 } from "@/lib/db/migrations/tenant/0061-sales-platform-orders";
+import { migration as m0062 } from "@/lib/db/migrations/tenant/0062-payroll-payments";
 import { migration as m0063 } from "@/lib/db/migrations/tenant/0063-payroll-bank-files-and-payslips";
 import { migration as m0064 } from "@/lib/db/migrations/tenant/0064-payroll-payday-filing-settings";
 import { migration as m0065 } from "@/lib/db/migrations/tenant/0065-rdti-claim-report";
@@ -170,16 +170,16 @@ import { migration as m0169 } from "@/lib/db/migrations/tenant/0169-private-mail
 import { migration as m0170 } from "@/lib/db/migrations/tenant/0170-income-tax-payment-allocations";
 import { migration as m0171 } from "@/lib/db/migrations/tenant/0171-livestock-rations-adjustments";
 import { migration as m0172 } from "@/lib/db/migrations/tenant/0172-coop-share-register";
+import { migration as m0173 } from "@/lib/db/migrations/tenant/0173-group-steward-records";
 import { migration as m0174 } from "@/lib/db/migrations/tenant/0174-crm-lead-replies";
 import { migration as m0175 } from "@/lib/db/migrations/tenant/0175-crm-account-plans-and-renewals";
-import { migration as m0173 } from "@/lib/db/migrations/tenant/0173-group-steward-records";
 import { migration as m0176 } from "@/lib/db/migrations/tenant/0176-analytics-report-themes";
 import { migration as m0177 } from "@/lib/db/migrations/tenant/0177-analytics-dashboard-images";
-import { migration as m0180 } from "@/lib/db/migrations/tenant/0180-private-mail-filing";
+import { migration as m0178 } from "@/lib/db/migrations/tenant/0178-analytics-dashboard-versions";
 import { migration as m0179 } from "@/lib/db/migrations/tenant/0179-ird-imports";
+import { migration as m0180 } from "@/lib/db/migrations/tenant/0180-private-mail-filing";
 import { migration as m0182 } from "@/lib/db/migrations/tenant/0182-farm-reporting";
 import { migration as m0183 } from "@/lib/db/migrations/tenant/0183-farm-member-access";
-import { migration as m0178 } from "@/lib/db/migrations/tenant/0178-analytics-dashboard-versions";
 import { migration as m0184 } from "@/lib/db/migrations/tenant/0184-analytics-fields";
 import { migration as m0185 } from "@/lib/db/migrations/tenant/0185-analytics-relationships-and-field-settings";
 import { migration as m0186 } from "@/lib/db/migrations/tenant/0186-farm-last-used";
@@ -284,8 +284,11 @@ import { migration as m0306 } from "@/lib/db/migrations/tenant/0306-saved-search
 import { migration as m0307 } from "@/lib/db/migrations/tenant/0307-weather-windy-from";
 import { migration as m0308 } from "@/lib/db/migrations/tenant/0308-late-fees";
 import { migration as m0309 } from "@/lib/db/migrations/tenant/0309-spread-suggestion-dismissals";
+import { migration as m0310 } from "@/lib/db/migrations/tenant/0310-sales-platform-fixes";
 import { migration as m0311 } from "@/lib/db/migrations/tenant/0311-farm-stock-operations-and-safety-emails";
 import { migration as m0313 } from "@/lib/db/migrations/tenant/0313-tax-rate-zero-and-maori-authority";
+import { migration as m0314 } from "@/lib/db/migrations/tenant/0314-sales-platform-cancelled-fulfilments";
+import { migration as m0315 } from "@/lib/db/migrations/tenant/0315-tax-decisions";
 import { migration as m0316 } from "@/lib/db/migrations/tenant/0316-mob-farm-moves";
 import { migration as m0317 } from "@/lib/db/migrations/tenant/0317-farm-water-pipes";
 import { migration as m0318 } from "@/lib/db/migrations/tenant/0318-farm-task-category";
@@ -317,9 +320,7 @@ import { migration as m0344 } from "@/lib/db/migrations/tenant/0344-books-check"
 import { migration as m0345 } from "@/lib/db/migrations/tenant/0345-shared-calendar";
 import { migration as m0346 } from "@/lib/db/migrations/tenant/0346-location-notice-ai";
 import { migration as m0347 } from "@/lib/db/migrations/tenant/0347-mob-classes-and-returned-animals";
-import { migration as m0315 } from "@/lib/db/migrations/tenant/0315-tax-decisions";
-import { migration as m0314 } from "@/lib/db/migrations/tenant/0314-sales-platform-cancelled-fulfilments";
-import { migration as m0310 } from "@/lib/db/migrations/tenant/0310-sales-platform-fixes";
+import { migration as m0348 } from "@/lib/db/migrations/tenant/0348-pay-run-earnings-entry";
 
 /**
  * Migrations applied to every organisation's own database. Each organisation
@@ -439,14 +440,14 @@ export const tenantMigrations: readonly Migration[] = [
   m0051,
   m0052,
   m0053,
-  m0057,
   m0055,
   m0056,
+  m0057,
+  m0058,
   m0059,
   m0060,
-  m0058,
-  m0062,
   m0061,
+  m0062,
   m0063,
   m0064,
   m0065,
@@ -557,16 +558,16 @@ export const tenantMigrations: readonly Migration[] = [
   m0170,
   m0171,
   m0172,
+  m0173,
   m0174,
   m0175,
-  m0173,
   m0176,
   m0177,
-  m0180,
+  m0178,
   m0179,
+  m0180,
   m0182,
   m0183,
-  m0178,
   m0184,
   m0185,
   m0186,
@@ -707,4 +708,5 @@ export const tenantMigrations: readonly Migration[] = [
   m0345,
   m0346,
   m0347,
+  m0348,
 ];
