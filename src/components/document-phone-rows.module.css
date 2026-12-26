@@ -1,0 +1,61 @@
+.phone {
+  display: none;
+}
+
+@media (max-width: 700px) {
+  .phone {
+    display: block;
+  }
+
+  .notOnPhone {
+    display: none;
+  }
+
+  .phone .sort {
+    width: auto;
+    min-height: 40px;
+  }
+
+  .rows {
+    margin: 8px 0 0;
+    border-top: 1px solid var(--border);
+    padding: 0;
+    list-style: none;
+  }
+
+  .row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 12px;
+    align-items: baseline;
+    border-bottom: 1px solid var(--border);
+    padding: 11px 2px;
+    color: var(--text);
+    text-decoration: none;
+  }
+
+  .row:active {
+    background: var(--surface-hover);
+  }
+
+  .name {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  .total {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+
+  .detail {
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+    overflow-wrap: anywhere;
+  }
+
+  .status {
+    text-align: right;
+  }
+}
