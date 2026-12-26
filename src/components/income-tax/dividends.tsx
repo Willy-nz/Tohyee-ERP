@@ -25,6 +25,9 @@ export function DividendsCard({ organisationId, report, onSaved, onClose }: { or
   const [form, setForm] = useState(EMPTY);
   const [key, setKey] = useState(() => newIdempotencyKey("dividend"));
   const [status, setStatus] = useState<Status>(null);
+  const listed = report.dividends.length > 0;
+  // Once there's a list, the form waits behind its button.
+  const [open, setOpen] = useState(!listed);
   const set = (change: Partial<typeof EMPTY>) => setForm((current) => ({ ...current, ...change }));
   const found = loaded.data?.found ?? [];
   const typedTotal = report.typed.imputationCredits;
@@ -33,6 +36,7 @@ export function DividendsCard({ organisationId, report, onSaved, onClose }: { or
     try {
       await api("/api/income-tax/dividends", { method: "POST", body: { organisationId, idempotencyKey: key, incomeYear: report.incomeYear, ...form } });
       setForm(EMPTY);
+      setOpen(false);
       setKey(newIdempotencyKey("dividend"));
       setStatus(null);
       loaded.reload();
@@ -51,7 +55,7 @@ export function DividendsCard({ organisationId, report, onSaved, onClose }: { or
     }
   }
   return (
-    <Card title="Dividends received" actions={report.dividends.length === 0 ? <Button size="small" variant="secondary" onClick={onClose}>Close</Button> : undefined}>
+    <Card title="Dividends received" actions={!listed || !open ? <Button size="small" variant="secondary" onClick={listed ? () => setOpen(true) : onClose}>{listed ? "Add a dividend" : "Close"}</Button> : undefined}>
       {report.dividends.length > 0 && typedTotal !== "0.00" ? <Notice tone="info">This list is used instead of the {formatMoney(typedTotal)} of imputation credits typed for the year.</Notice> : null}
       {report.dividends.length > 0 ? (
         <div className={ui.tableWrap}>
@@ -100,7 +104,10 @@ export function DividendsCard({ organisationId, report, onSaved, onClose }: { or
               <li key={entry.key}>
                 {formatDate(entry.paidOn)} {entry.company} {entry.amount ? <Money value={entry.amount} /> : null}
                 {entry.imputationCredit ? <span className={ui.muted}> credits {formatMoney(entry.imputationCredit)}</span> : null}{" "}
-                <button type="button" className={ui.linkButton} onClick={() => setForm(fromFound(entry))}>
+                <button type="button" className={ui.linkButton} onClick={() => {
+                  setForm(fromFound(entry));
+                  setOpen(true);
+                }}>
                   Use
                 </button>
               </li>
@@ -108,6 +115,7 @@ export function DividendsCard({ organisationId, report, onSaved, onClose }: { or
           </ul>
         </>
       ) : null}
+      {open ? (
       <form onSubmit={add}>
         <div className={ui.grid}>
           <Field label="Date paid">
@@ -140,6 +148,7 @@ export function DividendsCard({ organisationId, report, onSaved, onClose }: { or
           Add dividend
         </Button>
       </form>
+      ) : null}
       {status ? <Notice tone={status.tone}>{status.text}</Notice> : null}
     </Card>
   );

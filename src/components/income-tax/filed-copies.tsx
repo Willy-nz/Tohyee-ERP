@@ -63,7 +63,7 @@ export function FiledCopies({ report }: { report: Supported }) {
             Return filed {formatDate(copy.returnFiledOn)}, assessed RIT {formatMoney(copy.assessedRit)}
           </p>
           <div className={ui.tableWrap}>
-            <table className={ui.table}>
+            <table className={`${ui.table} ${ui.stackOnPhone}`}>
               <thead>
                 <tr>
                   <th />
@@ -74,11 +74,11 @@ export function FiledCopies({ report }: { report: Supported }) {
               <tbody>
                 {FIGURES.map(([key, label]) => (
                   <tr key={key}>
-                    <td>{label}</td>
-                    <td className={ui.num}>
+                    <td data-label="">{label}</td>
+                    <td data-label="Copy" className={ui.num}>
                       <Money value={copy.figures.workpaper[key]} />
                     </td>
-                    <td className={ui.num}>
+                    <td data-label="Today" className={ui.num}>
                       <Money value={report.workpaper[key]} />
                     </td>
                   </tr>

@@ -41,7 +41,7 @@ function Report({ organisationId, report, reload, view, gst }: { organisationId:
       ) : null}
       {report.workpaper.imputationUnanswered && view !== "overview" ? (
         <Notice tone="warning">
-          {IMPUTATION_UNANSWERED_WARNING} <Link href={viewHref("payments", report.incomeYear)}>Answer it</Link> or <Link href={viewHref("calculation", report.incomeYear)}>list the dividends</Link>.
+          {IMPUTATION_UNANSWERED_WARNING} <Link href={viewHref("payments", report.incomeYear)}>Answer it</Link>{view === "calculation" ? ", or add the dividends below." : <> or <Link href={viewHref("calculation", report.incomeYear)}>list the dividends</Link>.</>}
         </Notice>
       ) : null}
       {view === "overview" ? <Overview report={report} incomplete={incomplete} /> : null}

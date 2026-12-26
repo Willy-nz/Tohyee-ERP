@@ -147,7 +147,7 @@ export function RentalForm({ organisationId, report, property, onDone, onCancel 
               <tbody>
                 {lines.map((line, index) => {
                   const side = line.kind === "rent" || line.kind === "other_income" ? "income" : "expense";
-                  const kinds: RentalLineKind[] = side === "income" ? ["rent", "other_income"] : ["cost", "interest"];
+                  const kinds: RentalLineKind[] = side === "income" ? ["rent", "other_income"] : limited || line.kind === "interest" ? ["cost", "interest"] : ["cost"];
                   return (
                     <tr key={index}>
                       <td data-label="Account">
@@ -174,6 +174,9 @@ export function RentalForm({ organisationId, report, property, onDone, onCancel 
                         </select>
                       </td>
                       <td data-label="What it holds">
+                        {kinds.length === 1 ? (
+                          RENTAL_LINE_KIND_LABELS[line.kind]
+                        ) : (
                         <select aria-label={`What account ${index + 1} holds`} value={line.kind} onChange={(event) => setLine(index, { kind: event.target.value as RentalLineKind })}>
                           {kinds.map((kind) => (
                             <option key={kind} value={kind}>
@@ -181,6 +184,7 @@ export function RentalForm({ organisationId, report, property, onDone, onCancel 
                             </option>
                           ))}
                         </select>
+                        )}
                       </td>
                       <td data-label="How much">
                         <input aria-label={`How much of account ${index + 1}`} inputMode="decimal" size={9} value={line.value} onChange={(event) => setLine(index, { value: event.target.value })} />{" "}
@@ -200,9 +204,11 @@ export function RentalForm({ organisationId, report, property, onDone, onCancel 
               </tbody>
             </table>
           </div>
-          <Button size="small" variant="secondary" onClick={() => setLines((current) => [...current, { ...NEW_LINE, kind: "cost" }])}>
-            Add account
-          </Button>
+          <div className={ui.actions}>
+            <Button size="small" variant="secondary" onClick={() => setLines((current) => [...current, { ...NEW_LINE, kind: "cost" }])}>
+              Add account
+            </Button>
+          </div>
           <div className={ui.grid}>
             {limited ? (
               <>
