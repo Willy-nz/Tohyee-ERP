@@ -919,7 +919,7 @@ export async function postOrder(tx: OrgTx, context: PostingContext, order: Platf
       await refused(tx, context, "refund", refund.externalId, plan.reason);
       continue;
     }
-    const byHand = earlier ? await refundEnteredByHand(tx, { invoiceId: doc.invoice_id, total: plan.total }) : null;
+    const byHand = earlier && doc.invoice_id ? await refundEnteredByHand(tx, { invoiceId: doc.invoice_id, total: plan.total }) : null;
     if (byHand) {
       await log(tx, context, { action: "skipped", recordKind: "refund", externalId: refund.externalId, message: enteredByHandMessage(order, plan.refunded, byHand) });
       continue;

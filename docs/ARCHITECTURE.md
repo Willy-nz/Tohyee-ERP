@@ -119,6 +119,7 @@ tohyee_org_glenmore     one database per organisation (organisation "glenmore")
 ├─ stripe_links           a Stripe balance currency linked to a bank account: start date and last sync
 ├─ paypal_connections     the organisation's PayPal REST app (secret encrypted, cleared on disconnect), balances and last sync
 ├─ paypal_links           a PayPal balance currency linked to a bank account: start date and last sync
+├─ paypal_pending_transactions  payments seen while pending, read back to until they finish (PP11)
 ├─ wise_connections       the organisation's Wise business profile and personal token (encrypted, cleared on disconnect), balances and last sync
 ├─ wise_links             a Wise currency balance linked to a bank account: balance id, start date and last sync
 ├─ bank_reconciliations, bank_reconciliation_items   which journal lines each statement line is

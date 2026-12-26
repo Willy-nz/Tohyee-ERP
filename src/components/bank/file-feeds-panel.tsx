@@ -339,7 +339,7 @@ export function FileFeedsPanel({ organisationId, account, onChanged }: { organis
   const [adding, setAdding] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
-  const [message, setMessage] = useState<{ tone: "success" | "error"; text: string } | null>(null);
+  const [message, setMessage] = useState<{ tone: "success" | "warning" | "error"; text: string } | null>(null);
 
   async function check(feed: BankFileFeed) {
     setBusyId(feed.id);
