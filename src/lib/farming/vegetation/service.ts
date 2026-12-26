@@ -1,4 +1,5 @@
 import { writeAuditEvent } from "@/lib/audit";
+import { csvCell } from "@/lib/csv";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { parseOptionalIsoDate, todayIsoDate } from "@/lib/dates";
 import { NotFoundError, ValidationError } from "@/lib/errors";
@@ -864,12 +865,11 @@ export async function exportObservations(tx: OrgTx, farmIdInput: unknown): Promi
       where o.farm_id = $1 order by o.acquired_at, lower(p.name), o.boundary_id`,
     [farm.id],
   );
-  const quote = (value: string | number | null) => (value === null ? "" : /[",\n]/.test(String(value)) ? `"${String(value).replace(/"/g, '""')}"` : String(value));
   const lines = [
     ["acquired_at_utc", "paddock", "paddock_id", "boundary_id", "current_boundary", "mean_ndvi", "median_ndvi", "valid_pixels", "total_pixels", "coverage_pct", "quality", "flags", "change_ndvi", "products", "processing_baseline", "processor_version"].join(","),
     ...rows.rows.map((row) =>
       [row.acquired_at, row.paddock_name, row.paddock_id, row.boundary_id, row.current_boundary ? "yes" : "no", row.mean_ndvi, row.median_ndvi, row.valid_pixels, row.total_pixels, row.coverage_pct, row.quality, row.flags.join(" "), row.change_ndvi, row.product_ids.join(" "), row.processing_baseline, row.processor_version]
-        .map(quote)
+        .map(csvCell)
         .join(","),
     ),
   ];
