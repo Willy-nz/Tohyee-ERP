@@ -2348,7 +2348,9 @@ that something happened.
   the days covered and the default allocation for the rest (largest
   remainder, as PE3), keep the shares and the timesheets used, and give an
   hourly employee whose whole period is covered their timesheet hours as
-  Ordinary time; PAYE and the rest are calculated as before. The R&D claim
+  Ordinary time, with the overtime and allowances agreed in their usual week
+  (LTF2; hours that don't match it wait for a person). A week nothing was worked
+  in can be submitted and approved with no hours (LTF5); PAYE and the rest are calculated as before. The R&D claim
   counts timesheet shares as time records (the 100% rule stays for the
   allocation's share) and notes timesheets approved after their pay run. Not
   built: leave and overtime from timesheets (since P8 hours on a public
@@ -2496,7 +2498,12 @@ that something happened.
   **cash-ups** (written request and answer attached, at most 1 week a
   year, an extra pay) and **exchanged alternative holidays**; a final pay
   gets **holiday pay owed on finishing** (untaken weeks, the public
-  holidays they'd have covered, the 8%, untaken alternative holidays).
+  holidays they'd have covered, the 8%, untaken alternative holidays, which
+  the 8% is on too, LTF4). **Unpaid leave** comes off the usual pay; a public
+  holiday inside it isn't paid in parental leave or time off, and otherwise
+  waits for a decision (LTF1). For hours that vary or were typed by hand, the
+  pay run waits until someone checks and saves the pay (tenant migration 0348).
+  Monthly salaries with leave or holidays add back to the salary (LTF7).
   Every entry keeps its hours, units and the rate's inputs; balances count
   approved pay runs (voiding gives leave back); approving works leave out
   again and stops if it changed. **Public holidays** 2025-2027 as dated

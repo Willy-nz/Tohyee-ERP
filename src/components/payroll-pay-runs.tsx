@@ -265,7 +265,7 @@ export function PayRunView({ organisationId, payRunId }: { organisationId: strin
 
   const voidRun = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const reverses = run.inBooks ? `This posts a reversing journal dated ${formatDate(voidDate)}.` : "It was approved without the books, so nothing posts.";
+    const reverses = run.inBooks ? `This posts a reversing journal dated ${formatDate(voidDate)}.` : "It has no journal, so nothing posts.";
     if (!(await confirm(`Void ${run.reference}? ${reverses}`))) return;
     void act(
       () =>

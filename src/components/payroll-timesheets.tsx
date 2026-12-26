@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfirm } from "@/components/confirm-dialog";
 import { InfoTip } from "@/components/info-tip";
 import { DateInput } from "@/components/date-input";
 import { type FormEvent, useState } from "react";
@@ -201,6 +202,7 @@ function draftRows(timesheet: Timesheet): DraftRow[] {
 }
 
 function TimesheetEditor({ organisationId, timesheetId, onChanged }: { organisationId: string; timesheetId: string; onChanged: () => void }) {
+  const confirm = useConfirm();
   const loaded = useApiData<{ timesheet: Timesheet }>(`/api/payroll/timesheets/${timesheetId}`, { organisationId });
   const targets = useApiData<{ targets: TimesheetTargets }>("/api/payroll/timesheets/targets", { organisationId });
   const [version, setVersion] = useState<number | null>(null);
@@ -266,6 +268,9 @@ function TimesheetEditor({ organisationId, timesheetId, onChanged }: { organisat
   };
   const step = (path: string, done: string, body: Record<string, unknown> = {}) =>
     act(() => api<{ timesheet: Timesheet }>(`/api/payroll/timesheets/${timesheet.id}/${path}`, { method: "POST", body: { organisationId, ...body } }), done);
+  const submitNoHours = async () => {
+    if (await confirm("Submit this week with no hours? Once approved, it counts as no work that week.")) await step("submit", "Submitted for approval.", { noHours: true });
+  };
   const fill = async () => {
     setMessage(null);
     try {
@@ -395,7 +400,9 @@ function TimesheetEditor({ organisationId, timesheetId, onChanged }: { organisat
             <Button variant="secondary" onClick={() => void fill()}>Fill from project time</Button>
             <Button type="submit" disabled={busy}>Save hours</Button>
             {timesheet.canSubmit && rows === null ? (
-              <Button variant="secondary" disabled={busy} onClick={() => void step("submit", "Submitted for approval.")}>Submit for approval</Button>
+              <Button variant="secondary" disabled={busy} onClick={() => void (timesheet.rows.length > 0 ? step("submit", "Submitted for approval.") : submitNoHours())}>
+                {timesheet.rows.length > 0 ? "Submit for approval" : "Submit with no hours"}
+              </Button>
             ) : null}
           </div>
         ) : null}

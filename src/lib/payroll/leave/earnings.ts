@@ -48,7 +48,13 @@ function shareInside(period: PeriodEarnings, from: string, to: string, weight: D
     all = add(all, hours);
     if (date >= from && date <= to) inside = add(inside, hours);
   }
-  if (isZero(all)) return { numerator: ZERO_DECIMAL, denominator: dec("1") };
+  if (isZero(all)) {
+    // Pay with no hours to place it by (a nil timesheet week with a payment in it) can't be split.
+    if (!isZero(dec(period.gross)) || !isZero(dec(period.irregular))) {
+      throw refuse(`average earnings over a pay period only partly inside the 12 months (${period.periodStart} to ${period.periodEnd}) with pay but no hours`);
+    }
+    return { numerator: ZERO_DECIMAL, denominator: dec("1") };
+  }
   return { numerator: inside, denominator: all };
 }
 

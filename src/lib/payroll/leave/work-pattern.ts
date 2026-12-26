@@ -92,7 +92,7 @@ export function extraValue(extra: PatternExtra, rate: PayRateBasis): Decimal {
 }
 
 /** A usual day's ordinary pay: hours × the hourly rate, or the weekly salary × the day's share of the week's ordinary hours. */
-function ordinaryPayForHours(pattern: WorkPattern, rate: PayRateBasis, hours: Decimal): Decimal {
+export function ordinaryPayForHours(pattern: WorkPattern, rate: PayRateBasis, hours: Decimal): Decimal {
   if (rate.payBasis === "hourly") return mul(hours, dec(rate.hourlyRate!));
   const ordinary = weekOrdinaryHours(pattern);
   if (isZero(ordinary)) throw refuse("a salary with no ordinary hours in the usual week");
