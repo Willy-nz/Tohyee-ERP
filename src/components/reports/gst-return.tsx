@@ -2,9 +2,12 @@
 
 import Link from "next/link";
 import { type FormEvent, useEffect, useState } from "react";
+import { AmountInput } from "@/components/amount-input";
 import { Money } from "@/components/books";
 import { useApiData } from "@/components/hooks";
 import { MoreMenu } from "@/components/more-menu";
+import { GstBoxes, GstResult } from "@/components/reports/gst-boxes-table";
+import { useUnsavedForm } from "@/components/use-unsaved-form";
 import { ExportMenu } from "@/components/reports/report-export";
 import { StatementHeading } from "@/components/reports/report-frame";
 import { statementPeriod } from "@/lib/reports/report-dates";
@@ -15,8 +18,6 @@ import { formatDate, formatDateTime, todayInBrowser, personName } from "@/lib/fo
 import { cmp, dec, divide, mulDiv, toFixedString } from "@/lib/money/decimal";
 import { addDays } from "@/lib/financial-year";
 import {
-  GST_BOX_KEYS,
-  GST_BOX_LABELS,
   GST_RETURN_PERIOD_MONTHS,
   describeGstPeriodSetting,
   gstBoxNumber,
@@ -172,7 +173,7 @@ const CATEGORY_LABELS: Record<TaxCategory, string> = {
 };
 
 /** Which box's lines to show: a box, or the lines left out of every box. */
-type Selection = GstBoxKey | "left_out";
+export type Selection = GstBoxKey | "left_out";
 
 /**
  * The lines behind a box. Boxes worked out from other boxes show the lines of
@@ -236,97 +237,6 @@ function parseGstPeriodSafe(periodStart: string, periodEnd: string): number | nu
   } catch {
     return null;
   }
-}
-
-function BoxesTable({
-  figures,
-  selected,
-  onSelect,
-  id = "gst-return-boxes",
-}: {
-  figures: GstReturnFigures;
-  selected: Selection | null;
-  onSelect: (selection: Selection) => void;
-  id?: string;
-}) {
-  const { boxes, gstOnTransactions } = figures;
-  return (
-    <div className={ui.tableWrap}>
-      <table id={id} className={ui.table}>
-        <thead>
-          <tr>
-            <th>Box</th>
-            <th>Description</th>
-            <th className={ui.num}>Amount</th>
-          </tr>
-        </thead>
-        <tbody>
-          {GST_BOX_KEYS.map((box) => (
-            <tr
-              key={box}
-              className={[
-                ui.clickableRow,
-                selected === box ? ui.selectedRow : "",
-                box === "box10" || box === "box14" || box === "box15" ? ui.reportTotal : "",
-              ]
-                .filter(Boolean)
-                .join(" ")}
-              onClick={() => onSelect(box)}
-            >
-              <td>
-                <Button variant="secondary" size="small" aria-label={`Show Box ${gstBoxNumber(box)}`}>
-                  {gstBoxNumber(box)}
-                </Button>
-              </td>
-              <td>
-                {GST_BOX_LABELS[box]}
-                {box === "box8" ? (
-                  <span className={ui.muted}>
-                    {" "}
-                    · GST on transactions <Money value={gstOnTransactions.sales} />, difference{" "}
-                    <Money value={gstOnTransactions.salesDifference} />
-                  </span>
-                ) : null}
-                {box === "box12" ? (
-                  <span className={ui.muted}>
-                    {" "}
-                    · GST on transactions <Money value={gstOnTransactions.purchases} />, difference{" "}
-                    <Money value={gstOnTransactions.purchasesDifference} />
-                  </span>
-                ) : null}
-              </td>
-              <td className={ui.num}>
-                <Money value={boxes[box]} />
-              </td>
-            </tr>
-          ))}
-        </tbody>
-        <tfoot>
-          <tr>
-            <td colSpan={2}>
-              {boxes.box15.startsWith("-") ? (
-                <Badge tone="green">Refund due</Badge>
-              ) : boxes.box15 === "0.00" ? (
-                <Badge>Nothing to pay</Badge>
-              ) : (
-                <Badge tone="amber">GST to pay</Badge>
-              )}
-            </td>
-            <td className={ui.num}>
-              <Money value={boxes.box15.replace(/^-/, "")} />
-            </td>
-          </tr>
-        </tfoot>
-      </table>
-      <p className={ui.muted}>
-        GST on transactions is the GST on each counted line, shown for information only; its difference from Box 8
-        and Box 12 is rounding.{" "}
-        <Button variant="secondary" size="small" onClick={() => onSelect("left_out")}>
-          Show lines left out
-        </Button>
-      </p>
-    </div>
-  );
 }
 
 function LinesTable({ lines, id }: { lines: GstReturnLine[]; id?: string }) {
@@ -535,7 +445,8 @@ function FiledReturnDetail({ organisationId, gstReturnId }: { organisationId: st
           {filed.currentError ? (
             <Notice tone="warning">The figures can&apos;t be worked out again now: {filed.currentError}</Notice>
           ) : null}
-          <BoxesTable id="gst-filed-return-boxes" figures={filed} selected={selected} onSelect={setSelected} />
+          <GstResult figures={filed} />
+          <GstBoxes id="gst-filed-return-boxes" figures={filed} selected={selected} onSelect={setSelected} />
           <h3>Adjustments</h3>
           <AdjustmentsTable id="gst-filed-return-adjustments" adjustments={filed.adjustments} />
           <BoxDetail figures={filed} lines={filed.lines} adjustments={filed.adjustments} selected={selected} />
@@ -732,6 +643,9 @@ export function GstReturnReport({ organisationId }: { organisationId: string }) 
   const data = notRegistered ? null : worked;
   const alreadyFiled = data ? data.filedReturns.length > 0 : false;
 
+  // Adjustments are only stored when the return is filed.
+  useUnsavedForm({ adjustments: alreadyFiled ? [] : adjustments, form });
+
   function changePeriod(nextStart: string, nextMonths: number) {
     setSuggestionUsed(true);
     setStart(nextStart);
@@ -874,6 +788,7 @@ export function GstReturnReport({ organisationId }: { organisationId: string }) 
         {worked ? <RegistrationNotice registration={worked.registration} name={workspace?.displayName ?? "This organisation"} /> : null}
         {data ? (
           <>
+            <GstResult figures={data} />
             {alreadyFiled ? (
               <Notice tone="info">
                 A return covering this period has already been filed (
@@ -902,7 +817,7 @@ export function GstReturnReport({ organisationId }: { organisationId: string }) 
                 onAdd={(adjustment) => void keepAdjustment(adjustment)}
               />
             ) : null}
-            <BoxesTable figures={data} selected={selected} onSelect={setSelected} />
+            <GstBoxes figures={data} selected={selected} onSelect={setSelected} />
             {can("admin") && !alreadyFiled ? (
               <div className={ui.actions}>
                 <Button onClick={() => void markAsFiled()} disabled={filing || notEnded}>
@@ -952,10 +867,9 @@ export function GstReturnReport({ organisationId }: { organisationId: string }) 
             />
           </Field>
           <Field label="GST amount">
-            <input
+            <AmountInput
               value={form.amount}
-              onChange={(event) => setForm({ ...form, amount: event.target.value })}
-              inputMode="decimal"
+              onChange={(typed) => setForm({ ...form, amount: typed })}
               placeholder="0.00"
               required
             />
