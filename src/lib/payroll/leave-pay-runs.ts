@@ -317,7 +317,7 @@ async function workOutKept(tx: OrgTx, run: DraftRun, facts: EmployeeFacts, recor
         problems.push(`Confirm whether ${holiday.name} on ${formatDate(holiday.date)} would otherwise have been a working day for ${name}: it's inside their unpaid leave.`);
         continue;
       }
-      notes.push(`${holiday.name} on ${formatDate(holiday.date)} is inside ${name}'s unpaid leave, so it isn't paid. If it would otherwise have been a working day, record that under Payroll › Leave.`);
+      notes.push(`${holiday.name} on ${formatDate(holiday.date)} is inside ${name}'s unpaid leave, so it isn't paid. If it would otherwise have been a working day, record that on this pay.`);
     }
     if (otherwiseWorking === null) {
       const suggestion = suggestOtherwiseWorkingDay(holiday.date, Object.fromEntries(facts.timesheetHours));
