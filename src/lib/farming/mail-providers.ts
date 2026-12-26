@@ -1,5 +1,7 @@
-import { type MailProvider, parseAddressList, type Participant, ProviderError, providerFetch } from "@/lib/crm/mail/providers";import { UnavailableError } from "@/lib/errors";
+import { type MailProvider, parseAddressList, type Participant, ProviderError, providerFetch } from "@/lib/crm/mail/providers";
+import { UnavailableError } from "@/lib/errors";
 import { type SenderCheck, senderCheck } from "@/lib/email/sender-check";
+import { replaceTags, withoutScripts } from "@/lib/xml/scan";
 
 /*
  * Reading a farm mailbox (FC1, FC9): Gmail's API or
@@ -43,11 +45,10 @@ export async function getJson<T>(url: string, token: string, headers: Record<str
 
 /** Text from HTML: tags dropped, line breaks kept, common entities decoded. */
 export function htmlToText(html: string): string {
-  return html
-    .replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ")
+  const lines = withoutScripts(html)
     .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/<\/(p|div|li|tr|h[1-6])>/gi, "\n")
-    .replace(/<[^>]+>/g, " ")
+    .replace(/<\/(p|div|li|tr|h[1-6])>/gi, "\n");
+  return replaceTags(lines, " ")
     .replace(/&nbsp;/gi, " ")
     .replace(/&lt;/gi, "<")
     .replace(/&gt;/gi, ">")

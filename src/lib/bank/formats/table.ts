@@ -307,6 +307,8 @@ export function parseDelimited(text: string, options: { keepBlankRows?: boolean 
   const rows: string[][] = [];
   let row: string[] = [];
   let field = "";
+  /** Nothing but spaces in the field so far. */
+  let blank = true;
   let quoted = false;
   for (let index = 0; index < text.length; index += 1) {
     const char = text[index];
@@ -317,24 +319,28 @@ export function parseDelimited(text: string, options: { keepBlankRows?: boolean 
           index += 1;
         } else {
           quoted = false;
+          blank = field.trim() === "";
         }
       } else {
         field += char;
       }
-    } else if (char === '"' && field.trim() === "") {
+    } else if (char === '"' && blank) {
       field = "";
       quoted = true;
     } else if (char === delimiter) {
       row.push(field);
       field = "";
+      blank = true;
     } else if (char === "\n" || char === "\r") {
       if (char === "\r" && text[index + 1] === "\n") index += 1;
       row.push(field);
       rows.push(row);
       row = [];
       field = "";
+      blank = true;
     } else {
       field += char;
+      if (blank && char.trim() !== "") blank = false;
     }
   }
   if (field !== "" || row.length > 0) {
