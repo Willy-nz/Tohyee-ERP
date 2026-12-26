@@ -216,3 +216,39 @@ describe("ITX9a-ITX9c: unpaid instalments and part-year figures are said, not hi
     expect(quiet).not.toContain("actuals to");
   });
 });
+
+describe("ITX70, ITX73, ITX76, ITX77 on screen", () => {
+  const paper = { netProfit: "7200.00", adjustments: [], otherIncome: "0.00", imputationAdded: "0.00", rwtAdded: "0.00", beforeLosses: "7200.00", lossesBroughtForward: "0.00", lossesUsed: "0.00", taxableIncome: "7200.00", tax: "2016.00", overseasTaxPaid: "0.00", imputationCredits: "2800.00", taxCredits: "0.00", rit: "0.00", lossCarriedForward: "2800.00", imputationLoss: "2800.00", excessImputationCredits: "784.00", imputationUnanswered: true };
+  const text = () => render().replace(/&#x27;/g, "'");
+
+  it("ITX73 warns and hides the loss until someone says whether income includes the credits", () => {
+    state.path = "/operations/income-tax/calculation";
+    state.report = { ...emptyYear(), start: "2025-04-01", typed: { version: 1 }, workpaper: paper };
+    expect(text()).toContain("not whether income already includes them");
+    expect(text()).toContain("Not known yet");
+    expect(text()).not.toContain('data-export-value="2800.00"');
+    // ITX71 is on the same page.
+    expect(text()).toContain("doesn't ring-fence residential rental losses");
+    state.report = { ...emptyYear(), start: "2025-04-01", typed: { version: 1 }, workpaper: { ...paper, imputationAdded: "2800.00", lossCarriedForward: "0.00", imputationLoss: "0.00", excessImputationCredits: "0.00", imputationUnanswered: false } };
+    expect(text()).toContain("Imputation credits on dividends, added to income");
+    expect(text()).not.toContain("Not known yet");
+  });
+
+  it("ITX76 shows the figures as filed beside today's", () => {
+    state.path = "/operations/income-tax/returns";
+    state.report = { ...emptyYear(), typed: { version: 1, returnFiledOn: "2026-06-20" }, workpaper: paper };
+    expect(text()).toContain("No copy was kept when this return was marked filed");
+    const figures = { accounts: [], taxAssets: [], workpaper: { ...paper, taxableIncome: "10000.00" } };
+    state.report = { ...(state.report as object), filedCopies: [{ id: "1", returnFiledOn: "2026-06-20", assessedRit: "0.00", figures, createdByEmail: "a@example.com", createdAt: "2026-06-21T00:00:00.000Z" }] };
+    expect(text()).toContain("today's figures differ from it");
+    expect(text()).toContain('data-export-value="10000.00"');
+  });
+
+  it("ITX77 labels a figure from an unfinished year", () => {
+    const coverage = { actualsTo: "2026-11-30", from: "2026-12-01", end: "2027-03-31", budgeted: false };
+    state.report = { ...emptyYear(), typed: { version: 1 }, lastYear: { incomeYear: 2027, rit: "22400.00", typed: false, filedOn: null, coverage }, dueDates: [{ ...due("instalment-1", "2027-08-28", "7840.00"), covers: "Part-year" }] };
+    expect(text()).toContain("Part-year");
+    expect(text()).toContain("covers only part of the year (actuals to 30 Nov 2026)");
+    expect(text()).not.toContain("Type IRD's assessed figure once you have it");
+  });
+});
