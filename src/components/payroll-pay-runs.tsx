@@ -10,6 +10,7 @@ import { datesAfterPayGroupChange, payPeriodEndFor, payRunTabs, type PayRunDateA
 import { PAY_FREQUENCY_LABELS } from "@/components/payroll-groups";
 import { PayRunBankFileCard, PayRunPayslips } from "@/components/payroll-p5";
 import { EmployeePay, PayRunFigures } from "@/components/payroll-pay-run-employee";
+import { PayRunRows, StatusBadge } from "@/components/payroll-pay-run-rows";
 import { PayRunPaydayFilingCard } from "@/components/payroll-payday-filing";
 import { PayRunWagePayments } from "@/components/payroll-payments";
 import { Badge, Button, Card, Empty, Field, Notice, Stat, ui } from "@/components/ui";
@@ -23,16 +24,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
 import styles from "./payroll-employees.module.css";
-
-const STATUS: Record<PayRunStatus, { label: string; tone: "amber" | "green" | "neutral" }> = {
-  draft: { label: "Draft", tone: "amber" },
-  approved: { label: "Approved", tone: "green" },
-  voided: { label: "Voided", tone: "neutral" },
-};
-
-function StatusBadge({ status }: { status: PayRunStatus }) {
-  return <Badge tone={STATUS[status].tone}>{STATUS[status].label}</Badge>;
-}
 
 /** Payroll › Pay runs: list runs and start a new draft (PRUN1). */
 export function PayRunList({ organisationId }: { organisationId: string }) {
@@ -188,23 +179,7 @@ export function PayRunList({ organisationId }: { organisationId: string }) {
         <Empty>Loading…</Empty>
       ) : visibleRuns.length ? (
         <Card>
-          <div className={ui.tableWrap}>
-            <table className={ui.stackOnPhone}>
-              <thead><tr><th>Pay run</th><th>Pay group</th><th>Period</th><th>Pay date</th><th>Employees</th><th>Status</th></tr></thead>
-              <tbody>
-                {visibleRuns.map((run) => (
-                  <tr key={run.id}>
-                    <td data-label="Pay run"><Link href={`/operations/payroll/pay-runs/${run.id}`}><strong>{run.reference}</strong></Link></td>
-                    <td data-label="Pay group">{run.payGroupName}</td>
-                    <td data-label="Period">{formatDate(run.periodStart)} to {formatDate(run.periodEnd)}</td>
-                    <td data-label="Pay date">{formatDate(run.payDate)}</td>
-                    <td data-label="Employees">{run.employeeCount}</td>
-                    <td data-label="Status"><StatusBadge status={run.status} /></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <PayRunRows key={statusFilter} runs={visibleRuns} />
         </Card>
       ) : (
         <Empty>{statusFilter === "all" ? "No pay runs yet." : `No ${statusFilter} pay runs.`}</Empty>
