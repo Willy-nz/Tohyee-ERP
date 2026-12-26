@@ -3,6 +3,7 @@ import { businessTimeZone } from "@/lib/dates";
 import { coreQuery, withCoreTransaction } from "@/lib/db/transactions";
 import { sendSecurityAlert } from "@/lib/email/mailer";
 import { ValidationError } from "@/lib/errors";
+import { addressGroup } from "@/lib/net/address-group";
 import { readServerSetting, writeServerValue } from "@/lib/server-settings";
 
 /*
@@ -27,20 +28,8 @@ export const PAUSE_WINDOW_MINUTES = 10;
  */
 export const PAUSE_MIN_SOURCES = 5;
 
-/** The source a failure is counted under: an IPv4 address, or an IPv6 address's first 64 bits. */
-export function failureSource(address: string | null): string {
-  const value = (address ?? "").trim().toLowerCase();
-  if (!value) return "unknown";
-  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(value);
-  if (mapped) return mapped[1];
-  if (!value.includes(":")) return value;
-  // Expand "::" so the first four groups can be read.
-  const [head, tail = ""] = value.split("::");
-  const front = head ? head.split(":") : [];
-  const back = value.includes("::") ? (tail ? tail.split(":") : []) : [];
-  const groups = value.includes("::") ? [...front, ...Array(Math.max(0, 8 - front.length - back.length)).fill("0"), ...back] : front;
-  return `${groups.slice(0, 4).map((group) => group.replace(/^0+(?=.)/, "")).join(":")}::/64`;
-}
+/** The source a failure is counted under. */
+export { addressGroup as failureSource };
 const FIRST_PAUSE_MINUTES = 60;
 const LONGEST_PAUSE_MINUTES = 24 * 60;
 const CACHE_MS = 5000;
@@ -122,7 +111,7 @@ export async function noteRemoteFailure(now = new Date()): Promise<void> {
   );
   const failures = recent.rows.reduce((sum, row) => sum + Number(row.n), 0);
   if (failures < PAUSE_AFTER_FAILURES) return;
-  if (new Set(recent.rows.map((row) => failureSource(row.address))).size < PAUSE_MIN_SOURCES) return;
+  if (new Set(recent.rows.map((row) => addressGroup(row.address))).size < PAUSE_MIN_SOURCES) return;
   const value = await stored();
   // Only failures since the last pause ended count again, so one burst pauses once.
   if (value.pausedAt && value.until && Date.parse(value.until) > now.getTime() - PAUSE_WINDOW_MINUTES * 60_000) {

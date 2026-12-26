@@ -1,3 +1,4 @@
+import { limitKeyFor } from "@/lib/auth/rate-limit";
 import { coreQuery } from "@/lib/db/transactions";
 import { noteDeniedAiAction } from "@/lib/ai/connection-tripwire";
 import { aiEmergencyStatus, withAiDispatch } from "@/lib/ai/emergency-stop";
@@ -113,7 +114,8 @@ async function modulesFor(identity: AiTokenIdentity): Promise<ToolModules | null
 
 export const POST = route(async (request) => {
   const address = sessionMetaFrom(request).ipAddress;
-  if (address && failedKeys.spent(address)) return tooManyFailures();
+  const source = limitKeyFor(request);
+  if (source && failedKeys.spent(source)) return tooManyFailures();
   const token = bearerToken(request.headers.get("authorization"));
   if (token && (await aiEmergencyStatus()).stopped) return reply(rpcError(null, JSON_RPC.UNAUTHORIZED, "AI is stopped on this Tohyee server."), 403);
   const identities = await identify(token);
@@ -122,7 +124,7 @@ export const POST = route(async (request) => {
     // A real key whose person's access dates have passed: say so, plainly.
     const ended = token ? await accessRefusalForAiToken(token) : null;
     if (ended) return reply(rpcError(null, JSON_RPC.UNAUTHORIZED, ended.message), 403);
-    if (token && address && !failedKeys.take(address)) return tooManyFailures();
+    if (token && source && !failedKeys.take(source)) return tooManyFailures();
     return unauthorized(token !== null);
   }
 
