@@ -105,6 +105,7 @@ function PreviewView({ preview }: { preview: ImportPreview }) {
           flagged as possible duplicates, so you can exclude them if they are.
         </Notice>
       ) : null}
+      {preview.skipped ? <Notice tone="warning">{preview.skipped}</Notice> : null}
       {preview.errors.length > 0 ? (
         <Notice tone="error">
           {preview.errors.length} {preview.errors.length === 1 ? "problem" : "problems"}, so this file can&apos;t be imported yet:

@@ -1,5 +1,5 @@
 import { type MailProvider, parseAddressList, type Participant, ProviderError } from "@/lib/crm/mail/providers";
-import { getJson, htmlToText, listMailFolders, type MailFolder } from "@/lib/farming/mail-providers";
+import { getJson, GRAPH_FIXED_IDS, htmlToText, listMailFolders, type MailFolder } from "@/lib/farming/mail-providers";
 
 /*
  * Reading a mailbox for its owner's private copy (PM2-PM5): Gmail's API or Microsoft Graph with the farm calendar's read-only
@@ -143,7 +143,7 @@ export async function fetchPrivateMail(provider: MailProvider, token: string, id
     body?: { contentType?: string; content?: string } | null;
   };
   const params = new URLSearchParams({ $select: "id,conversationId,subject,from,toRecipients,ccRecipients,bccRecipients,sentDateTime,receivedDateTime,webLink,hasAttachments,body" });
-  const message = await getJson<GraphMessage>(`https://graph.microsoft.com/v1.0/me/messages/${encodeURIComponent(id)}?${params}`, token, { Prefer: 'outlook.body-content-type="text"' });
+  const message = await getJson<GraphMessage>(`https://graph.microsoft.com/v1.0/me/messages/${encodeURIComponent(id)}?${params}`, token, { Prefer: `outlook.body-content-type="text", ${GRAPH_FIXED_IDS}` });
   const people = (list: Address[] | undefined): Participant[] =>
     (list ?? []).filter((entry) => entry.emailAddress?.address).map((entry) => ({ email: entry.emailAddress!.address!.toLowerCase(), name: entry.emailAddress?.name ?? null }));
   const content = message.body?.content ?? "";
@@ -153,6 +153,7 @@ export async function fetchPrivateMail(provider: MailProvider, token: string, id
     const listed = await getJson<{ value?: GraphAttachment[] }>(
       `https://graph.microsoft.com/v1.0/me/messages/${encodeURIComponent(id)}/attachments?${new URLSearchParams({ $select: "id,name,contentType,size,isInline" })}`,
       token,
+      { Prefer: GRAPH_FIXED_IDS },
     );
     for (const attachment of (listed?.value ?? []).slice(0, MAX_ATTACHMENTS)) {
       const file = !attachment["@odata.type"] || attachment["@odata.type"] === "#microsoft.graph.fileAttachment";
@@ -185,22 +186,36 @@ export async function fetchPrivateMail(provider: MailProvider, token: string, id
   };
 }
 
+export type Whereabouts = "deleted" | "elsewhere" | "missing";
+
+/** PM31: the fixed id of an Outlook email copied under one that changes when it's moved; null when the old id no longer leads anywhere. */
+export async function fixedOutlookId(token: string, id: string): Promise<string | null> {
+  try {
+    return (await getJson<{ id?: string }>(`https://graph.microsoft.com/v1.0/me/messages/${encodeURIComponent(id)}?${new URLSearchParams({ $select: "id" })}`, token, { Prefer: GRAPH_FIXED_IDS }))?.id ?? null;
+  } catch (error) {
+    if (error instanceof ProviderError && error.status === 404) return null;
+    throw error;
+  }
+}
+
 /**
  * Where an email that's no longer in the ticked folders went (decision
  * 616): "deleted" when the mailbox no longer has it or it's in the bin
  * (Gmail's Trash, Outlook's Deleted Items), else "elsewhere" (moved to a
- * folder that isn't ticked). Only a GET of the email's ids; nothing changes.
+ * folder that isn't ticked). Outlook saying it doesn't know the email is
+ * "missing", which on its own doesn't prove it was deleted (PM31). Only a GET
+ * of the email's ids; nothing changes.
  */
-export async function privateMailWhereabouts(provider: MailProvider, token: string, id: string, deletedItemsId: string | null): Promise<"deleted" | "elsewhere"> {
+export async function privateMailWhereabouts(provider: MailProvider, token: string, id: string, deletedItemsId: string | null): Promise<Whereabouts> {
   try {
     if (provider === "google") {
       const found = await getJson<{ labelIds?: string[] }>(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(id)}?format=minimal`, token);
       return (found?.labelIds ?? []).includes("TRASH") ? "deleted" : "elsewhere";
     }
-    const found = await getJson<{ parentFolderId?: string }>(`https://graph.microsoft.com/v1.0/me/messages/${encodeURIComponent(id)}?${new URLSearchParams({ $select: "id,parentFolderId" })}`, token);
+    const found = await getJson<{ parentFolderId?: string }>(`https://graph.microsoft.com/v1.0/me/messages/${encodeURIComponent(id)}?${new URLSearchParams({ $select: "id,parentFolderId" })}`, token, { Prefer: GRAPH_FIXED_IDS });
     return deletedItemsId && found?.parentFolderId === deletedItemsId ? "deleted" : "elsewhere";
   } catch (error) {
-    if (error instanceof ProviderError && error.status === 404) return "deleted";
+    if (error instanceof ProviderError && error.status === 404) return provider === "microsoft" ? "missing" : "deleted";
     throw error;
   }
 }
@@ -227,6 +242,7 @@ export async function fetchPrivateAttachment(provider: MailProvider, token: stri
   const found = await getJson<{ contentBytes?: string }>(
     `https://graph.microsoft.com/v1.0/me/messages/${encodeURIComponent(messageId)}/attachments/${encodeURIComponent(attachmentId)}`,
     token,
+    { Prefer: GRAPH_FIXED_IDS },
   );
   return Buffer.from(found?.contentBytes ?? "", "base64");
 }

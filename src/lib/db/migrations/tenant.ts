@@ -317,6 +317,7 @@ import { migration as m0344 } from "@/lib/db/migrations/tenant/0344-books-check"
 import { migration as m0345 } from "@/lib/db/migrations/tenant/0345-shared-calendar";
 import { migration as m0350 } from "@/lib/db/migrations/tenant/0350-read-missed-mail-and-refunds-again";
 import { migration as m0351 } from "@/lib/db/migrations/tenant/0351-gocardless-creditor-and-cancellations";
+import { migration as m0352 } from "@/lib/db/migrations/tenant/0352-feed-health-and-outlook-ids";
 import { migration as m0315 } from "@/lib/db/migrations/tenant/0315-tax-decisions";
 import { migration as m0314 } from "@/lib/db/migrations/tenant/0314-sales-platform-cancelled-fulfilments";
 import { migration as m0310 } from "@/lib/db/migrations/tenant/0310-sales-platform-fixes";
@@ -707,4 +708,5 @@ export const tenantMigrations: readonly Migration[] = [
   m0345,
   m0350,
   m0351,
+  m0352,
 ];

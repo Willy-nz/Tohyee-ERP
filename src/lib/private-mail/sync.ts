@@ -6,7 +6,8 @@ import type { OrganisationRecord } from "@/lib/organisations/registry";
 import { isActiveOwner } from "@/lib/private-mail/access";
 import { matchRules } from "@/lib/private-mail/filing";
 import { copyKeys, type CopyKeys, emailTokens, seal, sealJson, threadKey } from "@/lib/private-mail/crypto";
-import { decodeBase64Url, deletedItemsFolderId, fetchPrivateAttachment, fetchPrivateMail, listPrivateFolders, MAX_ATTACHMENT_BYTES, type PrivateMail, privateMailWhereabouts } from "@/lib/private-mail/providers";
+import { decodeBase64Url, deletedItemsFolderId, fetchPrivateAttachment, fetchPrivateMail, listPrivateFolders, MAX_ATTACHMENT_BYTES, type PrivateMail, privateMailWhereabouts, type Whereabouts } from "@/lib/private-mail/providers";
+import { AT_PROVIDER, fixOutlookIds, linkCopiedBefore } from "@/lib/private-mail/outlook-ids";
 import type { AttachmentMeta, Envelope } from "@/lib/private-mail/store";
 import { secretsAvailable } from "@/lib/secrets";
 
@@ -54,6 +55,7 @@ async function storeMail(
   mail: PrivateMail,
   folderIds: string[],
   files: Map<string, Buffer>,
+  microsoft: boolean,
 ): Promise<boolean> {
   return withOrganisationTransaction(organisation, PRIVATE_MAIL_ACTOR, async (tx) => {
     // Turned off, deleted or handed to nobody while this sync ran: stop.
@@ -77,9 +79,9 @@ async function storeMail(
       to: [...mail.to, ...mail.cc, ...mail.bcc].map((person) => person.email),
     });
     const inserted = await tx.query<{ id: string }>(
-      `insert into private_mail_messages (copy_id, owner_user_id, external_id, thread_key, sent_at, folder_ids, envelope, body, size_bytes, attachment_count, search_tokens)
-       values ($1, $2, $3, $4, $5, $6::bigint[], $7, $8, $9, $10, $11::text[])
-       on conflict (copy_id, external_id) do nothing returning id::text`,
+      `insert into private_mail_messages (copy_id, owner_user_id, external_id, thread_key, sent_at, folder_ids, envelope, body, size_bytes, attachment_count, search_tokens, provider_id)
+       values ($1, $2, $3, $4, $5, $6::bigint[], $7, $8, $9, $10, $11::text[], $12)
+       on conflict do nothing returning id::text`,
       [
         copy.id,
         copy.owner_user_id,
@@ -92,6 +94,7 @@ async function storeMail(
         Math.max(0, Math.min(2_000_000_000, Math.round(mail.size))),
         mail.attachments.length,
         tokens,
+        microsoft ? mail.externalId : null,
       ],
     );
     const messageId = inserted.rows[0]?.id;
@@ -163,16 +166,18 @@ async function copyNow(organisation: OrganisationRecord, copy: CopyRow, now: Dat
       new Date(access.historyFrom),
       MAX_PRIVATE_IDS_PER_FOLDER,
       labels,
-      { includeSpamTrash: spamTrash, graphPageSize: 500, gmailExclude: google && !draftsTicked ? "-in:drafts" : undefined },
+      { includeSpamTrash: spamTrash, graphPageSize: 500, gmailExclude: google && !draftsTicked ? "-in:drafts" : undefined, fixedIds: true },
     );
     listings.push({ folderId: folder.id, listing });
   }
   const inFolders = new Map<string, Set<string>>();
   for (const { folderId, listing } of listings) for (const id of listing.ids) inFolders.set(id, (inFolders.get(id) ?? new Set()).add(folderId));
   const listed = [...inFolders.keys()];
+  // PM31: Outlook emails copied before their fixed ids were kept get them, a batch a sync.
+  if (!google) await fixOutlookIds(organisation, copy.id, token);
   const stored = await withOrganisationTransaction(organisation, PRIVATE_MAIL_ACTOR, async (tx) => {
-    const rows = await tx.query<{ external_id: string; sent_at: string }>("select external_id, sent_at::text from private_mail_messages where copy_id = $1 and external_id = any($2::text[])", [copy.id, listed]);
-    return new Map(rows.rows.map((row) => [row.external_id, row.sent_at]));
+    const rows = await tx.query<{ id: string; sent_at: string }>(`select coalesce(provider_id, external_id) as id, sent_at::text from private_mail_messages where copy_id = $1 and ${AT_PROVIDER}`, [copy.id, listed]);
+    return new Map(rows.rows.map((row) => [row.id, row.sent_at]));
   });
   let copied = 0;
   let fetched = 0;
@@ -183,6 +188,13 @@ async function copyNow(organisation: OrganisationRecord, copy: CopyRow, now: Dat
     fetched += 1;
     const mail = await fetchPrivateMail(access.provider, token, id, access.email);
     if (mail.draft && !draftsTicked) continue;
+    if (!google) {
+      const before = await linkCopiedBefore(organisation, copy.id, keys, mail);
+      if (before) {
+        stored.set(id, before);
+        continue;
+      }
+    }
     const files = new Map<string, Buffer>();
     for (const attachment of mail.attachments) {
       if (attachment.notKept) continue;
@@ -195,7 +207,7 @@ async function copyNow(organisation: OrganisationRecord, copy: CopyRow, now: Dat
       files.set(attachment.externalId, file);
       bytes += file.length;
     }
-    if (await storeMail(organisation, copy, keys, mail, [...(inFolders.get(id) ?? [])], files)) copied += 1;
+    if (await storeMail(organisation, copy, keys, mail, [...(inFolders.get(id) ?? [])], files, !google)) copied += 1;
   }
   /*
    * Emails copied before and not in the ticked folders now (PM6). When a
@@ -218,17 +230,17 @@ async function copyNow(organisation: OrganisationRecord, copy: CopyRow, now: Dat
     ? []
     : await withOrganisationTransaction(organisation, PRIVATE_MAIL_ACTOR, async (tx) =>
         (
-          await tx.query<{ external_id: string }>(
-            `select external_id from private_mail_messages
-              where copy_id = $1 and source_deleted_at is null and not (external_id = any($2::text[])) and ($3::timestamptz is null or sent_at > $3::timestamptz)
+          await tx.query<{ id: string }>(
+            `select coalesce(provider_id, external_id) as id from private_mail_messages
+              where copy_id = $1 and source_deleted_at is null and ($5 or provider_id is not null) and not (coalesce(provider_id, external_id) = any($2::text[])) and ($3::timestamptz is null or sent_at > $3::timestamptz)
               order by sent_at desc limit $4`,
-            [copy.id, listed, leftAfter, MAX_WHEREABOUTS_PER_SYNC],
+            [copy.id, listed, leftAfter, MAX_WHEREABOUTS_PER_SYNC, google],
           )
-        ).rows.map((row) => row.external_id),
+        ).rows.map((row) => row.id),
       );
   // Deleted in the mailbox (or in its bin): kept, marked. Moved to a folder that isn't ticked: removed.
   const deletedItems = left.length ? await deletedItemsFolderId(access.provider, token) : null;
-  const whereabouts = new Map<string, "deleted" | "elsewhere">();
+  const whereabouts = new Map<string, Whereabouts>();
   for (const id of left) whereabouts.set(id, await privateMailWhereabouts(access.provider, token, id, deletedItems));
   return withOrganisationTransaction(organisation, PRIVATE_MAIL_ACTOR, async (tx) => finishSync(tx, copy, keys, listings, inFolders, stored, whereabouts, now, copied));
 }
@@ -241,7 +253,7 @@ async function finishSync(
   listings: Array<{ folderId: string; listing: FolderListing }>,
   inFolders: Map<string, Set<string>>,
   stored: Map<string, string>,
-  whereabouts: Map<string, "deleted" | "elsewhere">,
+  whereabouts: Map<string, Whereabouts>,
   now: Date,
   copied: number,
 ): Promise<SyncResult> {
@@ -253,17 +265,24 @@ async function finishSync(
   }
   const listed = [...inFolders.keys()];
   const moved = [...whereabouts].filter(([, where]) => where === "elsewhere").map(([id]) => id);
-  const deleted = [...whereabouts].filter(([, where]) => where === "deleted").map(([id]) => id);
-  const gone = moved.length ? await tx.query("delete from private_mail_messages where copy_id = $1 and external_id = any($2::text[])", [copy.id, moved]) : { rowCount: 0 };
+  const missing = [...whereabouts].filter(([, where]) => where === "missing").map(([id]) => id);
+  // PM31: not known to the mailbox at two syncs running is deleted; once might be a passing fault.
+  const twice = missing.length
+    ? (await tx.query<{ id: string }>(`select coalesce(provider_id, external_id) as id from private_mail_messages where copy_id = $1 and ${AT_PROVIDER} and missing_since <= $3::timestamptz - interval '10 minutes'`, [copy.id, missing, now.toISOString()])).rows.map((row) => row.id)
+    : [];
+  if (missing.length) await tx.query(`update private_mail_messages set missing_since = coalesce(missing_since, $3) where copy_id = $1 and ${AT_PROVIDER}`, [copy.id, missing, now.toISOString()]);
+  const deleted = [...[...whereabouts].filter(([, where]) => where === "deleted").map(([id]) => id), ...twice];
+  const gone = moved.length ? await tx.query(`delete from private_mail_messages where copy_id = $1 and ${AT_PROVIDER}`, [copy.id, moved]) : { rowCount: 0 };
   if (deleted.length) {
-    await tx.query("update private_mail_messages set source_deleted_at = $3 where copy_id = $1 and external_id = any($2::text[]) and source_deleted_at is null", [copy.id, deleted, now.toISOString()]);
+    await tx.query(`update private_mail_messages set source_deleted_at = $3 where copy_id = $1 and ${AT_PROVIDER} and source_deleted_at is null`, [copy.id, deleted, now.toISOString()]);
   }
   for (const id of listed) {
     if (!stored.has(id)) continue;
     const folders = [...(inFolders.get(id) ?? [])].filter((folder) => current.has(folder));
     // Back in a ticked folder (taken out of the bin, say): not deleted any more.
     await tx.query(
-      "update private_mail_messages set folder_ids = $3::bigint[], source_deleted_at = null where copy_id = $1 and external_id = $2 and (folder_ids <> $3::bigint[] or source_deleted_at is not null)",
+      `update private_mail_messages set folder_ids = $3::bigint[], source_deleted_at = null, missing_since = null
+        where copy_id = $1 and (provider_id = $2 or (provider_id is null and external_id = $2)) and (folder_ids <> $3::bigint[] or source_deleted_at is not null or missing_since is not null)`,
       [copy.id, id, folders],
     );
   }

@@ -40,7 +40,7 @@ import { decryptSecret, encryptSecret, secretsAvailable } from "@/lib/secrets";
 import { optionalBoolean, requireId } from "@/lib/validation";
 
 /**
- * Direct debit with GoCardless, BECS NZ (stage 10, examples GC1-GC10). A customer signs an authority on GoCardless's page; then
+ * Direct debit with GoCardless, BECS NZ (stage 10, examples GC1-GC13). A customer signs an authority on GoCardless's page; then
  * every approved NZD invoice of theirs is collected on its due date (unless
  * ticked "don't collect"), recorded as a payment into a clearing bank
  * account once GoCardless confirms it, and voided again if it fails. A

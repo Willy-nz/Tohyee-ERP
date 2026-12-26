@@ -1704,6 +1704,17 @@ history to bring in.
   lines are not brought back. Lines from files are different: deleting an
   OFX import and importing the file again by hand brings its lines back
   (BK12, BF6).
+- **BK47** (following common practice, not yet reviewed) Akahu still answers
+  for 1000 but says the account is **inactive**: it has lost its connection
+  to the bank. It gives one line that hadn't come in yet, -12.50, and a
+  balance of 900.00. The line is saved, the feed shows as failed with
+  "Reconnect it at my.akahu.nz", the top bar counts it, and the statement
+  balance stays 1,000.00 at its earlier date. Once it's active again the
+  next sync takes the 900.00.
+- **BK48** (following common practice, not yet reviewed) A balance is dated
+  when Akahu got it from the bank, not when Tohyee asked. If Akahu last heard
+  from the bank 5 days ago, the feed shows as not syncing although every sync
+  worked; at 3 days (a long weekend) it doesn't.
 
 ### Automatic statement files: a folder and a mailbox per bank account
 
@@ -1825,6 +1836,18 @@ subfolder `ANZ business`.
   read. After the update (tenant migration 0350) each IMAP message that gave
   no lines is read once more; one that did, and every Gmail and Microsoft
   message, isn't. A line already in the account is still recognised (BK2).
+- **BF12** (following common practice, not yet reviewed) A folder has 202
+  dated files nobody moves away. A check reads at most **200** new files,
+  oldest first, and says "2 more files wait for the next check", which reads
+  them. Files already read are passed over first, so the 203rd is read as
+  soon as it arrives.
+- **BF13** (following common practice, not yet reviewed) `missing-date.csv`
+  has `02/07/2026,-5.00,PARKING`, then `,-46.00,Z ENERGY` with no date, then
+  `Total,-51.00`. The 5.00 line is added. The total is passed over, as the
+  whole of a cell says it's a total or a balance. The 46.00 can't be added
+  without a date, so the file's result and the preview by hand both say "1
+  row has an amount but no date, so it was left out (row 3: -46.00 Z
+  ENERGY)", and the feed says a row was left out.
 
 **Questions for the owner (automatic statement files), decided**:
 1. Every 6 hours by default, 1 to 24 as Akahu: **yes**.
@@ -1835,7 +1858,8 @@ subfolder `ANZ business`.
   .
 
 Tests: `tests/integration/bank-file-feeds.test.ts`; BF11:
-`tests/integration/imap-bills-and-bank-files.test.ts`.
+`tests/integration/imap-bills-and-bank-files.test.ts`. BK47-BK48:
+`tests/integration/akahu-lost-connection.test.ts`.
 
 Not supported yet (refused rather than guessed): zipped statement files;
 Tohyee's own email addresses (no relay); checking a file's account number
@@ -2171,6 +2195,15 @@ PayPal (NZD), 1070 PayPal USD (USD), Koru Ltd with INV-0011 for 115.00 due.
   the bank reconciliation report (BK20) shows any gap.
 - **PP10** Disconnecting deletes the secret. Lines stay. Connecting again and
   relinking adds no line twice: the ids are PayPal's.
+- **PP11** (following common practice, not yet reviewed; not proven against
+  a real PayPal account) An 80.00 eCheck starts on 10 Oct and is still
+  pending at the next sync; by the time it clears, 1060's newest line is
+  1 Dec. Each sync reads back 30 days (to 1 Nov), and also to the oldest
+  payment it has seen pending, so the 80.00 comes in dated 10 Oct. After
+  that the syncs read back 30 days again. One still pending after 180 days
+  is let go. PayPal's documents don't say whether its date filter goes by
+  when a payment started or when it changed; this covers both, as long as
+  PayPal keeps the payment's id when it clears.
 
 Only admins connect, link, unlink and disconnect; bookkeepers press Sync now;
 viewers see the last sync, as BK15.
@@ -18302,6 +18335,22 @@ debit authority through GoCardless's page.
   authority, invoice or organisation is never recorded; one kept by mistake
   before says so on the invoice and waits for "Try again".
 
+### Connections that stop (CON1; following common practice, not yet reviewed)
+
+- **CON1** Every connection that has stopped and needs a person has one line
+  in the top bar, and nothing is emailed. Shopify is paused after three
+  failures, the Stripe, PayPal and GoCardless payment checks fail, 1000's
+  bank files folder and a mailbox feed can't be read, and neither can the
+  bills inbox's mailbox: a bookkeeper sees those **7** lines, each linking to
+  its screen, and a viewer sees none. A mailbox new leads come from is said
+  to admins; a member's own CRM or farm calendar mailbox only to them. A
+  stopped private copy (My mail) is said only to its owner: another owner
+  sees nothing at all about it. A module that's off says nothing, and a line
+  goes when its connection works again. Bank feeds by API and failed
+  collections keep their own counted lines.
+
+Test: `tests/integration/connections-needing-attention.test.ts`.
+
 Questions for the owner:
 1. Collect every invoice for a customer with an authority automatically on
    its due date, or only invoices ticked for it?
@@ -22404,6 +22453,18 @@ nothing else names the private tables) and
   is refused there ("Read back between 30 and 365 days.") while My mail
   takes up to 36,500 and refuses 36,501. Test:
   `tests/integration/private-mail.test.ts` (PM30).
+- **PM31 Outlook emails that move** (following common practice, not yet
+  reviewed; not tried with a real mailbox). An Outlook email's ordinary id
+  changes when it's moved, so Tohyee now asks for the one that doesn't.
+  Three emails were copied before that. The first is still where it was: its
+  fixed id is added. The second was moved to another ticked folder: it's
+  recognised by its conversation, time and exact text, and isn't copied
+  twice. The third was moved to a folder that isn't ticked: its old id leads
+  nowhere, which doesn't prove it was deleted, so it stays, unmarked and
+  readable, until the owner deletes it or it turns up in a ticked folder.
+  The encryption isn't touched. From then on a move out removes the email
+  (PM6), and one Outlook no longer has is marked deleted when two syncs in a
+  row, at least 10 minutes apart, say so.
 
 ## Farming: the co-op share register (CSR1-CSR10; Codex, delegated by owner, 20 October 2026, not yet reviewed)
 

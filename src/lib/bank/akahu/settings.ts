@@ -403,7 +403,7 @@ export async function linkBankFeed(
   await tx.query(
     `update bank_account_settings
         set akahu_account_id = $2, akahu_account_name = $3, akahu_connection_name = $4, feed_start_date = $5,
-            feed_active = true, last_sync_status = 'never', last_sync_error = null, last_sync_ok_at = null, last_sync_added = null, akahu_connection_id = $6, akahu_account_number = $7, updated_at = now()
+            feed_active = true, last_sync_status = 'never', last_sync_error = null, last_sync_ok_at = null, feed_refreshed_at = null, last_sync_added = null, akahu_connection_id = $6, akahu_account_number = $7, updated_at = now()
       where account_id = $1`,
     [
       accountId,
