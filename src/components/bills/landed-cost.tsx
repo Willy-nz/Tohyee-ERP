@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { AmountInput } from "@/components/amount-input";
 import { AccountSelect, Money, useAccounts } from "@/components/books";
 import { DateInput } from "@/components/date-input";
 import { useApiData } from "@/components/hooks";
@@ -98,7 +99,7 @@ export function LandedCostCard({ organisationId, billId }: { organisationId: str
       {can("bookkeeper") ? (
         <form className={ui.inlineForm} onSubmit={allocate}>
           <Field label="Amount excl. GST">
-            <input inputMode="decimal" required value={form.amount} onChange={(event) => setForm({ ...form, amount: event.target.value })} />
+            <AmountInput required value={form.amount} onChange={(typed) => setForm({ ...form, amount: typed })} />
           </Field>
           <Field label="Split by">
             <select value={form.method} onChange={(event) => setForm({ ...form, method: event.target.value })}>

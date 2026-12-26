@@ -1,5 +1,6 @@
 "use client";
 
+import { AmountInput } from "@/components/amount-input";
 import { InfoTip } from "@/components/info-tip";
 import { useDocumentTaxCodes } from "@/components/document-tax-codes";
 import { type FormEvent, useState } from "react";
@@ -270,22 +271,20 @@ function RuleForm({
                 <td>
                   {condition.field === "amount" ? (
                     <span style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
-                      <input
+                      <AmountInput
                         aria-label={`Condition ${index + 1} amount`}
-                        inputMode="decimal"
                         value={condition.amount}
-                        onChange={(event) => setCondition(index, { amount: event.target.value })}
+                        onChange={(typed) => setCondition(index, { amount: typed })}
                         required
                         style={{ width: 110 }}
                       />
                       {condition.operator === "between" ? (
                         <>
                           and
-                          <input
+                          <AmountInput
                             aria-label={`Condition ${index + 1} second amount`}
-                            inputMode="decimal"
                             value={condition.amountTo}
-                            onChange={(event) => setCondition(index, { amountTo: event.target.value })}
+                            onChange={(typed) => setCondition(index, { amountTo: typed })}
                             required
                             style={{ width: 110 }}
                           />
@@ -376,11 +375,10 @@ function RuleForm({
                     <option value="percentage">%</option>
                     <option value="fixed">Fixed $</option>
                   </select>
-                  <input
+                  <AmountInput
                     aria-label={line.kind === "fixed" ? `Line ${index + 1} fixed amount` : `Line ${index + 1} percentage`}
-                    inputMode="decimal"
                     value={line.value}
-                    onChange={(event) => setLine(index, { value: event.target.value })}
+                    onChange={(typed) => setLine(index, { value: typed })}
                     required
                     style={{ width: 90 }}
                   />
