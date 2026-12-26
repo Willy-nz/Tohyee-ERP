@@ -200,19 +200,28 @@ on this device** on the Offline page.
   been told yet.
 - **Synced:** Tohyee has it.
 - **Needs attention:** Tohyee refused it (for example someone changed the
-  record first). Check the reason, then fix it or let it go.
+  record first). Check the reason, then fix it or let it go. Or it keeps
+  failing (a server error, or no answer in time): after five tries it's put
+  to you, as Tohyee may or may not have it. It stays on the device and is
+  tried again every hour; **Try again** sends it now, and **Let it go**
+  asks before deleting it. A record that used a photo you let go is sent
+  without it.
 
 It's sent when a Tohyee page opens, when the connection comes back, when
 the app comes back to the screen and every 30 seconds while anything
 waits. Each record carries its own id, so sending it twice records it once.
+Small records go before photos and tractor tracks, and one that fails
+doesn't hold up the rest: only later records about the same mob, animal,
+paddock, task or machine wait for it, so they stay in order. A send with no
+answer is given up after 30 seconds (up to five minutes for a photo).
 
 ### Safety without a signal
 
 - **Emergency details and hazards** come from the farm information kept on
   the device, with their age shown. Call 111 always works.
 - **Report something** works offline; photos are kept as small copies (and
-  where the phone was, if you tick "Add where I am to the photo") and sent
-  first.
+  where the phone was, if you tick "Add where I am to the photo"), and the
+  report goes once they have.
 - **Pre-start checks** are saved against the checklist version on the
   device. The machine shows **Checked on this device** until it's sent,
   and the machines are read again once it is. A failed critical check shows **Fault on this device** on the

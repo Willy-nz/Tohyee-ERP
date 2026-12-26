@@ -163,11 +163,12 @@ describeWithDatabase("paddock photos and AI cover estimates", () => {
       request: { method: "POST", path: "/api/farming/pasture-photos", body: { farmId: w.farm, paddockId: w.p8, fileName: "p8.jpg", contentType: "image/jpeg", phoneFileTime: `${D2}T01:00:00.000Z` }, files: [{ blob: "file", field: "contentBase64" }] },
       blobs: { file: new Blob([jpeg(2)], { type: "image/jpeg" }) },
     });
+    // Small records go before photos, so the reading goes first.
     const lossy = tohyee(2);
     await queue.sync(lossy.sender);
     await queue.sync(lossy.sender);
     expect(await queue.sync(lossy.sender)).toEqual({ sent: 3, refused: 0, stoppedBecause: "done" });
-    expect(lossy.sent).toEqual(["pasture.photo 201", "pasture.photo 201", "pasture.photo 201", "farm.reading 201", "pasture.photo 201"]);
+    expect(lossy.sent).toEqual(["farm.reading 201", "farm.reading 201", "farm.reading 201", "pasture.photo 201", "pasture.photo 201"]);
     expect(await count("select count(*) as n from pasture_photos")).toBe(2);
     expect(await count("select count(*) as n from pasture_readings where paddock_id = $1", [w.p7])).toBe(1);
     w.photo7 = photo.operationId;

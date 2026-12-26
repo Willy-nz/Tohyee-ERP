@@ -3799,8 +3799,9 @@ that something happened.
   number box, saving each reading on the phone as it's typed, so closing
   the app and coming back carries on where it was. Every record is kept on
   the phone first (Saved on this phone), sent when there's a signal
-  (Synced), or marked Needs attention if Tohyee refuses it; it's never sent
-  to another farm or written over another person's record. A record changed
+  (Synced), or marked Needs attention if Tohyee refuses it or it keeps
+  failing (kept and tried again hourly until it goes or the person lets it
+  go; it doesn't hold up the others); it's never sent to another farm or written over another person's record. A record changed
   or added while another is being sent is kept and sent as it is now
  . If the phone's storage is full or blocked, it says **Not
   saved on this phone** with a warning to keep the page open, sends it
