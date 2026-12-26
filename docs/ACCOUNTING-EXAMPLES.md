@@ -23320,11 +23320,34 @@ once. Tested in `tests/integration/farm-mobs.test.ts` and
   (rising one-year heifers, 30 born, added 15 Aug as "born") makes a
   **birth movement of 30**, and 12 more born on 25 Aug **another of 12**.
   Births on the mixed-age cows are refused.
-- **MOB6 A class change.** In-calf heifers, rising two-year, 60 head, to
-  mixed-age cows on 1 Sep: a **reclass movement of 60** from rising
-  two-year heifers to mixed-age cows. The year's head count for
-  mixed-age cows: opening 300, sold 20, died 2, class change in 60,
-  closing **338**; rising one-year heifers births **42**.
+- **MOB6 Ageing, and a class change** (corrected 27 Dec 2026 to fit LV1;
+  following common practice, not yet reviewed). A mob's class says what its
+  animals will be at balance date, as the books' does, and moves up when
+  the books' does: at the start of the income year, with **no movement**.
+  - In-calf heifers, rising two-year, 60 head: rising two-year until 31 May
+    2027 and mixed-age cows from 1 Jun 2027, on the mob and in the books,
+    with nothing to record. The year's head count for mixed-age cows:
+    opening 300, sold 20, died 2, closing **278**; rising two-year heifers
+    closing **60**; rising one-year heifers births **42**.
+  - A real change of class is recorded: 2 rising two-year steers and bulls
+    kept as breeding bulls on 1 Sep make a **reclass movement of 2**.
+  - Two years of LV1's herd: 370 cows, 75 rising two-year heifers and 80
+    calves born in August 2025. On 1 Jun 2026 the mobs and the books both
+    show **445 mixed-age cows and 80 rising two-year heifers**. Changing
+    the heifers' class then is refused ("That's the class it's in now").
+    Before, the mob still said rising two-year, and changing it made the
+    books **520 and 5**; reversing that class change puts both right.
+  - A sale on 30 May entered in June is of rising two-year heifers, what
+    they were that day.
+  - Mixed-age ewes move in part, by the year's split (LV1), so a mob of
+    them stays until someone says which moved. The split moved 200 of 500:
+    changing a mob of 200 to rising five changes **the mob only**; the whole
+    500 is refused ("Split 200 off first"); another 50 is a movement of 50.
+  - With Livestock never set up there's no yearly ageing: the class is
+    changed by hand. A mob added as already on the farm has the class typed
+    from the day it's typed; bought or born, from the day they came.
+
+  Tested in `tests/integration/farm-mob-classes.test.ts` too.
 - **MOB7 Linking a movement already recorded.** A sale of 15 mixed-age
   cows for $27,000.00 on 10 Aug is in Livestock (from an invoice). The
   mob's sale links it: **no second movement**, the mob loses 15, and the
@@ -23629,16 +23652,21 @@ Tested in `tests/integration/farm-mob-corrections.test.ts`.
   cows linking it is refused through the API (400, nothing changed); to the
   movement's own class it's accepted and no second movement is made.
 
-## Farming: treatments, withholding and product stock (TRT1-TRT8; built by Claude 5 Nov 2026, common NZ practice, not yet reviewed)
+## Farming: treatments, withholding and product stock (TRT1-TRT12; built by Claude 5 Nov 2026, common NZ practice, not yet reviewed)
 
 Records only: nothing posts. Withholding periods are what the person typed
 from the product's label; Tohyee never supplies one. Tested
 in `tests/integration/farm-treatments.test.ts` and
 `tests/unit/farm-treatments.test.ts`.
 
-- **TRT1 Safe for slaughter.** Milkers (200) treated on 1 Oct 2026 with a
-  meat withholding of 14 days: **safe for slaughter from 15 Oct**. A blank
-  withholding is "not entered", and nil is 0.
+- **TRT1 Safe for slaughter** (corrected 27 Dec 2026; following common
+  practice, not yet reviewed: Tohyee doesn't know how each processor counts
+  days, so it takes the later answer). Milkers (200) treated on 1 Oct 2026
+  with a meat withholding of 14 days. No time given: counted from the end
+  of 1 Oct, so **16 Oct**, all of which is safe. Given at 5:00 pm: **5:00 pm
+  on 15 Oct**, shown with the time, and still withheld on 15 Oct. When
+  clocks go back inside the period, the same time of day is kept, not an
+  hour earlier. A blank withholding is "not entered" (TRT10), and nil is 0.
 - **TRT2 Milk safe from, with no time given.** 96 hours from 1 Oct:
   counted from the end of 1 Oct, **6 Oct**, shown "from end of day, no time
   given". 36 hours: 4 Oct. Nil (0): 1 Oct.
@@ -23649,11 +23677,13 @@ in `tests/integration/farm-treatments.test.ts` and
   48 hours, across the start of daylight saving, is 9:00 am on 28 Sep. The
   register shows the time given and which way the milk date was counted.
 - **TRT3 Withholding follows the animals.** Treated 1 Oct with 28 days: 20
-  split off on 5 Oct as "Culls" carry **29 Oct**, and so does the mob they
-  merge into on 6 Oct. A mob split off before 1 Oct doesn't.
+  split off on 5 Oct as "Culls" carry **30 Oct**, and so does the mob they
+  merge into on 6 Oct. A mob split off before 1 Oct doesn't. 20 treated on
+  1 Dec with 60 days, sold on 5 Dec and the sale (or their death) reversed
+  into Milkers on 6 Dec: Milkers carries **31 Jan 2027**.
 - **TRT4 Warn, don't block.** Selling 5 of that mob on 10 Oct is saved,
   with "Warning: … within a withholding period (safe for slaughter from
-  2026-10-29)".
+  2026-10-30)".
 - **TRT5 A sprayed paddock.** A spraying job on paddock B finished at
   23:30 UTC on 1 Oct (2 Oct in New Zealand), with 14 days from the label:
   B is **not safe to graze until 16 Oct**, on the map, its card and the
@@ -23670,6 +23700,33 @@ in `tests/integration/farm-treatments.test.ts` and
   off litres: listed, not taken off.
 - **TRT8 A count resets stock.** Counted 3 L on 4 Oct, then 500 mL used on
   5 Oct: **2.5 L**, counted 4 Oct.
+- **TRT9 Given by tag** (TRT9-TRT12 added 27 Dec 2026; following common
+  practice, not yet reviewed; tested in
+  `tests/integration/farm-withholding.test.ts`). 104 was in Milkers on 20
+  Dec and moved to Dry cows on 22 Dec. A treatment of "104" on 20 Dec with
+  30 days, recorded afterwards with no mob: both mobs, and any it goes to
+  later, carry **20 Jan 2027**, and selling 104 on 23 Dec warns. "104, 999"
+  is saved and says "No animal on this farm's register matches 999"; until
+  its period ends, a sale or farm move from the farm says to check. Tags
+  are matched to the animal that had them on that farm that day.
+- **TRT10 A blank withholding isn't nil.** Milkers treated with Pour-on on
+  20 Dec, both periods blank. The mob shows "not entered for Pour-on on 20
+  Dec (meat and milk)", and a sale or farm move warns "The withholding
+  wasn't entered for Pour-on on 2026-12-20 (meat and milk), so check the
+  label." A blank meat period always warns. A blank milk period on its own
+  warns for dairy cattle and dairy goats only. It stops after 1,000 days,
+  the longest period Tohyee takes.
+- **TRT11 An animal's page after a farm move.** 104 is treated on Home,
+  then moves to Runoff: its page still lists both treatments, "on Home", and
+  its dates. Runoff's other 104, treated in October and since dead, isn't
+  mixed up with it. Someone who can't open Home sees the dates and "2 on
+  farms you can't open".
+- **TRT12 However many moves.** After 300 daily moves each way between
+  Hospital and Milkers, a cow treated in Hospital on 20 Nov with 60 days
+  joins Milkers on 21 Nov: Milkers carries **20 Jan 2027**. 60 daily drafts
+  from Springers through Colostrum to Milkers, treated in Springers on 18
+  Jul with 60 days: Milkers carries **17 Sep**. A chain of 25 farms is
+  followed to its start. There is no limit that could cut it short.
 
 ## Farming: the fuel excise refund (FUEL1-FUEL12; from NZTA's fuel excise duty refunds page, the Land Transport Management (Apportionment and Refund of Excise Duty and Excise-Equivalent Duty) Regulations 2004 and MBIE's table of fuel duties, read by Claude 21 Nov 2026; following common practice, not yet reviewed)
 
@@ -23935,6 +23992,16 @@ and `tests/unit/farm-animals.test.ts`.
   tagged into Ewes, which keeps **3 head, 3 tagged**; E4 is refused (no
   untagged head left) and E5's sex "Q" isn't known. X9 is kept as typed.
   The same file again is refused.
+- **AN10 A reversed sale or death** (added 27 Dec 2026; following common
+  practice, not yet reviewed). Milkers, 50 head with 104, 105 and 106
+  tagged. 104 is sold on 1 Dec and the sale reversed on 3 Dec: Milkers has
+  **50 head and 3 tagged**, and 104 is on the farm, in Milkers again from 1
+  Dec, as it never left. Reversing it again is refused. 105 and 106 die on
+  5 Dec and a new cow is tagged 106 on 6 Dec; reversed into Dry cows on 7
+  Dec, 105 is in Dry cows from 7 Dec and the old 106 is left dead: "106
+  wasn't put back on the register: its tag or EID is on another animal
+  now." One already in another mob when its sale is reversed stays where it
+  is, and is named. Tested in `tests/integration/farm-withholding.test.ts`.
 
 ## Farming: body condition scores and AI suggestions (BCS1-BCS8; built by Claude 5 Nov 2026, common NZ practice, not yet reviewed)
 
@@ -24732,7 +24799,7 @@ as JV1-JV9), and a farm with two blocks, Home and Runoff.
   the Medicines page opens with no signal.
 - **OPF4 Treatments from Log take stock off.** On Log, a treatment of 200
   head with Oral drench picked from the cabinet, 4 L used, given at 7:30,
-  takes 4 L off the cabinet (5 L to **1 L**) and counts milk withholding
+  takes 4 L off the cabinet (5 L to **1 L**) and counts withholding
   from 7:30, the same as recording it on Mobs. A product typed instead of
   picked is kept on the treatment only, as before.
 - **OPF5 An expired quote isn't accepted by signing.** A quote dated 5 Jan
@@ -25103,15 +25170,15 @@ stays in the same books. Records only: nothing is posted. Tested in
   than 100,000 head.
 - **OPF10 Withholding goes with them.** Milkers were treated on Home on 8
   Nov with 28 days' meat withholding and 96 hours' milk withholding: safe
-  for slaughter from **6 Dec**, milk safe from **13 Nov** (end of day, no
+  for slaughter from **7 Dec**, milk safe from **13 Nov** (end of day, no
   time given). Moving 50 to Runoff on 10 Nov is allowed, and the step warns
   first: "These animals are within a withholding period (safe for slaughter
-  from 6 Dec, milk safe from 13 Nov). It goes with them to Runoff." Runoff's
+  from 7 Dec, milk safe from 13 Nov). It goes with them to Runoff." Runoff's
   new mob then shows the same dates, in its list, on the paddock, in
   "what's due", and a sale from it on 20 Nov is saved with the withholding
   warning, as TRT4. Into Dry cows, treated on Runoff on 20 Oct with 30
-  days' meat withholding (safe 19 Nov), the merged mob takes the later
-  dates: **6 Dec** and 13 Nov. A treatment given to Home's Milkers on 15
+  days' meat withholding (safe 20 Nov), the merged mob takes the later
+  dates: **7 Dec** and 13 Nov. A treatment given to Home's Milkers on 15
   Nov, after the move, doesn't follow the 50 that left on 10 Nov. Home's
   150 keep their own withholding.
 - **OPF11 Sent twice, recorded once.** The move is recorded on a phone with
@@ -25122,7 +25189,7 @@ stays in the same books. Records only: nothing is posted. Tested in
   neither does.
 - **OPF12 Both ways.** The 50 come back from Runoff into Home's Milkers on
   20 Nov: Milkers have 200 again and Runoff's mob is closed. Milkers'
-  withholding is still 6 Dec and 13 Nov (from the one treatment, not
+  withholding is still 7 Dec and 13 Nov (from the one treatment, not
   counted twice). Both farms' histories show the trip out and back.
 - **OPF13 What it isn't.** It's never a sale, purchase, death or birth:
   no livestock movement, no invoice, bill or journal, and Livestock's

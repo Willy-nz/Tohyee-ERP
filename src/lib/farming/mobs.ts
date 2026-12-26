@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { agedBySplit, agedClassSql, classGivenBefore, classToday, mobClassOn, mobClassSql } from "@/lib/farming/mob-classes";
 import { writeAuditEvent } from "@/lib/audit";
 import { roleAtLeast } from "@/lib/auth/roles";
 import { parseBankDate } from "@/lib/bank/formats/common";
@@ -21,12 +22,12 @@ import {
   mobName,
   weightGain,
 } from "@/lib/farming/mob-rules";
-import { animalsIn, animalsOut, checkTaggedFit, requireTaggedIn, taggedIds } from "@/lib/farming/animal-mobs";
+import { animalsBack, animalsIn, animalsOut, checkTaggedFit, requireTaggedIn, returnedText, taggedIds } from "@/lib/farming/animal-mobs";
 import { requireFarming } from "@/lib/farming/paddocks";
 import { fileRows, importSource } from "@/lib/farming/soil";
 import { factorsWith, type StockUnitFactor, type Stocking, stocking } from "@/lib/farming/stock-units";
-import { type Withholding, withholdingText } from "@/lib/farming/treatment-rules";
-import { mobWithholdings, paddockWithholdings } from "@/lib/farming/withholding";
+import { saleWarning, type Withholding } from "@/lib/farming/treatment-rules";
+import { leavingWithholding, looseTreatmentWarning, mobWithholdings, paddockWithholdings } from "@/lib/farming/withholding";
 import { requestHash } from "@/lib/idempotency";
 import { className, findClass, KIND_NAMES, LIVESTOCK_KINDS, type LivestockKind } from "@/lib/livestock/classes";
 import { getLivestockSettings, getMovement, recordMovement, voidMovement } from "@/lib/livestock/movements";
@@ -68,7 +69,7 @@ export type Mob = {
   lastWeight: MobWeight | null;
   stockUnits: string | null;
   createdOn: string;
-  /** Safe dates from its treatments' withholding; null with none recorded. */
+  /** Safe dates from its treatments' withholding, and the ones left blank; null with no treatments recorded. */
   withholding: Withholding | null;
 };
 
@@ -173,7 +174,7 @@ async function loadFactors(tx: OrgTx): Promise<StockUnitFactor[]> {
 
 async function loadMobs(tx: OrgTx, where: string, params: unknown[]): Promise<Mob[]> {
   const rows = await tx.query<MobRow>(
-    `select m.id::text, m.farm_id::text, m.name, m.kind, m.class_code, m.head, m.tag_colour, m.status, m.closed_on::text,
+    `select m.id::text, m.farm_id::text, m.name, m.kind, ${mobClassSql("m")} as class_code, m.head, m.tag_colour, m.status, m.closed_on::text,
             (select min(e.event_date) from mob_events e where e.mob_id = m.id)::text as created_on,
             (select count(*)::int from animal_mobs am where am.mob_id = m.id and am.to_on is null) as tagged,
             g.paddock_id::text, p.name as paddock_name, g.in_on::text, g.id::text as grazing_id
@@ -181,7 +182,7 @@ async function loadMobs(tx: OrgTx, where: string, params: unknown[]): Promise<Mo
        left join grazings g on g.mob_id = m.id and g.status = 'active' and g.out_on is null
        left join paddocks p on p.id = g.paddock_id
       where ${where}
-      order by m.status, lower(coalesce(m.name, m.class_code)), m.id`,
+      order by m.status, lower(coalesce(m.name, ${mobClassSql("m")})), m.id`,
     params,
   );
   const ids = rows.rows.map((row) => row.id);
@@ -195,8 +196,7 @@ async function loadMobs(tx: OrgTx, where: string, params: unknown[]): Promise<Mo
       )
     : { rows: [] };
   const factors = await loadFactors(tx);
-  const withholdings = new Map<string, Withholding>();
-  for (const farmId of new Set(rows.rows.map((row) => row.farm_id))) for (const [mobId, value] of await mobWithholdings(tx, farmId)) withholdings.set(mobId, value);
+  const withholdings = await mobWithholdings(tx, ids);
   return rows.rows.map((row) => {
     const own = weights.rows.filter((weight) => weight.mob_id === row.id);
     const last = own[0];
@@ -227,7 +227,7 @@ async function loadMobs(tx: OrgTx, where: string, params: unknown[]): Promise<Mo
         : null,
       stockUnits: su.stockUnits,
       createdOn: row.created_on ?? "",
-      withholding: withholdings.has(row.id) ? { meatSafeOn: withholdings.get(row.id)!.meatSafeOn, milkSafeFrom: withholdings.get(row.id)!.milkSafeFrom } : null,
+      withholding: withholdings.get(row.id) ?? null,
     };
   });
 }
@@ -265,8 +265,8 @@ type EventRow = {
 
 export async function loadEvents(tx: OrgTx, where: string, params: unknown[], limit = 500): Promise<MobEvent[]> {
   const rows = await tx.query<EventRow>(
-    `select e.id::text, e.mob_id::text, m.name as mob_name, m.kind, m.class_code, e.event_type, e.event_date::text, e.head_change, e.head_after,
-            e.created_how, e.from_class_code, e.to_class_code, e.other_mob_id::text, o.name as other_name, o.kind as other_kind, o.class_code as other_class, ofarm.name as other_farm,
+    `select e.id::text, e.mob_id::text, m.name as mob_name, m.kind, ${mobClassSql("m")} as class_code, e.event_type, e.event_date::text, e.head_change, e.head_after,
+            e.created_how, e.from_class_code, e.to_class_code, e.other_mob_id::text, o.name as other_name, o.kind as other_kind, ${mobClassSql("o")} as other_class, ofarm.name as other_farm,
             fp.name as from_paddock, tp.name as to_paddock, e.grazing_id::text, e.livestock_movement_id::text, e.reverses_event_id::text, e.amount::text, e.average_kg::text,
             e.weighed_head, e.note, e.created_by_email, e.created_at::text
        from mob_events e join mobs m on m.id = e.mob_id
@@ -350,6 +350,8 @@ type EventInput = {
   headAfter: number;
   createdHow?: string | null;
   fromClassCode?: string | null;
+  /** A class change: the day the from-class is right, for putting it back. */
+  fromClassOn?: string | null;
   toClassCode?: string | null;
   otherMobId?: string | null;
   fromPaddockId?: string | null;
@@ -369,8 +371,8 @@ export async function addEvent(tx: OrgTx, input: EventInput): Promise<string> {
   try {
     const row = await tx.query<{ id: string }>(
       `insert into mob_events (mob_id, farm_id, event_type, event_date, head_change, head_after, created_how, from_class_code, to_class_code, other_mob_id,
-         from_paddock_id, to_paddock_id, grazing_id, livestock_movement_id, amount, average_kg, weighed_head, note, operation_id, request_hash, created_by_email, reverses_event_id)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15::numeric, $16::numeric, $17, $18, $19, $20, $21, $22) returning id::text`,
+         from_paddock_id, to_paddock_id, grazing_id, livestock_movement_id, amount, average_kg, weighed_head, note, operation_id, request_hash, created_by_email, reverses_event_id, from_class_on)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15::numeric, $16::numeric, $17, $18, $19, $20, $21, $22, $23) returning id::text`,
       [
         input.mobId,
         input.farmId,
@@ -394,6 +396,7 @@ export async function addEvent(tx: OrgTx, input: EventInput): Promise<string> {
         input.requestHash ?? null,
         tx.actor.email,
         input.reversesEventId ?? null,
+        input.fromClassOn ?? null,
       ],
     );
     return row.rows[0].id;
@@ -540,14 +543,15 @@ export async function createMob(tx: OrgTx, input: Record<string, unknown>): Prom
   }
   const paddock = paddockId ? await requirePaddock(tx, paddockId, farmId) : null;
   const row = await tx.query<{ id: string }>(
-    "insert into mobs (farm_id, name, kind, class_code, head, tag_colour, operation_id, request_hash, created_by_email) values ($1, $2, $3, $4, $5, $6, $7, $8, $9) returning id::text",
-    [farmId, name, kind, classCode, head, tagColour, operationId, operationId ? hash : null, tx.actor.email],
+    "insert into mobs (farm_id, name, kind, class_code, head, tag_colour, operation_id, request_hash, created_by_email, class_on) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) returning id::text",
+    // Bought or born: the class they were that day, as their movement says. Already here: what they are today, whenever they came.
+    [farmId, name, kind, classCode, head, tagColour, operationId, operationId ? hash : null, tx.actor.email, how === "on_farm" ? todayIsoDate() : date],
   );
   const mob = await mobRow(tx, row.rows[0].id);
   const linked: Linked =
     how === "on_farm"
       ? { movementId: null, livestock: "none" }
-      : await movementFor(tx, { type: how === "bought" ? "purchase" : "birth", mob, head, date, amount, movementId: input.movementId, key: `mob-create-${operationId ?? randomUUID()}`, note });
+      : await movementFor(tx, { type: how === "bought" ? "purchase" : "birth", mob: { ...mob, classCode, className: className(kind, classCode) }, head, date, amount, movementId: input.movementId, key: `mob-create-${operationId ?? randomUUID()}`, note });
   const grazingId = paddock ? await openGrazing(tx, mob, paddock, date, head) : null;
   await addEvent(tx, { mobId: mob.id, farmId, eventType: "created", eventDate: date, headChange: head, headAfter: head, createdHow: how, toPaddockId: paddock?.id ?? null, grazingId, livestockMovementId: linked.movementId, amount, note });
   await writeAuditEvent(tx, { eventType: "farming.mob_added", entityType: "mob", entityId: mob.id, details: { farmId, name, kind, classCode, head, how, paddockId: paddock?.id ?? null } });
@@ -578,6 +582,9 @@ export async function mobAction(tx: OrgTx, mobIdInput: unknown, input: Record<st
   if (mob.status !== "active") throw new ValidationError(`${mob.name} is closed.`);
   const date = eventDate(input.onDate);
   if (mob.createdOn && date < mob.createdOn) throw new ValidationError(`${mob.name} was added on ${mob.createdOn}. The date can't be before that.`);
+  // What the books call them that day: a sale in May entered in June is of last year's class.
+  const classThen = await mobClassOn(tx, mob.id, date);
+  const then: Mob = { ...mob, classCode: classThen, className: className(mob.kind, classThen) };
   const note = optionalString(input.note, "Note", { maxLength: 500 });
   const base = { mobId: mob.id, farmId: mob.farmId, eventDate: date, note, operationId, requestHash: operationId ? hash : null };
   const key = `mob-${operationId ?? randomUUID()}`;
@@ -636,26 +643,26 @@ export async function mobAction(tx: OrgTx, mobIdInput: unknown, input: Record<st
       // Tagged animals that went are named, so the register and the head count agree.
       const leaving = await requireTaggedIn(tx, mob, input.animalIds, head);
       await checkTaggedFit(tx, mob, after, leaving.length);
-      const linked = await movementFor(tx, { type: MOVEMENT_FOR_ACTION[action]!, mob, head, date, amount, movementId: input.movementId, key, note });
+      // A sale within a withholding period, or one never entered, is a warning, not a block: the person knows where the stock is going.
+      const warning = action === "sell" ? [saleWarning(mob.name, await leavingWithholding(tx, mob, leaving), date), await looseTreatmentWarning(tx, mob.farmId, date)].filter(Boolean).join(" ") : "";
+      const linked = await movementFor(tx, { type: MOVEMENT_FOR_ACTION[action]!, mob: then, head, date, amount, movementId: input.movementId, key, note });
       livestock = linked.livestock;
       const eventId = await addEvent(tx, { ...base, eventType: action === "sell" ? "sold" : "died", headChange: -head, headAfter: after, livestockMovementId: linked.movementId, amount });
       await animalsOut(tx, { animalIds: leaving, mobId: mob.id, onDate: date, how: action === "sell" ? "sold" : "died", eventId });
       await setHead(tx, mob, after, date);
       message = `${head} ${action === "sell" ? "sold" : "died"} from ${mob.name}${after === 0 ? `; ${mob.name} is closed` : ""}.`;
-      // A sale within a withholding period is a warning, not a block: the person knows where the stock is going.
-      const held = action === "sell" ? withholdingText(mob.withholding, date) : null;
-      if (held) message += ` Warning: ${mob.name} is within a withholding period (${held.replace(/^Withholding: /, "")}).`;
+      if (warning) message += ` Warning: ${warning}`;
       break;
     }
     case "births":
     case "buy": {
       const head = requireHead(input.head);
       if (mob.head + head > MAX_HEAD) throw new ValidationError("A mob can have at most 100,000 head.");
-      if (action === "births" && !isBirthClass(mob.kind, mob.classCode)) {
-        throw new ValidationError(`Births go into the youngest classes. ${mob.className} isn't one: add a new mob for the young stock.`);
+      if (action === "births" && !isBirthClass(then.kind, then.classCode)) {
+        throw new ValidationError(`Births go into the youngest classes. ${then.className} isn't one: add a new mob for the young stock.`);
       }
       const amount = action === "buy" ? optionalAmount(input.amount) : null;
-      const linked = await movementFor(tx, { type: MOVEMENT_FOR_ACTION[action]!, mob, head, date, amount, movementId: input.movementId, key, note });
+      const linked = await movementFor(tx, { type: MOVEMENT_FOR_ACTION[action]!, mob: then, head, date, amount, movementId: input.movementId, key, note });
       livestock = linked.livestock;
       await addEvent(tx, { ...base, eventType: action === "buy" ? "bought" : "born", headChange: head, headAfter: mob.head + head, livestockMovementId: linked.movementId, amount });
       await setHead(tx, mob, mob.head + head, date);
@@ -665,12 +672,16 @@ export async function mobAction(tx: OrgTx, mobIdInput: unknown, input: Record<st
     case "reclass": {
       const toClassCode = typeof input.toClassCode === "string" ? input.toClassCode : "";
       if (!findClass(mob.kind, toClassCode)) throw new ValidationError(`Choose a class of ${mob.kindName.toLowerCase()}.`);
-      if (toClassCode === mob.classCode) throw new ValidationError("That's the class it's in now.");
-      const linked = await movementFor(tx, { type: "reclass", mob, head: mob.head, date, amount: null, toClassCode, movementId: input.movementId, key, note });
+      if (toClassCode === then.classCode) throw new ValidationError("That's the class it's in now.");
+      // Ewes the year's ageing split already moved in the books: only the mob changes.
+      const split = !optionalId(input.movementId, "movementId") && (await agedBySplit(tx, { kind: mob.kind, classCode: then.classCode, toClassCode, head: mob.head, date }));
+      const linked: Linked = split ? { movementId: null, livestock: "none" } : await movementFor(tx, { type: "reclass", mob: then, head: mob.head, date, amount: null, toClassCode, movementId: input.movementId, key, note });
       livestock = linked.livestock;
-      await tx.query("update mobs set class_code = $2 where id = $1", [mob.id, toClassCode]);
-      await addEvent(tx, { ...base, eventType: "reclass", headAfter: mob.head, fromClassCode: mob.classCode, toClassCode, livestockMovementId: linked.movementId });
-      message = `${mob.name} is now ${className(mob.kind, toClassCode).toLowerCase()}.`;
+      await tx.query("update mobs set class_code = $2, class_on = $3 where id = $1", [mob.id, toClassCode, date]);
+      await addEvent(tx, { ...base, eventType: "reclass", headAfter: mob.head, fromClassCode: then.classCode, fromClassOn: date, toClassCode, livestockMovementId: linked.movementId });
+      message = `${mob.name} is now ${className(mob.kind, await mobClassOn(tx, mob.id, todayIsoDate())).toLowerCase()}.`;
+      if (split) message += " The books moved them at the start of the year, so nothing changed there.";
+      else if (livestock === "recorded" && findClass(mob.kind, then.classCode)?.agesTo === toClassCode) message += " If that's only because they're a year older, reverse it: they change class by themselves at the start of the next income year, here and in the books.";
       break;
     }
     case "split": {
@@ -685,8 +696,8 @@ export async function mobAction(tx: OrgTx, mobIdInput: unknown, input: Record<st
       await checkTaggedFit(tx, mob, mob.head - head, leaving.length);
       const to = input.toPaddockId ? await requirePaddock(tx, input.toPaddockId, mob.farmId) : mob.paddock ? await requirePaddock(tx, mob.paddock.id, mob.farmId) : null;
       const made = await tx.query<{ id: string }>(
-        "insert into mobs (farm_id, name, kind, class_code, head, tag_colour, created_by_email) values ($1, $2, $3, $4, $5, $6, $7) returning id::text",
-        [mob.farmId, name, mob.kind, mob.classCode, head, optionalString(input.tagColour, "Tag colour", { maxLength: 30 }) ?? mob.tagColour, tx.actor.email],
+        "insert into mobs (farm_id, name, kind, class_code, class_on, head, tag_colour, created_by_email) select farm_id, $2, kind, class_code, class_on, $3, $4, $5 from mobs where id = $1 returning id::text",
+        [mob.id, name, head, optionalString(input.tagColour, "Tag colour", { maxLength: 30 }) ?? mob.tagColour, tx.actor.email],
       );
       const newMob = await mobRow(tx, made.rows[0].id);
       const grazingId = to ? await openGrazing(tx, newMob, to, date, head) : null;
@@ -1036,11 +1047,12 @@ export async function linkableMovements(tx: OrgTx, mobIdInput: unknown, input: {
        left join sales_invoices i on i.id = il.invoice_id
        left join bill_lines bl on bl.id = m.bill_line_id
        left join bills b on b.id = bl.bill_id
-      where m.movement_type = $1 and m.kind = $2 and m.class_code = $3 and m.voided_at is null
+       join mobs mob on mob.id = $3
+      where m.movement_type = $1 and m.kind = $2 and m.class_code = ${agedClassSql("mob.kind", "mob.class_code", "mob.class_on", "m.movement_date")} and m.voided_at is null
         and m.movement_date >= $4::date - 120
         and not exists (select 1 from mob_events e where e.livestock_movement_id = m.id)
       order by m.movement_date desc, m.id desc limit 50`,
-    [type, mob.kind, mob.classCode, todayIsoDate()],
+    [type, mob.kind, mob.id, todayIsoDate()],
   );
   return rows.rows.map((row) => ({ id: row.id, movementDate: row.movement_date, head: row.head, amount: row.amount, invoiceNumber: row.invoice_number, billReference: row.bill_reference }));
 }
@@ -1067,8 +1079,8 @@ export async function reverseMobEvent(tx: OrgTx, mobIdInput: unknown, input: Rec
   const eventId = requireId(input.eventId, "eventId");
   const reason = optionalString(input.reason, "Why", { maxLength: 300 });
   if (!reason) throw new ValidationError("Say why it's being reversed.");
-  const found = await tx.query<{ id: string; event_type: string; event_date: string; head_change: number; from_class_code: string | null; to_class_code: string | null; created_how: string | null; livestock_movement_id: string | null }>(
-    "select id::text, event_type, event_date::text, head_change, from_class_code, to_class_code, created_how, livestock_movement_id::text from mob_events where id = $1 and mob_id = $2",
+  const found = await tx.query<{ id: string; event_type: string; event_date: string; head_change: number; from_class_code: string | null; from_class_on: string | null; to_class_code: string | null; created_how: string | null; livestock_movement_id: string | null }>(
+    "select id::text, event_type, event_date::text, head_change, from_class_code, from_class_on::text, to_class_code, created_how, livestock_movement_id::text from mob_events where id = $1 and mob_id = $2",
     [eventId, mob.id],
   );
   const event = found.rows[0];
@@ -1094,12 +1106,12 @@ export async function reverseMobEvent(tx: OrgTx, mobIdInput: unknown, input: Rec
   if (event.event_type === "reclass") {
     if (reshaped || mob.status !== "active") throw new ConflictError(`${mob.name} has ${reshaped ?? "closed"} since the class change, so it can't simply be put back. Change its class again instead.`);
     if (input.intoMobId) throw new ValidationError("A class change is reversed on its own mob.");
-    if (mob.classCode !== event.to_class_code) throw new ConflictError(`${mob.name} isn't ${className(mob.kind, event.to_class_code ?? "").toLowerCase()} now. Nothing was changed.`);
+    if (mob.classCode !== (await classToday(tx, mob.kind, event.to_class_code!, event.event_date))) throw new ConflictError(`${mob.name} isn't ${className(mob.kind, event.to_class_code ?? "").toLowerCase()} now. Nothing was changed.`);
     if (movement && !movement.voided) await voidMovement(tx, movement.id, { reason: voidReason, fromMobReversal: true });
-    await tx.query("update mobs set class_code = $2 where id = $1", [mob.id, event.from_class_code]);
+    await tx.query("update mobs set class_code = $2, class_on = $3 where id = $1", [mob.id, event.from_class_code, event.from_class_on ?? (await classGivenBefore(tx, mob.id, event.id))]);
     await addEvent(tx, { mobId: mob.id, farmId: mob.farmId, eventType: "reversed", eventDate: date, headAfter: mob.head, fromClassCode: event.to_class_code, note: reason, reversesEventId: event.id });
     target = mob;
-    message = `${mob.name}'s class change is reversed: it's ${className(mob.kind, event.from_class_code ?? "").toLowerCase()} again.`;
+    message = `${mob.name}'s class change is reversed: it's ${className(mob.kind, await mobClassOn(tx, mob.id, todayIsoDate())).toLowerCase()} again.`;
   } else {
     const head = Math.abs(event.head_change);
     const intoId = optionalId(input.intoMobId, "intoMobId");
@@ -1113,8 +1125,8 @@ export async function reverseMobEvent(tx: OrgTx, mobIdInput: unknown, input: Rec
     target = intoId && intoId !== mob.id ? await mobRow(tx, intoId, true) : mob;
     if (target.farmId !== mob.farmId) throw new ValidationError("That mob is on another farm.");
     if (target.status !== "active") throw new ValidationError(`${target.name} is closed. Choose an active mob.`);
-    // The animals' class: the movement's, or (Livestock off) the mob's as it was.
-    const classCode = movement?.classCode ?? mob.classCode;
+    // The animals' class now: the movement's, a year older for each year started since, or (Livestock off) the mob's.
+    const classCode = movement ? await classToday(tx, mob.kind, movement.classCode, movement.movementDate) : mob.classCode;
     if (target.kind !== mob.kind || target.classCode !== classCode) {
       throw new ValidationError(`The ${head} are ${className(mob.kind, classCode).toLowerCase()}; ${target.name} is ${target.className.toLowerCase()}. Choose a mob of ${className(mob.kind, classCode).toLowerCase()}.`);
     }
@@ -1123,9 +1135,10 @@ export async function reverseMobEvent(tx: OrgTx, mobIdInput: unknown, input: Rec
     if (addBack && target.head + head > 100000) throw new ValidationError("A mob can have at most 100,000 head.");
     if (movement && !movement.voided) await voidMovement(tx, movement.id, { reason: voidReason, fromMobReversal: true });
     const after = addBack ? target.head + head : target.head - head;
-    await addEvent(tx, { mobId: target.id, farmId: mob.farmId, eventType: "reversed", eventDate: date, headChange: addBack ? head : -head, headAfter: after, otherMobId: target.id === mob.id ? null : mob.id, note: reason, reversesEventId: event.id });
+    const reversalId = await addEvent(tx, { mobId: target.id, farmId: mob.farmId, eventType: "reversed", eventDate: date, headChange: addBack ? head : -head, headAfter: after, otherMobId: target.id === mob.id ? null : mob.id, note: reason, reversesEventId: event.id });
     await setHead(tx, target, after, date);
-    message = `${mob.name}'s ${what} of ${head} on ${event.event_date} is reversed: ${head} ${addBack ? "back into" : "out of"} ${target.name}.`;
+    const returned = addBack ? returnedText(await animalsBack(tx, { eventId: event.id, mobId: target.id, sameMob: target.id === mob.id, onDate: date, reversalId })) : "";
+    message = `${mob.name}'s ${what} of ${head} on ${event.event_date} is reversed: ${head} ${addBack ? "back into" : "out of"} ${target.name}.${returned}`;
   }
   await writeAuditEvent(tx, { eventType: "farming.mob_event_reversed", entityType: "mob", entityId: mob.id, details: { eventId: event.id, what, reason, intoMobId: target.id, movementId: movement?.id ?? null } });
   const livestock: ActionResult["livestock"] = movement ? "reversed" : "none";

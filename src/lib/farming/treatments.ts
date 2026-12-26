@@ -1,3 +1,4 @@
+import { mobClassSql } from "@/lib/farming/mob-classes";
 import { writeAuditEvent } from "@/lib/audit";
 import { roleAtLeast } from "@/lib/auth/roles";
 import { toCsv } from "@/lib/csv";
@@ -8,7 +9,8 @@ import { requireFarmAccess } from "@/lib/farming/access";
 import { MOB_EVENT_LABELS } from "@/lib/farming/mob-rules";
 import { getMob, loadEvents } from "@/lib/farming/mobs";
 import { requireFarming } from "@/lib/farming/paddocks";
-import { LABEL_NOTE, meatSafeOn, type MilkBasis, milkBasis, milkBasisText, milkSafeFrom, parseTimeGiven, safeText, STOCK_UNITS, toBase } from "@/lib/farming/treatment-rules";
+import { treatedAnimals, treatmentFacts } from "@/lib/farming/treated-animals";
+import { LABEL_NOTE, meatSafeOn, type MilkBasis, milkBasis, milkBasisText, milkSafeFrom, missingWithholding, parseTimeGiven, safeText, STOCK_UNITS, toBase } from "@/lib/farming/treatment-rules";
 import { requestHash } from "@/lib/idempotency";
 import { className } from "@/lib/livestock/classes";
 import { add, dec, parseDecimalInput, sub, toPlainString, ZERO_DECIMAL, type Decimal } from "@/lib/money/decimal";
@@ -42,6 +44,7 @@ export type Treatment = {
   quantityUnit: string | null;
   meatWithholdingDays: number | null;
   milkWithholdingHours: number | null;
+  /** Counted as the milk date is (TRT1). */
   meatSafeOn: string | null;
   /** A date (no time given: counted from the end of the treatment day) or a local "YYYY-MM-DDTHH:MM" (from the time given). */
   milkSafeFrom: string | null;
@@ -54,6 +57,8 @@ export type Treatment = {
   removedReason: string | null;
   createdByEmail: string;
   createdAt: string;
+  /** Given by tag: tags that match no animal on the farm that day, so its withholding shows on no mob for them. Left out when all do. */
+  unmatchedTags?: string[];
 };
 
 async function requireFarmId(tx: OrgTx, input: unknown): Promise<string> {
@@ -99,9 +104,9 @@ type TreatmentRow = {
   created_at: string;
 };
 
-async function loadTreatments(tx: OrgTx, where: string, params: unknown[], limit = 2000): Promise<Treatment[]> {
+export async function loadTreatments(tx: OrgTx, where: string, params: unknown[], limit = 2000): Promise<Treatment[]> {
   const rows = await tx.query<TreatmentRow>(
-    `select t.id::text, t.farm_id::text, t.mob_id::text, m.name as mob_name, m.kind as mob_kind, m.class_code as mob_class, t.animals, t.head, t.treated_on::text, to_char(t.given_time, 'HH24:MI') as given_time,
+    `select t.id::text, t.farm_id::text, t.mob_id::text, m.name as mob_name, m.kind as mob_kind, ${mobClassSql("m")} as mob_class, t.animals, t.head, t.treated_on::text, to_char(t.given_time, 'HH24:MI') as given_time,
             t.product, t.chemical_record_id::text, t.batch, t.dose, t.quantity::text, t.quantity_unit, t.meat_withholding_days as meat,
             t.milk_withholding_hours as milk, t.reason, t.given_by, t.status, t.removed_reason, t.created_by_email, t.created_at::text
        from animal_treatments t left join mobs m on m.id = t.mob_id
@@ -109,6 +114,7 @@ async function loadTreatments(tx: OrgTx, where: string, params: unknown[], limit
       order by t.treated_on desc, t.id desc limit ${Math.trunc(limit)}`,
     params,
   );
+  const unmatched = await unmatchedTags(tx, rows.rows);
   return rows.rows.map((row) => ({
     id: row.id,
     farmId: row.farm_id,
@@ -125,7 +131,7 @@ async function loadTreatments(tx: OrgTx, where: string, params: unknown[], limit
     quantityUnit: row.quantity_unit,
     meatWithholdingDays: row.meat,
     milkWithholdingHours: row.milk,
-    meatSafeOn: meatSafeOn(row.treated_on, row.meat),
+    meatSafeOn: meatSafeOn(row.treated_on, row.meat, row.given_time),
     milkSafeFrom: milkSafeFrom(row.treated_on, row.milk, row.given_time),
     givenTime: row.given_time,
     milkBasis: milkBasis(row.given_time),
@@ -135,7 +141,16 @@ async function loadTreatments(tx: OrgTx, where: string, params: unknown[], limit
     removedReason: row.removed_reason,
     createdByEmail: row.created_by_email,
     createdAt: row.created_at,
+    ...(unmatched.has(row.id) ? { unmatchedTags: unmatched.get(row.id) } : {}),
   }));
+}
+
+/** The tags of treatments given by tag (no mob) that match no animal on the farm that day. */
+async function unmatchedTags(tx: OrgTx, rows: readonly TreatmentRow[]): Promise<Map<string, string[]>> {
+  const ids = rows.filter((row) => row.mob_id === null && row.status === "active").map((row) => row.id);
+  if (!ids.length) return new Map();
+  const named = await treatedAnimals(tx, await treatmentFacts(tx, "t.id = any($1::bigint[])", [ids]));
+  return new Map([...named].filter(([, { unmatched }]) => unmatched.length).map(([id, { unmatched }]) => [id, unmatched]));
 }
 
 /**
@@ -149,11 +164,13 @@ export async function recordTreatment(tx: OrgTx, input: Record<string, unknown>)
   const farmId = await requireFarmId(tx, input.farmId);
   const mobId = optionalId(input.mobId, "mobId");
   let mobHead: number | null = null;
+  let mobKind: string | null = null;
   if (mobId) {
     const { mob } = await getMob(tx, mobId);
     if (mob.farmId !== farmId) throw new ConflictError(`${mob.name} isn't on the farm this was recorded for. Nothing was saved.`);
     if (mob.status !== "active") throw new ValidationError(`${mob.name} is closed.`);
     mobHead = mob.head;
+    mobKind = mob.kind;
   }
   const animals = optionalString(input.animals, "Animals", { maxLength: 500 });
   if (!mobId && !animals) throw new ValidationError("Choose a mob, or say which animals (tags).");
@@ -200,8 +217,16 @@ export async function recordTreatment(tx: OrgTx, input: Record<string, unknown>)
   );
   await writeAuditEvent(tx, { eventType: "farming.treatment_recorded", entityType: "animal_treatment", entityId: row.rows[0].id, details: { farmId, mobId, head, treatedOn, product, meat, milk } });
   const treatment = (await loadTreatments(tx, "t.id = $1", [row.rows[0].id]))[0];
-  const safe = [treatment.meatSafeOn ? `safe for slaughter from ${treatment.meatSafeOn}` : null, treatment.milkSafeFrom ? `milk safe from ${safeText(treatment.milkSafeFrom)} (${milkBasisText(treatment.givenTime)})` : null].filter(Boolean);
-  return { treatment, message: `Treatment recorded${safe.length ? `: ${safe.join(", ")}` : ". No withholding was entered"}.` };
+  const basis = milkBasisText(treatment.givenTime);
+  const safe = [treatment.meatSafeOn ? `safe for slaughter from ${safeText(treatment.meatSafeOn)}` : null, treatment.milkSafeFrom ? `milk safe from ${safeText(treatment.milkSafeFrom)}` : null].filter(Boolean);
+  // Blank is not known, never nil: say so now, while the label is to hand.
+  const missing = missingWithholding(mobKind, meat, milk);
+  const parts = [
+    `Treatment recorded${safe.length ? `: ${safe.join(", ")} (${basis})` : ""}.`,
+    missing === "both" ? "No withholding was entered, so it shows as not entered." : missing ? `The ${missing} withholding wasn't entered, so it shows as not entered.` : null,
+    treatment.unmatchedTags ? `No animal on this farm's register matches ${treatment.unmatchedTags.join(", ")}, so its withholding can't be shown on a mob. Check the tag, or treat it in its mob.` : null,
+  ];
+  return { treatment, message: parts.filter(Boolean).join(" ") };
 }
 
 /** Removes a treatment recorded by mistake (kept, marked removed, with why). Bookkeepers and up. */
@@ -497,11 +522,11 @@ export async function treatmentRegisterFile(tx: OrgTx, input: { farmId: unknown;
   const farm = await farmName(tx, treatments[0]?.farmId ?? requireId(input.farmId, "farmId"));
   const from = input.from ? String(input.from) : null;
   const to = input.to ? String(input.to) : null;
-  const header = ["Date", "Time given", "Mob or animals", "Head", "Product", "Batch", "Dose", "Quantity used", "Reason", "Given by", "Meat WHP (days)", "Safe for slaughter from", "Milk WHP (hours)", "Milk safe from", "Milk counted", "Recorded by"];
+  const header = ["Date", "Time given", "Mob or animals", "Head", "Product", "Batch", "Dose", "Quantity used", "Reason", "Given by", "Meat WHP (days)", "Safe for slaughter from", "Milk WHP (hours)", "Milk safe from", "Counted", "Recorded by"];
   const rows = treatments
     .slice()
     .reverse()
-    .map((t) => [t.treatedOn, t.givenTime ?? "", [t.mobName, t.animals].filter(Boolean).join(": "), String(t.head), t.product, t.batch ?? "", t.dose, t.quantity ? `${t.quantity} ${t.quantityUnit}` : "", t.reason ?? "", t.givenBy, t.meatWithholdingDays === null ? "not entered" : String(t.meatWithholdingDays), t.meatSafeOn ?? "", t.milkWithholdingHours === null ? "not entered" : String(t.milkWithholdingHours), t.milkSafeFrom ? safeText(t.milkSafeFrom) : "", t.milkSafeFrom ? milkBasisText(t.givenTime) : "", t.createdByEmail]);
+    .map((t) => [t.treatedOn, t.givenTime ?? "", [t.mobName, t.animals].filter(Boolean).join(": "), String(t.head), t.product, t.batch ?? "", t.dose, t.quantity ? `${t.quantity} ${t.quantityUnit}` : "", t.reason ?? "", t.givenBy, t.meatWithholdingDays === null ? "not entered" : String(t.meatWithholdingDays), t.meatSafeOn ? safeText(t.meatSafeOn) : "", t.milkWithholdingHours === null ? "not entered" : String(t.milkWithholdingHours), t.milkSafeFrom ? safeText(t.milkSafeFrom) : "", t.milkSafeFrom || t.meatSafeOn ? milkBasisText(t.givenTime) : "", t.createdByEmail]);
   const base = `treatment-register-${farm.replace(/[^A-Za-z0-9]+/g, "-").toLowerCase()}`;
   if (format === "csv") return { fileName: `${base}.csv`, contentType: "text/csv; charset=utf-8", content: toCsv([header, ...rows]) };
   const columns: Column[] = [
@@ -517,7 +542,7 @@ export async function treatmentRegisterFile(tx: OrgTx, input: { farmId: unknown;
   const pdfRows = treatments
     .slice()
     .reverse()
-    .map((t) => [t.treatedOn, [t.mobName, t.animals].filter(Boolean).join(": "), String(t.head), `${t.product}${t.batch ? `, ${t.batch}` : ""}`, t.dose, t.givenBy, t.meatSafeOn ?? (t.meatWithholdingDays === null ? "not entered" : ""), t.milkSafeFrom ? `${safeText(t.milkSafeFrom)} (${milkBasisText(t.givenTime)})` : t.milkWithholdingHours === null ? "not entered" : ""]);
+    .map((t) => [t.treatedOn, [t.mobName, t.animals].filter(Boolean).join(": "), String(t.head), `${t.product}${t.batch ? `, ${t.batch}` : ""}`, t.dose, t.givenBy, t.meatSafeOn ? safeText(t.meatSafeOn) : "not entered", t.milkSafeFrom ? `${safeText(t.milkSafeFrom)} (${milkBasisText(t.givenTime)})` : t.milkWithholdingHours === null ? "not entered" : ""]);
   return { fileName: `${base}.pdf`, contentType: "application/pdf", content: await pdfOf("Animal treatment register", farm, period(from, to), [LABEL_NOTE], columns, pdfRows) };
 }
 

@@ -339,8 +339,8 @@ describeWithDatabase("the AI's farm workspace", () => {
       givenBy: "Sam",
       idempotencyKey: "treatment-0001",
     });
-    expect(treated.treatment).toMatchObject({ head: 40, product: "Made-up Drench", meatWithholdingDays: 35, milkWithholdingHours: 0, meatSafeOn: "2026-12-19" });
-    expect(treated.message).toContain("safe for slaughter from 2026-12-19");
+    expect(treated.treatment).toMatchObject({ head: 40, product: "Made-up Drench", meatWithholdingDays: 35, milkWithholdingHours: 0, meatSafeOn: "2026-12-19T07:30" });
+    expect(treated.message).toContain("safe for slaughter from 2026-12-19 7:30 am");
     // Not told the withholding: it's left as "not entered" and the answer says so. Nothing is guessed.
     const unknown = await call(tokens["bookkeeper-drafts"], "record_animal_treatment", { animals: "214", head: 1, treatedOn: "2026-11-14", product: "Made-up Pour-on", dose: "20 mL", givenBy: "Sam" });
     expect(unknown.treatment).toMatchObject({ meatWithholdingDays: null, milkWithholdingHours: null, meatSafeOn: null });

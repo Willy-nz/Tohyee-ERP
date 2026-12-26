@@ -10,6 +10,7 @@ import { dec, isZero, parseDecimalInput } from "@/lib/money/decimal";
 import { createAccount } from "@/lib/accounts/service";
 import { getOrganisationSettings } from "@/lib/organisations/settings";
 import { asRecord, optionalId, optionalSource, optionalString, requireArray, requireId, requireIdempotencyKey, requireOneOf, requireString } from "@/lib/validation";
+import { mobClassSql } from "./class-ageing";
 import { classKey, className, findClass, KIND_NAMES, LIVESTOCK_CLASSES, LIVESTOCK_KINDS, type LivestockKind } from "./classes";
 import { type AgeingStep, ageingSteps, type HerdMovement, lastDate, walkHerd } from "./herd";
 
@@ -754,7 +755,7 @@ export async function voidMovement(tx: OrgTx, idInput: unknown, input: { reason:
   if (movement.voided) return movement;
   if (!input.fromMobReversal) {
     const linked = await tx.query<{ name: string | null; class_code: string; kind: string; event_type: string; created_how: string | null; event_date: string }>(
-      `select m.name, m.class_code, m.kind, e.event_type, e.created_how, e.event_date::text from mob_events e join mobs m on m.id = e.mob_id
+      `select m.name, ${mobClassSql("m")} as class_code, m.kind, e.event_type, e.created_how, e.event_date::text from mob_events e join mobs m on m.id = e.mob_id
         where e.livestock_movement_id = $1 and not exists (select 1 from mob_events r where r.reverses_event_id = e.id)`,
       [movement.id],
     );

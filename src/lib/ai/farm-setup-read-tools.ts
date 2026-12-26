@@ -25,7 +25,8 @@ import { listEstimates, listPasturePhotos, paddockPhotos, photoCalibration } fro
 import { coverCheck } from "@/lib/farming/vegetation/cover-model";
 import { getRationsYear } from "@/lib/livestock/rations-adjustments";
 import { farmTeam, taskHistory, tasksDue } from "@/lib/farming/tasks";
-import { withheld } from "@/lib/farming/treatment-rules";
+import { looseTreatments } from "@/lib/farming/treated-animals";
+import { gapsOn, withheld } from "@/lib/farming/treatment-rules";
 import { getFarmTerms } from "@/lib/farming/timeline";
 import { getSprayWithholding } from "@/lib/farming/treatments";
 import { safetyDue } from "@/lib/safety/today";
@@ -61,7 +62,7 @@ export const FARM_SETUP_READ_TOOLS: AiTool[] = [
     name: "farm_whats_due",
     title: "What needs doing on a farm",
     description:
-      "One answer to \"what's due on the farm?\": farm tasks due (overdue ones too), effluent dates (servicing, WoF, consent), health and safety items due, open findings from farm dairy assessments that are overdue or due in the range, booked farm dairy visits (and their dates to send records in by) in the range, the mobs still within a meat or milk withholding period, and the paddocks not yet safe to graze after spraying. from defaults to today and to to seven days on. Each part comes from its own screen's service; the single tools (farm_tasks_due, effluent_due, safety_due, list_mobs, paddock_statuses) give more.",
+      "One answer to \"what's due on the farm?\": farm tasks due (overdue ones too), effluent dates (servicing, WoF, consent), health and safety items due, open findings from farm dairy assessments that are overdue or due in the range, booked farm dairy visits (and their dates to send records in by) in the range, the mobs still within a meat or milk withholding period (meatSafeOn and milkSafeFrom are safe from the start of a date, or from the local time when they have one), including treatments whose withholding was never entered (notEntered: not known, never nil, so say so and send them to the label), treatments by tag that couldn't be matched to a mob (treatmentsNotOnAMob), and the paddocks not yet safe to graze after spraying. from defaults to today and to to seven days on. Each part comes from its own screen's service; the single tools (farm_tasks_due, effluent_due, safety_due, list_mobs, paddock_statuses) give more.",
     level: "read",
     inputSchema: schema({ farmId: FARM_ID, from: DATE, to: DATE }),
     run: async (tx, args) => {
@@ -73,7 +74,7 @@ export const FARM_SETUP_READ_TOOLS: AiTool[] = [
       const range = { from, to, farmId };
       const mobs = (await listMobs(tx, { farmId })).filter((mob) => {
         const now = withheld(mob.withholding, today);
-        return now.meat || now.milk;
+        return now.meat || now.milk || now.unknown;
       });
       const paddocks = (await paddockStatuses(tx, { farmId, onDate: today })).filter((paddock) => paddock.notSafeUntil);
       return {
@@ -84,7 +85,8 @@ export const FARM_SETUP_READ_TOOLS: AiTool[] = [
         safety: await safetyDue(tx, range),
         dairyVisits: await dairyVisitsDue(tx, { farmId, from, to, today }),
         dairyAssessmentFindings: (await openDairyFindings(tx, { farmId, dueBy: to, today })).map((finding) => ({ findingId: finding.id, assessmentId: finding.assessmentId, item: finding.item, rating: finding.rating, dueOn: finding.dueOn, overdue: finding.overdue })),
-        mobsWithheld: mobs.map((mob) => ({ mobId: mob.id, name: mob.name, head: mob.head, meatSafeOn: mob.withholding?.meatSafeOn ?? null, milkSafeFrom: mob.withholding?.milkSafeFrom ?? null })),
+        mobsWithheld: mobs.map((mob) => ({ mobId: mob.id, name: mob.name, head: mob.head, meatSafeOn: mob.withholding?.meatSafeOn ?? null, milkSafeFrom: mob.withholding?.milkSafeFrom ?? null, notEntered: gapsOn(mob.withholding, today) })),
+        treatmentsNotOnAMob: (await looseTreatments(tx, farmId)).filter((loose) => Object.values(withheld(loose.withholding, today)).some(Boolean)).map(({ withholding, ...loose }) => ({ ...loose, meatSafeOn: withholding.meatSafeOn, milkSafeFrom: withholding.milkSafeFrom, notEntered: gapsOn(withholding, today) })),
         paddocksNotSafeToGraze: paddocks.map((paddock) => ({ paddockId: paddock.paddockId, name: paddock.name, until: paddock.notSafeUntil!.until, product: paddock.notSafeUntil!.product })),
       };
     },

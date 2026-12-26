@@ -1,3 +1,4 @@
+import { mobClassSql } from "@/lib/farming/mob-classes";
 import { writeAuditEvent } from "@/lib/audit";
 import { roleAtLeast } from "@/lib/auth/roles";
 import { parseIsoDate, todayIsoDate } from "@/lib/dates";
@@ -119,7 +120,7 @@ export async function loadAnimals(tx: OrgTx, where: string, params: unknown[], l
   const rows = await tx.query<AnimalRow>(
     `select a.id::text, a.farm_id::text, a.kind, a.tag, a.eid, a.sex, a.breed, a.birth_on::text, a.dam_id::text, d.tag as dam_tag, a.dam_text,
             a.sire_id::text, s.tag as sire_tag, a.sire_text, a.status, a.status_on::text, a.note, (a.created_at at time zone 'Pacific/Auckland')::date::text as created_on,
-            am.mob_id::text, m.name as mob_name, m.kind as mob_kind, m.class_code as mob_class, am.from_on::text as mob_since,
+            am.mob_id::text, m.name as mob_name, m.kind as mob_kind, ${mobClassSql("m")} as mob_class, am.from_on::text as mob_since,
             w.id::text as w_id, w.weighed_on::text as w_date, w.kg::text as w_kg, w.source as w_source, w.mob_event_id::text as w_event,
             pw.weighed_on::text as p_date, pw.kg::text as p_kg,
             b.scored_on::text as b_date, b.score::text as b_score, b.scale as b_scale

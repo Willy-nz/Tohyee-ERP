@@ -3627,6 +3627,8 @@ that something happened.
   changes make or link the livestock movement when Livestock is on, so the
   head count is kept once. Stocking rate now (SU/ha and head/ha) per
   paddock and for the farm, with stock unit factors admins can change.
+  A mob's class moves up at the start of the income year with the books'
+  (tenant migration 0347), so it isn't changed by hand for age.
   Mob names typed on grazings can be made mob records, and mobs can be
   imported from CSV or Excel. Moves, weights, deaths, births and counts
   work offline through the device's queue.
@@ -3697,11 +3699,15 @@ that something happened.
   Wi-Fi-only downloads (browsers can't reliably tell) and pasture cover
   estimates (a separate piece of work).
 
-- **Treatments and withholding** (TRT1-TRT8, tenant migration 0234; common NZ practice, not yet reviewed): treat a mob from
+- **Treatments and withholding** (TRT1-TRT12, tenant migration 0234; common NZ practice, not yet reviewed): treat a mob from
   its card (product from Safety's chemical register or typed, dose,
-  quantity, batch, who, the time given if known, and meat and milk withholding from the label; milk counts from the time given exactly, or from the end of the day without one). Each
+  quantity, batch, who, the time given if known, and meat and milk withholding from the label; both count from the time given exactly, or from the end of the day without one, and a safe date with a time says the time). Each
   mob shows "safe for slaughter from" and "milk safe from", carried through
-  splits and merges, with warnings on sales and on its paddock. A spraying
+  splits, merges, farm moves and reversed sales however many there are, with
+  warnings on sales, farm moves and its paddock. A withholding left blank
+  shows as "not entered" with the product and date, never as nil. A
+  treatment by tag is matched to the animal that had the tag that day and
+  shows on its mobs; a tag that matches nothing is reported. A spraying
   tractor job takes the label's grazing withholding, and its paddocks show
   "not safe to graze until" on the map, the paddock card and mob moves
   (warnings, never blocks). Product stock on hand for each chemical, less
@@ -3724,7 +3730,7 @@ that something happened.
   for the screens only. The AI reads mobs, treatments and the timeline
   (list_mobs, list_animal_treatments, farm_timeline).
 
-- **Animals, weights and body condition** (AN1-AN9 and BCS1-BCS8, tenant migrations 0237-0240; common NZ practice, not yet reviewed): Farm › More › Animals is a register of animals by tag, with
+- **Animals, weights and body condition** (AN1-AN10 and BCS1-BCS8, tenant migrations 0237-0240; common NZ practice, not yet reviewed): Farm › More › Animals is a register of animals by tag, with
   EID or NAIT number (a field only), sex, breed, birth date, dam and sire,
   and the mob each is in (with history). A mob shows "N of M head tagged";
   tagging never changes its head or the books, and sales and deaths of

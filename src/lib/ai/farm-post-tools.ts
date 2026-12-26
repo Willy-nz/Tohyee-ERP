@@ -74,7 +74,7 @@ export const FARM_POST_TOOLS: AiTool[] = [
     name: "sell_from_mob",
     title: "Sell stock from a mob",
     description:
-      "Takes sold stock out of a mob, as Sell does on the mob. With Livestock on, the sale is recorded in the books' head count (or linked to a movement already there: movementId, from list_mob_linkable_movements). amount is the sale's value excluding GST, if known. This doesn't make an invoice or record the money: that's the sales tools. If the mob has tagged animals, say which were sold (animalIds). The answer warns if the mob is within a withholding period: pass that on. Stock going to another of this organisation's farms isn't sold: use move_mob_to_farm.",
+      "Takes sold stock out of a mob, as Sell does on the mob. With Livestock on, the sale is recorded in the books' head count (or linked to a movement already there: movementId, from list_mob_linkable_movements). amount is the sale's value excluding GST, if known. This doesn't make an invoice or record the money: that's the sales tools. If the mob has tagged animals, say which were sold (animalIds). The answer warns if the stock are within a withholding period, or a treatment's withholding was never entered or couldn't be matched to an animal: pass that on. Stock going to another of this organisation's farms isn't sold: use move_mob_to_farm.",
     level: "post",
     inputSchema: schema(
       {
@@ -115,7 +115,7 @@ export const FARM_POST_TOOLS: AiTool[] = [
     name: "change_mob_class",
     title: "Change a mob's class",
     description:
-      "Changes the class of a whole mob (for example rising one-year heifers to rising two-year), as Change class does on the mob. With Livestock on, the class change is recorded in the books' head count too. A mob is one class: to change only some, split them off first. Classes come from livestock_overview.",
+      "Changes the class of a whole mob (for example rising two-year steers and bulls kept as breeding bulls), as Change class does on the mob. With Livestock on, the class change is recorded in the books' head count too. With Livestock on, classes move up by themselves at the start of each income year, on the mob and in the books: never use this for that. A mob is one class: to change only some, split them off first. Classes come from livestock_overview.",
     level: "post",
     inputSchema: schema({ mobId: MOB, toClassCode: { type: "string", description: "The new class's code, e.g. r2_heifers." }, onDate: ON_DATE, note: NOTE, idempotencyKey: IDEMPOTENCY }, ["mobId", "toClassCode"]),
     run: act("reclass", (args) => ({ toClassCode: args.toClassCode })),
@@ -155,7 +155,7 @@ export const FARM_POST_TOOLS: AiTool[] = [
     name: "move_mob_to_farm",
     title: "Move stock to another farm",
     description:
-      "Moves all of a mob, or some of it (head), to another farm in this organisation, as Move to another farm does on the mob. It's a move, not a sale: no livestock movement, no income and no purchase, and the kind and class don't change. Use it, never a sale and a purchase, for stock going between this organisation's own farms. They go into a new mob (name, toPaddockId on the other farm) or into a mob already there of the same class (intoMobId, from list_mobs for that farm). The withholding from their treatments goes with them. With part of a mob that has tagged animals, say which go (animalIds). The answer warns when they're within a withholding period, and for cattle and deer says Tohyee doesn't tell NAIT: pass both on.",
+      "Moves all of a mob, or some of it (head), to another farm in this organisation, as Move to another farm does on the mob. It's a move, not a sale: no livestock movement, no income and no purchase, and the kind and class don't change. Use it, never a sale and a purchase, for stock going between this organisation's own farms. They go into a new mob (name, toPaddockId on the other farm) or into a mob already there of the same class (intoMobId, from list_mobs for that farm). The withholding from their treatments goes with them. With part of a mob that has tagged animals, say which go (animalIds). The answer warns when they're within a withholding period or a treatment's withholding was never entered, and for cattle and deer says Tohyee doesn't tell NAIT: pass both on.",
     level: "post",
     inputSchema: schema(
       {

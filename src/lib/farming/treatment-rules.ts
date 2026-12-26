@@ -10,12 +10,23 @@ import { cmp, dec, divide, toPlainString } from "@/lib/money/decimal";
 
 export const LABEL_NOTE = "Withholding periods come from the product label. Tohyee keeps what you enter and never fills one in.";
 
+/** The longest withholding Tohyee takes, so a blank one can't matter after it. */
+export const LONGEST_WITHHOLDING_DAYS = 1000;
+
 /**
- * Safe for slaughter from (TRT1): the day of treatment plus the meat
- * withholding days. Treated 1 Oct with 14 days: 15 Oct.
+ * Safe for slaughter from (TRT1). With the time given, that time plus the
+ * days, exactly: 5 pm on 1 Oct with 14 days is 5 pm on 15 Oct
+ * ("2026-10-15T17:00"), as the morning of the 15th is too soon. With no
+ * time given the days count from the end of the treatment day, so the whole
+ * of the date returned is safe: 1 Oct with 14 days is 16 Oct. Nil (0) is
+ * the day of treatment.
  */
-export function meatSafeOn(treatedOn: string, days: number | null): string | null {
-  return days === null ? null : addDays(treatedOn, days);
+export function meatSafeOn(treatedOn: string, days: number | null, givenTime: string | null = null, timeZone = TREATMENT_TIME_ZONE): string | null {
+  if (days === null) return null;
+  if (days === 0) return treatedOn;
+  const elapsed = milkSafeFrom(treatedOn, days * 24, givenTime, timeZone);
+  // When clocks go back, whole days end an hour earlier by the clock: the same time of day is kept, to be safe.
+  return givenTime ? laterDate(elapsed, `${addDays(treatedOn, days)}T${givenTime}`) : elapsed;
 }
 
 export const TREATMENT_TIME_ZONE = "Pacific/Auckland";
@@ -95,18 +106,73 @@ export function laterDate(a: string | null, b: string | null): string | null {
   return a > b ? a : b;
 }
 
-export type Withholding = { meatSafeOn: string | null; milkSafeFrom: string | null };
+/** A treatment whose withholding was left blank: not entered, never nil. */
+export type WithholdingGap = { treatmentId: string; product: string; treatedOn: string; missing: "meat" | "milk" | "both" };
 
-/** Whether stock is still withheld on `today`: a safe date after today. */
-export function withheld(withholding: Withholding | null, today: string): { meat: boolean; milk: boolean } {
-  return { meat: Boolean(withholding?.meatSafeOn && withholding.meatSafeOn > today), milk: Boolean(withholding?.milkSafeFrom && withholding.milkSafeFrom > today) };
+export type Withholding = {
+  /** A date (safe all that day) or a local "YYYY-MM-DDTHH:MM" (safe from that time). */
+  meatSafeOn: string | null;
+  milkSafeFrom: string | null;
+  /** Treatments with a blank withholding, newest first: whether it's safe isn't known. Left out when there are none. */
+  notEntered?: WithholdingGap[];
+};
+
+/** Kinds milked for sale: a blank milk withholding on its own is only asked about for these. */
+const MILKED_KINDS: readonly string[] = ["dairy_cattle", "goats_dairy"];
+
+/** What's missing from a treatment's withholding, for stock of this kind; null when nothing is. */
+export function missingWithholding(kind: string | null, meat: number | null, milk: number | null): WithholdingGap["missing"] | null {
+  if (meat === null) return milk === null ? "both" : "meat";
+  return milk === null && (kind === null || MILKED_KINDS.includes(kind)) ? "milk" : null;
 }
 
-/** Words for a mob's withholding on `today`, or null when none is in force. */
-export function withholdingText(withholding: Withholding | null, today: string, date: (iso: string) => string = (iso) => iso): string | null {
+/** The later of each date, and every blank one once. */
+export function combineWithholding(a: Withholding | null, b: Withholding | null): Withholding | null {
+  if (!a || !b) return a ?? b;
+  const gaps = [...(a.notEntered ?? []), ...(b.notEntered ?? []).filter((gap) => !a.notEntered?.some((other) => other.treatmentId === gap.treatmentId))].sort(newestFirst);
+  return { meatSafeOn: laterDate(a.meatSafeOn, b.meatSafeOn), milkSafeFrom: laterDate(a.milkSafeFrom, b.milkSafeFrom), ...(gaps.length ? { notEntered: gaps } : {}) };
+}
+
+export function newestFirst(a: WithholdingGap, b: WithholdingGap): number {
+  return a.treatedOn === b.treatedOn ? Number(b.treatmentId) - Number(a.treatmentId) : a.treatedOn < b.treatedOn ? 1 : -1;
+}
+
+/** Blank withholdings that could still matter on `today`. */
+export function gapsOn(withholding: Withholding | null, today: string): WithholdingGap[] {
+  return (withholding?.notEntered ?? []).filter((gap) => gap.treatedOn <= today && addDays(gap.treatedOn, LONGEST_WITHHOLDING_DAYS + 1) > today);
+}
+
+/** Whether stock is still withheld on `today` (a safe date or time after it starts), and whether a withholding is unknown because it was left blank. */
+export function withheld(withholding: Withholding | null, today: string): { meat: boolean; milk: boolean; unknown: boolean } {
+  return { meat: Boolean(withholding?.meatSafeOn && withholding.meatSafeOn > today), milk: Boolean(withholding?.milkSafeFrom && withholding.milkSafeFrom > today), unknown: gapsOn(withholding, today).length > 0 };
+}
+
+/** "Pour-on on 1 Oct (meat), Drench X on 3 Oct (meat and milk) and 2 more". */
+export function gapsText(gaps: readonly WithholdingGap[], date: (iso: string) => string = (iso) => iso): string {
+  const shown = gaps.slice(0, 3).map((gap) => `${gap.product} on ${date(gap.treatedOn)} (${gap.missing === "both" ? "meat and milk" : gap.missing})`);
+  return gaps.length > 3 ? `${shown.join(", ")} and ${gaps.length - 3} more` : shown.join(", ");
+}
+
+/** The dates still to come on `today`: "safe for slaughter from 15 Oct 5:00 pm; milk safe from 6 Oct". Null when there are none. */
+export function withholdingDatesText(withholding: Withholding | null, today: string, date: (iso: string) => string = (iso) => iso): string | null {
   const now = withheld(withholding, today);
-  const parts = [now.meat ? `safe for slaughter from ${date(withholding!.meatSafeOn!)}` : null, now.milk ? `milk safe from ${safeText(withholding!.milkSafeFrom!, date)}` : null].filter(Boolean);
+  const parts = [now.meat ? `safe for slaughter from ${safeText(withholding!.meatSafeOn!, date)}` : null, now.milk ? `milk safe from ${safeText(withholding!.milkSafeFrom!, date)}` : null].filter(Boolean);
+  return parts.length ? parts.join("; ") : null;
+}
+
+/** Words for a mob's withholding on `today`, blank ones too, or null when there's nothing to say. */
+export function withholdingText(withholding: Withholding | null, today: string, date: (iso: string) => string = (iso) => iso): string | null {
+  const gaps = gapsOn(withholding, today);
+  const parts = [withholdingDatesText(withholding, today, date), gaps.length ? `not entered for ${gapsText(gaps, date)}` : null].filter(Boolean);
   return parts.length ? `Withholding: ${parts.join("; ")}` : null;
+}
+
+/** What to say when stock leaves for sale: within a withholding period, one that was never entered, or both. Null when neither. */
+export function saleWarning(name: string, withholding: Withholding | null, onDate: string, date: (iso: string) => string = (iso) => iso): string | null {
+  const dates = withholdingDatesText(withholding, onDate, date);
+  const gaps = gapsOn(withholding, onDate);
+  const parts = [dates ? `${name} is within a withholding period (${dates}).` : null, gaps.length ? `The withholding wasn't entered for ${gapsText(gaps, date)}, so check the label.` : null].filter(Boolean);
+  return parts.length ? parts.join(" ") : null;
 }
 
 /** Units product stock is kept in. mL and g are turned into L and kg to add up (TRT7). */
