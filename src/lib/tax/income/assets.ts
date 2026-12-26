@@ -6,6 +6,7 @@ import { COUNTING_LINES_SQL } from "@/lib/fixed-assets/service";
 import { financialYearEndMonth } from "@/lib/reports/financial";
 import { add, cmp, dec, type Decimal, divide, isZero, mul, parseDecimalInput, sub, ZERO_DECIMAL } from "@/lib/money/decimal";
 import {
+  businessUseFor,
   INVESTMENT_BOOST_FROM,
   LOW_VALUE_FROM,
   LOW_VALUE_LIMIT,
@@ -16,6 +17,7 @@ import {
   taxDepreciationYears,
 } from "@/lib/tax/income/depreciation";
 import { incomeYearDates, incomeYearOf, isSupportedIncomeYear, money, type Treatment } from "@/lib/tax/income/rules";
+import { requireIncomeYear } from "@/lib/tax/income/years";
 import { optionalBoolean, requireId, requireOneOf } from "@/lib/validation";
 
 /*
@@ -29,7 +31,10 @@ export type TaxDetails = {
   method: TaxDepreciationMethod;
   rate: string | null;
   taxCost: string;
+  /** For the income year shown (ITX75). */
   businessUsePercent: string;
+  /** Business use changed from an income year on, oldest first. */
+  businessUseYears: Array<{ incomeYear: number; percent: string }>;
   availableOn: string;
   newAsset: boolean;
   investmentBoost: boolean;
@@ -73,6 +78,7 @@ type AssetRow = {
   d_rate: string | null;
   tax_cost: string | null;
   business_use_percent: string | null;
+  business_use_years: Array<{ incomeYear: number; percent: string }>;
   available_on: string | null;
   new_asset: boolean | null;
   investment_boost: boolean | null;
@@ -86,20 +92,24 @@ type AssetRow = {
 const ASSETS_SQL = `select f.id::text, f.asset_number, f.name, t.name as type_name, t.depreciation_expense_account_id::text as depreciation_account_id,
        f.status, f.purchase_date::text, f.cost::text, f.method, f.rate::text,
        d.disposal_date::text, d.proceeds::text,
-       x.method as d_method, x.rate::text as d_rate, x.tax_cost::text, x.business_use_percent::text, x.available_on::text, x.new_asset,
+       x.method as d_method, x.rate::text as d_rate, x.tax_cost::text, x.business_use_percent::text,
+       (select coalesce(json_agg(json_build_object('incomeYear', u.income_year, 'percent', u.business_use_percent::text) order by u.income_year), '[]'::json)
+          from fixed_asset_tax_business_use u where u.asset_id = f.id) as business_use_years, x.available_on::text, x.new_asset,
        x.investment_boost, x.opening_income_year, x.opening_atv::text, x.version, x.updated_by_email, x.updated_at
   from fixed_assets f
   join fixed_asset_types t on t.id = f.type_id
   left join fixed_asset_disposals d on d.asset_id = f.id and d.status = 'active'
   left join fixed_asset_tax_details x on x.asset_id = f.id`;
 
-function toDetails(row: AssetRow): TaxDetails | null {
+/** `incomeYear` picks the business use %: the latest without one. */
+function toDetails(row: AssetRow, incomeYear = 2100): TaxDetails | null {
   if (!row.d_method) return null;
   return {
     method: row.d_method,
     rate: row.d_rate,
     taxCost: money(dec(row.tax_cost!)),
-    businessUsePercent: row.business_use_percent!,
+    businessUsePercent: businessUseFor(row.business_use_percent!, row.business_use_years, incomeYear),
+    businessUseYears: row.business_use_years,
     availableOn: row.available_on!,
     newAsset: row.new_asset!,
     investmentBoost: row.investment_boost!,
@@ -118,7 +128,8 @@ function yearFor(row: AssetRow, details: TaxDetails | null, incomeYear: number, 
       cost: dec(details.taxCost),
       method: details.method,
       rate: details.rate === null ? null : dec(details.rate),
-      businessUsePercent: dec(details.businessUsePercent),
+      businessUsePercent: dec(row.business_use_percent!),
+      businessUseYears: row.business_use_years.map((entry) => ({ incomeYear: entry.incomeYear, percent: dec(entry.percent) })),
       investmentBoost: details.investmentBoost,
       availableOn: details.availableOn,
       opening: details.openingIncomeYear === null ? null : { incomeYear: details.openingIncomeYear, atv: dec(details.openingAtv!) },
@@ -131,7 +142,7 @@ function yearFor(row: AssetRow, details: TaxDetails | null, incomeYear: number, 
 }
 
 function toAsset(row: AssetRow, incomeYear: number, endMonth: number): TaxAsset {
-  const details = toDetails(row);
+  const details = toDetails(row, incomeYear);
   return {
     assetId: row.id,
     assetNumber: row.asset_number,
@@ -173,7 +184,10 @@ function versionOf(input: unknown): number {
   return value;
 }
 
-/** Sets a fixed asset's tax details (ITX11, ITX14, ITX17). */
+/**
+ * Sets a fixed asset's tax details (ITX11, ITX14, ITX17). `incomeYear` is the
+ * year a changed business use % starts from: earlier years keep theirs (ITX75).
+ */
 export async function setTaxDetails(
   tx: OrgTx,
   assetIdInput: unknown,
@@ -187,6 +201,7 @@ export async function setTaxDetails(
     investmentBoost?: unknown;
     openingIncomeYear?: unknown;
     openingAtv?: unknown;
+    incomeYear?: unknown;
     version: unknown;
   },
 ): Promise<TaxAsset> {
@@ -202,7 +217,9 @@ export async function setTaxDetails(
   const rate = depreciating ? parseDecimalInput(input.rate, "rate", { maxScale: 4, allowZero: true }) : null;
   if (rate !== null && cmp(dec(rate), dec("100")) > 0) throw new ValidationError("rate is a percentage: 30 means 30%.");
   const taxCost = input.taxCost == null || input.taxCost === "" ? money(dec(row.cost)) : parseDecimalInput(input.taxCost, "taxCost", { maxScale: 2 });
-  const businessUse = input.businessUsePercent == null || input.businessUsePercent === "" ? "100" : parseDecimalInput(input.businessUsePercent, "businessUsePercent", { maxScale: 2 });
+  const incomeYear = input.incomeYear == null || input.incomeYear === "" ? null : requireIncomeYear(input.incomeYear);
+  const before = toDetails(row, incomeYear ?? undefined);
+  const businessUse = input.businessUsePercent === undefined && before ? before.businessUsePercent : input.businessUsePercent == null || input.businessUsePercent === "" ? "100" : parseDecimalInput(input.businessUsePercent, "businessUsePercent", { maxScale: 2 });
   if (cmp(dec(businessUse), dec("100")) > 0) throw new ValidationError("businessUsePercent can be at most 100.");
   const availableOn = input.availableOn == null || input.availableOn === "" ? row.purchase_date : parseIsoDate(input.availableOn, "availableOn");
   if (availableOn < row.purchase_date) throw new ValidationError(`${label} can't be available for use before it was bought on ${row.purchase_date}.`);
@@ -241,29 +258,38 @@ export async function setTaxDetails(
   const version = versionOf(input.version);
   const current = row.version ?? 0;
   if (current !== version) throw new ConflictError(`Someone else changed ${label}'s tax details. Reload and try again.`);
-  const before = toDetails(row);
+  const useChanged = before !== null && cmp(dec(businessUse), dec(before.businessUsePercent)) !== 0;
+  if (useChanged && incomeYear === null) throw new ValidationError(`Say which income year ${label}'s business use changes from (incomeYear). Earlier years keep theirs.`);
   await tx.query(
     `insert into fixed_asset_tax_details (asset_id, method, rate, tax_cost, business_use_percent, available_on, new_asset, investment_boost,
                                           opening_income_year, opening_atv, updated_by_email)
      values ($1, $2, $3::numeric, $4::numeric, $5::numeric, $6::date, $7, $8, $9, $10::numeric, $11)
      on conflict (asset_id) do update set method = excluded.method, rate = excluded.rate, tax_cost = excluded.tax_cost,
-       business_use_percent = excluded.business_use_percent, available_on = excluded.available_on, new_asset = excluded.new_asset,
+       available_on = excluded.available_on, new_asset = excluded.new_asset,
        investment_boost = excluded.investment_boost, opening_income_year = excluded.opening_income_year, opening_atv = excluded.opening_atv,
        version = fixed_asset_tax_details.version + 1, updated_by_email = excluded.updated_by_email, updated_at = now()`,
     [assetId, method, rate, taxCost, businessUse, availableOn, newAsset, investmentBoost, openingYear, openingAtv, tx.actor.email],
   );
+  if (useChanged) {
+    await tx.query(
+      `insert into fixed_asset_tax_business_use (asset_id, income_year, business_use_percent, updated_by_email) values ($1, $2, $3::numeric, $4)
+       on conflict (asset_id, income_year) do update set business_use_percent = excluded.business_use_percent, updated_by_email = excluded.updated_by_email, updated_at = now()`,
+      [assetId, incomeYear, businessUse, tx.actor.email],
+    );
+  }
   await writeAuditEvent(tx, {
     eventType: "income_tax.asset_details_set",
     entityType: "fixed_asset",
     entityId: assetId,
     details: {
       assetNumber: row.asset_number,
+      ...(useChanged ? { businessUseFromIncomeYear: incomeYear } : {}),
       from: before ? { method: before.method, rate: before.rate, taxCost: before.taxCost, businessUsePercent: before.businessUsePercent, availableOn: before.availableOn, investmentBoost: before.investmentBoost, openingIncomeYear: before.openingIncomeYear, openingAtv: before.openingAtv } : null,
       to: { method, rate, taxCost, businessUsePercent: businessUse, availableOn, newAsset, investmentBoost, openingIncomeYear: openingYear, openingAtv },
     },
   });
   const after = await tx.query<AssetRow>(`${ASSETS_SQL} where f.id = $1`, [assetId]);
-  return toAsset(after.rows[0], incomeYearOf(availableOn, endMonth), endMonth);
+  return toAsset(after.rows[0], incomeYear ?? incomeYearOf(availableOn, endMonth), endMonth);
 }
 
 /** How much of a posted amount counts for tax, by its account's treatment (ITX18). */
@@ -394,7 +420,7 @@ export async function taxAssetTotals(tx: OrgTx, incomeYear: number): Promise<Tax
   let loss = ZERO_DECIMAL;
   let boostAssetValue = ZERO_DECIMAL;
   for (const row of detailed) {
-    const details = toDetails(row)!;
+    const details = toDetails(row, incomeYear)!;
     const year = yearFor(row, details, incomeYear, endMonth);
     if (!year) continue;
     boostClaimed = add(boostClaimed, dec(year.boostClaimed));

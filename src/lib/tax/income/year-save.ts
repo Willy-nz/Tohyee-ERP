@@ -1,11 +1,13 @@
 import { writeAuditEvent } from "@/lib/audit";
-import { parseIsoDate } from "@/lib/dates";
+import { parseIsoDate, todayIsoDate } from "@/lib/dates";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { ConflictError, ValidationError } from "@/lib/errors";
 import { cmp, dec, isZero, parseDecimalInput } from "@/lib/money/decimal";
 import { financialYearEndMonth } from "@/lib/reports/financial";
 import { IMPUTATION_BASES } from "@/lib/tax/income/dividend-credits";
+import { keepFiledCopy, listFiledCopies } from "@/lib/tax/income/filed-copies";
 import { incomeYearDates, shortDate } from "@/lib/tax/income/rules";
+import { buildIncomeTax } from "@/lib/tax/income/service";
 import { getIncomeTaxYear, type IncomeTaxYear, requireIncomeYear, requireVersion, toYear, YEAR_COLUMNS, type YearRow } from "@/lib/tax/income/years";
 import { optionalBoolean, requireOneOf } from "@/lib/validation";
 
@@ -75,5 +77,14 @@ export async function saveIncomeTaxYear(
       to: { assessedRit: after.assessedRit, returnFiledOn: after.returnFiledOn, lossesBroughtForward: after.lossesBroughtForward, taxCredits: after.taxCredits, imputationCredits: after.imputationCredits, imputationBasis: after.imputationBasis, rwtNotInIncome: after.rwtNotInIncome, overseasTaxPaid: after.overseasTaxPaid, imputationBroughtForward: after.imputationBroughtForward, otherIncome: after.otherIncome, multipleActivity: after.multipleActivity },
     },
   });
+  // ITX76: marking the return filed (or a new assessment) keeps a copy of the year's figures as they are now.
+  if (after.returnFiledOn !== null && after.assessedRit !== null) {
+    const latest = (await listFiledCopies(tx, incomeYear))[0];
+    if (!latest || latest.returnFiledOn !== after.returnFiledOn || cmp(dec(latest.assessedRit), dec(after.assessedRit)) !== 0) {
+      const today = todayIsoDate();
+      const report = await buildIncomeTax(tx, { incomeYear, today: today > after.returnFiledOn ? today : after.returnFiledOn });
+      if (report.supported) await keepFiledCopy(tx, { returnFiledOn: after.returnFiledOn, assessedRit: after.assessedRit, report });
+    }
+  }
   return after;
 }

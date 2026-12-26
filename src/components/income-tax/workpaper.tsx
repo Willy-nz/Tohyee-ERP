@@ -112,7 +112,7 @@ export function Settings({ organisationId, settings, onSaved }: { organisationId
   );
 }
 
-function TreatmentCell({ organisationId, account, onSaved }: { organisationId: string; account: ReportAccount; onSaved: () => void }) {
+function TreatmentCell({ organisationId, incomeYear, account, onSaved }: { organisationId: string; incomeYear: number; account: ReportAccount; onSaved: () => void }) {
   const [treatment, setTreatment] = useState<Treatment>(account.treatment);
   const [percent, setPercent] = useState(account.businessUsePercent ?? "");
   const [error, setError] = useState<string | null>(null);
@@ -120,7 +120,7 @@ function TreatmentCell({ organisationId, account, onSaved }: { organisationId: s
   async function save(next: Treatment, nextPercent: string) {
     try {
       setError(null);
-      await api("/api/income-tax/treatments", { method: "PUT", body: { organisationId, accountId: account.accountId, treatment: next, businessUsePercent: next === "business_use" ? nextPercent : undefined } });
+      await api("/api/income-tax/treatments", { method: "PUT", body: { organisationId, incomeYear, accountId: account.accountId, treatment: next, businessUsePercent: next === "business_use" ? nextPercent : undefined } });
       onSaved();
     } catch (failure) {
       setError(errorMessage(failure));
@@ -195,7 +195,7 @@ export function Workpaper({ organisationId, report, onSaved }: { organisationId:
           : `The ${report.budgetName ?? "overall budget"} for the whole year (nothing's happened yet).`
       }
     >
-      <p className={ui.muted}>Account treatments apply across income years. Use a manual adjustment for a one-year difference. These choices do not change GST returns.</p>
+      <p className={ui.muted}>A treatment changed here applies from the {report.incomeYear} income year on. Earlier years, and later years with their own, keep theirs. Type the average business use for the whole year. These choices don&apos;t change GST returns.</p>
       {report.accounts.some(account => account.treatment === "entertainment_50") ? (
         <Notice tone="info">Check whether the 50% limit applies. If you claimed GST, review the annual entertainment GST debit adjustment separately. Check employee benefits for FBT.</Notice>
       ) : null}
@@ -232,7 +232,7 @@ export function Workpaper({ organisationId, report, onSaved }: { organisationId:
                     <Money value={account.total} />
                   </td>
                   <td data-label="Treatment">
-                    <TreatmentCell key={`${account.accountId}-${account.treatment}-${account.businessUsePercent}`} organisationId={organisationId} account={account} onSaved={onSaved} />
+                    <TreatmentCell key={`${report.incomeYear}-${account.accountId}-${account.treatment}-${account.businessUsePercent}`} organisationId={organisationId} incomeYear={report.incomeYear} account={account} onSaved={onSaved} />
                   </td>
                   <td data-label="Tax adjustment" className={ui.num}>
                     <Money value={account.adjustment} blankZero />

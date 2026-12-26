@@ -2,8 +2,10 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import { createAccount } from "@/lib/accounts/service";
 import type { SessionUser } from "@/lib/auth/sessions";
 import type { OrgTx } from "@/lib/db/org-transaction";
+import { createFixedAsset, createFixedAssetType } from "@/lib/fixed-assets/service";
 import { postJournal } from "@/lib/ledger/journals";
-import { buildIncomeTax, getIncomeTaxSettings, getIncomeTaxYear, updateIncomeTaxSettings } from "@/lib/tax/income/service";
+import { listTaxAssets, setTaxDetails } from "@/lib/tax/income/assets";
+import { buildIncomeTax, getIncomeTaxSettings, getIncomeTaxYear, listAccountTreatments, setAccountTreatment, updateIncomeTaxSettings } from "@/lib/tax/income/service";
 import { taxTasks } from "@/lib/tax/income/workspace";
 import { saveIncomeTaxYear } from "@/lib/tax/income/year-save";
 import { createTestOrganisation, createTestUser, describeWithDatabase, inOrganisation, key, startTestServer, type TestServer } from "../helpers/test-server";
@@ -68,5 +70,63 @@ describeWithDatabase("income tax: each year keeps its own answers", () => {
     expect((await save(2026, { taxCredits: "280", rwtNotInIncome: "280" })).rwtNotInIncome).toBe("280.00");
     expect((await report(2026)).workpaper).toMatchObject({ rwtAdded: "280.00", taxableIncome: "7480.00" });
     expect((await save(2026, { taxCredits: "0" })).rwtNotInIncome).toBeNull();
+  });
+
+  it("ITX75 a treatment changed in 2027 leaves 2026 alone, and settings from before the upgrade cover every year", async () => {
+    const vehicle = (await as((tx) => tx.query<{ id: string }>("select id::text from accounts where code = '6904'"))).rows[0].id;
+    // As set before treatments were kept by year.
+    await as((tx) => tx.query("insert into account_tax_treatments (account_id, treatment, business_use_percent) values ($1, 'business_use', 80)", [vehicle]));
+    await journal("2025-07-31", [{ accountCode: "6904", debitAmount: "1000" }, { accountCode: "1000", creditAmount: "1000" }]);
+    await journal("2026-07-31", [{ accountCode: "6904", debitAmount: "1000" }, { accountCode: "1000", creditAmount: "1000" }]);
+    const added = async (year: number) => (await report(year)).accounts.find((account) => account.code === "6904")?.adjustment;
+    expect([await added(2026), await added(2027)]).toEqual(["200.00", "200.00"]);
+    await expect(as((tx) => setAccountTreatment(tx, { incomeYear: undefined, accountId: vehicle, treatment: "business_use", businessUsePercent: "60" }))).rejects.toThrow("incomeYear");
+    await as((tx) => setAccountTreatment(tx, { incomeYear: 2027, accountId: vehicle, treatment: "business_use", businessUsePercent: "60" }));
+    expect([await added(2026), await added(2027)]).toEqual(["200.00", "400.00"]);
+    // A correction to 2026 stops at 2027, which has its own; 2025 keeps the first setting.
+    await as((tx) => setAccountTreatment(tx, { incomeYear: 2026, accountId: vehicle, treatment: "full" }));
+    expect([await added(2026), await added(2027)]).toEqual(["0.00", "400.00"]);
+    const treatmentIn = async (year: number) => (await as((tx) => listAccountTreatments(tx, year))).find((entry) => entry.accountId === vehicle);
+    expect([(await treatmentIn(2025))?.businessUsePercent, (await treatmentIn(2028))?.businessUsePercent]).toEqual(["80", "60"]);
+  });
+
+  it("ITX75, ITX76 an asset's business use by year, and the copy kept when 2026 is marked filed", async () => {
+    const vanId = await as(async (tx) => {
+      const { type } = await createFixedAssetType(tx, { idempotencyKey: key("type"), name: "Vehicles", assetAccountCode: "1640", accumulatedDepreciationAccountCode: "1650", depreciationExpenseAccountCode: "6300", method: "sl", rate: "20" });
+      return (await createFixedAsset(tx, { idempotencyKey: key("asset"), name: "Van", typeId: type.id, purchaseDate: "2025-04-01", cost: "40000.00" })).asset.id;
+    });
+    const saved = await as((tx) => setTaxDetails(tx, vanId, { method: "dv", rate: "30", businessUsePercent: "80", version: 0 }));
+    const claimed = async (year: number) => (await as((tx) => listTaxAssets(tx, year))).find((asset) => asset.assetId === vanId)!;
+    expect((await claimed(2026)).year?.depreciationClaimed).toBe("9600.00");
+
+    await save(2026, { assessedRit: "1000", returnFiledOn: "2026-06-20" });
+    const filed = await report(2026);
+    expect(filed.filedCopies).toHaveLength(1);
+    expect(filed.filedCopies[0]).toMatchObject({ returnFiledOn: "2026-06-20", assessedRit: "1000.00", figures: { workpaper: { taxableIncome: filed.workpaper.taxableIncome }, taxAssets: [{ details: { businessUsePercent: "80" }, year: { depreciationClaimed: "9600.00" } }] } });
+
+    // The 2027 log book says 60%.
+    const change = { method: "dv", rate: "30", businessUsePercent: "60", version: saved.details!.version };
+    await expect(as((tx) => setTaxDetails(tx, vanId, change))).rejects.toThrow("which income year");
+    const changed = await as((tx) => setTaxDetails(tx, vanId, { ...change, incomeYear: 2027 }));
+    expect(changed).toMatchObject({ details: { businessUsePercent: "60" }, year: { incomeYear: 2027, depreciation: "8400.00", depreciationClaimed: "5040.00" } });
+    expect(await claimed(2026)).toMatchObject({ details: { businessUsePercent: "80" }, year: { depreciationClaimed: "9600.00" } });
+    // Left out, the business use stays.
+    const kept = await as((tx) => setTaxDetails(tx, vanId, { method: "dv", rate: "30", version: changed.details!.version }));
+    expect(kept.details).toMatchObject({ businessUseYears: [{ incomeYear: 2027, percent: "60" }] });
+    expect((await claimed(2027)).details?.businessUsePercent).toBe("60");
+
+    // Correcting 2026 after it's filed changes today's figures, not the copy.
+    await as((tx) => setTaxDetails(tx, vanId, { method: "dv", rate: "30", businessUsePercent: "50", incomeYear: 2026, version: kept.details!.version }));
+    const corrected = await report(2026);
+    expect(corrected.workpaper.taxableIncome).not.toBe(filed.workpaper.taxableIncome);
+    expect(corrected.filedCopies).toEqual(filed.filedCopies);
+    await expect(as((tx) => tx.query("update income_tax_filed_copies set assessed_rit = 0"))).rejects.toThrow("append-only");
+    await expect(as((tx) => tx.query("delete from income_tax_filed_copies"))).rejects.toThrow("append-only");
+
+    // Saving something else keeps the one copy; a reassessment adds another.
+    await save(2026, { assessedRit: "1000", returnFiledOn: "2026-06-20", lossesBroughtForward: "1" });
+    expect((await report(2026)).filedCopies).toHaveLength(1);
+    await save(2026, { assessedRit: "1100", returnFiledOn: "2026-06-20" });
+    expect((await report(2026)).filedCopies.map((copy) => copy.assessedRit)).toEqual(["1100.00", "1000.00"]);
   });
 });

@@ -20334,7 +20334,7 @@ for provisional tax"; "Interest on provisional tax"; IR289 *Provisional tax*
   of an expense added back: 80% business use adds back 20%), or **Not
   taxable** (income taken off, e.g. capital gains). The capital gains on
   disposal of fixed assets account (7040) starts as Not taxable; all can be
-  changed. Only profit and loss accounts take a treatment. Changes are in the
+  changed, from an income year on (ITX75). Only profit and loss accounts take a treatment. Changes are in the
   history. GST on the non-deductible half of entertainment isn't adjusted
   here.
 - **ITX3 Taxable income (company).** Kererū Joinery Ltd, 2026 income year.
@@ -20533,8 +20533,8 @@ examples"; "Claiming Investment Boost" (news, 2025).
   reading). Proceeds come from the register's disposal (excluding GST). For an
   asset brought in with its ATV from before Tohyee, "cost less ATV" is
   taken to be what was claimed, which assumes the same business-use
-  percentage in the earlier years; if it changed, check the recovered amount
- .
+  percentage in the earlier years; if it changed, check the recovered amount.
+  When the percentage changes between years in Tohyee, see ITX75.
 - **ITX18 In the taxable income workpaper.** For assets with tax details,
   the book figures the ledger shows for the year come out and the tax
   figures go in, as separate lines: book depreciation added back (as the
@@ -20546,6 +20546,36 @@ examples"; "Claiming Investment Boost" (news, 2025).
   year: +20,000.00 book depreciation, -20,000.00 Investment Boost,
   -16,000.00 tax depreciation: taxable income 16,000.00 lower than with book
   depreciation.
+
+- **ITX75 Treatments and business use belong to a year** (built by Claude 27
+  Dec 2026, following common practice, not yet reviewed). A 40,000.00 van
+  first used on 1 April 2025, 30% diminishing value, is 80% business in the
+  2026 income year: 12,000.00 x 80% = **9,600.00**. The 2027 log book says
+  60%, changed on the 2027 page: 28,000.00 x 30% = 8,400.00 x 60% =
+  **5,040.00**, and 2026 stays 9,600.00 (it used to become 7,200.00). A year
+  without its own setting uses the year before's. Account treatments (ITX2)
+  work the same way: 1,000.00 of vehicle costs at 80% adds back 200.00 in
+  2026, and at 60% adds back 400.00 in 2027. Settings from before 27 Dec 2026
+  cover every year until one is changed, so nothing moved on upgrade. There's
+  one percentage a year: if use changed partway through, type the year's
+  average. **On a sale,** the part that counts is what was claimed ÷ all the
+  depreciation (Income Tax Act 2007 ss EE 49 and EE 50, read 27 Dec 2026).
+  Sold in the 2028 income year at ATV 19,600.00, with 14,640.00 claimed of
+  20,400.00: for 25,000.00, 5,400.00 x 14,640 ÷ 20,400 = **3,875.29**
+  recovered; for 16,000.00, 3,600.00 the same way = **2,583.53** loss. With
+  one percentage throughout, that's the percentage itself, as in ITX17. For
+  an asset brought in with its ATV, earlier claims are taken to be at the
+  first percentage. The tax method, rate and cost are still one setting for
+  the asset.
+- **ITX76 The figures as filed** (built by Claude 27 Dec 2026, following
+  common practice, not yet reviewed). When a year's assessed RIT and filing
+  date are typed, Tohyee keeps a copy of its accounts, treatments, assets,
+  workpaper and return boxes. The van's 2026 copy says 80% and 9,600.00. If
+  2026 is later corrected to 50%, the page shows today's figures beside the
+  copy and says they differ; the copy never changes. A new assessment (RIT
+  1,100.00 instead of 1,000.00) adds a second copy. A year marked filed
+  before 27 Dec 2026 has no copy, and the page says so; saving its figures
+  again keeps one of the figures as they are then.
 
 ## Income tax stage 3: the IR10 financial statements summary (ITX19-ITX24; from IRD's IR10 form and IR10G guide, read by Claude 16 Oct 2026, not yet reviewed by an accountant)
 

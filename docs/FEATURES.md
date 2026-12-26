@@ -3302,6 +3302,13 @@ that something happened.
   year of sale) and closing ATV. In taxable income, those assets' book
   depreciation and book gains and losses come out and the tax figures go
   in; assets without tax details keep book depreciation and are listed.
+- **Income tax settings by year, and the figures as filed** (ITX75, ITX76,
+  tenant migrations 0356 and 0357): changing an account's treatment or an
+  asset's business use % applies from the income year on screen and leaves
+  earlier years alone. A sale uses the percentages the depreciation was
+  claimed at. When a return's filing date and assessed RIT are typed, Tohyee
+  keeps a copy of the year's figures that never changes, and the Returns
+  page shows it beside today's.
 - **IR10 financial statements summary** (examples ITX19-ITX24, tenant migration 0152; from IRD's IR10 and IR10G, not yet reviewed): for a finished income year, the Income tax page fills all 60
   IR10 boxes from the books, the taxable income workpaper and the fixed
   asset register (purchases worked out from direct costs and stock, bank

@@ -23,6 +23,7 @@ import { BookPayments } from "@/components/income-tax/payments";
 import { DueDates,Figures,InterestCard,Overview,Provisional } from "@/components/income-tax/overview";
 import { ProvisionalOptionCard } from "@/components/income-tax/provisional-option";
 import { TaxAssets } from "@/components/income-tax/assets";
+import { FiledCopies } from "@/components/income-tax/filed-copies";
 import { IcaCard,Ir10Card,TaxReturnCard } from "@/components/income-tax/returns";
 import { IrdDocuments } from "@/components/income-tax/ird";
 
@@ -87,6 +88,7 @@ function Report({ organisationId, report, reload, view, gst }: { organisationId:
       ) : null}
       {view === "returns" ? (
         <>
+          <FiledCopies report={report} />
           {report.ica ? <IcaCard organisationId={organisationId} ica={report.ica} onSaved={reload} /> : null}
           {report.ir6 ? <Ir6Card incomeYear={report.incomeYear} ir6={report.ir6} /> : null}
           {report.ir4 ? (

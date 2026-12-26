@@ -1,4 +1,4 @@
-import { cmp, dec, type Decimal, divide, mul, roundHalfUp, sub, ZERO_DECIMAL } from "@/lib/money/decimal";
+import { add, cmp, dec, type Decimal, divide, mul, roundHalfUp, sub, ZERO_DECIMAL } from "@/lib/money/decimal";
 import { incomeYearDates, incomeYearOf, money } from "@/lib/tax/income/rules";
 
 /*
@@ -37,6 +37,8 @@ export type TaxAssetInput = {
   /** Percent, e.g. 30 for 30%. Null for low-value and not depreciable. */
   rate: Decimal | null;
   businessUsePercent: Decimal;
+  /** Business use from an income year on (ITX75), oldest first; years before the first use `businessUsePercent`. */
+  businessUseYears?: ReadonlyArray<{ incomeYear: number; percent: Decimal }>;
   investmentBoost: boolean;
   availableOn: string;
   /** For an asset with tax history before Tohyee: its ATV at the start of an income year. */
@@ -78,6 +80,13 @@ function min(a: Decimal, b: Decimal): Decimal {
   return cmp(a, b) <= 0 ? a : b;
 }
 
+/** The business use % for an income year: the latest set for it or an earlier year, else the asset's first one (ITX75). */
+export function businessUseFor<P>(first: P, years: ReadonlyArray<{ incomeYear: number; percent: P }>, incomeYear: number): P {
+  let found = first;
+  for (const entry of years) if (entry.incomeYear <= incomeYear) found = entry.percent;
+  return found;
+}
+
 /** An asset's tax depreciation year by year, up to and including `throughYear` (ITX12-ITX17). */
 export function taxDepreciationYears(input: TaxAssetInput, throughYear: number): TaxAssetYear[] {
   const endMonth = input.endMonth ?? 3;
@@ -88,6 +97,11 @@ export function taxDepreciationYears(input: TaxAssetInput, throughYear: number):
   // Straight line runs on the cost less any Investment Boost (IRD: "the remaining 80%").
   const slBase = sub(input.cost, boostAmount);
   let atv = input.opening ? input.opening.atv : input.cost;
+  const percentIn = (year: number) => businessUseFor(input.businessUsePercent, input.businessUseYears ?? [], year);
+  // What was claimed before the sale, and the percentages it was claimed at (from before Tohyee, the year before's: ITX17).
+  const broughtIn = sub(input.cost, atv);
+  const usedBefore: Decimal[] = cmp(broughtIn, ZERO_DECIMAL) > 0 ? [percentIn(startYear - 1)] : [];
+  let claimed = usedBefore.length > 0 ? share(broughtIn, usedBefore[0]) : ZERO_DECIMAL;
   const rows: TaxAssetYear[] = [];
   for (let year = startYear; year <= throughYear; year += 1) {
     const opening = atv;
@@ -104,7 +118,12 @@ export function taxDepreciationYears(input: TaxAssetInput, throughYear: number):
       // The register uses a 0% rate for long-life buildings. An ordinary
       // building sale cannot generate the usual disposal loss (IR260).
       const review = input.rate !== null && cmp(input.rate, ZERO_DECIMAL) === 0 && cmp(loss, ZERO_DECIMAL) > 0;
-      const businessLoss = money(share(loss, input.businessUsePercent));
+      // ITX75: when business use changed, the part that counts is what was claimed ÷ all the depreciation (cost less ATV),
+      // for a recovery (s EE 49) and a loss (s EE 50). With one percentage throughout, that's the percentage itself.
+      const total = sub(input.cost, atv);
+      const changed = usedBefore.some((percent) => cmp(percent, usedBefore[0]) !== 0) && cmp(total, ZERO_DECIMAL) > 0;
+      const businessPart = (amount: Decimal) => (changed ? roundHalfUp(divide(mul(amount, claimed), total, 6), 2) : share(amount, usedBefore[0] ?? percentIn(year)));
+      const businessLoss = money(businessPart(loss));
       rows.push({
         incomeYear: year,
         months: 0,
@@ -113,7 +132,7 @@ export function taxDepreciationYears(input: TaxAssetInput, throughYear: number):
         depreciation: "0.00",
         boostClaimed: "0.00",
         depreciationClaimed: "0.00",
-        recovered: money(share(recovered, input.businessUsePercent)),
+        recovered: money(businessPart(recovered)),
         loss: review ? "0.00" : businessLoss,
         ...(review ? { lossForReview: businessLoss } : {}),
         closingAtv: "0.00",
@@ -138,14 +157,18 @@ export function taxDepreciationYears(input: TaxAssetInput, throughYear: number):
       depreciation = min(depreciation, atv);
     }
     atv = sub(atv, depreciation);
+    const boostClaimed = share(boost, percentIn(year));
+    const depreciationClaimed = share(depreciation, percentIn(year));
+    if (cmp(add(boost, depreciation), ZERO_DECIMAL) > 0) usedBefore.push(percentIn(year));
+    claimed = add(claimed, add(boostClaimed, depreciationClaimed));
     rows.push({
       incomeYear: year,
       months,
       openingAtv: money(opening),
       investmentBoost: money(boost),
       depreciation: money(depreciation),
-      boostClaimed: money(share(boost, input.businessUsePercent)),
-      depreciationClaimed: money(share(depreciation, input.businessUsePercent)),
+      boostClaimed: money(boostClaimed),
+      depreciationClaimed: money(depreciationClaimed),
       recovered: "0.00",
       loss: "0.00",
       closingAtv: money(atv),

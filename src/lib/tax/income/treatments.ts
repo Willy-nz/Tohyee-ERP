@@ -3,9 +3,22 @@ import type { OrgTx } from "@/lib/db/org-transaction";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import { cmp, dec, parseDecimalInput } from "@/lib/money/decimal";
 import { EXPENSE_TREATMENTS, INCOME_TREATMENTS, TREATMENT_LABELS, TREATMENTS, type Treatment } from "@/lib/tax/income/rules";
+import { requireIncomeYear } from "@/lib/tax/income/years";
 import { requireId, requireOneOf } from "@/lib/validation";
 
-/* How each income and expense account counts for income tax (ITX2). */
+/*
+ * How each income and expense account counts for income tax (ITX2), by income
+ * year (ITX75): a setting applies from its year until a later year's own one.
+ * Years before the first one use account_tax_treatments, which holds what was
+ * set before settings were kept by year.
+ */
+
+const LATEST = 2100;
+const TREATMENT_SELECT = `select a.id::text, a.code, a.name, a.account_class, a.system_key, a.is_active,
+            case when y.account_id is null then t.treatment else y.treatment end as treatment,
+            (case when y.account_id is null then t.business_use_percent else y.business_use_percent end)::text as business_use_percent
+       from accounts a left join account_tax_treatments t on t.account_id = a.id
+       left join lateral (select * from account_tax_treatment_years s where s.account_id = a.id and s.income_year <= $1 order by s.income_year desc limit 1) y on true`;
 
 export type AccountTreatment = {
   accountId: string;
@@ -45,25 +58,18 @@ function toTreatment(row: TreatmentRow): AccountTreatment {
   };
 }
 
-export async function listAccountTreatments(tx: OrgTx): Promise<AccountTreatment[]> {
-  const result = await tx.query<TreatmentRow>(
-    `select a.id::text, a.code, a.name, a.account_class, a.system_key, a.is_active, t.treatment, t.business_use_percent::text
-       from accounts a left join account_tax_treatments t on t.account_id = a.id
-      where a.account_class in ('revenue', 'expense')
-      order by a.code, a.id`,
-  );
+/** The treatments for an income year, or the latest ones. */
+export async function listAccountTreatments(tx: OrgTx, incomeYear: number = LATEST): Promise<AccountTreatment[]> {
+  const result = await tx.query<TreatmentRow>(`${TREATMENT_SELECT} where a.account_class in ('revenue', 'expense') order by a.code, a.id`, [incomeYear]);
   return result.rows.map(toTreatment);
 }
 
-/** Sets how an income or expense account counts for income tax (ITX2). */
-export async function setAccountTreatment(tx: OrgTx, input: { accountId: unknown; treatment: unknown; businessUsePercent?: unknown }): Promise<AccountTreatment> {
+/** Sets how an income or expense account counts for income tax from an income year on (ITX2, ITX75). Earlier years keep theirs. */
+export async function setAccountTreatment(tx: OrgTx, input: { incomeYear: unknown; accountId: unknown; treatment: unknown; businessUsePercent?: unknown }): Promise<AccountTreatment> {
+  const incomeYear = requireIncomeYear(input.incomeYear);
   const accountId = requireId(input.accountId, "accountId");
   const treatment = requireOneOf(input.treatment, "treatment", TREATMENTS);
-  const found = await tx.query<TreatmentRow>(
-    `select a.id::text, a.code, a.name, a.account_class, a.system_key, a.is_active, t.treatment, t.business_use_percent::text
-       from accounts a left join account_tax_treatments t on t.account_id = a.id where a.id = $1 for update of a`,
-    [accountId],
-  );
+  const found = await tx.query<TreatmentRow>(`${TREATMENT_SELECT} where a.id = $2 for update of a`, [incomeYear, accountId]);
   const row = found.rows[0];
   if (!row) throw new NotFoundError("Account not found.");
   if (row.account_class !== "revenue" && row.account_class !== "expense") throw new ValidationError(`${row.code} ${row.name} isn't an income or expense account, so it has no income tax treatment.`);
@@ -78,17 +84,18 @@ export async function setAccountTreatment(tx: OrgTx, input: { accountId: unknown
     if (cmp(dec(percent), dec("100")) >= 0) throw new ValidationError("businessUsePercent must be under 100 (100% business use counts in full).");
   }
   const before = toTreatment(row);
+  if (before.isSet && before.treatment === treatment && (percent === null || cmp(dec(percent), dec(before.businessUsePercent!)) === 0)) return before;
   await tx.query(
-    `insert into account_tax_treatments (account_id, treatment, business_use_percent, updated_by_email) values ($1, $2, $3::numeric, $4)
-     on conflict (account_id) do update set treatment = excluded.treatment, business_use_percent = excluded.business_use_percent,
+    `insert into account_tax_treatment_years (account_id, income_year, treatment, business_use_percent, updated_by_email) values ($1, $5, $2, $3::numeric, $4)
+     on conflict (account_id, income_year) do update set treatment = excluded.treatment, business_use_percent = excluded.business_use_percent,
        updated_by_email = excluded.updated_by_email, updated_at = now()`,
-    [accountId, treatment, percent, tx.actor.email],
+    [accountId, treatment, percent, tx.actor.email, incomeYear],
   );
   await writeAuditEvent(tx, {
     eventType: "income_tax.treatment_set",
     entityType: "account",
     entityId: accountId,
-    details: { code: row.code, from: { treatment: before.treatment, businessUsePercent: before.businessUsePercent }, to: { treatment, businessUsePercent: percent } },
+    details: { code: row.code, fromIncomeYear: incomeYear, from: { treatment: before.treatment, businessUsePercent: before.businessUsePercent }, to: { treatment, businessUsePercent: percent } },
   });
   return { ...before, treatment, businessUsePercent: percent, isSet: true };
 }

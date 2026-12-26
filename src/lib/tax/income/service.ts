@@ -15,6 +15,7 @@ import { buildIca, type Ica } from "@/lib/tax/income/ica";
 import { ALLOWABLE_CREDITS_NOTE, IMPUTATION_UNANSWERED_WARNING, RWT_UNANSWERED_NOTE } from "@/lib/tax/income/dividend-credits";
 import { type LeaveAddBack, leaveAddBackNotes } from "@/lib/tax/income/leave-add-back";
 import { loadLeaveAddBack } from "@/lib/tax/income/leave-add-back-load";
+import { type FiledCopy, listFiledCopies } from "@/lib/tax/income/filed-copies";
 import { ir3Return, type Ir3Return } from "@/lib/tax/income/ir3";
 import { ir4Return, type Ir4Return } from "@/lib/tax/income/ir4";
 import { buildIr10, type Ir10 } from "@/lib/tax/income/ir10";
@@ -340,6 +341,8 @@ export type IncomeTaxReport =
       budgetName: string | null;
       accounts: ReportAccount[];
       typed: IncomeTaxYear;
+      /** Copies kept when the return was marked filed, newest first (ITX76). */
+      filedCopies: FiledCopy[];
       taxAssets: TaxAsset[];
       /** Use-of-money interest, an estimate (ITX44-ITX48). */
       interest: {
@@ -390,7 +393,7 @@ async function yearAmounts(tx: OrgTx, year: number, today: string, withBudget: b
   const lastWholeMonth = monthEndOf(addDays(monthStartOf(today), -1));
   const actualsTo = end <= lastWholeMonth ? end : lastWholeMonth >= start ? lastWholeMonth : null;
   const lines = new Map<string, Line>();
-  const accounts = await listAccountTreatments(tx);
+  const accounts = await listAccountTreatments(tx, year);
   const byId = new Map(accounts.map((account) => [account.accountId, account]));
   let hasActivity = false;
   if (actualsTo) {
@@ -427,8 +430,8 @@ async function yearAmounts(tx: OrgTx, year: number, today: string, withBudget: b
   return { lines, actualsTo, budgetFrom, budgetName, hasActivity };
 }
 
-async function treatmentsById(tx: OrgTx): Promise<Map<string, AccountTreatment>> {
-  return new Map((await listAccountTreatments(tx)).map((entry) => [entry.accountId, entry]));
+async function treatmentsById(tx: OrgTx, year: number): Promise<Map<string, AccountTreatment>> {
+  return new Map((await listAccountTreatments(tx, year)).map((entry) => [entry.accountId, entry]));
 }
 
 function toWorkpaperAccounts(lines: Iterable<Line>, treatments: Map<string, AccountTreatment>): WorkpaperAccount[] {
@@ -454,7 +457,7 @@ async function pastWorkpaper(tx: OrgTx, type: TaxpayerType, year: number, today:
   const amounts = await yearAmounts(tx, year, today, false);
   if (!amounts.hasActivity) return null;
   const typed = await getIncomeTaxYear(tx, year);
-  const treatments = await treatmentsById(tx);
+  const treatments = await treatmentsById(tx, year);
   const fromAssets = await assetAdjustments(tx, year, treatments, null);
   const result = workpaper({
     type,
@@ -516,7 +519,7 @@ export async function buildIncomeTax(tx: OrgTx, input: { incomeYear?: unknown; t
   const type = settings.taxpayerType;
   const { start, end } = incomeYearDates(incomeYear, endMonth);
   const amounts = await yearAmounts(tx, incomeYear, today, true);
-  const treatments = await treatmentsById(tx);
+  const treatments = await treatmentsById(tx, incomeYear);
   const accounts = toWorkpaperAccounts(amounts.lines.values(), treatments);
   const typed = await getIncomeTaxYear(tx, incomeYear);
   const adjustments = await listAdjustments(tx, incomeYear);
@@ -769,6 +772,7 @@ export async function buildIncomeTax(tx: OrgTx, input: { incomeYear?: unknown; t
       };
     }),
     typed,
+    filedCopies: await listFiledCopies(tx, incomeYear),
     taxAssets,
     ir10,
     ir4,

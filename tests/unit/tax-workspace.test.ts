@@ -18,7 +18,7 @@ const due = (key: string, dueDate: string, amount: string | null, estimate = tru
 function emptyYear(): Record<string, unknown> {
   return {
     supported: true, incomeYear: 2027, years: [2026, 2027], endMonth: 3,
-    accounts: [], adjustments: [], taxAssets: [], budgetName: null, payments: [],
+    accounts: [], adjustments: [], taxAssets: [], budgetName: null, payments: [], filedCopies: [],
     typed: { version: 0 }, settings: { version: 0, taxpayerType: "company" },
     lastYear: { incomeYear: 2026, rit: null, typed: false, filedOn: null },
     workpaper: { taxableIncome: "0.00", rit: "0.00" },

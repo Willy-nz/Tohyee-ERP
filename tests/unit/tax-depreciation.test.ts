@@ -68,6 +68,24 @@ describe("tax depreciation (ITX11-ITX17, from IRD's published rules, not yet rev
     expect(pick(rows, "investmentBoost", "boostClaimed", "depreciation", "depreciationClaimed", "closingAtv")).toEqual([["9000.00", "4500.00", "900.00", "450.00", "35100.00"]]);
   });
 
+  it("ITX75 each year uses its own business use, and a sale uses what was claimed", () => {
+    const van = (disposal: TaxAssetInput["disposal"]) =>
+      taxDepreciationYears(asset({ cost: dec("40000"), businessUsePercent: dec("80"), businessUseYears: [{ incomeYear: 2027, percent: dec("60") }], availableOn: "2025-04-01", disposal }), 2028);
+    expect(pick(van(null), "incomeYear", "depreciation", "depreciationClaimed", "closingAtv").slice(0, 2)).toEqual([
+      [2026, "12000.00", "9600.00", "28000.00"],
+      [2027, "8400.00", "5040.00", "19600.00"],
+    ]);
+    // 14,640.00 claimed of 20,400.00: 5,400.00 recovered x 14,640 / 20,400; a loss of 3,600.00 the same way.
+    expect(van({ date: "2027-06-30", proceeds: dec("25000") }).at(-1)).toMatchObject({ incomeYear: 2028, recovered: "3875.29", loss: "0.00" });
+    expect(van({ date: "2027-06-30", proceeds: dec("16000") }).at(-1)).toMatchObject({ recovered: "0.00", loss: "2583.53" });
+    // A new percentage in the year of sale changes nothing: no depreciation was claimed at it.
+    const sold = taxDepreciationYears(asset({ cost: dec("40000"), businessUsePercent: dec("80"), businessUseYears: [{ incomeYear: 2027, percent: dec("60") }], availableOn: "2025-04-01", disposal: { date: "2026-06-30", proceeds: dec("30000") } }), 2027);
+    expect(sold.at(-1)).toMatchObject({ incomeYear: 2027, recovered: "1600.00" });
+    // Brought in with its ATV: the earlier claims are at the percentage before the change.
+    const older = taxDepreciationYears(asset({ cost: dec("20000"), businessUsePercent: dec("80"), businessUseYears: [{ incomeYear: 2027, percent: dec("60") }], opening: { incomeYear: 2027, atv: dec("10000") }, disposal: { date: "2027-06-30", proceeds: dec("8000") } }), 2028);
+    expect(older.at(-1)).toMatchObject({ openingAtv: "7000.00", recovered: "753.85" });
+  });
+
   it("ITX17 low-value write-off, recovery and a loss on sale", () => {
     const laptop = taxDepreciationYears(asset({ cost: dec("950"), method: "low_value", rate: null, availableOn: "2025-07-10", disposal: { date: "2027-05-01", proceeds: dec("300") } }), 2028);
     expect(pick(laptop, "incomeYear", "depreciation", "recovered", "closingAtv")).toEqual([
