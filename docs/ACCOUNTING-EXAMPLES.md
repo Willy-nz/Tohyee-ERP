@@ -20438,6 +20438,20 @@ for provisional tax"; "Interest on provisional tax"; IR289 *Provisional tax*
   31 Mar 2027, so they aren't the whole year's.") and lists it under needs
   attention, as well as in the forecast notes. With any budget amount for
   those months, or once the year has ended, it isn't shown.
+- **ITX77 Next year's provisional tax while this year is unfinished** (built
+  by Claude 27 Dec 2026, following common practice, not yet reviewed). On 27
+  Dec 2026 a company earning 10,000.00 a month opens the 2028 income year.
+  Its "last year", 2027, still has four months to go. **With nothing
+  budgeted** the RIT is on actuals to 30 Nov 2026: 80,000.00 x 28% =
+  22,400.00, so the instalments total **23,520.00**, labelled Part-year with
+  the dates covered and a note that the whole year's could be higher.
+  **With the overall budget** at 10,000.00 a month for December to March:
+  120,000.00 x 28% = 33,600.00, instalments **35,280.00**, labelled Forecast,
+  not an assessment. The budget is used the same way as in ITX9. If the
+  part-year RIT is 5,000.00 or less, Tohyee says it can't tell yet, not that
+  none is due. Once 2027 has ended it's Tohyee's estimate from the books, as
+  before, until IRD's figure is typed. Tested in
+  `tests/integration/income-tax-years.test.ts`.
 - **ITX10 Due dates and working days.** Each date shows the due date and the
   date it's on time by: IRD's calendar says "If a due date falls on a
   weekend or public holiday you can file or pay on the next business day".

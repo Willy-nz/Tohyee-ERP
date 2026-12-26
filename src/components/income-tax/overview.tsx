@@ -7,6 +7,7 @@ import { Money } from "@/components/books";
 import { Badge,Card,Notice,Stat,ui } from "@/components/ui";
 import { formatDate,formatMoney } from "@/lib/format";
 import { PROVISIONAL_OPTION_LABELS } from "@/lib/tax/income/provisional-options";
+import { coverageLabel, ritWords } from "@/lib/tax/income/coverage";
 import { cmp, dec } from "@/lib/money/decimal";
 import { actualsOnly, dependsOnForecast, nextDue, overdueInstalments, overdueText, taxTasks } from "@/lib/tax/income/workspace";
 import { Supported,TAX_VIEWS,viewHref } from "@/components/income-tax/shared";
@@ -16,7 +17,7 @@ export function Provisional({ report }: { report: Supported }) {
   const option = report.provisionalOption.option;
   const description =
     option === "standard"
-      ? `Based on the ${report.lastYear.incomeYear} income year's RIT${report.lastYear.rit ? ` of ${formatMoney(report.lastYear.rit)}` : ""} (${report.lastYear.typed ? "typed from IRD" : "Tohyee estimate"}). Showing this isn't choosing an option with IRD.`
+      ? `Based on the ${report.lastYear.incomeYear} income year's ${ritWords(report.lastYear.coverage).replace(/^[FP]/, (letter) => letter.toLowerCase())}${report.lastYear.rit ? ` of ${formatMoney(report.lastYear.rit)}` : ""} (${report.lastYear.typed ? "typed from IRD" : "Tohyee estimate"}). Showing this isn't choosing an option with IRD.`
       : option === "estimation"
         ? "Based on the estimates you gave IRD for this year."
         : option === "ratio"
@@ -46,7 +47,7 @@ export function Provisional({ report }: { report: Supported }) {
                     {instalment.onTimeBy.date !== instalment.dueDate ? <span className={ui.muted}> (on time by {formatDate(instalment.onTimeBy.date)})</span> : null}
                   </td>
                   <td data-label="Amount" className={ui.num}>
-                    {instalment.notKnownYet ? <span className={ui.muted}>Not known yet</span> : <Money value={instalment.amount} />} {instalment.estimate ? <Badge tone="amber">Estimate</Badge> : null}
+                    {instalment.notKnownYet ? <span className={ui.muted}>Not known yet</span> : <Money value={instalment.amount} />} {instalment.estimate ? <Badge tone="amber">{report.lastYear.coverage && option === "standard" ? coverageLabel(report.lastYear.coverage) : "Estimate"}</Badge> : null}
                     {instalment.catchUp !== "0.00" ? <div className={ui.muted}>Includes {formatMoney(instalment.catchUp)} not paid towards earlier instalments</div> : null}
                   </td>
                   <td data-label="Paid towards it" className={ui.num}>
@@ -167,7 +168,7 @@ export function DueDates({ report, incomplete }: { report: Supported; incomplete
                   ) : (
                     <Money value={entry.amount} />
                   )}{" "}
-                  {entry.estimate ? <Badge tone="amber">Estimate</Badge> : null}
+                  {entry.estimate ? <Badge tone="amber">{entry.covers ?? "Estimate"}</Badge> : null}
                 </td>
               </tr>
             ))}
@@ -195,7 +196,7 @@ export function Overview({ report, incomplete }: { report: Supported; incomplete
           <p>
             <strong>{formatDate(next.dueDate)}</strong>: {next.label},{" "}
             {next.amount === null ? "amount not known yet" : incomplete && dependsOnForecast(next, report.incomeYear) ? "forecast incomplete" : <Money value={next.amount} />}
-            {next.estimate ? <> <Badge tone="amber">Estimate</Badge></> : null}
+            {next.estimate ? <> <Badge tone="amber">{next.covers ?? "Estimate"}</Badge></> : null}
           </p>
         ) : (
           <p className={ui.muted}>No payment is due from today for this income year.</p>

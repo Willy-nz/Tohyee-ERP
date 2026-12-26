@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { createAccount } from "@/lib/accounts/service";
 import type { SessionUser } from "@/lib/auth/sessions";
+import { listBudgets, setBudgetAmounts } from "@/lib/budgets/service";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { createFixedAsset, createFixedAssetType } from "@/lib/fixed-assets/service";
 import { postJournal } from "@/lib/ledger/journals";
@@ -128,5 +129,52 @@ describeWithDatabase("income tax: each year keeps its own answers", () => {
     expect((await report(2026)).filedCopies).toHaveLength(1);
     await save(2026, { assessedRit: "1100", returnFiledOn: "2026-06-20" });
     expect((await report(2026)).filedCopies.map((copy) => copy.assessedRit)).toEqual(["1100.00", "1000.00"]);
+  });
+
+  it("ITX77 next year's provisional tax says when last year is only part of a year, or a forecast", async () => {
+    const other = "tax-forecast";
+    await createTestOrganisation(owner, other);
+    const inOther = <T>(work: (tx: OrgTx) => Promise<T>) => inOrganisation(other, { userId: owner.id, email: owner.email }, work);
+    const settings = await inOther((tx) => getIncomeTaxSettings(tx));
+    await inOther((tx) => updateIncomeTaxSettings(tx, { taxpayerType: "company", agentExtension: false, version: settings.version }));
+    const next = async () => {
+      const built = await inOther((tx) => buildIncomeTax(tx, { incomeYear: 2028, today: TODAY }));
+      if (!built.supported) throw new Error("expected a report");
+      return built;
+    };
+    const earn = (postingDate: string, amount: string) =>
+      inOther((tx) => postJournal(tx, { idempotencyKey: key("j"), postingDate, reference: "Sales", lines: [{ accountCode: "1000", debitAmount: amount }, { accountCode: "4000", creditAmount: amount }] }));
+
+    // One month so far: under $5,000 of tax doesn't show that none is due for the year.
+    await earn("2026-04-30", "10000");
+    const early = await next();
+    expect(early.provisional.kind).toBe("unknown");
+    expect(early.provisional.notes.join(" ")).toContain("can't tell yet");
+
+    // 10,000.00 a month to 30 November, and no budget.
+    for (const month of ["05-31", "06-30", "07-31", "08-31", "09-30", "10-31", "11-30"]) await earn(`2026-${month}`, "10000");
+    const part = await next();
+    expect(part.lastYear).toEqual({ incomeYear: 2027, rit: "22400.00", typed: false, filedOn: null, coverage: { actualsTo: "2026-11-30", from: "2026-12-01", end: "2027-03-31", budgeted: false } });
+    if (part.provisional.kind !== "schedule") throw new Error("expected a schedule");
+    expect(part.provisional.total).toBe("23520.00");
+    expect(part.provisional.notes[0]).toContain("covers only part of the year (actuals to 30 Nov 2026)");
+    expect(part.provisional.instalments[0].basis).toMatch(/^Part-year RIT/);
+    expect(part.dueDates.filter((entry) => entry.key !== "end-2028").every((entry) => entry.covers === "Part-year")).toBe(true);
+    expect(taxTasks(part).find((task) => task.key === "last-year")?.text).toContain("Add a budget");
+
+    // The overall budget has the other four months.
+    const overall = (await inOther((tx) => listBudgets(tx))).find((budget) => budget.isOverall)!;
+    await inOther((tx) => setBudgetAmounts(tx, overall.id, { version: overall.version, amounts: ["2026-12", "2027-01", "2027-02", "2027-03"].map((month) => ({ accountCode: "4000", month, amount: "10000" })) }));
+    const forecast = await next();
+    if (forecast.provisional.kind !== "schedule") throw new Error("expected a schedule");
+    expect([forecast.lastYear.rit, forecast.provisional.total]).toEqual(["33600.00", "35280.00"]);
+    expect(forecast.lastYear).toMatchObject({ typed: false, coverage: { budgeted: true } });
+    expect(forecast.provisional.notes[0]).toContain("a forecast, not an assessment");
+    expect(forecast.dueDates.find((entry) => entry.key === "instalment-1")?.covers).toBe("Forecast");
+    expect(taxTasks(forecast).map((task) => task.key)).not.toContain("last-year");
+
+    // Once 2027 has ended it's an estimate from the books again.
+    const ended = await inOther((tx) => buildIncomeTax(tx, { incomeYear: 2028, today: "2027-04-20" }));
+    expect(ended.supported && [ended.lastYear.rit, ended.lastYear.coverage]).toEqual(["22400.00", undefined]);
   });
 });

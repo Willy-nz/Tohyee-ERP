@@ -2,6 +2,7 @@ import { addDays } from "@/lib/financial-year";
 import { incomeYearDates as rdIncomeYearDates, incomeYearOf as rdIncomeYearOf } from "@/lib/rd/amounts";
 import { add, cmp, dec, type Decimal, divide, isNegative, isPositive, isZero, mul, roundHalfUp, sub, toFixedString, truncate, toPlainString, ZERO_DECIMAL } from "@/lib/money/decimal";
 import { onTimeBy, type OnTimeBy } from "@/lib/tax/payment-dates";
+import { coverageNote, ritWords, type YearCoverage } from "@/lib/tax/income/coverage";
 import { creditsInIncome, type ImputationBasis, totalAdded } from "@/lib/tax/income/dividend-credits";
 import { type Beneficiary, type TrustKind, type TrustTax, trustTax } from "@/lib/tax/income/trusts";
 import { type BeneficiaryYear, type TrustClass, type TrustReturn, trusteeAfterCredits, trustReturn } from "@/lib/tax/income/trust-return";
@@ -185,7 +186,8 @@ export function endOfYearTaxDue(year: number, agentExtension: boolean, endMonth 
 
 // --- Standard provisional tax -----------------------------------------------
 
-export type RitFigure = { amount: Decimal; typed: boolean };
+/** `coverage`: the year is unfinished, so the figure is a forecast or part of a year (ITX77). */
+export type RitFigure = { amount: Decimal; typed: boolean; coverage?: YearCoverage | null };
 
 /**
  * How sure an allocation of a payment to an instalment is (ITX6A-ITX6H): IRD's own record (confirmed), a person's allocation with the
@@ -351,12 +353,16 @@ export function standardSchedule(input: {
   if (!lastYear) {
     return { kind: "unknown", notes: [`Tohyee doesn't know the residual income tax (RIT) for ${label(1)} yet, so it can't tell whether provisional tax is due. Type it from IRD's assessment once the return is filed.`] };
   }
-  const estimateNote = lastYear.typed ? [] : [`The RIT for ${label(1)} is Tohyee's estimate from the books, not IRD's figure; type IRD's figure once the return is filed.`];
+  const { coverage } = lastYear;
+  const rit = ritWords(coverage);
+  const estimateNote = lastYear.typed ? [] : coverage ? [coverageNote(year - 1, coverage)] : [`The RIT for ${label(1)} is Tohyee's estimate from the books, not IRD's figure; type IRD's figure once the return is filed.`];
   if (cmp(lastYear.amount, PROVISIONAL_THRESHOLD) <= 0) {
+    // Part of a year's RIT under the threshold doesn't show that the whole year's is.
+    if (coverage && !coverage.budgeted) return { kind: "unknown", notes: [`Tohyee can't tell yet whether provisional tax is due: the ${rit} for ${label(1)} is ${moneyText(lastYear.amount)}.`, ...estimateNote] };
     return {
       kind: "not_provisional",
       notes: [
-        `The RIT for ${label(1)} is ${moneyText(lastYear.amount)}, which isn't more than 5,000.00, so no provisional tax instalments are due under the standard option. Check the new provisional liability rules if this year's RIT reaches $60,000 and you started a taxable activity.`,
+        `The ${rit} for ${label(1)} is ${moneyText(lastYear.amount)}, which isn't more than 5,000.00, so no provisional tax instalments are due under the standard option. Check the new provisional liability rules if this year's RIT reaches $60,000 and you started a taxable activity.`,
         ...estimateNote,
       ],
     };
@@ -411,7 +417,7 @@ export function standardSchedule(input: {
       const last = index === dates.length - 1;
       const target = last ? total : mul(share, dec(String(index + 1)));
       const amount = last ? sub(total, mul(share, dec(String(dates.length - 1)))) : share;
-      amounts.push({ target, due: amount, basis: `RIT for ${label(1)}: ${uplifted}, ÷ ${input.instalmentCount}${last ? ", less the other instalments so they add up" : ""}`, estimate: !lastYear.typed, assumption: null });
+      amounts.push({ target, due: amount, basis: `${rit} for ${label(1)}: ${uplifted}, ÷ ${input.instalmentCount}${last ? ", less the other instalments so they add up" : ""}`, estimate: !lastYear.typed, assumption: null });
     }
   } else if (input.instalmentCount === 2) {
     return {
@@ -430,11 +436,11 @@ export function standardSchedule(input: {
     push(early, () => earlyBasis, false);
     if (filedBy(1)) {
       const twoThirds = divide(mul(total, dec("2")), dec("3"), 2);
-      push(twoThirds, (paid) => `RIT for ${label(1)}: ${uplifted}, x 2 ÷ 3 = ${moneyText(twoThirds)}, less ${moneyText(paid)} paid for instalment 1`, false);
+      push(twoThirds, (paid) => `${rit} for ${label(1)}: ${uplifted}, x 2 ÷ 3 = ${moneyText(twoThirds)}, less ${moneyText(paid)} paid for instalment 1`, false);
     } else {
       push(mul(early, dec("2")), (paid) => `${earlyBasis}${cmp(paid, early) < 0 ? `, plus ${moneyText(sub(early, paid))} not paid towards instalment 1` : ""}`, false);
     }
-    push(total, (paid) => `RIT for ${label(1)}: ${uplifted}, less ${moneyText(paid)} paid for instalments 1 and 2`, !lastYear.typed);
+    push(total, (paid) => `${rit} for ${label(1)}: ${uplifted}, less ${moneyText(paid)} paid for instalments 1 and 2`, !lastYear.typed);
     if (!lastYear.typed) notes.push(`The last instalment uses Tohyee's estimate of the RIT for ${label(1)}; it changes once IRD's figure is typed.`);
   }
 

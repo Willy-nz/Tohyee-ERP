@@ -3277,7 +3277,10 @@ that something happened.
   expected end-of-year tax; and due dates moved to the next business day.
   The Overview says what the end-of-year figure assumes is paid, shows
   overdue instalments first, and says when the figures are part-year
-  because nothing is budgeted for the rest of the year (ITX9a-ITX9c).
+  because nothing is budgeted for the rest of the year (ITX9a-ITX9c). Next
+  year's provisional tax, while this year is unfinished, uses actuals and
+  the overall budget and is labelled a forecast, or part of a year when
+  nothing is budgeted (ITX77).
   IRD's figures and payments to IRD are typed in and labelled. Nothing
   posts, files, pays or chooses a provisional tax option.
 - **Provisional tax payments and where they go** (examples ITX6A-ITX6H, tenant migration 0170; Codex, delegated by owner; not yet reviewed by an accountant). On the

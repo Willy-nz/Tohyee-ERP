@@ -1,3 +1,4 @@
+import { coverageNote } from "@/lib/tax/income/coverage";
 import { IMPUTATION_UNANSWERED_WARNING } from "@/lib/tax/income/dividend-credits";
 import { formatDate, formatMoney } from "@/lib/format";
 import { dec, isPositive, isZero } from "@/lib/money/decimal";
@@ -87,7 +88,10 @@ export function taxTasks(report: Supported): TaxTask[] {
   if (awaiting.length > 0) {
     tasks.push({ key: "allocate", text: `${awaiting.length === 1 ? "1 payment to IRD isn't" : `${awaiting.length} payments to IRD aren't`} allocated to an instalment or end-of-year tax yet.`, view: "payments" });
   }
-  if (!report.lastYear.typed && report.lastYear.rit !== null) {
+  if (report.lastYear.coverage) {
+    // ITX77: IRD can't have assessed a year that isn't finished; a budget is what's missing, if anything.
+    if (!report.lastYear.coverage.budgeted) tasks.push({ key: "last-year", text: coverageNote(report.lastYear.incomeYear, report.lastYear.coverage), view: "payments" });
+  } else if (!report.lastYear.typed && report.lastYear.rit !== null) {
     tasks.push({ key: "last-year", text: `Last year's residual income tax is Tohyee's estimate. Type IRD's assessed figure once you have it, because it sets this year's provisional tax.`, view: "payments" });
   }
   if (!incomplete && (report.ir10 || report.ir4 || report.ir3)) {
