@@ -5,10 +5,11 @@ import type { SessionUser } from "@/lib/auth/sessions";
 import { startPgTool } from "@/lib/backups/pg-tools";
 import { pgDumpArgs } from "@/lib/backups/service";
 import { coreQuery } from "@/lib/db/transactions";
+import { migration as endOldSharing } from "@/lib/db/migrations/tenant/0346-location-notice-ai";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { setMemberFarmAccess } from "@/lib/farming/access";
 import { deleteExpiredShares } from "@/lib/farming/locations";
-import { positionState, type SharingPerson } from "@/lib/farming/locations-shared";
+import { positionState, SHARING_NOTICE, SHARING_NOTICE_VERSION, type SharingPerson } from "@/lib/farming/locations-shared";
 import { saveFarm, setFarmingEnabled } from "@/lib/farming/paddocks";
 import { getOrganisation } from "@/lib/organisations/registry";
 import { apiRequest, createTestOrganisation, createTestUser, describeWithDatabase, inOrganisation, params, sessionCookieFor, startTestServer, type TestServer } from "../helpers/test-server";
@@ -70,7 +71,7 @@ describeWithDatabase("farm members on the map", () => {
       }),
       params(context) as never,
     );
-  const start = (user: SessionUser, farmId: string, hours?: number) => call(user, farmLocationsRoute.POST as Handler, `/api/farming/farms/${farmId}/locations`, { farmId }, "POST", hours === undefined ? {} : { hours });
+  const start = (user: SessionUser, farmId: string, hours?: number) => call(user, farmLocationsRoute.POST as Handler, `/api/farming/farms/${farmId}/locations`, { farmId }, "POST", { noticeVersion: SHARING_NOTICE_VERSION, ...(hours === undefined ? {} : { hours }) });
   const list = (user: SessionUser, farmId: string, organisationId = ORG) => call(user, farmLocationsRoute.GET as Handler, `/api/farming/farms/${farmId}/locations`, { farmId }, "GET", undefined, organisationId);
   const send = (user: SessionUser, body: Record<string, unknown>) => call(user, myLocationRoute.PUT as Handler, "/api/farming/locations", {}, "PUT", body);
   const stop = (user: SessionUser) => call(user, myLocationRoute.DELETE as Handler, "/api/farming/locations", {}, "DELETE");
@@ -88,6 +89,22 @@ describeWithDatabase("farm members on the map", () => {
     // A position with no sharing is refused, not stored.
     expect((await send(staff, at(-45.91, 170.48))).status).toBe(404);
     expect((await rows()).rows).toHaveLength(0);
+  });
+
+  it("the notice names AI apps, and a page showing the older notice can't start sharing", async () => {
+    const notice = SHARING_NOTICE.join(" ");
+    expect(notice).toContain("An AI app one of them has connected to Tohyee can see it too.");
+    expect(notice).not.toMatch(/isn't in [^.]*AI/);
+    for (const body of [{}, { noticeVersion: SHARING_NOTICE_VERSION - 1 }]) {
+      const old = await call(staff, farmLocationsRoute.POST as Handler, `/api/farming/farms/${w.home}/locations`, { farmId: w.home }, "POST", body);
+      expect(old.status).toBe(409);
+      expect((await old.json()).error).toContain("Reload Tohyee");
+    }
+    expect((await rows()).rows).toHaveLength(0);
+    // Someone sharing when the wording changed: their sharing ends, and they choose again.
+    await as(owner)((tx) => tx.query("insert into farm_location_shares (user_id, user_email, farm_id, ends_at) values ($1, $2, $3, now() + interval '4 hours')", [staff.id, staff.email, w.home]));
+    await as(owner)((tx) => tx.query(endOldSharing.sql));
+    expect((await (await mine(staff)).json()).sharing).toBeNull();
   });
 
   it("two members share with the farm and each sees the other, with only the latest position", async () => {

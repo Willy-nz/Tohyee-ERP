@@ -279,7 +279,11 @@ that farm where they are (not yet reviewed by the owner). Privacy comes first:
 - **How long:** deleted when you stop, when your time runs out (the server
   checks every 10 minutes) and never kept for more than 24 hours. If you
   stop working on that farm or leave the organisation, it's deleted then.
-- **Never in:** exports, Analytics, AI tools, the audit trail, the offline
+- **AI apps:** an AI app connected to Tohyee by someone who works on the
+  farm can look up who's sharing and their latest position, as that person
+  can on the map. Tohyee deletes its copy as below; an AI app may keep what
+  it saw.
+- **Never in:** exports, Analytics, the audit trail, the offline
   farm pack, or Tohyee's backups (they leave the table's rows out). The
   database's own write-ahead log, and any disk or server snapshot taken
   outside Tohyee, can hold a position until they're recycled; that's
@@ -298,15 +302,17 @@ that farm where they are (not yet reviewed by the owner). Privacy comes first:
 
 The notice shown before sharing (from `src/lib/farming/locations-shared.ts`):
 
-> Tohyee keeps only where you were last seen, how accurate it was and when.
-> No trail of where you've been. People in this organisation who work on
-> this farm can see it on the farm map while you share. No one else can. It
+> Tohyee keeps only where you were last seen, how accurate it was and
+> when. No trail of where you've been. People in this organisation who
+> work on this farm can see it on the farm map while you share. An AI app
+> one of them has connected to Tohyee can see it too. No one else can. It
 > only sends while Tohyee is open on this phone. Locking the phone or
-> switching apps stops it. Your position is deleted when you stop sharing or
-> the time runs out, and never kept for more than 24 hours. It isn't in
-> exports, backups, the offline farm pack or AI tools. Starting and stopping
-> are recorded (not your positions). Sharing is your choice: you can stop at
-> any time, and no one can turn it on for you.
+> switching apps stops it. Your position is deleted when you stop sharing
+> or the time runs out, and never kept for more than 24 hours. It isn't in
+> exports, backups or the offline farm pack. An AI app that has looked may
+> keep what it saw. Starting and stopping are recorded (not your
+> positions). Sharing is your choice: you can stop at any time, and no one
+> can turn it on for you.
 
 **Not yet tried on a real phone**, like the rest of this page: checked in
 Chromium with a phone's screen size and a simulated location.

@@ -1,11 +1,12 @@
 import { writeAuditEvent } from "@/lib/audit";
 import type { OrgTx } from "@/lib/db/org-transaction";
-import { ForbiddenError, NotFoundError, TooManyRequestsError, ValidationError } from "@/lib/errors";
+import { ConflictError, ForbiddenError, NotFoundError, TooManyRequestsError, ValidationError } from "@/lib/errors";
 import { canSeeFarm, requireFarmAccess } from "@/lib/farming/access";
 import {
   HARD_CAP_HOURS,
   MIN_SECONDS_BETWEEN_UPDATES,
   type MySharing,
+  SHARING_NOTICE_VERSION,
   REFUSE_METRES,
   shareHours,
   type SharingPerson,
@@ -142,10 +143,13 @@ export async function mySharing(tx: OrgTx): Promise<MySharing | null> {
 /**
  * Starts sharing with a farm for `hours` (1-12, 4 if not given). Someone
  * already sharing with another farm moves to this one: there's one session
- * per person.
+ * per person. `noticeVersion` is the notice they were shown: an older one
+ * (a page opened before the wording changed) is refused, so no one's
+ * position is seen by anyone their notice didn't name.
  */
-export async function startSharing(tx: OrgTx, input: { farmId: unknown; hours?: unknown }): Promise<MySharing> {
+export async function startSharing(tx: OrgTx, input: { farmId: unknown; hours?: unknown; noticeVersion: unknown }): Promise<MySharing> {
   const { userId, email } = signedIn(tx);
+  if (input.noticeVersion !== SHARING_NOTICE_VERSION) throw new ConflictError("The notice about who can see your location has changed. Reload Tohyee, read it, then share again.");
   const farm = await requireFarm(tx, input.farmId);
   if (!farm.isActive) throw new ValidationError("This farm is archived, so locations aren't shared with it.");
   const hours = shareHours(input.hours);

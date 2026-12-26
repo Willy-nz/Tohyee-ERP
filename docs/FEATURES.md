@@ -4033,7 +4033,12 @@ that something happened.
   see it, enforced on the server; other farms and
   organisations are not found. Only the latest position is kept, deleted
   when sharing stops or ends and never kept beyond 24 hours; it isn't in
-  backups, exports, Analytics, AI tools or the offline pack. Starting and
+  backups, exports, Analytics or the offline pack. An AI app connected by
+  someone who works on the farm can look up who's sharing and their latest
+  position (`farm_people_locations`; the owner's decision), and the notice
+  says so. Sharing started under the earlier notice, which said AI tools
+  couldn't, was ended (migration 0346), and a page still showing an older
+  notice can't start sharing until it's reloaded. Starting and
   stopping are in the audit trail, positions aren't.
 
 - **Farm security cameras** (tenant migration 0212; built for the Reolink Go PT Plus but **not tried with a camera**; not yet reviewed by the owner; docs/FARM-SECURITY.md): Farm › More ›

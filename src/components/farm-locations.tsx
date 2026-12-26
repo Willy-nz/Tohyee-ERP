@@ -104,7 +104,7 @@ export function LocationSharingBanner({ organisationId }: { organisationId: stri
           {sharing.thisDevice
             ? sharing.offline
               ? "No connection: your position isn't reaching Tohyee, so others see your last known one, marked not live."
-              : `People who work on this farm can see it. Only while Tohyee is open here. ${sent ?? ""}`
+              : `People who work on this farm, and AI apps they've connected, can see it. Only while Tohyee is open here. ${sent ?? ""}`
             : "Started on another device, or before this page was reloaded elsewhere. This phone isn't sending."}
         </span>
         {gps ? <span className={styles.bannerDetail}>{gps}</span> : null}

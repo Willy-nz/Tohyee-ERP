@@ -1,7 +1,7 @@
 "use client";
 
 import { api, ApiError } from "@/lib/client/api";
-import { type MySharing, SEND_EVERY_SECONDS } from "@/lib/farming/locations-shared";
+import { type MySharing, SEND_EVERY_SECONDS, SHARING_NOTICE_VERSION } from "@/lib/farming/locations-shared";
 
 /*
  * Sharing your location with a farm, on this device. One copy for the page, so it carries on as you move between
@@ -181,7 +181,7 @@ export async function loadSharing(organisationId: string, force = false): Promis
 
 /** Starts sharing with a farm from this device, after the person has read the notice and pressed the button. */
 export async function startSharing(organisationId: string, farmId: string, hours: number): Promise<void> {
-  const { sharing } = await api<{ sharing: MySharing }>(`/api/farming/farms/${farmId}/locations`, { method: "POST", body: { organisationId, hours } });
+  const { sharing } = await api<{ sharing: MySharing }>(`/api/farming/farms/${farmId}/locations`, { method: "POST", body: { organisationId, hours, noticeVersion: SHARING_NOTICE_VERSION } });
   if (state.organisationId !== organisationId) state = { ...EMPTY, organisationId, loaded: true };
   clearWatch();
   rememberDevice(organisationId, sharing.shareId);

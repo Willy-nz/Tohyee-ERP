@@ -8,6 +8,7 @@ import { addAiFile } from "@/lib/ai-workspace/files";
 import { addPaddock, listFarms, saveFarm } from "@/lib/farming/paddocks";
 import { createAnimal } from "@/lib/farming/animals";
 import { startSharing, updatePosition } from "@/lib/farming/locations";
+import { SHARING_NOTICE_VERSION } from "@/lib/farming/locations-shared";
 import { createMob } from "@/lib/farming/mobs";
 import { FARM_STAFF_READ_TOOLS, FARM_STAFF_RECORD_TOOLS } from "@/lib/ai/farm-staff";
 import { setMemberFarmAccess } from "@/lib/farming/access";
@@ -435,7 +436,7 @@ describeWithDatabase("the AI's farm workspace", () => {
 
     //: only those sharing now, only the latest position, and reading changes nothing.
     expect(await read("farm_people_locations", { farmId: farm.id })).toMatchObject({ people: [] });
-    const sharing = await asOwner((tx) => startSharing(tx, { farmId: farm.id, hours: 2 }));
+    const sharing = await asOwner((tx) => startSharing(tx, { farmId: farm.id, hours: 2, noticeVersion: SHARING_NOTICE_VERSION }));
     await asOwner((tx) => updatePosition(tx, { shareId: sharing.shareId, latitude: -46.2, longitude: 169.9, accuracyMetres: 8, takenAt: new Date().toISOString() }));
     const there = (await read("farm_people_locations", { farmId: farm.id })).people as Json[];
     expect(there).toHaveLength(1);
