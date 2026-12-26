@@ -1,3 +1,4 @@
+import { assertNoOpenForeignSales } from "@/lib/tax/basis-change-check";
 import { writeAuditEvent } from "@/lib/audit";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { coreQuery } from "@/lib/db/transactions";
@@ -407,6 +408,8 @@ export async function updateOrganisationSettings(
       "The base currency can't change once journals have been posted.",
     );
   }
+
+  await assertNoOpenForeignSales(tx, current.gstBasis, gstBasis);
 
   await tx.query(
     `update organisation_settings

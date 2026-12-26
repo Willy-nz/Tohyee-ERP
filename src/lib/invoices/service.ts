@@ -13,6 +13,7 @@ import { planDocumentStock, planDocumentVoid } from "@/lib/inventory/stock";
 import { fillLinesFromItems, isBlank, LINE_ITEM_COLUMNS, LINE_ITEM_JOINS, lineForHash, lineItemFields, type LineItemFields, type LineItemRef, type LineItemRow, parseLineItem, resolveLineItems, type ResolvedLineItem } from "@/lib/items/lines";
 import { parseIsoDate } from "@/lib/dates";
 import type { OrgTx } from "@/lib/db/org-transaction";
+import { voidGstReason } from "@/lib/documents/opening-void";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { listSort } from "@/lib/lists/sort";
 import { assertSameRequest, requestHash } from "@/lib/idempotency";
@@ -1612,13 +1613,13 @@ export async function approveInvoice(
 export async function voidInvoice(
   tx: OrgTx,
   invoiceIdInput: unknown,
-  command: { source?: unknown; idempotencyKey: unknown; voidDate: unknown },
+  command: { source?: unknown; idempotencyKey: unknown; voidDate: unknown; gstReason?: unknown },
 ): Promise<{ created: boolean; invoice: Invoice }> {
   const invoiceId = requireId(invoiceIdInput, "invoiceId");
   const source = optionalSource(command.source);
   const idempotencyKey = requireIdempotencyKey(command.idempotencyKey);
   const voidDate = parseIsoDate(command.voidDate, "voidDate");
-  const hash = requestHash("invoice_void", { invoiceId, voidDate });
+  const hash = requestHash("invoice_void", { invoiceId, voidDate, ...(command.gstReason == null ? {} : { gstReason: command.gstReason }) });
   const replay = async () => {
     const earlier = await findByKey(tx, "void", source, idempotencyKey);
     if (!earlier) {
@@ -1664,6 +1665,8 @@ export async function voidInvoice(
     throw new ValidationError(`The void date can't be before the invoice date (${current.invoiceDate}).`);
   }
 
+  const gstReason = voidGstReason("invoice", current, command.gstReason);
+
   const original = await getJournal(tx, current.approvalJournalId!);
   const voidStock = await planDocumentVoid(
     tx,
@@ -1701,9 +1704,9 @@ export async function voidInvoice(
       `update sales_invoices
           set status = 'voided', void_date = $2, void_journal_id = $3, void_command_source = $4,
               void_idempotency_key = $5, void_request_hash = $6, voided_by_user_id = $7, voided_by_email = $8,
-              voided_at = now(), updated_at = now()
+              voided_at = now(), updated_at = now(), void_gst_reason = $9
         where id = $1`,
-      [invoiceId, voidDate, posted.journal.id, source, idempotencyKey, hash, tx.actor.userId, tx.actor.email],
+      [invoiceId, voidDate, posted.journal.id, source, idempotencyKey, hash, tx.actor.userId, tx.actor.email, gstReason],
     );
   } catch (error) {
     if (isUniqueViolation(error)) {
@@ -1717,7 +1720,7 @@ export async function voidInvoice(
     eventType: "invoice.voided",
     entityType: "sales_invoice",
     entityId: invoiceId,
-    details: { invoiceNumber: current.invoiceNumber, voidDate, journalId: posted.journal.id },
+    details: { invoiceNumber: current.invoiceNumber, voidDate, journalId: posted.journal.id, ...(gstReason ? { gstReason } : {}) },
   });
   return { created: true, invoice: await getInvoice(tx, invoiceId) };
 }

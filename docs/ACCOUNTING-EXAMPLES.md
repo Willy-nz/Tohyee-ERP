@@ -3942,9 +3942,10 @@ Setup (C, payments basis): as B.
 | ID | What happens | Result |
 | --- | --- | --- |
 | MC82 | A USD invoice and a USD credit note for Acme, 1 Sep, with GST; bill AWS-3, 1 Sep: USD 200.00 + GST at 1.60 (NZD 368.00, GST 48.00), USD 46.00 of it paid on 10 Sep from 1030 at **1.50**; the September return | The invoice and credit note are refused as before ("Foreign-currency invoices aren't supported yet while sales count for GST when they're paid (the payments basis)…", question 2). The bill works; September: Box 5 0.00, Box 11 368.00 x 46 / 230 = **73.60**, Box 12 **9.60** (at the bill's rate, not 1.50) |
+| MC84 | An organisation on the invoice basis with INV-0001 (USD 115.00) open changes to the payments basis; later it's paid in September (following common practice, not yet reviewed) | Refused, listing it: "Still open: invoice INV-0001." Invoice -> hybrid is fine. Paid on 10 Sep with August the last return filed: refused until September's return is filed on the basis it's on. An organisation already on the payments basis when one is paid: the return is refused, naming the documents and saying to change the basis back to invoice or hybrid to work it out. No exchange rate is guessed |
 | MC83 | Spend money of USD 50.00 inclusive, GST, from 1030 at 1.60 | Still refused: "GST on foreign-currency spend and receive money isn't supported yet…" (FXB4) |
 
-Tests: `tests/integration/multi-currency-gst.test.ts` (MC71-MC83), and
+Tests: `tests/integration/multi-currency-gst.test.ts` (MC71-MC84), and
 MC2, MC10, MC25, MC64 and MC69 revised in their own tests.
 
 ### Not supported yet (refused rather than guessed)
@@ -5377,8 +5378,8 @@ them off couldn't be read here). That's also how practices handle them
   keeps showing "Changed since filed" (G8).
 - Where IRD's rules say otherwise, the late claim shows a note starting
   "IRD says", with nothing blocked and nothing extra to fill in:
-  - a purchase more than 2 years old: "IRD says GST on purchases more than
-    2 years old can only be claimed in a few cases";
+  - a purchase more than 2 years old (counted as in LG13): "IRD says GST on
+    purchases more than 2 years old can only be claimed in a few cases";
   - when the other late claims add up to more than $1,000 of GST: "IRD says
     changes over $1,000 (or over the lower of $10,000 and 2% of output tax)
     should be fixed by amending the earlier return".
@@ -5411,6 +5412,44 @@ return.
   purchases more than 2 years old can only be claimed in a few cases".
 - **LG7** On the payments and hybrid bases, the same applies to payments
   dated in a filed period that were entered after it was filed.
+
+**Periods with no return in Tohyee, and the 2-year note** (LG8-LG13, 27 Dec
+2026, following common practice, not yet reviewed). A period with no return
+here may have been filed outside Tohyee, so its GST is never claimed until a
+person says how the period was handled. Invoice basis, two-monthly.
+
+- **LG8** Feb-Mar is filed. A bill of 1,150.00 (GST 150.00) dated 10 May is
+  approved. Jun-Jul is filed, with no Apr-May return. The Aug-Sep return
+  lists 1 Apr - 31 May as a period with no return: 1 entry, GST on purchases
+  **150.00**. Box 11 is **0.00**: nothing is claimed yet. Filing any return
+  with a period still unanswered asks first, naming it.
+- **LG9** An admin says Apr-May was **missed**. The bill becomes a late claim:
+  Box 11 **1,150.00**, Box 12 **150.00**. It can be unticked (LG3). Once
+  Aug-Sep is filed it isn't offered again; a 460.00 bill dated 12 May entered
+  after that is offered in Oct-Nov (Box 11 **460.00**). A missed period
+  counts on the basis of the next return filed after it, because a change of
+  basis is adjusted for at the end of the return before it (G20).
+- **LG10** Apr-May is the first return filed in Tohyee. A 1,150.00 bill dated
+  20 Mar and a 2,300.00 invoice dated 25 Mar are entered after it. Feb-Mar is
+  listed (GST on sales **300.00**, on purchases **150.00**) and neither
+  counts. Said to be **filed outside Tohyee**: still nothing counts, and the
+  warning goes. A 230.00 bill dated 28 Mar entered later brings the warning
+  back: its entries have changed since. Undone and said to be missed: Box 5
+  **2,300.00**, Box 11 **1,380.00**. Every answer is kept, with who and when.
+- **LG11** The period close GST check warns about each such period until it's
+  answered, and says nothing more about one filed outside Tohyee.
+- **LG12** Never twice: once GST from Apr-May has been claimed late, a return
+  for Apr-May is refused and the period has to stay as missed. A period said
+  to be filed outside Tohyee can't be filed here until that's undone.
+- **LG13** The 2-year note compares the earlier of the bill's date and its
+  first payment with 2 years before the **start** of the period it's claimed
+  in. A bill dated 10 Jul 2024 in the Apr-Sep 2026 return: **no note**. On the
+  payments basis, a bill dated 15 Jan 2024 and paid 15 Aug 2024, claimed in
+  Jun-Jul 2026: **the note**. Claimed in Jun-Jul 2026, 1 Jun 2024 has no note
+  (exactly 2 years) and 31 May 2024 has. It's only ever a note.
+
+Tests: `tests/integration/gst-late-claims.test.ts` (LG1-LG7) and
+`tests/integration/gst-edges.test.ts` (LG8-LG13).
 
 Sources:
 - other accounting software, View transactions on your GST return (checking late claims)
@@ -5646,6 +5685,68 @@ the first return filed in Tohyee aren't known to it.
 - **G22** A payment dated on or before 31 Mar that was voided after it still
   counts as paid at 31 Mar; a document voided on or before 31 Mar isn't
   outstanding.
+
+**Entries dated before a change of basis, made after it** (G23-G25, 27 Dec
+2026, following common practice, not yet reviewed). The adjustment in the
+first return on the new basis brings what's been returned to what the new
+basis would have counted. So an entry recorded after that return was filed is
+looked at on the new basis for the side that changed, even when it's dated in
+a period filed on the old one. Feb-Mar was filed on the old basis and Apr-May
+on the new one, with the suggested adjustment.
+
+- **G23** Invoice -> payments. A bill of 1,150.00 dated 20 Mar is entered in
+  June and paid on 25 Jun: Jun-Jul has Box 11 **1,150.00** (the payment), and
+  no late claim. The same for a 3,450.00 invoice paid in June: Box 5
+  **3,450.00**. A 920.00 bill dated 21 Mar with 460.00 paid on 30 Mar, both
+  entered in June: a late claim of **460.00**, and the rest when it's paid. A
+  230.00 payment dated 31 Mar, entered in June on a bill the adjustment took
+  off in full, is a late claim of **230.00**.
+- **G24** Payments -> invoice. An invoice of 1,150.00 dated 20 Mar, entered
+  and paid in June, is a late claim: Box 5 **1,150.00**, once. A 460.00 bill
+  dated 21 Mar and paid 30 Mar is a late claim of **460.00**. A payment dated
+  31 Mar on an invoice the adjustment already covered counts nothing more.
+  Invoice -> hybrid: a late 1,150.00 invoice still counts on its date, and a
+  late 460.00 bill counts when it's paid.
+- **G25** The suggested adjustment wasn't in the first return on the new
+  basis (or that return was filed before Tohyee kept whether it was, and has
+  no adjustment described as a change of basis). A late payment on a document
+  that was there at the time is **listed but left out**, with a note to check
+  it. A document entered since couldn't have been in the adjustment, so it
+  still counts as in G23 and G24. Filed returns' figures never change. When a
+  period is filed after a later one that already adjusted for the change, it
+  isn't suggested again.
+
+Tests: `tests/integration/gst-edges.test.ts` (G23-G25).
+
+### Second-hand goods from a seller who isn't registered for GST
+
+Following common practice (GST Act s 20(3) and IRD's special supplies
+guidance), not yet reviewed. There's no tax invoice, and the GST that can be
+claimed is 3/23 of the price, only to the extent it's been paid, whatever the
+GST basis.
+
+- **SHG1** Invoice basis. A used tractor from an unregistered neighbour for
+  23,000.00, billed 15 May, with 11,500.00 paid on 20 May and 11,500.00 on
+  20 Jun. The draft bill is marked **second-hand goods**. Apr-May: Box 11
+  **11,500.00**, Box 12 **1,500.00**. Jun-Jul: the same. Approving it counts
+  nothing.
+- **SHG2** The payments and hybrid bases give the same figures.
+- **SHG3** Approving posts as any bill (Dr cost 20,000.00, Dr GST 3,000.00,
+  Cr accounts payable 23,000.00): the GST account holds the GST not yet
+  claimed, as on the payments basis.
+- **SHG4** Voiding a payment takes its share back on the void date (G16).
+- **SHG5** What's unpaid on it is never part of a change of basis adjustment
+  (G20) or the final return's creditors (NR9).
+- **SHG6** The mark needs the person to confirm the seller isn't registered,
+  the seller's address (kept with the bill; the seller, date, goods, quantity
+  and price are on it), GST at 15% on a line, and NZD. It's refused when the
+  contact has a GST number, and comes off if the supplier is changed. The
+  screen warns that not every used item qualifies and that buying from an
+  associated person can limit the claim: Tohyee doesn't work that limit out.
+  Spend money already counts on the day it's paid. Expense claims have no
+  such mark.
+
+Tests: `tests/integration/gst-edges.test.ts` (SHG1-SHG6).
 
 ### Not supported yet (refused rather than guessed)
 
@@ -9546,6 +9647,12 @@ George St, Dunedin 9016"; customer Paw Walkers with no address; GST 15%.
 - **PD8** QU-0001: **Quote**, expiry 14 Aug 2026, terms, GST **41.25** and
   total **316.25**, no GST number and no payment details. A viewer can print
   it. Printing never posts a journal.
+- **PD9** (27 Dec 2026, following common practice, not yet reviewed) CN-0001
+  for 40.25, with 30.00 applied to INV-0001 and 10.25 to INV-0002, prints
+  **For invoices INV-0001, INV-0002**. The invoice its goods were returned
+  from is printed too. With no such invoice and no reference typed, the
+  screen warns that nothing says which invoice or invoices it corrects; the
+  paper doesn't, and nothing is blocked.
 
 ### Not supported yet (refused rather than guessed)
 
@@ -11745,8 +11852,9 @@ Opening Balance equity account.) This means:
 - Open invoices and bills are one row each: the number, contact, date, due
   date, **amount still owed including GST**, and the **GST in it** (30 Sep 2026: as is common, where outstanding invoices at the conversion are the original invoices with their GST). They keep their
   date, due date and number (not Tohyee's INV sequence, IM10) and are marked
-  as opening balances. Approving or voiding one never counts in a GST
-  return, since it was issued before the conversion; on the bases where GST
+  as opening balances. Approving one never counts in a GST
+  return, since it was issued before the conversion, and voiding one counts
+  only when its supply was cancelled (IM29); on the bases where GST
   counts when paid (the payments basis, and purchases on the hybrid basis),
   a payment or credit after the conversion counts its share of the GST,
   exactly like any invoice or bill paid on that basis (the same proportional
@@ -11904,7 +12012,19 @@ Open invoices: **INV-0107** Koru Ltd, 15/03/2026, due 20/04/2026,
   **1,395.00** Cr. Opening invoices are left out of sales by salesperson.
   The same with the GST columns of IM17 (INV-0107 carrying 150.00 of GST):
   on the invoice basis that GST was returned before the conversion, so
-  paying INV-0107 still counts nothing.
+  paying INV-0107 still counts nothing. Voiding one brought in by mistake
+  counts nothing either (IM29).
+- **IM29** Voiding (27 Dec 2026, following common practice, not yet
+  reviewed). Invoice basis, IM17's GST columns. Voiding K-311 (460.00, GST
+  60.00) or INV-0107 on 15 Apr asks why. **Entered by mistake**: no GST
+  changes. **Supply cancelled**: the GST returned in the old system is
+  corrected on the void date: K-311 gives Box 11 **-460.00**, Box 12
+  **-60.00**; INV-0107 gives Box 5 **-1,150.00**, Box 8 **-150.00**. The API
+  and the AI are refused until they say which. Where GST counts when paid,
+  an unpaid one's GST was never returned, so neither answer changes any. One
+  brought in without its GST is voided without asking, and "supply cancelled"
+  is refused with a pointer to an adjustment, since Tohyee doesn't know the
+  GST. The journal is the same either way.
 - **IM12** Paying later: INV-0107 paid 1,150.00 on 20 Apr 2026 from 1000
   posts Dr 1000 / Cr 1100 1,150.00 and the invoice is paid; K-311 paid
   460.00 on 22 Apr posts Dr 2000 / Cr 1000. Aged receivables at 30 Apr:
@@ -17745,7 +17865,18 @@ customer and Paper Co a GST-registered supplier.
   dated from 1 Apr 2027 are No GST only. The last return covers up to 31 Mar
   2027 and period close still asks for it. Tohyee shows the fixed assets
   still held on that date as a reminder that GST may be due on them in the
-  final return, but doesn't work that GST out (question 4).
+  final return, but doesn't work that GST out (question 4). GST on money
+  still owed is NR9.
+- **NR9** Money still owed at the end (27 Dec 2026, following common
+  practice, not yet reviewed). Registration ends in the Feb-Mar period, with
+  an 11,500.00 invoice unpaid and 1,150.00 still owed on a 2,300.00 bill. The
+  final return suggests, to add with one click and never on its own:
+  **payments** basis, Box 9 **1,500.00** (customers) and Box 13 **150.00**
+  (suppliers); **hybrid**, Box 13 **150.00** only; **invoice**, nothing,
+  because both were counted when they were approved. It's worked out at the
+  end of the period, so a payment between the end of the registration and
+  then, already in the boxes, isn't counted twice. Test:
+  `tests/integration/gst-edges.test.ts`.
 - **NR7** Approved documents never change when registration changes: an
   invoice dated 15 Nov 2026 with GST stays as it is after deregistering.
 - **NR8** Existing and new organisations: **Registered for GST** starts

@@ -382,7 +382,9 @@ describeWithDatabase("multi-currency invoices and bills", () => {
       }),
     ).rejects.toThrow(/only takes foreign amounts from invoices, bills, credit notes, their payments and revaluations/);
     // Sales that count for GST when paid (the payments basis).
-    await as(owner, (tx) => updateOrganisationSettings(tx, { gstBasis: "payments" }));
+    // MC84: the change itself is refused while a foreign invoice is open, so an organisation already on it is set up directly.
+    await expect(as(owner, (tx) => updateOrganisationSettings(tx, { gstBasis: "payments" }))).rejects.toThrow("Still open: invoice INV-0005.");
+    await as(owner, (tx) => tx.query("update organisation_settings set gst_basis = 'payments' where id = true"));
     await expect(
       run((tx) =>
         createInvoice(tx, { idempotencyKey: key("inv"), contactId: acme.id, invoiceDate: "2026-07-30", dueDate: "2026-08-20", amountsMode: "exclusive", lines: [line("X", "1.00")], exchangeRate: "1.6" }, { foreignCurrency: true }),
