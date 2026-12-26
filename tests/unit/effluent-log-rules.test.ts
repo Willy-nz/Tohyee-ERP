@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buffersBreached, COMPARISON_NOTE, flagTexts, hoursBetween, metresBetween, pondState, positionHours, summaryLines, workedOutDepth } from "@/lib/effluent/rules";
+import { applicationFlags, buffersBreached, COMPARISON_NOTE, flagTexts, hoursBetween, metresBetween, pondState, positionHours, summaryLines, workedOutDepth } from "@/lib/effluent/rules";
 import { EMPTY_SETTINGS } from "@/lib/effluent/shared";
 
 /** Effluent's sums and comparisons. */
@@ -40,6 +40,20 @@ describe("effluent log rules", () => {
     expect(buffersBreached([170.5, -45.8995], zones, null)).toEqual([]);
     expect(buffersBreached([170.6005, -45.9005], zones, null).map((each) => each.metres)).toEqual([0]);
     expect(buffersBreached([170.6012, -45.9005], zones, null).map((each) => each.name)).toEqual(["Creek"]);
+  });
+
+  it("the days between applications are New Zealand dates, in summer and winter time", () => {
+    const run = (recordId: string, startedAt: string) => ({ recordId, change: "created", data: { paddockIds: ["7"], startedAt, stoppedAt: null, settings: EMPTY_SETTINGS, positions: [], ponding: null, usedWhileOutOfUse: false, enteredDepthMm: null, workedOutDepth: null } }) as never as Parameters<typeof applicationFlags>[0];
+    const again = (first: string, second: string) => applicationFlags(run("b", second), [run("a", first)], { returnPeriodDays: 21, buffers: [] } as never, []).tooSoon;
+    // 7 am 1 Dec to 2 pm 21 Dec (NZDT): 20 days, though the UTC days are 21 apart.
+    expect(again("2026-11-30T18:00:00.000Z", "2026-12-21T01:00:00.000Z")).toEqual([{ paddockId: "7", days: 20 }]);
+    // 3 pm 1 Dec to 9 am 22 Dec: 21 days, though the UTC days are 20 apart.
+    expect(again("2026-12-01T02:00:00.000Z", "2026-12-21T20:00:00.000Z")).toEqual([]);
+    // The same in winter (NZST).
+    expect(again("2026-06-30T19:00:00.000Z", "2026-07-21T02:00:00.000Z")).toEqual([{ paddockId: "7", days: 20 }]);
+    expect(again("2026-07-01T03:00:00.000Z", "2026-07-21T21:00:00.000Z")).toEqual([]);
+    // Across the start of daylight saving (27 Sep 2026): 7 am 10 Sep to 6:30 am 1 Oct is 21 days.
+    expect(again("2026-09-09T19:00:00.000Z", "2026-09-30T17:30:00.000Z")).toEqual([]);
   });
 
   it("a position near a buffer is a phone estimate, not a finding", () => {
