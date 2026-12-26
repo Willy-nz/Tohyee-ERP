@@ -9,6 +9,7 @@ import { formatDate } from "@/lib/format";
 import { incomeYearLabel } from "@/lib/tax/income/rules";
 import { IR3_BOX_LABELS,IR3_BOXES } from "@/lib/tax/income/ir3";
 import { IR4_BOX_LABELS,IR4_BOXES } from "@/lib/tax/income/ir4";
+import { residentialRentalWarning } from "@/lib/tax/income/residential-rental";
 import type { IncomeTaxReport } from "@/lib/tax/income/service";
 import { forecastIncomplete } from "@/lib/tax/income/workspace";
 import { useModules } from "@/components/modules";
@@ -58,6 +59,7 @@ function Report({ organisationId, report, reload, view, gst }: { organisationId:
           </Card>
         </>
       ) : null}
+      {view === "calculation" || view === "returns" ? <Notice tone="warning">{residentialRentalWarning(report.start)}</Notice> : null}
       {view === "calculation" ? (
         <>
           {report.workpaper.trust ? <BeneficiaryIncomeCard organisationId={organisationId} incomeYear={report.incomeYear} trust={report.workpaper.trust} ret={report.workpaper.trustReturn} trustClass={report.settings.trustClass} onSaved={reload} /> : null}

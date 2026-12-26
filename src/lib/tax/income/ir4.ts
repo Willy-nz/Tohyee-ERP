@@ -1,4 +1,5 @@
 import { add, dec, type Decimal, isNegative, isPositive, neg, sub, truncate, ZERO_DECIMAL } from "@/lib/money/decimal";
+import { rentalBoxNote } from "@/lib/tax/income/residential-rental";
 import { money, nextYearStandard, type Workpaper } from "@/lib/tax/income/rules";
 
 /*
@@ -113,7 +114,8 @@ export function ir4Return(input: { incomeYear: number; workpaper: Workpaper; pai
     outcome,
     nextYear: standard ? { incomeYear: input.incomeYear + 1, ...standard } : null,
     notes: [
-      "Box 20B holds all the books' income after tax adjustments. Interest, dividends, overseas income, residential rental and property sales belong in boxes 13 to 21 instead; moving them there doesn't change box 23.",
+      "Box 20B holds all the books' income after tax adjustments. Interest, dividends, overseas income, residential rental and property sales belong in boxes 13 to 21 instead. Moving a profit there doesn't change box 23.",
+      rentalBoxNote("23"),
       "Box 30I is the tax credits typed for the year (RWT and other credits, box 17A); 30C the overseas tax paid (box 18A) and 30G the imputation credits received (box 14), as typed. Imputation credits more than 30F become a loss to carry forward (the excess ÷ 0.28, IR4 guide), shown on the workpaper.",
       "Tohyee has nothing for donations (24B: the IR4 guide caps them at box 23, and nil when 23 is a loss), group loss offsets and subvention payments (28, 28A), the foreign investor tax credit (30E) or RLWT (30IA), so they're 0.00.",
       "Box 27 is 25 less 26B, as the IR4 guide says. Tohyee doesn't check the shareholder continuity or business continuity tests (26C).",

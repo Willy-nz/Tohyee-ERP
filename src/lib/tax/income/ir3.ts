@@ -1,4 +1,5 @@
 import { add, dec, type Decimal, isNegative, isPositive, neg, sub, truncate, ZERO_DECIMAL } from "@/lib/money/decimal";
+import { rentalBoxNote } from "@/lib/tax/income/residential-rental";
 import { money, nextYearStandard, type Workpaper } from "@/lib/tax/income/rules";
 
 /*
@@ -123,7 +124,8 @@ export function ir3Return(input: { incomeYear: number; workpaper: Workpaper; pai
     outcome,
     nextYear: standard ? { incomeYear: input.incomeYear + 1, ...standard } : null,
     notes: [
-      "Box 24 holds all the books' income after tax adjustments. Interest, dividends, rents and property sales belong in their own boxes (13, 14, 22, 23, 25) instead; moving them doesn't change box 28.",
+      "Box 24 holds all the books' income after tax adjustments. Interest, dividends, rents and property sales belong in their own boxes (13, 14, 22, 23, 25) instead. Moving a profit there doesn't change box 28.",
+      rentalBoxNote("28"),
       "The other income typed in Tohyee is one figure, so put it in the box that fits it (salary or wages from your summary of income in 11B, interest in 13B, and so on). It's in box 28 either way.",
       "Worksheet box 12 is the tax credits typed for the year (the box 21A subtotal: PAYE, RWT and other credits); 5 the overseas tax paid and 7 the imputation credits received, as typed. Imputation credits more than worksheet 6 carry forward to next year's box 34 (the guide's excess imputation credits worksheet), shown on the workpaper. Worksheet 8 is the excess brought forward typed from IRD's letter.",
       "Tohyee doesn't work out the independent earner tax credit (worksheet 3), PIE income (35), the ACC earners' levy, Working for Families or student loan repayments, so those are 0.00 or left out. Donations are claimed on an IR526, not in the IR3.",

@@ -18,6 +18,7 @@ import { ir3Return, type Ir3Return } from "@/lib/tax/income/ir3";
 import { ir4Return, type Ir4Return } from "@/lib/tax/income/ir4";
 import { buildIr10, type Ir10 } from "@/lib/tax/income/ir10";
 import { allocationsFor, appliesToNumber, PAYMENT_REVERSED_SQL, type TaxAllocation } from "@/lib/tax/income/allocations";
+import { residentialRentalWarning } from "@/lib/tax/income/residential-rental";
 import { type InterestPeriod, underpaymentInterest } from "@/lib/tax/income/uomi";
 import { AIM_NOTE, provisionalForYear } from "@/lib/tax/income/provisional-build";
 import type { ProvisionalOptionSetting } from "@/lib/tax/income/provisional-option-store";
@@ -919,6 +920,7 @@ export async function buildIncomeTax(tx: OrgTx, input: { incomeYear?: unknown; t
   if (fromAssets.budgetedDepreciationAccounts.length > 0) {
     notes.push(`The budget for the rest of the year has depreciation on ${fromAssets.budgetedDepreciationAccounts.join(", ")}, which stays in alongside these assets' full-year tax depreciation. Take it out of the budget, or add an adjustment.`);
   }
+  notes.push(residentialRentalWarning(start));
   notes.push("Depreciation posted by journals outside the fixed asset register stays as booked.");
   if (type === "company" && !isZero(dec(typed.lossesBroughtForward))) notes.push("A company can use losses brought forward only if its shareholding has stayed continuous enough; check before relying on them.");
   let lastYearExcessImputation: string | null = null;

@@ -3394,6 +3394,10 @@ that something happened.
 - **Imputation credits brought forward** (ITX65): a sole
   trader types last year's excess imputation credits from IRD's letter
   (IR3 box 34); Tohyee says if its own figure for last year differs.
+- **Residential rentals aren't worked out** (ITX71): the Income tax page
+  warns that residential rental losses aren't ring-fenced and, for years
+  before 1 April 2025, that the limit on residential property interest isn't
+  applied. A person adds an adjustment.
 - **Whole dollars on the returns and IR10** (ITX66): taxable
   income (IR4 30A, IR3 worksheet 1), next year's provisional tax and every
   IR10 box drop their cents, and the tax is worked out on whole dollars.

@@ -20908,6 +20908,22 @@ Made-up figures:
 Tested in `tests/unit/ir4.test.ts`, and against the workpaper in
 `tests/integration/ir10.test.ts`.
 
+- **ITX71 Residential rental losses aren't ring-fenced** (built by Claude 27
+  Dec 2026, from IRD's "Ring-fencing" and "Property interest rules" pages,
+  not yet reviewed). 2026 income year: residential rent 30,000.00, its costs
+  50,000.00 and other income 100,000.00. Tohyee's workpaper shows
+  **80,000.00**. With the loss ring-fenced it should be **100,000.00**, and
+  20,000.00 carries forward against residential income. Tohyee can't tell a
+  residential rental from other accounts, so it doesn't work this out: the
+  Tax calculation and Returns pages and the IR3 and IR4 notes say so, and
+  the person adds an adjustment of 20,000.00, which gives 100,000.00. (The
+  notes used to say that moving rents to their own box never changes the
+  total; that's only right for a profit.) For an income year that starts
+  before 1 April 2025 the warning also says that only part of residential
+  property interest was deductible (80% from 1 April 2024 to 31 March 2025),
+  unless an exemption applied. Tohyee doesn't apply that limit either.
+  Tested in `tests/unit/residential-rental.test.ts`.
+
 ## Income tax stage 11: the IR3's income boxes and tax worksheet (ITX54-ITX57; from IRD's IR3 form and IR3 guide for 2026, downloaded from ird.govt.nz and read by Claude 17 Oct 2026, not yet reviewed)
 
 For a sole trader once the income year has ended. 24 self-employed net
