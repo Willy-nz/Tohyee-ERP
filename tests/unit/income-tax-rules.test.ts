@@ -18,6 +18,7 @@ import {
   type Payment,
   type WorkpaperAccount,
 } from "@/lib/tax/income/rules";
+import { requirements, underpaymentInterest } from "@/lib/tax/income/uomi";
 
 /** A payment to IRD: bank date, amount, and (optionally) where it's allocated and how sure that is. */
 const pay = (date: string, amount: string, appliesTo?: AppliesTo, status: AllocationStatus = "confirmed", effectiveOn: string | null = null): Payment => ({
@@ -273,7 +274,16 @@ describe("income tax rules (ITX1-ITX10, from IRD's published rules, not yet revi
   it("ITX43 end-of-year tax dates, with April to September in the calendar year after the balance date", () => {
     expect(endOfYearTaxDue(2026, false, 10)).toBe("2026-09-07");
     expect(endOfYearTaxDue(2026, true, 10)).toBe("2026-11-07");
-    expect(endOfYearTaxDue(2026, false, 2)).toBe("2027-01-07");
+    // s RA 13(1)(b): in January it's the 15th, for a February balance date and for December with an agent's extension.
+    expect(endOfYearTaxDue(2026, false, 2)).toBe("2027-01-15");
+    expect(endOfYearTaxDue(2027, true, 12)).toBe("2028-01-15");
+    expect(endOfYearTaxDue(2027, false, 12)).toBe("2027-11-07");
+    // A Saturday, so it's on time by the Monday, as for any other date.
+    expect(onTimeBy("2028-01-15").date).toBe("2028-01-17");
+    // Interest runs from the day after the 15th, not from the 8th.
+    const late = { requirements: requirements({ rit: dec("10000"), instalments: null, endOfYearDue: endOfYearTaxDue(2026, false, 2) }), payments: [], today: "2027-01-31" };
+    expect(underpaymentInterest({ ...late, asAt: "2027-01-15" }).interest).toBe("0.00");
+    expect(underpaymentInterest({ ...late, asAt: "2027-01-31" }).periods[0].from).toBe("2027-01-16");
     expect(endOfYearTaxDue(2026, false, 3)).toBe("2027-02-07");
     expect(endOfYearTaxDue(2026, false, 5)).toBe("2027-02-07");
     expect(endOfYearTaxDue(2026, true, 5)).toBe("2027-04-07");

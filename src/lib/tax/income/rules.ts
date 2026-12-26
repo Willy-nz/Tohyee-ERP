@@ -169,7 +169,8 @@ export function instalmentDates(year: number, count: 2 | 3, endMonth = 3): strin
  * End-of-year (terminal) tax for an income year (ITX43): the 7th of the 11th
  * month after the balance date, or of the 13th with a tax agent's extension
  * of time (with 31 March: 7 Feb and 7 Apr), from the last two columns of
- * schedule 3 part A. For April to September balance dates the schedule says
+ * schedule 3 part A. When that month is January it's the 15th (s RA
+ * 13(1)(b)). For April to September balance dates the schedule says
  * February and April: The owner confirmed (17 Oct 2026) that's the calendar year
  * after the balance date (31 May 2026: 7 Feb 2027, or 7 Apr 2027). Never
  * null now; the type stays nullable for callers.
@@ -178,7 +179,7 @@ export function endOfYearTaxDue(year: number, agentExtension: boolean, endMonth 
   const end = incomeYearDates(year, endMonth).end;
   if (endMonth >= 4 && endMonth <= 9) return `${Number(end.slice(0, 4)) + 1}-${agentExtension ? "04" : "02"}-07`;
   const { year: dueYear, month } = addMonthsTo(end.slice(0, 7), agentExtension ? 13 : 11);
-  return `${dueYear}-${String(month).padStart(2, "0")}-07`;
+  return `${dueYear}-${String(month).padStart(2, "0")}-${month === 1 ? "15" : "07"}`;
 }
 
 // --- Standard provisional tax -----------------------------------------------
