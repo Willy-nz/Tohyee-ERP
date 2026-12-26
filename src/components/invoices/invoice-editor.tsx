@@ -13,7 +13,11 @@ import type { ItemList } from "@/lib/items/service";
 import { useApiData } from "@/components/hooks";
 import { CustomFieldInputs, startingValues, useCustomFields } from "@/components/custom-fields";
 import { dueFromTerms, useCustomerSetup } from "@/components/customers";
-import { NEW_CONTACT, QuickContact } from "@/components/quick-contact";
+import { AmountInput } from "@/components/amount-input";
+import { ContactPicker, useChosenContacts } from "@/components/contact-picker";
+import { QuickContact } from "@/components/quick-contact";
+import { DraftNotice } from "@/components/draft-notice";
+import { type DraftSlot, useDraftSlot, useUnsavedForm } from "@/components/use-unsaved-form";
 import { customerDefault, SalespersonField, useSalespeople } from "@/components/salespeople";
 import { TrackingSelects, useTracking } from "@/components/tracking";
 import { Badge, Button, Field, Notice, Stat, ui, FormError } from "@/components/ui";
@@ -134,12 +138,18 @@ function isRevenue(account: Account): boolean {
   return account.accountClass === "revenue";
 }
 
+/** What's typed in the invoice form, kept on this device until it's saved. */
+type InvoiceDraft = {
+  contactId: string; invoiceDate: string; dueDate: string; dueTyped: boolean; reference: string; amountsMode: AmountsMode;
+  salespersonId: string; customFields: CustomValues; lines: EditorLine[]; typedRate: string | null; idempotencyKey: string;
+};
+
 type FormProps = {
+  slot: DraftSlot<InvoiceDraft>;
   organisationId: string;
   items: ItemList | null;
   baseCurrency: string;
   accounts: Account[];
-  customers: Contact[];
   taxCodes: TaxCode[];
   tracking: TrackingSetup;
   customSetup: CustomFieldSetup;
@@ -152,11 +162,11 @@ type FormProps = {
 };
 
 function InvoiceForm({
+  slot,
   organisationId,
   items,
   baseCurrency,
   accounts,
-  customers: givenCustomers,
   taxCodes,
   tracking,
   customSetup,
@@ -167,35 +177,36 @@ function InvoiceForm({
   onSaved,
   onCancel,
 }: FormProps) {
-  // Customers added here with "New customer…" join the list straight away.
-  const [added, setAdded] = useState<Contact[]>([]);
-  const [addingCustomer, setAddingCustomer] = useState(false);
-  const customers = [...givenCustomers, ...added];
+  const kept = slot.restored;
+  /** The name typed for a customer being added here; null when none is. */
+  const [newCustomer, setNewCustomer] = useState<string | null>(null);
   const activeTaxCodes = taxCodes.filter((taxCode) => taxCode.isActive);
   const defaults: Defaults = {
     accountCode: accounts.find((account) => account.isActive && isRevenue(account))?.code ?? "",
     taxCode: (activeTaxCodes.find((taxCode) => taxCode.category === "standard") ?? activeTaxCodes[0])?.code ?? "",
   };
-  const [contactId, setContactId] = useState(invoice?.contactId ?? "");
-  const [invoiceDate, setInvoiceDate] = useState(invoice?.invoiceDate ?? todayInBrowser());
-  const [dueDate, setDueDate] = useState(invoice?.dueDate ?? "");
+  const [contactId, setContactId] = useState(kept?.contactId ?? invoice?.contactId ?? "");
+  const [invoiceDate, setInvoiceDate] = useState(kept?.invoiceDate ?? invoice?.invoiceDate ?? todayInBrowser());
+  const [dueDate, setDueDate] = useState(kept?.dueDate ?? invoice?.dueDate ?? "");
   // A new invoice's due date follows the customer's payment terms until it's typed over (RC1).
-  const [dueTyped, setDueTyped] = useState(Boolean(invoice));
-  const refillDue = (customerId: string, date: string, known?: Contact) => {
+  const [dueTyped, setDueTyped] = useState(kept?.dueTyped ?? Boolean(invoice));
+  const refillDue = (customer: Contact | undefined, date: string) => {
     if (dueTyped) return;
-    const fromTerms = dueFromTerms(customerSetup, known ?? customers.find((contact) => contact.id === customerId), date);
+    const fromTerms = dueFromTerms(customerSetup, customer, date);
     if (fromTerms) setDueDate(fromTerms);
   };
-  const [reference, setReference] = useState(invoice?.reference ?? "");
-  const [amountsMode, setAmountsMode] = useState<AmountsMode>(invoice?.amountsMode ?? (onlyNoGstCodes(taxCodes) ? "no_tax" : "exclusive"));
+  const [reference, setReference] = useState(kept?.reference ?? invoice?.reference ?? "");
+  const [amountsMode, setAmountsMode] = useState<AmountsMode>(kept?.amountsMode ?? invoice?.amountsMode ?? (onlyNoGstCodes(taxCodes) ? "no_tax" : "exclusive"));
   // A new document takes the customer's default salesperson when the customer is chosen (SR1).
-  const [salespersonId, setSalespersonId] = useState<string>(invoice?.salespersonId ?? "");
+  const [salespersonId, setSalespersonId] = useState<string>(kept?.salespersonId ?? invoice?.salespersonId ?? "");
   const lineDefaults = startingValues(customSetup, "line", ["invoice"]);
   const [customFields, setCustomFields] = useState<CustomValues>(
-    () => invoice?.customFields ?? startingValues(customSetup, "document", ["invoice"]),
+    () => kept?.customFields ?? invoice?.customFields ?? startingValues(customSetup, "document", ["invoice"]),
   );
   const [lines, setLines] = useState<EditorLine[]>(() =>
-    invoice
+    kept
+      ? kept.lines.map((line) => ({ ...line, key: nextLineKey() }))
+      : invoice
       ? invoice.lines.map((line) => ({
           key: nextLineKey(),
           itemId: line.itemId ?? "",
@@ -214,33 +225,35 @@ function InvoiceForm({
       : [blankLine(defaults, lineDefaults)],
   );
   // One key per new invoice, so a double click or a retry can't save it twice.
-  const [idempotencyKey] = useState(() => newIdempotencyKey("invoice"));
+  const [idempotencyKey] = useState(() => kept?.idempotencyKey ?? newIdempotencyKey("invoice"));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // A customer in another currency gets invoices in it, at a rate for the invoice date (MC1-MC3).
-  const chosenCustomer = customers.find((contact) => contact.id === contactId);
+  const chosen = useChosenContacts(organisationId, [contactId]);
+  const chosenCustomer = chosen.get(contactId);
   const currencyCode = chosenCustomer ? (chosenCustomer.currencyCode ?? baseCurrency) : (invoice?.currencyCode ?? baseCurrency);
   // Untouched lines take the customer's default account and tracking (SD1).
   const checkers = defaultsCheckers(accounts, tracking);
   const salesDefaults = (current: EditorLine[], customer: Contact | undefined) =>
     withContactDefaults(current, customer, "sales", checkers.accountUsable, checkers.valueUsable, untouchedSalesLine);
   const foreign = currencyCode !== baseCurrency;
-  const [typedRate, setTypedRate] = useState<string | null>(invoice?.exchangeRate ?? null);
+  const [typedRate, setTypedRate] = useState<string | null>(kept ? kept.typedRate : (invoice?.exchangeRate ?? null));
   const suggestedRate = useLastRate(organisationId, currencyCode, baseCurrency, invoiceDate);
 
   const hasTax = amountsMode !== "no_tax";
 
-  const customerOptions = customers.filter((contact) => contact.isCustomer && !contact.isArchived);
-  function chooseCustomer(id: string, list: Contact[]) {
-    const next = list.find((contact) => contact.id === id);
-    if ((next?.currencyCode ?? baseCurrency) !== currencyCode) setTypedRate(null);
-    setContactId(id);
-    refillDue(id, invoiceDate, next);
+  function chooseCustomer(next: Contact) {
+    chosen.remember(next);
+    if ((next.currencyCode ?? baseCurrency) !== currencyCode) setTypedRate(null);
+    setContactId(next.id);
+    refillDue(next, invoiceDate);
     setLines((current) => retaxLines(salesDefaults(current, next), contactSalesTaxCode(next, exportSettings, taxCodes)));
-    if (!invoice) setSalespersonId(customerDefault(salespeople, next?.defaultSalespersonId));
+    if (!invoice) setSalespersonId(customerDefault(salespeople, next.defaultSalespersonId));
   }
-  const savedCustomer =
-    invoice && !customerOptions.some((contact) => contact.id === invoice.contactId) ? invoice : null;
+  const form = useUnsavedForm<InvoiceDraft>(
+    { contactId, invoiceDate, dueDate, dueTyped, reference, amountsMode, salespersonId, customFields, lines, typedRate, idempotencyKey },
+    slot,
+  );
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -280,6 +293,7 @@ function InvoiceForm({
             method: "POST",
             body: { organisationId, source: "ui", idempotencyKey, ...fields },
           });
+      form.saved();
       onSaved(result.invoice);
     } catch (caught) {
       setError(errorMessage(caught));
@@ -290,11 +304,8 @@ function InvoiceForm({
   return (
     <form onSubmit={(event) => void submit(event)} autoComplete="off" style={{ display: "grid", gap: 14 }}>
       <FormError error={error} />
-      {customerOptions.length === 0 ? (
-        <Notice tone="warning">
-          There are no customers yet. Choose &ldquo;+ New customer…&rdquo; below, or add one in <Link href="/operations/contacts">Contacts</Link>.
-        </Notice>
-      ) : null}
+      <DraftNotice slot={slot} />
+      {chosen.error ? <Notice tone="error">{chosen.error}</Notice> : null}
       {hasTax && activeTaxCodes.length === 0 ? (
         <Notice tone="warning">
           There are no active tax codes. An admin can add them in <Link href="/operations/tax">Tax codes</Link>, or set
@@ -303,40 +314,31 @@ function InvoiceForm({
       ) : null}
       <div className={ui.grid3}>
         <Field label="Customer" hint={invoice?.salesOrderNumber ? `From sales order ${invoice.salesOrderNumber}, so the customer stays.` : undefined}>
-          <select value={contactId} disabled={Boolean(invoice?.salesOrderId)} onChange={(event) => {
-              if (event.target.value === NEW_CONTACT) {
-                setAddingCustomer(true);
-                return;
-              }
-              chooseCustomer(event.target.value, customers);
-            }}
+          <ContactPicker
+            organisationId={organisationId}
+            type="customers"
+            value={contactId}
+            chosenName={chosenCustomer?.name ?? (invoice?.contactId === contactId ? invoice.contactName : undefined)}
+            onChange={(contact) => (contact ? chooseCustomer(contact) : setContactId(""))}
+            onNew={setNewCustomer}
+            newLabel="+ New customer…"
+            placeholder="Choose a customer"
+            disabled={Boolean(invoice?.salesOrderId)}
             required
-          >
-            <option value="">Choose a customer</option>
-            {invoice?.salesOrderId ? null : <option value={NEW_CONTACT}>+ New customer…</option>}
-            {savedCustomer ? (
-              <option value={savedCustomer.contactId}>{savedCustomer.contactName} (archived or not a customer)</option>
-            ) : null}
-            {customerOptions.map((contact) => (
-              <option key={contact.id} value={contact.id}>
-                {contact.name}
-                {contact.currencyCode && contact.currencyCode !== baseCurrency ? ` (${contact.currencyCode})` : ""}
-              </option>
-            ))}
-          </select>
+          />
           <ExportBadge contact={chosenCustomer} />
         </Field>
-        {addingCustomer ? (
+        {newCustomer !== null ? (
           <div style={{ gridColumn: "1 / -1" }}>
             <QuickContact
               organisationId={organisationId}
               kind="customer"
+              initialName={newCustomer}
               onCreated={(contact) => {
-                setAdded((current) => [...current, contact]);
-                setAddingCustomer(false);
-                chooseCustomer(contact.id, [...customers, contact]);
+                setNewCustomer(null);
+                chooseCustomer(contact);
               }}
-              onCancel={() => setAddingCustomer(false)}
+              onCancel={() => setNewCustomer(null)}
             />
           </div>
         ) : null}
@@ -345,7 +347,7 @@ function InvoiceForm({
             value={invoiceDate}
             onChange={(event) => {
               setInvoiceDate(event.target.value);
-              refillDue(contactId, event.target.value);
+              refillDue(chosenCustomer, event.target.value);
             }}
             required
           />
@@ -418,10 +420,10 @@ function InvoiceForm({
         exportSettings={exportSettings}
       />
       <div className={ui.actions}>
-        <Button type="submit" disabled={busy}>
+        <Button type="submit" disabled={busy || chosen.loading}>
           {busy ? "Saving…" : "Save draft"}
         </Button>
-        <Button variant="secondary" onClick={onCancel}>
+        <Button variant="secondary" onClick={() => void form.discard(onCancel)}>
           Cancel
         </Button>
         <span className={ui.muted}>A draft posts nothing. Approve it to give it a number and post it to the ledger.</span>
@@ -577,33 +579,30 @@ export function SalesLines({
                   )}
                 </td>
                 <td data-label="Quantity">
-                  <input
+                  <AmountInput negative={false}
                     aria-label={`Line ${index + 1} quantity`}
-                    inputMode="decimal"
                     className={ui.num}
                     value={line.quantity}
-                    onChange={(event) => update(line.key, { quantity: event.target.value })}
+                    onChange={(typed) => update(line.key, { quantity: typed })}
                     required
                   />
                 </td>
                 <td data-label="Unit price">
-                  <input
+                  <AmountInput negative={false}
                     aria-label={`Line ${index + 1} unit price`}
-                    inputMode="decimal"
                     className={ui.num}
                     value={line.unitPrice}
-                    onChange={(event) => update(line.key, { unitPrice: event.target.value })}
+                    onChange={(typed) => update(line.key, { unitPrice: typed })}
                     required
                   />
                 </td>
                 <td data-label="Disc %">
-                  <input
+                  <AmountInput negative={false}
                     aria-label={`Line ${index + 1} discount percent`}
-                    inputMode="decimal"
                     className={ui.num}
                     value={line.discountPercent ?? ""}
                     placeholder="0"
-                    onChange={(event) => update(line.key, { discountPercent: event.target.value })}
+                    onChange={(typed) => update(line.key, { discountPercent: typed })}
                   />
                 </td>
                 <td data-label="Account">
@@ -790,7 +789,7 @@ export function InvoiceEditor({
 }) {
   const accounts = useAccounts(organisationId);
   const items = useItems(organisationId);
-  const contacts = useApiData<{ contacts: Contact[] }>("/api/contacts", { organisationId });
+  const slot = useDraftSlot<InvoiceDraft>(organisationId, "invoice", invoice?.id ?? "new", invoice?.updatedAt ?? "new");
   const taxCodes = useDocumentTaxCodes(organisationId);
   const tracking = useTracking(organisationId);
   const customSetup = useCustomFields(organisationId);
@@ -799,7 +798,6 @@ export function InvoiceEditor({
   const exportSettings = useExportSettings(organisationId);
   const error =
     accounts.error ??
-    contacts.error ??
     taxCodes.error ??
     tracking.error ??
     customSetup.error ??
@@ -811,7 +809,7 @@ export function InvoiceEditor({
   }
   if (
     !accounts.data ||
-    !contacts.data ||
+    !slot ||
     !taxCodes.data ||
     !tracking.data ||
     !customSetup.data ||
@@ -823,11 +821,12 @@ export function InvoiceEditor({
   }
   return (
     <InvoiceForm
+      key={slot.key}
+      slot={slot}
       organisationId={organisationId}
       baseCurrency={baseCurrency}
       accounts={accounts.data.accounts}
       items={items.data}
-      customers={contacts.data.contacts}
       taxCodes={codesForSide(taxCodes.data.taxCodes, "sales")}
       tracking={tracking.data}
       customSetup={customSetup.data}

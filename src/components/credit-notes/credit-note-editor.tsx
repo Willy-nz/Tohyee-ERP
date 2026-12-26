@@ -1,5 +1,6 @@
 "use client";
 
+import { AmountInput } from "@/components/amount-input";
 import { DateInput } from "@/components/date-input";
 import { onlyNoGstCodes, useDocumentTaxCodes } from "@/components/document-tax-codes";
 import { defaultsCheckers, withContactDefaults } from "@/lib/contacts/line-defaults";
@@ -18,6 +19,7 @@ import { TrackingSelects, useTracking } from "@/components/tracking";
 import { discountText, formatRate } from "@/components/invoices/invoice-editor";
 import { ExportBadge, ExportWarning, useExportSettings } from "@/components/exports";
 import { contactSalesTaxCode, type ExportSettings, retaxLines, usualWithContact } from "@/lib/tax/exports";
+import { useUnsavedForm } from "@/components/use-unsaved-form";
 import { Badge, Button, Field, Notice, Stat, ui } from "@/components/ui";
 import type { Account } from "@/lib/accounts/service";
 import { api, errorMessage, newIdempotencyKey } from "@/lib/client/api";
@@ -267,6 +269,8 @@ function CreditNoteForm({
     setLines((current) => current.map((line) => (line.key === key ? { ...line, ...patch } : line)));
   }
 
+  const form = useUnsavedForm({ contactId, creditNoteDate, reference, returnInvoiceId, amountsMode, salespersonId, customFields, lines, typedRate });
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
@@ -430,33 +434,30 @@ function CreditNoteForm({
                   />
                 </td>
                 <td data-label="Quantity">
-                  <input
+                  <AmountInput negative={false}
                     aria-label={`Line ${index + 1} quantity`}
-                    inputMode="decimal"
                     className={ui.num}
                     value={line.quantity}
-                    onChange={(event) => update(line.key, { quantity: event.target.value })}
+                    onChange={(typed) => update(line.key, { quantity: typed })}
                     required
                   />
                 </td>
                 <td data-label="Unit price">
-                  <input
+                  <AmountInput negative={false}
                     aria-label={`Line ${index + 1} unit price`}
-                    inputMode="decimal"
                     className={ui.num}
                     value={line.unitPrice}
-                    onChange={(event) => update(line.key, { unitPrice: event.target.value })}
+                    onChange={(typed) => update(line.key, { unitPrice: typed })}
                     required
                   />
                 </td>
                 <td data-label="Disc %">
-                  <input
+                  <AmountInput negative={false}
                     aria-label={`Line ${index + 1} discount percent`}
-                    inputMode="decimal"
                     className={ui.num}
                     value={line.discountPercent ?? ""}
                     placeholder="0"
-                    onChange={(event) => update(line.key, { discountPercent: event.target.value })}
+                    onChange={(typed) => update(line.key, { discountPercent: typed })}
                   />
                 </td>
                 <td data-label="Account">
@@ -542,7 +543,7 @@ function CreditNoteForm({
         <Button type="submit" disabled={busy}>
           {busy ? "Saving…" : "Save draft"}
         </Button>
-        <Button variant="secondary" onClick={onCancel}>
+        <Button variant="secondary" onClick={() => void form.discard(onCancel)}>
           Cancel
         </Button>
         <span className={ui.muted}>A draft posts nothing. Approve it to give it a number and post it to the ledger.</span>

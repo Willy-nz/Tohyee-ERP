@@ -5,6 +5,7 @@
  * tested in tests/unit/offline-device.test.ts.
  */
 
+import { clearFormDrafts } from "./form-drafts";
 import { openOfflineDb } from "./idb";
 
 export type Platform = "iphone" | "ipad" | "android" | "desktop";
@@ -160,13 +161,15 @@ export async function recordOnlineSignIn(server: string, userId: string, now: Da
   if (replaced) await clearOfflineCopies(server, userId, factory);
   const account: DeviceAccount = { key: "account", server, userId, verifiedAt: now.toISOString() };
   await db.write(["meta"], (tx) => tx.objectStore("meta").put(account));
+  if (replaced) await clearFormDrafts({ server, userId }, factory);
   return { replaced };
 }
 
-/** Signing out: this account's offline copies go, unsent work stays (locked to the account). */
+/** Signing out: this account's offline copies and half-typed forms go, unsent work stays (locked to the account). */
 export async function forgetAccount(server: string, userId: string, factory?: IDBFactory | null): Promise<void> {
   await clearOfflineCopies(server, null, factory);
   const db = await openOfflineDb(factory === undefined ? undefined : factory);
   const current = await db.get<DeviceAccount>("meta", "account");
   if (current && current.server === server && current.userId === userId) await db.write(["meta"], (tx) => tx.objectStore("meta").delete("account"));
+  await clearFormDrafts(null, factory);
 }

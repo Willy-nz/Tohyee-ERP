@@ -9,9 +9,12 @@ import { type Dispatch, type FormEvent, type SetStateAction, useState } from "re
 import { AccountSelect, useAccounts } from "@/components/books";
 import { LineItemPicker, useItems } from "@/components/items";
 import type { ItemList } from "@/lib/items/service";
-import { useApiData } from "@/components/hooks";
 import { dueFromSupplierTerms, useCustomerSetup } from "@/components/customers";
-import { NEW_CONTACT, QuickContact } from "@/components/quick-contact";
+import { AmountInput } from "@/components/amount-input";
+import { ContactPicker, useChosenContacts } from "@/components/contact-picker";
+import { QuickContact } from "@/components/quick-contact";
+import { DraftNotice } from "@/components/draft-notice";
+import { type DraftSlot, useDraftSlot, useUnsavedForm } from "@/components/use-unsaved-form";
 import { CustomFieldInputs, startingValues, useCustomFields } from "@/components/custom-fields";
 import { TrackingSelects, useTracking } from "@/components/tracking";
 import { formatRate, InvoiceStatusBadge } from "@/components/invoices/invoice-editor";
@@ -133,12 +136,18 @@ export function takesBillLines(account: Account): boolean {
   return billLineAccountProblem(account) === null;
 }
 
+/** What's typed in the bill form, kept on this device until it's saved. */
+type BillDraft = {
+  contactId: string; supplierInvoiceNumber: string; billDate: string; dueDate: string; dueTyped: boolean; amountsMode: AmountsMode;
+  customFields: CustomValues; lines: EditorLine[]; typedRate: string | null; idempotencyKey: string;
+};
+
 type FormProps = {
+  slot: DraftSlot<BillDraft>;
   organisationId: string;
   items: ItemList | null;
   baseCurrency: string;
   accounts: Account[];
-  contacts: Contact[];
   taxCodes: TaxCode[];
   tracking: TrackingSetup;
   customSetup: CustomFieldSetup;
@@ -149,56 +158,64 @@ type FormProps = {
   onCancel: () => void;
 };
 
-function BillForm({ organisationId, items, baseCurrency, accounts, contacts: givenContacts, taxCodes, tracking, customSetup, bill, inboxItemId, onSaved, onCancel }: FormProps) {
-  // Suppliers added here with "New supplier…" join the list straight away.
-  const [added, setAdded] = useState<Contact[]>([]);
-  const [addingSupplier, setAddingSupplier] = useState(false);
-  const contacts = [...givenContacts, ...added];
+function BillForm({ slot, organisationId, items, baseCurrency, accounts, taxCodes, tracking, customSetup, bill, inboxItemId, onSaved, onCancel }: FormProps) {
+  const kept = slot.restored;
+  /** The name typed for a supplier being added here; null when none is. */
+  const [newSupplier, setNewSupplier] = useState<string | null>(null);
   const activeTaxCodes = taxCodes.filter((taxCode) => taxCode.isActive);
   const defaultTaxCode = defaultPurchaseTaxCode(taxCodes);
-  const [contactId, setContactId] = useState(bill?.contactId ?? "");
-  const [supplierInvoiceNumber, setSupplierInvoiceNumber] = useState(bill?.supplierInvoiceNumber ?? "");
-  const [billDate, setBillDate] = useState(bill?.billDate ?? todayInBrowser());
-  const [dueDate, setDueDate] = useState(bill?.dueDate ?? "");
+  const [contactId, setContactId] = useState(kept?.contactId ?? bill?.contactId ?? "");
+  const [supplierInvoiceNumber, setSupplierInvoiceNumber] = useState(kept?.supplierInvoiceNumber ?? bill?.supplierInvoiceNumber ?? "");
+  const [billDate, setBillDate] = useState(kept?.billDate ?? bill?.billDate ?? todayInBrowser());
+  const [dueDate, setDueDate] = useState(kept?.dueDate ?? bill?.dueDate ?? "");
   // A new bill's due date follows the supplier's payment terms until it's typed over (SPT2).
   const termsSetup = useCustomerSetup(organisationId).data;
-  const [dueTyped, setDueTyped] = useState(Boolean(bill));
-  const refillDue = (supplierId: string, date: string, known?: Contact) => {
+  const [dueTyped, setDueTyped] = useState(kept?.dueTyped ?? Boolean(bill));
+  const refillDue = (supplier: Contact | undefined, date: string) => {
     if (dueTyped) return;
-    const fromTerms = dueFromSupplierTerms(termsSetup, known ?? contacts.find((contact) => contact.id === supplierId), date);
+    const fromTerms = dueFromSupplierTerms(termsSetup, supplier, date);
     if (fromTerms) setDueDate(fromTerms);
   };
-  const [amountsMode, setAmountsMode] = useState<AmountsMode>(bill?.amountsMode ?? (onlyNoGstCodes(taxCodes) ? "no_tax" : "exclusive"));
+  const [amountsMode, setAmountsMode] = useState<AmountsMode>(kept?.amountsMode ?? bill?.amountsMode ?? (onlyNoGstCodes(taxCodes) ? "no_tax" : "exclusive"));
   const lineDefaults = startingValues(customSetup, "line", ["bill"]);
   const [customFields, setCustomFields] = useState<CustomValues>(
-    () => bill?.customFields ?? startingValues(customSetup, "document", ["bill"]),
+    () => kept?.customFields ?? bill?.customFields ?? startingValues(customSetup, "document", ["bill"]),
   );
-  const [lines, setLines] = useState<EditorLine[]>(() => (bill ? editorLines(bill.lines, defaultTaxCode) : [blankLine(defaultTaxCode, lineDefaults)]));
+  const [lines, setLines] = useState<EditorLine[]>(() =>
+    kept
+      ? kept.lines.map((line) => ({ ...line, key: nextLineKey() }))
+      : bill
+        ? editorLines(bill.lines, defaultTaxCode)
+        : [blankLine(defaultTaxCode, lineDefaults)],
+  );
   // One key per new bill, so a double click or a retry can't save it twice.
-  const [idempotencyKey] = useState(() => newIdempotencyKey("bill"));
+  const [idempotencyKey] = useState(() => kept?.idempotencyKey ?? newIdempotencyKey("bill"));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // A supplier in another currency gets bills in it, at a rate for the bill date (MC10).
-  const chosenSupplier = contacts.find((contact) => contact.id === contactId);
+  const chosen = useChosenContacts(organisationId, [contactId]);
+  const chosenSupplier = chosen.get(contactId);
   // New lines start with the supplier's default account and tracking (SD1).
   const checkers = defaultsCheckers(accounts, tracking);
   const purchaseDefaults = (current: EditorLine[], supplier: Contact | undefined) =>
     withContactDefaults(current, supplier, "purchase", checkers.accountUsable, checkers.valueUsable);
   const currencyCode = chosenSupplier ? (chosenSupplier.currencyCode ?? baseCurrency) : (bill?.currencyCode ?? baseCurrency);
   const foreign = currencyCode !== baseCurrency;
-  const [typedRate, setTypedRate] = useState<string | null>(bill?.exchangeRate ?? null);
+  const [typedRate, setTypedRate] = useState<string | null>(kept ? kept.typedRate : (bill?.exchangeRate ?? null));
   const suggestedRate = useLastRate(organisationId, currencyCode, baseCurrency, billDate);
 
   const hasTax = amountsMode !== "no_tax";
-  const supplierOptions = contacts.filter((contact) => contact.isSupplier && !contact.isArchived);
-  function chooseSupplier(id: string, list: Contact[]) {
-    const next = list.find((contact) => contact.id === id);
-    if ((next?.currencyCode ?? baseCurrency) !== currencyCode) setTypedRate(null);
-    setContactId(id);
-    refillDue(id, billDate, next);
+  function chooseSupplier(next: Contact) {
+    chosen.remember(next);
+    if ((next.currencyCode ?? baseCurrency) !== currencyCode) setTypedRate(null);
+    setContactId(next.id);
+    refillDue(next, billDate);
     setLines((current) => retaxLines(purchaseDefaults(current, next), contactPurchaseTaxCode(next, taxCodes)));
   }
-  const savedSupplier = bill && !supplierOptions.some((contact) => contact.id === bill.contactId) ? bill : null;
+  const form = useUnsavedForm<BillDraft>(
+    { contactId, supplierInvoiceNumber, billDate, dueDate, dueTyped, amountsMode, customFields, lines, typedRate, idempotencyKey },
+    slot,
+  );
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -224,6 +241,7 @@ function BillForm({ organisationId, items, baseCurrency, accounts, contacts: giv
             method: "POST",
             body: { organisationId, source: "ui", idempotencyKey, ...fields, ...(inboxItemId ? { inboxItemId } : {}) },
           });
+      form.saved();
       onSaved(result.bill);
     } catch (caught) {
       setError(errorMessage(caught));
@@ -234,11 +252,8 @@ function BillForm({ organisationId, items, baseCurrency, accounts, contacts: giv
   return (
     <form onSubmit={(event) => void submit(event)} autoComplete="off" style={{ display: "grid", gap: 14 }}>
       {error ? <Notice tone="error">{error}</Notice> : null}
-      {supplierOptions.length === 0 ? (
-        <Notice tone="warning">
-          There are no suppliers yet. Choose &ldquo;+ New supplier…&rdquo; below, or add one in <Link href="/operations/contacts">Contacts</Link>.
-        </Notice>
-      ) : null}
+      <DraftNotice slot={slot} />
+      {chosen.error ? <Notice tone="error">{chosen.error}</Notice> : null}
       {hasTax && activeTaxCodes.length === 0 ? (
         <Notice tone="warning">
           There are no active tax codes. An admin can add them in <Link href="/operations/tax">Tax codes</Link>, or set
@@ -247,41 +262,29 @@ function BillForm({ organisationId, items, baseCurrency, accounts, contacts: giv
       ) : null}
       <div className={ui.grid3}>
         <Field label="Supplier">
-          <select
+          <ContactPicker
+            organisationId={organisationId}
+            type="suppliers"
             value={contactId}
-            onChange={(event) => {
-              if (event.target.value === NEW_CONTACT) {
-                setAddingSupplier(true);
-                return;
-              }
-              chooseSupplier(event.target.value, contacts);
-            }}
+            chosenName={chosenSupplier?.name ?? (bill?.contactId === contactId ? bill.contactName : undefined)}
+            onChange={(contact) => (contact ? chooseSupplier(contact) : setContactId(""))}
+            onNew={setNewSupplier}
+            newLabel="+ New supplier…"
+            placeholder="Choose a supplier"
             required
-          >
-            <option value="">Choose a supplier</option>
-            <option value={NEW_CONTACT}>+ New supplier…</option>
-            {savedSupplier ? (
-              <option value={savedSupplier.contactId}>{savedSupplier.contactName} (archived or not a supplier)</option>
-            ) : null}
-            {supplierOptions.map((contact) => (
-              <option key={contact.id} value={contact.id}>
-                {contact.name}
-                {contact.currencyCode && contact.currencyCode !== baseCurrency ? ` (${contact.currencyCode})` : ""}
-              </option>
-            ))}
-          </select>
+          />
         </Field>
-        {addingSupplier ? (
+        {newSupplier !== null ? (
           <div style={{ gridColumn: "1 / -1" }}>
             <QuickContact
               organisationId={organisationId}
               kind="supplier"
+              initialName={newSupplier}
               onCreated={(contact) => {
-                setAdded((current) => [...current, contact]);
-                setAddingSupplier(false);
-                chooseSupplier(contact.id, [...contacts, contact]);
+                setNewSupplier(null);
+                chooseSupplier(contact);
               }}
-              onCancel={() => setAddingSupplier(false)}
+              onCancel={() => setNewSupplier(null)}
             />
           </div>
         ) : null}
@@ -309,7 +312,7 @@ function BillForm({ organisationId, items, baseCurrency, accounts, contacts: giv
             value={billDate}
             onChange={(event) => {
               setBillDate(event.target.value);
-              refillDue(contactId, event.target.value);
+              refillDue(chosenSupplier, event.target.value);
             }}
             required
           />
@@ -369,10 +372,10 @@ function BillForm({ organisationId, items, baseCurrency, accounts, contacts: giv
         withDefaults={(fresh) => purchaseDefaults(fresh, chosenSupplier)}
       />
       <div className={ui.actions}>
-        <Button type="submit" disabled={busy}>
+        <Button type="submit" disabled={busy || chosen.loading}>
           {busy ? "Saving…" : "Save draft"}
         </Button>
-        <Button variant="secondary" onClick={onCancel}>
+        <Button variant="secondary" onClick={() => void form.discard(onCancel)}>
           Cancel
         </Button>
         <span className={ui.muted}>A draft posts nothing. Approve it to post it to the ledger.</span>
@@ -498,22 +501,20 @@ export function PurchaseLines({
                   )}
                 </td>
                 <td data-label="Quantity">
-                  <input
+                  <AmountInput negative={false}
                     aria-label={`Line ${index + 1} quantity`}
-                    inputMode="decimal"
                     className={ui.num}
                     value={line.quantity}
-                    onChange={(event) => update(line.key, { quantity: event.target.value })}
+                    onChange={(typed) => update(line.key, { quantity: typed })}
                     required
                   />
                 </td>
                 <td data-label="Unit price">
-                  <input
+                  <AmountInput negative={false}
                     aria-label={`Line ${index + 1} unit price`}
-                    inputMode="decimal"
                     className={ui.num}
                     value={line.unitPrice}
-                    onChange={(event) => update(line.key, { unitPrice: event.target.value })}
+                    onChange={(typed) => update(line.key, { unitPrice: typed })}
                     required
                   />
                 </td>
@@ -624,24 +625,25 @@ export function BillEditor({
 }) {
   const accounts = useAccounts(organisationId);
   const items = useItems(organisationId);
-  const contacts = useApiData<{ contacts: Contact[] }>("/api/contacts", { organisationId });
+  const slot = useDraftSlot<BillDraft>(organisationId, "bill", bill?.id ?? (inboxItemId ? `inbox-${inboxItemId}` : "new"), bill?.updatedAt ?? "new");
   const taxCodes = useDocumentTaxCodes(organisationId);
   const tracking = useTracking(organisationId);
   const customSetup = useCustomFields(organisationId);
-  const error = accounts.error ?? contacts.error ?? taxCodes.error ?? tracking.error ?? customSetup.error;
+  const error = accounts.error ?? taxCodes.error ?? tracking.error ?? customSetup.error;
   if (error) {
     return <Notice tone="error">{error}</Notice>;
   }
-  if (!accounts.data || !contacts.data || !taxCodes.data || !tracking.data || !customSetup.data) {
+  if (!accounts.data || !slot || !taxCodes.data || !tracking.data || !customSetup.data) {
     return <p className={ui.muted}>Loading…</p>;
   }
   return (
     <BillForm
+      key={slot.key}
+      slot={slot}
       organisationId={organisationId}
       baseCurrency={baseCurrency}
       accounts={accounts.data.accounts}
       items={items.data}
-      contacts={contacts.data.contacts}
       taxCodes={codesForSide(taxCodes.data.taxCodes, "purchases")}
       tracking={tracking.data}
       customSetup={customSetup.data}

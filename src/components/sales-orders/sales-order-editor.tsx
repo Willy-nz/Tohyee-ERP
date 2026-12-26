@@ -16,6 +16,7 @@ import {
   useSalesEditorData,
 } from "@/components/invoices/invoice-editor";
 import { customerDefault, SalespersonField } from "@/components/salespeople";
+import { useUnsavedForm } from "@/components/use-unsaved-form";
 import { Badge, Button, Field, Notice, ui } from "@/components/ui";
 import { api, errorMessage, newIdempotencyKey } from "@/lib/client/api";
 import type { CustomValues } from "@/lib/custom-fields/values";
@@ -109,6 +110,8 @@ function SalesOrderForm({
   const customerOptions = data.customers.filter((contact) => contact.isCustomer && !contact.isArchived);
   const chosen = data.customers.find((contact) => contact.id === contactId);
   const currencyCode = chosen?.currencyCode ?? salesOrder?.currencyCode ?? baseCurrency;
+
+  const form = useUnsavedForm({ contactId, orderDate, expectedDate, reference, memo, amountsMode, salespersonId, customFields, lines });
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -220,7 +223,7 @@ function SalesOrderForm({
         <Button type="submit" disabled={busy}>
           {busy ? "Saving…" : "Save draft"}
         </Button>
-        <Button variant="secondary" onClick={onCancel}>
+        <Button variant="secondary" onClick={() => void form.discard(onCancel)}>
           Cancel
         </Button>
         <span className={ui.muted}>Sales orders post nothing. Approve it to give it a number, then invoice it.</span>
