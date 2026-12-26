@@ -1,0 +1,109 @@
+/* Statement lines on a phone: a card each, the open one's form below it at full width. */
+.tickAll {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  color: var(--text-muted);
+}
+
+.cards {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  border-top: 1px solid var(--border);
+  padding: 10px 0 12px;
+}
+
+.line {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 4px 10px;
+  align-items: start;
+}
+
+.line input[type="checkbox"],
+.tickAll input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+}
+
+/* A thumb-sized place to tap around the tick box. */
+.tick {
+  grid-row: span 2;
+  display: grid;
+  place-items: start center;
+  min-width: 28px;
+  min-height: 44px;
+  padding-top: 2px;
+}
+
+.what {
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+
+.amount {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.detail {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--text-sm);
+}
+
+.review {
+  text-align: right;
+}
+
+.review button {
+  min-height: 40px;
+}
+
+.form {
+  margin-top: 8px;
+}
+
+/* Lists to choose from inside a line's form: on a phone, what it is and its amount, then the rest under them. */
+@media (max-width: 700px) {
+  .choices.choices tbody tr {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 2px 10px;
+    padding: 10px 0;
+  }
+
+  .choices.choices td {
+    grid-column: 2 / -1;
+    width: auto;
+    padding: 0;
+  }
+
+  .choices.choices td[data-cell="tick"] {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .choices.choices td[data-cell="what"] {
+    grid-column: 2;
+    grid-row: 1;
+    overflow-wrap: anywhere;
+  }
+
+  .choices.choices td[data-cell="amount"] {
+    grid-column: 3;
+    grid-row: 1;
+    text-align: right !important;
+  }
+
+  .choices.choices td[data-cell="field"] {
+    grid-column: 1 / -1;
+  }
+}
