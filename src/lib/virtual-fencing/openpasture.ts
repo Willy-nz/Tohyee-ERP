@@ -1,6 +1,9 @@
 import { isIP } from "node:net";
-import { ValidationError } from "@/lib/errors";
+import { PayloadTooLargeError, ValidationError } from "@/lib/errors";
 import type { Position } from "@/lib/farming/geometry";
+import { fetchChecked } from "@/lib/net/checked-connect";
+import { readLimitedBytes } from "@/lib/net/limited-body";
+import { assertOrganisationMayReach } from "@/lib/network/organisation-reach";
 
 /*
  * Talking to a person's own openpasture server over its HTTP API (VF1-VF8).
@@ -44,12 +47,12 @@ export class OpenpastureError extends Error {
   }
 }
 
-type Fetch = typeof fetch;
-let fetcher: Fetch = (...args) => fetch(...args);
+type Fetch = (url: string, init: RequestInit, addresses: readonly string[]) => Promise<Response>;
+let fetcher: Fetch = fetchChecked;
 
 /** Tests point Tohyee at a fake openpasture. */
 export function setOpenpastureFetchForTests(next: Fetch | null): void {
-  fetcher = next ?? ((...args) => fetch(...args));
+  fetcher = next ?? fetchChecked;
 }
 
 /**
@@ -57,6 +60,7 @@ export function setOpenpastureFetchForTests(next: Fetch | null): void {
  * maybe a port, no user name, query or path. openpasture usually runs on the
  * farm's own network, so local addresses are allowed; link-local addresses
  * (169.254.x.x, where cloud servers keep their metadata) and multicast are not.
+ * Where the address leads is checked each time it's called.
  */
 export function parseOpenpastureAddress(input: unknown): string {
   const text = typeof input === "string" ? input.trim() : "";
@@ -189,8 +193,12 @@ export type OpenpastureClient = {
 };
 
 async function readBody(response: Response): Promise<unknown> {
-  const raw = await response.text();
-  if (raw.length > MAX_BYTES) throw new OpenpastureError("openpasture sent back more than Tohyee reads at once.");
+  let raw: string;
+  try {
+    raw = (await readLimitedBytes(response, MAX_BYTES, "openpasture's answer")).toString("utf8");
+  } catch (error) {
+    throw new OpenpastureError(error instanceof PayloadTooLargeError ? "openpasture sent back more than Tohyee reads at once." : "openpasture stopped part way through its answer. Try again.");
+  }
   if (!raw) return null;
   try {
     return JSON.parse(raw);
@@ -210,15 +218,22 @@ function failure(status: number, body: unknown): OpenpastureError {
 
 export function openpastureClient(address: string, token: string): OpenpastureClient {
   const call = async (method: string, path: string, body?: unknown): Promise<{ status: number; body: unknown }> => {
+    let addresses: string[];
+    try {
+      addresses = await assertOrganisationMayReach(new URL(address).hostname, "virtual fencing");
+    } catch (error) {
+      if (error instanceof ValidationError) throw new OpenpastureError(error.message);
+      throw error;
+    }
     let response: Response;
     try {
       response = await fetcher(`${address}${path}`, {
         method,
         headers: { authorization: `Bearer ${token}`, accept: "application/json", ...(body === undefined ? {} : { "content-type": "application/json" }) },
         body: body === undefined ? undefined : JSON.stringify(body),
-        redirect: "error",
+        redirect: "manual",
         signal: AbortSignal.timeout(TIMEOUT_MS),
-      });
+      }, addresses);
     } catch (error) {
       const timedOut = error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
       throw new OpenpastureError(

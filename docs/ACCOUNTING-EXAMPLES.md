@@ -25995,9 +25995,12 @@ rules for the collars are the farmer's and the collar's, not Tohyee's.
   The token is kept encrypted, so the server needs its secret key. The
   address is http or https with a host and port only; local addresses are
   fine (openpasture usually runs on the farm's own network), link-local
-  ones (169.254.x.x) aren't. A wrong token: "Not saved. openpasture didn't
+  ones (169.254.x.x) aren't. The Tohyee server itself needs a server admin
+  to allow **This computer** under Connections from organisations, and turning
+  off **The local network** there applies here too. A wrong token: "Not saved. openpasture didn't
   accept the token…". Changing the address later forgets what was sent to
-  the old one (VF4); leaving the token empty keeps the saved token.
+  the old one (VF4) and needs the token again; at the same address, leaving
+  the token empty keeps the saved one.
 - **VF2 Reading.** Each time the page opens, or **Read again** is pressed,
   Tohyee reads openpasture's herds, collars and open alerts. Nothing of it
   is kept in Tohyee. If openpasture can't be reached, the page says why and

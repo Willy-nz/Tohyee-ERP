@@ -5,7 +5,7 @@ import { Button, Card, Notice, ui } from "@/components/ui";
 import { api, errorMessage } from "@/lib/client/api";
 import type { OrganisationNetwork } from "@/lib/network/organisation-reach";
 
-/** Server settings: where organisations' own database sources and camera post boxes may make this server connect. */
+/** Server settings: where organisations' own database sources and camera post boxes and virtual fencing may make this server connect. */
 export function OrganisationNetworkCard() {
   const [network, setNetwork] = useState<OrganisationNetwork | null>(null);
   const [status, setStatus] = useState<{ tone: "success" | "error"; text: string } | null>(null);
@@ -29,7 +29,7 @@ export function OrganisationNetworkCard() {
   return (
     <Card title="Connections from organisations">
       <p className={ui.muted}>
-        An organisation&apos;s owner or admin can add a database source (Analytics) or a camera post box. These make this server connect
+        An organisation&apos;s owner or admin can add a database source (Analytics), a camera post box or virtual fencing. These make this server connect
         where they say. If this server hosts organisations you don&apos;t run yourself, keep these limited.
       </p>
       {status ? <Notice tone={status.tone}>{status.text}</Notice> : null}
