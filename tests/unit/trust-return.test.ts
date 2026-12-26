@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { dec, type Decimal, isPositive, ZERO_DECIMAL } from "@/lib/money/decimal";
-import { workpaper } from "@/lib/tax/income/rules";
+import { workpaper } from "@/lib/tax/income/workpaper";
 import { type BeneficiaryYear, ir6Figures, type TrustClass, trusteeAfterCredits } from "@/lib/tax/income/trust-return";
 import type { Beneficiary } from "@/lib/tax/income/trusts";
 

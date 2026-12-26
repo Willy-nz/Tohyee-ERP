@@ -326,7 +326,12 @@ import { migration as m0351 } from "@/lib/db/migrations/tenant/0351-gocardless-c
 import { migration as m0352 } from "@/lib/db/migrations/tenant/0352-feed-health-and-outlook-ids";
 import { migration as m0353 } from "@/lib/db/migrations/tenant/0353-gst-gaps";
 import { migration as m0354 } from "@/lib/db/migrations/tenant/0354-opening-voids-and-second-hand-goods";
+import { migration as m0355 } from "@/lib/db/migrations/tenant/0355-dividend-credits-in-income";
+import { migration as m0356 } from "@/lib/db/migrations/tenant/0356-income-tax-settings-by-year";
+import { migration as m0357 } from "@/lib/db/migrations/tenant/0357-income-tax-filed-copies";
 import { migration as m0358 } from "@/lib/db/migrations/tenant/0358-mailboxes-of-people-who-leave";
+import { migration as m0359 } from "@/lib/db/migrations/tenant/0359-residential-rentals";
+import { migration as m0360 } from "@/lib/db/migrations/tenant/0360-dividends-received";
 
 /**
  * Migrations applied to every organisation's own database. Each organisation
@@ -720,5 +725,10 @@ export const tenantMigrations: readonly Migration[] = [
   m0352,
   m0353,
   m0354,
+  m0355,
+  m0356,
+  m0357,
   m0358,
+  m0359,
+  m0360,
 ];

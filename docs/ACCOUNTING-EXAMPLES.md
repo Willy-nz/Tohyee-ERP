@@ -20584,7 +20584,7 @@ for provisional tax"; "Interest on provisional tax"; IR289 *Provisional tax*
   of an expense added back: 80% business use adds back 20%), or **Not
   taxable** (income taken off, e.g. capital gains). The capital gains on
   disposal of fixed assets account (7040) starts as Not taxable; all can be
-  changed. Only profit and loss accounts take a treatment. Changes are in the
+  changed, from an income year on (ITX75). Only profit and loss accounts take a treatment. Changes are in the
   history. GST on the non-deductible half of entertainment isn't adjusted
   here.
 - **ITX3 Taxable income (company).** Kererū Joinery Ltd, 2026 income year.
@@ -20688,6 +20688,20 @@ for provisional tax"; "Interest on provisional tax"; IR289 *Provisional tax*
   31 Mar 2027, so they aren't the whole year's.") and lists it under needs
   attention, as well as in the forecast notes. With any budget amount for
   those months, or once the year has ended, it isn't shown.
+- **ITX77 Next year's provisional tax while this year is unfinished** (built
+  by Claude 27 Dec 2026, following common practice, not yet reviewed). On 27
+  Dec 2026 a company earning 10,000.00 a month opens the 2028 income year.
+  Its "last year", 2027, still has four months to go. **With nothing
+  budgeted** the RIT is on actuals to 30 Nov 2026: 80,000.00 x 28% =
+  22,400.00, so the instalments total **23,520.00**, labelled Part-year with
+  the dates covered and a note that the whole year's could be higher.
+  **With the overall budget** at 10,000.00 a month for December to March:
+  120,000.00 x 28% = 33,600.00, instalments **35,280.00**, labelled Forecast,
+  not an assessment. The budget is used the same way as in ITX9. If the
+  part-year RIT is 5,000.00 or less, Tohyee says it can't tell yet, not that
+  none is due. Once 2027 has ended it's Tohyee's estimate from the books, as
+  before, until IRD's figure is typed. Tested in
+  `tests/integration/income-tax-years.test.ts`.
 - **ITX10 Due dates and working days.** Each date shows the due date and the
   date it's on time by: IRD's calendar says "If a due date falls on a
   weekend or public holiday you can file or pay on the next business day".
@@ -20783,8 +20797,8 @@ examples"; "Claiming Investment Boost" (news, 2025).
   reading). Proceeds come from the register's disposal (excluding GST). For an
   asset brought in with its ATV from before Tohyee, "cost less ATV" is
   taken to be what was claimed, which assumes the same business-use
-  percentage in the earlier years; if it changed, check the recovered amount
- .
+  percentage in the earlier years; if it changed, check the recovered amount.
+  When the percentage changes between years in Tohyee, see ITX75.
 - **ITX18 In the taxable income workpaper.** For assets with tax details,
   the book figures the ledger shows for the year come out and the tax
   figures go in, as separate lines: book depreciation added back (as the
@@ -20796,6 +20810,36 @@ examples"; "Claiming Investment Boost" (news, 2025).
   year: +20,000.00 book depreciation, -20,000.00 Investment Boost,
   -16,000.00 tax depreciation: taxable income 16,000.00 lower than with book
   depreciation.
+
+- **ITX75 Treatments and business use belong to a year** (built by Claude 27
+  Dec 2026, following common practice, not yet reviewed). A 40,000.00 van
+  first used on 1 April 2025, 30% diminishing value, is 80% business in the
+  2026 income year: 12,000.00 x 80% = **9,600.00**. The 2027 log book says
+  60%, changed on the 2027 page: 28,000.00 x 30% = 8,400.00 x 60% =
+  **5,040.00**, and 2026 stays 9,600.00 (it used to become 7,200.00). A year
+  without its own setting uses the year before's. Account treatments (ITX2)
+  work the same way: 1,000.00 of vehicle costs at 80% adds back 200.00 in
+  2026, and at 60% adds back 400.00 in 2027. Settings from before 27 Dec 2026
+  cover every year until one is changed, so nothing moved on upgrade. There's
+  one percentage a year: if use changed partway through, type the year's
+  average. **On a sale,** the part that counts is what was claimed ÷ all the
+  depreciation (Income Tax Act 2007 ss EE 49 and EE 50, read 27 Dec 2026).
+  Sold in the 2028 income year at ATV 19,600.00, with 14,640.00 claimed of
+  20,400.00: for 25,000.00, 5,400.00 x 14,640 ÷ 20,400 = **3,875.29**
+  recovered; for 16,000.00, 3,600.00 the same way = **2,583.53** loss. With
+  one percentage throughout, that's the percentage itself, as in ITX17. For
+  an asset brought in with its ATV, earlier claims are taken to be at the
+  first percentage. The tax method, rate and cost are still one setting for
+  the asset.
+- **ITX76 The figures as filed** (built by Claude 27 Dec 2026, following
+  common practice, not yet reviewed). When a year's assessed RIT and filing
+  date are typed, Tohyee keeps a copy of its accounts, treatments, assets,
+  workpaper and return boxes. The van's 2026 copy says 80% and 9,600.00. If
+  2026 is later corrected to 50%, the page shows today's figures beside the
+  copy and says they differ; the copy never changes. A new assessment (RIT
+  1,100.00 instead of 1,000.00) adds a second copy. A year marked filed
+  before 27 Dec 2026 has no copy, and the page says so; saving its figures
+  again keeps one of the figures as they are then.
 
 ## Income tax stage 3: the IR10 financial statements summary (ITX19-ITX24; from IRD's IR10 form and IR10G guide, read by Claude 16 Oct 2026, not yet reviewed by an accountant)
 
@@ -20921,6 +20965,19 @@ to the books and nothing is filed.
   shows who typed it; a typed entry can be removed, and the history keeps
   it.
 
+- **ITX70 An opening balance replaces what's before it** (built by Claude 27
+  Dec 2026, following common practice, not yet reviewed). Income tax of
+  6,000.00 was paid on 28 Aug 2024 and 6,000.00 on 15 Jan 2025, and an
+  opening balance of 5,000.00 is typed at 1 Apr 2025. The opening balance is
+  the balance at the **start** of its day, so it already includes everything
+  before it: box 41 for the 2026 ICA year is **5,000.00**, not 17,000.00.
+  Entries on the day itself count on top: 100.00 paid on 1 Apr 2025 makes
+  5,100.00. With 7,000.00 paid on 28 Aug 2025 the year closes at
+  **12,100.00**, which opens the 2027 ICA year. The two older payments are
+  kept: the 2025 ICA year still shows them (closing 12,000.00), and later
+  years list them as left out. An opening balance typed partway through a
+  year leaves out that year's earlier entries the same way.
+
 ## Income tax stage 5: IRD documents read by the connected AI, checked by a person (ITX30-ITX35; chosen by Claude 16 Oct 2026 following the bills inbox, not yet reviewed)
 
 The owner asked (16 Oct 2026) for a way to get IRD's figures in "manually or with
@@ -21038,6 +21095,11 @@ The owner said "ok keep going". Replaces ITX1's "31 March only". Tested in
   **April to September** balance dates the columns also say February and
   April: in the calendar year after the balance date.
   31 May 2026: **7 Feb 2027**, or 7 Apr 2027; 30 June 2027: **7 Feb 2028**.
+  When the month is January it's the **15th**, not the 7th (Income Tax Act
+  2007 s RA 13(1)(b), read 27 Dec 2026; this example left it out before): 28
+  February 2026 with no agent, **15 Jan 2027**; 31 December 2026 with an
+  agent's extension, **15 Jan 2028**, a Saturday, so on time by Monday 17 Jan
+  2028. Use-of-money interest starts the day after.
   Suggested income years for payments from the books (ITX38)
   are only for 31 March.
 
@@ -21140,6 +21202,9 @@ Made-up figures:
 Tested in `tests/unit/ir4.test.ts`, and against the workpaper in
 `tests/integration/ir10.test.ts`.
 
+- **ITX71** was a warning that rental losses weren't ring-fenced. ITX78-ITX82
+  replace it.
+
 ## Income tax stage 11: the IR3's income boxes and tax worksheet (ITX54-ITX57; from IRD's IR3 form and IR3 guide for 2026, downloaded from ird.govt.nz and read by Claude 17 Oct 2026, not yet reviewed)
 
 For a sole trader once the income year has ended. 24 self-employed net
@@ -21212,6 +21277,133 @@ Tohyee doesn't carry it anywhere and says to check. Made-up figures:
 
 Tested in `tests/unit/tax-credits.test.ts`, `tests/integration/income-tax.test.ts`
 and `tests/integration/ird-documents.test.ts`.
+
+- **ITX72 Credits on dividends are income too** (built by Claude 27 Dec
+  2026, following common practice, not yet reviewed; ITX58-ITX61 start from
+  taxable income, so they don't change). A dividend is taxable with its
+  imputation credits. Tohyee can't tell whether the books hold the cash or
+  the full dividend, so when credits are typed for a year the person says.
+  A company receives 7,200.00 with 2,800.00 of credits and nothing else.
+  **Only the cash is in the books:** the credits are added on their own line,
+  taxable income **10,000.00**, tax 2,800.00, less credits 2,800.00: RIT
+  **0.00**, loss carried forward **0.00**. **The books already hold
+  10,000.00:** nothing is added, and the result is the same. An individual
+  with 207,200.00 of other income including the cash: RIT **58,177.50**, not
+  57,085.50 (2,800.00 at 39% is 1,092.00). A trust: taxable 10,000.00, tax
+  3,300.00, RIT **500.00**. Credits brought forward from last year (ITX65)
+  are never added: 300.00 this year and 400.00 brought forward adds 300.00.
+- **ITX73 Not answered.** Every year typed before 27 Dec 2026 starts this
+  way, and nothing changes by itself. The company above still shows taxable
+  income 7,200.00, with a warning on every page that the tax can be too low,
+  and the loss carried forward (it would come to 2,800.00, which is false)
+  shows "Not known yet". Typing a different amount of credits without an
+  answer makes the year not answered again. The credits typed should be
+  allowable ones: the page says the limit for each dividend isn't checked,
+  unless the dividends are listed (ITX84). ITX85 answers for the person when
+  the books prove it.
+- **ITX74 RWT on interest or dividends recorded after tax.** A company's bank
+  pays 1,000.00 of interest less 280.00 RWT, and 720.00 is in the books. With
+  280.00 typed in tax credits and as "RWT not yet in income", taxable income
+  is **1,000.00**, tax 280.00, and nothing is left to pay or refund. Without
+  it, 78.40 would look refundable. It can't be more than the tax credits
+  (PAYE isn't added). Left blank it counts as not answered, and a note says
+  so.
+
+Tested in `tests/unit/dividend-credits.test.ts` and
+`tests/integration/income-tax-years.test.ts`.
+
+## Income tax: residential rentals (ITX78-ITX82; built by Claude 27 Dec 2026 at the owner's request, from IRD's pages and guides, not yet reviewed)
+
+Read 27 Dec 2026 through a summarising fetch tool, so check them: IRD's
+"Residential rental property deductions" and its pages on the portfolio and
+individual bases, selling a property and transferred excess deductions;
+IR264 *Rental income* (2025 and 2026 editions); IR1226 worksheets; the 2026
+IR3 guide (question 22), IR4 guide (question 19) and IR6 guide (question
+15); "Changes to the interest limitation rules" and its exemptions page. The
+Act's own words (subpart EL) couldn't be opened. Nothing posts, and an
+organisation with no rental property sees only a small "Add a rental
+property" button.
+
+A person adds each property and says which accounts are its own, in full, by
+a percentage, or by an amount for one year. The set-up applies from its
+income year until it's changed, like ITX75. Amounts typed for one year aren't
+reused: the next year asks. An account's treatment comes first, and a
+register asset's tax depreciation is the property's cost once, instead of its
+book depreciation.
+
+- **ITX78 The loss is kept, then used.** 2026: rent 30,000.00, costs
+  50,000.00, other income 100,000.00. Taxable income is **100,000.00**, not
+  80,000.00, and **20,000.00** carries forward: boxes A 30,000.00, E
+  50,000.00, G 30,000.00, H 0.00, I 20,000.00. 2027: rent 40,000.00, costs
+  25,000.00: F 20,000.00, G 40,000.00, H **0.00**, I **5,000.00**. 2028, the
+  same again: H **10,000.00**, I 0.00, so taxable income is 110,000.00. The
+  2026 RIT for provisional tax is on 100,000.00. If 2026 was marked filed,
+  2027 brings forward what the filed copy has (ITX76), and says so if today's
+  books differ.
+- **ITX79 Portfolio or on its own.** The portfolio is the default: IRD's
+  example has 45,000.00 of income and 42,000.00 of deductions over two
+  properties, so 3,000.00 is taxable though one of them lost 5,000.00. On its
+  own: A and B make 5,000.00 together and C loses 3,000.00, so 5,000.00 is
+  taxable and C's 3,000.00 waits for C. A property can join the portfolio in a
+  later year and can't go back. Its own excess goes with it (our reading).
+- **ITX80 A sale.** Property C, on its own, has 80,000.00 of excess
+  deductions and a taxable sale with 60,000.00 of profit: 60,000.00 comes off
+  the profit and **20,000.00** off other income (H -20,000.00). In the
+  portfolio nothing is released until every property is sold and every sale
+  was taxable: 20,000.00 of rent, 10,000.00 of taxable profit and 35,000.00 of
+  deductions release 5,000.00; if one of the two sales wasn't taxable, none.
+  The person types the taxable profit. Bright-line profit goes in box B and
+  profit under another land rule in C, with depreciation recovered. Losses on
+  land sales aren't worked out.
+- **ITX81 Moved to another property.** After a sale that isn't taxable, what's
+  left moves to another rental the same year, or waits for the next one. A
+  has 2,000.00 left; B takes it, adds 3,000.00 of its own and is sold in a
+  taxable sale: **3,000.00** is released and the 2,000.00 waits again. Moved
+  deductions can never come off other income.
+- **ITX82 Interest in the 2025 income year.** Rent 30,000.00, costs 5,000.00,
+  interest 20,000.00. From 1 April 2024 to 31 March 2025, 80% of the interest
+  is deductible: 16,000.00, so **9,000.00** is taxable. With an exemption
+  (new build, land business or development, social housing, outside New
+  Zealand, build-to-rent, or another the person has checked), **5,000.00**.
+  A deductible amount can be typed instead, for a part new build. From 1 April
+  2025 all of it counts. With another balance date and days before 1 April
+  2025, Tohyee asks for the deductible amount and counts none until it's
+  typed. The limit applies before the ring-fence.
+
+**Refused, saying why:** a main home, a holiday home also used privately (the
+mixed-use rules aren't worked out), farmland, employee accommodation, mainly
+business premises, land that's taxed whenever it's sold, and a company that
+isn't a close company. Tested in `tests/unit/residential-rental.test.ts` and
+`tests/integration/income-tax-rentals.test.ts`.
+
+## Income tax: dividends received (ITX83-ITX85; built by Claude 27 Dec 2026 at the owner's request, following common practice, not yet reviewed)
+
+- **ITX83 The dividends list.** For each dividend: date, company, cash
+  received, imputation credits, RWT, and what income already holds. The full
+  dividend is the three amounts together (IR4 guide 2026, question 14).
+  7,200.00 with 2,800.00 of credits, cash in the books: 2,800.00 is added.
+  720.00 with 280.00, already in at 1,000.00: nothing is added. 67.00 with
+  28.00 and 5.00 RWT, not in the books: all 100.00 is added. The list's
+  credits replace the year's typed total, and its RWT is added to the tax
+  credits typed. Money on income accounts named as dividends, and the
+  imputation credit account's dividends received, are offered as "Found in
+  the books" for the person to check and add. Nothing is added by itself.
+- **ITX84 The most each dividend can carry** is 28% of the full dividend.
+  3,000.00 of credits on 7,200.00 cash: 28% of 10,200.00 is **2,856.00**, so a
+  company claims 2,856.00 (IR4 guide), and all 3,000.00 is income. Anyone else
+  is warned and the credits count as typed: we haven't confirmed the same
+  step for the IR3 or IR6.
+- **ITX85 Settled when the books prove it.** For a typed total with no answer
+  (ITX73), Tohyee looks at the income accounts named as dividends. 7,200.00
+  there and 2,800.00 of credits is exactly 28:72, so it's the cash, and the
+  credits are added. 10,000.00 is exactly 28:100, so nothing is. The page says
+  what it used, and the answer can be changed. 7,200.05, 6,700.00, an account
+  not named as dividends or not counted in full, an "Imputation credits"
+  income account, or an adjustment that could already be the credits proves
+  nothing, and Tohyee keeps asking.
+
+Tested in `tests/unit/dividend-list.test.ts` and
+`tests/integration/income-tax-rentals.test.ts`.
 
 ## Income tax stage 13: next year's provisional tax on the returns, and imputation credits brought forward (ITX62-ITX65; from IRD's 2026 IR4 guide (Question 33) and IR3 guide (Questions 34 and 39), read by Claude 17 Oct 2026, not yet reviewed)
 

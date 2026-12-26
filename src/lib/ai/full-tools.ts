@@ -246,7 +246,8 @@ const TAX_DETAILS: JsonSchema = {
     method: { type: "string", enum: [...TAX_DEPRECIATION_METHODS], description: "Tax method: dv, sl, low_value (1,000.00 or less) or not_depreciable." },
     rate: { type: "string", description: "IRD's rate as a %, e.g. \"20\" (dv and sl only)." },
     taxCost: MONEY("Its cost for tax; left out, its cost"),
-    businessUsePercent: { type: "string", description: "Left out, 100." },
+    businessUsePercent: { type: "string", description: "Left out, 100 (on an edit, what's saved). A change needs incomeYear." },
+    incomeYear: { type: "integer", minimum: 2025, maximum: 2100, description: "On an edit that changes businessUsePercent: the income year it changes from. Earlier years keep theirs." },
     availableOn: { ...DATE, description: "When it was first available for use; left out, its purchase date." },
     newAsset: { type: "boolean", description: "New, or new to New Zealand. Needed for Investment Boost." },
     investmentBoost: { type: "boolean", description: "Claim Investment Boost: 20% of its tax cost in the income year it's first available." },
@@ -274,12 +275,12 @@ async function taxDetailsFor(tx: OrgTx, context: ToolContext, ids: readonly stri
 async function saveTaxDetails(tx: OrgTx, context: ToolContext, assetId: string, input: unknown, version: unknown): Promise<TaxAsset> {
   if (!canSeeTax(context.role)) throw new ForbiddenError("Tax details are only for owners and admins, and this key's owner isn't one.");
   if (typeof input !== "object" || input === null || Array.isArray(input)) throw new ValidationError("taxDetails must be an object.");
-  const unknown = Object.keys(input).filter((name) => name !== "version" && !(TAX_DETAIL_NAMES as readonly string[]).includes(name));
-  if (unknown.length > 0) throw new ValidationError(`taxDetails can't have ${unknown.join(", ")}. It takes ${TAX_DETAIL_NAMES.join(", ")} and version.`);
+  const unknown = Object.keys(input).filter((name) => name !== "version" && name !== "incomeYear" && !(TAX_DETAIL_NAMES as readonly string[]).includes(name));
+  if (unknown.length > 0) throw new ValidationError(`taxDetails can't have ${unknown.join(", ")}. It takes ${TAX_DETAIL_NAMES.join(", ")}, incomeYear and version.`);
   const current = (await taxDetailsByAsset(tx, [assetId])).get(assetId);
   const saved: Record<string, unknown> = current ? Object.fromEntries(TAX_DETAIL_NAMES.map((name) => [name, current[name]])) : {};
   const sent = pick(input as Record<string, unknown>, TAX_DETAIL_NAMES);
-  return setTaxDetails(tx, assetId, { ...saved, ...sent, method: sent.method ?? saved.method, version });
+  return setTaxDetails(tx, assetId, { ...saved, ...sent, method: sent.method ?? saved.method, incomeYear: (input as Record<string, unknown>).incomeYear, version });
 }
 
 /** What saving tax details answers with: the details and the figures for the income year it's first available. */

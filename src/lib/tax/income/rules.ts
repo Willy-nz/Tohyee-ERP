@@ -1,9 +1,8 @@
 import { addDays } from "@/lib/financial-year";
 import { incomeYearDates as rdIncomeYearDates, incomeYearOf as rdIncomeYearOf } from "@/lib/rd/amounts";
-import { add, cmp, dec, type Decimal, divide, isNegative, isPositive, isZero, mul, roundHalfUp, sub, toFixedString, truncate, toPlainString, ZERO_DECIMAL } from "@/lib/money/decimal";
+import { add, cmp, dec, type Decimal, divide, isNegative, isPositive, mul, roundHalfUp, sub, toFixedString, truncate, ZERO_DECIMAL } from "@/lib/money/decimal";
 import { onTimeBy, type OnTimeBy } from "@/lib/tax/payment-dates";
-import { type Beneficiary, type TrustKind, type TrustTax, trustTax } from "@/lib/tax/income/trusts";
-import { type BeneficiaryYear, type TrustClass, type TrustReturn, trusteeAfterCredits, trustReturn } from "@/lib/tax/income/trust-return";
+import { coverageNote, ritWords, type YearCoverage } from "@/lib/tax/income/coverage";
 
 /*
  * Income tax rules (examples ITX1-ITX10). Pure and
@@ -169,7 +168,8 @@ export function instalmentDates(year: number, count: 2 | 3, endMonth = 3): strin
  * End-of-year (terminal) tax for an income year (ITX43): the 7th of the 11th
  * month after the balance date, or of the 13th with a tax agent's extension
  * of time (with 31 March: 7 Feb and 7 Apr), from the last two columns of
- * schedule 3 part A. For April to September balance dates the schedule says
+ * schedule 3 part A. When that month is January it's the 15th (s RA
+ * 13(1)(b)). For April to September balance dates the schedule says
  * February and April: The owner confirmed (17 Oct 2026) that's the calendar year
  * after the balance date (31 May 2026: 7 Feb 2027, or 7 Apr 2027). Never
  * null now; the type stays nullable for callers.
@@ -178,12 +178,13 @@ export function endOfYearTaxDue(year: number, agentExtension: boolean, endMonth 
   const end = incomeYearDates(year, endMonth).end;
   if (endMonth >= 4 && endMonth <= 9) return `${Number(end.slice(0, 4)) + 1}-${agentExtension ? "04" : "02"}-07`;
   const { year: dueYear, month } = addMonthsTo(end.slice(0, 7), agentExtension ? 13 : 11);
-  return `${dueYear}-${String(month).padStart(2, "0")}-07`;
+  return `${dueYear}-${String(month).padStart(2, "0")}-${month === 1 ? "15" : "07"}`;
 }
 
 // --- Standard provisional tax -----------------------------------------------
 
-export type RitFigure = { amount: Decimal; typed: boolean };
+/** `coverage`: the year is unfinished, so the figure is a forecast or part of a year (ITX77). */
+export type RitFigure = { amount: Decimal; typed: boolean; coverage?: YearCoverage | null };
 
 /**
  * How sure an allocation of a payment to an instalment is (ITX6A-ITX6H): IRD's own record (confirmed), a person's allocation with the
@@ -349,12 +350,16 @@ export function standardSchedule(input: {
   if (!lastYear) {
     return { kind: "unknown", notes: [`Tohyee doesn't know the residual income tax (RIT) for ${label(1)} yet, so it can't tell whether provisional tax is due. Type it from IRD's assessment once the return is filed.`] };
   }
-  const estimateNote = lastYear.typed ? [] : [`The RIT for ${label(1)} is Tohyee's estimate from the books, not IRD's figure; type IRD's figure once the return is filed.`];
+  const { coverage } = lastYear;
+  const rit = ritWords(coverage);
+  const estimateNote = lastYear.typed ? [] : coverage ? [coverageNote(year - 1, coverage)] : [`The RIT for ${label(1)} is Tohyee's estimate from the books, not IRD's figure; type IRD's figure once the return is filed.`];
   if (cmp(lastYear.amount, PROVISIONAL_THRESHOLD) <= 0) {
+    // Part of a year's RIT under the threshold doesn't show that the whole year's is.
+    if (coverage && !coverage.budgeted) return { kind: "unknown", notes: [`Tohyee can't tell yet whether provisional tax is due: the ${rit} for ${label(1)} is ${moneyText(lastYear.amount)}.`, ...estimateNote] };
     return {
       kind: "not_provisional",
       notes: [
-        `The RIT for ${label(1)} is ${moneyText(lastYear.amount)}, which isn't more than 5,000.00, so no provisional tax instalments are due under the standard option. Check the new provisional liability rules if this year's RIT reaches $60,000 and you started a taxable activity.`,
+        `The ${rit} for ${label(1)} is ${moneyText(lastYear.amount)}, which isn't more than 5,000.00, so no provisional tax instalments are due under the standard option. Check the new provisional liability rules if this year's RIT reaches $60,000 and you started a taxable activity.`,
         ...estimateNote,
       ],
     };
@@ -409,7 +414,7 @@ export function standardSchedule(input: {
       const last = index === dates.length - 1;
       const target = last ? total : mul(share, dec(String(index + 1)));
       const amount = last ? sub(total, mul(share, dec(String(dates.length - 1)))) : share;
-      amounts.push({ target, due: amount, basis: `RIT for ${label(1)}: ${uplifted}, ÷ ${input.instalmentCount}${last ? ", less the other instalments so they add up" : ""}`, estimate: !lastYear.typed, assumption: null });
+      amounts.push({ target, due: amount, basis: `${rit} for ${label(1)}: ${uplifted}, ÷ ${input.instalmentCount}${last ? ", less the other instalments so they add up" : ""}`, estimate: !lastYear.typed, assumption: null });
     }
   } else if (input.instalmentCount === 2) {
     return {
@@ -428,11 +433,11 @@ export function standardSchedule(input: {
     push(early, () => earlyBasis, false);
     if (filedBy(1)) {
       const twoThirds = divide(mul(total, dec("2")), dec("3"), 2);
-      push(twoThirds, (paid) => `RIT for ${label(1)}: ${uplifted}, x 2 ÷ 3 = ${moneyText(twoThirds)}, less ${moneyText(paid)} paid for instalment 1`, false);
+      push(twoThirds, (paid) => `${rit} for ${label(1)}: ${uplifted}, x 2 ÷ 3 = ${moneyText(twoThirds)}, less ${moneyText(paid)} paid for instalment 1`, false);
     } else {
       push(mul(early, dec("2")), (paid) => `${earlyBasis}${cmp(paid, early) < 0 ? `, plus ${moneyText(sub(early, paid))} not paid towards instalment 1` : ""}`, false);
     }
-    push(total, (paid) => `RIT for ${label(1)}: ${uplifted}, less ${moneyText(paid)} paid for instalments 1 and 2`, !lastYear.typed);
+    push(total, (paid) => `${rit} for ${label(1)}: ${uplifted}, less ${moneyText(paid)} paid for instalments 1 and 2`, !lastYear.typed);
     if (!lastYear.typed) notes.push(`The last instalment uses Tohyee's estimate of the RIT for ${label(1)}; it changes once IRD's figure is typed.`);
   }
 
@@ -533,228 +538,6 @@ export const TREATMENT_LABELS: Record<Treatment, string> = {
 /** Which treatments suit income accounts and which suit expense accounts (ITX2). */
 export const INCOME_TREATMENTS: readonly Treatment[] = ["full", "not_taxable"];
 export const EXPENSE_TREATMENTS: readonly Treatment[] = ["full", "not_deductible", "entertainment_50", "business_use"];
-
-export type WorkpaperAccount = {
-  accountId: string;
-  code: string;
-  name: string;
-  side: "income" | "expense";
-  /** In the account's natural direction: income and costs both positive. */
-  amount: Decimal;
-  treatment: Treatment;
-  businessUsePercent: Decimal | null;
-};
-
-export type Adjustment = { description: string; amount: string; accountId: string | null };
-
-export type Workpaper = {
-  netProfit: string;
-  adjustments: Adjustment[];
-  otherIncome: string;
-  beforeLosses: string;
-  lossesBroughtForward: string;
-  lossesUsed: string;
-  taxableIncome: string;
-  lossCarriedForward: string;
-  tax: string;
-  /** Overseas tax paid: comes off the tax, but never below nil (ITX60). */
-  overseasTaxPaid: string;
-  /** Imputation credits on dividends received: come off what's left, never below nil (ITX58). */
-  imputationCredits: string;
-  /** An individual's excess imputation credits brought forward from last year (IR3 box 34; ITX65). */
-  imputationBroughtForward: string;
-  /** Imputation credits more than the tax they can come off (ITX59, ITX61, ITX65). */
-  excessImputationCredits: string;
-  /** A company's excess imputation credits turned into a loss (excess ÷ 0.28), included in the loss carried forward (ITX59). */
-  imputationLoss: string;
-  /** RWT, PAYE and other credits: refunded if more than the tax. */
-  taxCredits: string;
-  /** A trust's trustee and beneficiary income (TRU3-TRU11); null for a company or individual. */
-  trust: TrustTax | null;
-  /** A trust's credits shared with beneficiaries, its IR6Bs and the tax it pays for them (TRU15-TRU25). */
-  trustReturn: TrustReturn | null;
-  /** Tax less credits: negative is a refund. */
-  taxToPay: string;
-  /** Residual income tax: tax to pay, but never below nil. */
-  rit: string;
-};
-
-/** The adjustment an account's treatment makes to taxable income (ITX2, ITX3): positive adds. */
-export function accountAdjustment(account: WorkpaperAccount): Decimal {
-  switch (account.treatment) {
-    case "not_deductible":
-      return account.side === "expense" ? account.amount : ZERO_DECIMAL;
-    case "entertainment_50":
-      return account.side === "expense" ? divide(account.amount, dec("2"), 2) : ZERO_DECIMAL;
-    case "business_use": {
-      if (account.side !== "expense" || !account.businessUsePercent) return ZERO_DECIMAL;
-      return divide(mul(account.amount, sub(dec("100"), account.businessUsePercent)), dec("100"), 2);
-    }
-    case "not_taxable":
-      return account.side === "income" ? mul(account.amount, dec("-1")) : ZERO_DECIMAL;
-    default:
-      return ZERO_DECIMAL;
-  }
-}
-
-function adjustmentText(account: WorkpaperAccount): string {
-  const name = `${account.code} ${account.name}`;
-  switch (account.treatment) {
-    case "not_deductible":
-      return `${name}: not deductible`;
-    case "entertainment_50":
-      return `${name}: entertainment, half not deductible`;
-    case "business_use":
-      return `${name}: private use (${account.businessUsePercent ? toPlainString(sub(dec("100"), account.businessUsePercent)) : "0"}%)`;
-    case "not_taxable":
-      return `${name}: not taxable`;
-    default:
-      return name;
-  }
-}
-
-const COMPANY_RATE = dec("0.28");
-
-/** Accounting profit to taxable income, tax and RIT (ITX3, ITX4, ITX58-ITX61). */
-export function workpaper(input: {
-  type: TaxpayerType;
-  year: number;
-  accounts: WorkpaperAccount[];
-  typedAdjustments: Array<{ description: string; amount: Decimal }>;
-  otherIncome: Decimal;
-  lossesBroughtForward: Decimal;
-  taxCredits: Decimal;
-  overseasTaxPaid?: Decimal;
-  imputationCredits?: Decimal;
-  /** Individuals only; ignored for a company. */
-  imputationBroughtForward?: Decimal;
-  /** A trust's kind and beneficiary income (TRU1-TRU11). */
-  trust?: {
-    kind: TrustKind;
-    dateOfDeath: string | null;
-    endMonth: number;
-    yearEnd: string;
-    allocations: Array<{ beneficiary: Beneficiary; amount: Decimal; fromMaoriAuthority?: boolean }>;
-    /** Complying, foreign or non-complying (TRU20). */
-    trustClass?: TrustClass;
-    /** Each beneficiary's figures for the year, beyond the allocation (TRU18, TRU21, TRU24). */
-    years?: BeneficiaryYear[];
-  };
-}): Workpaper {
-  let netProfit = ZERO_DECIMAL;
-  const adjustments: Adjustment[] = [];
-  let adjusted = ZERO_DECIMAL;
-  for (const account of input.accounts) {
-    netProfit = account.side === "income" ? add(netProfit, account.amount) : sub(netProfit, account.amount);
-    const adjustment = accountAdjustment(account);
-    if (isZero(adjustment)) continue;
-    adjusted = add(adjusted, adjustment);
-    adjustments.push({ description: adjustmentText(account), amount: money(adjustment), accountId: account.accountId });
-  }
-  for (const typed of input.typedAdjustments) {
-    adjusted = add(adjusted, typed.amount);
-    adjustments.push({ description: typed.description, amount: money(typed.amount), accountId: null });
-  }
-  const otherIncome = input.type === "individual" ? input.otherIncome : ZERO_DECIMAL;
-  const beforeLosses = add(add(netProfit, adjusted), otherIncome);
-  let lossesUsed = ZERO_DECIMAL;
-  let taxable = beforeLosses;
-  let carried = input.lossesBroughtForward;
-  let trust: TrustTax | null = null;
-  let tax: Decimal | undefined;
-  if (input.type === "trust") {
-    // TRU3-TRU11: beneficiary income comes off net income; losses come off trustee income only.
-    trust = trustTax({
-      kind: input.trust?.kind ?? "family",
-      dateOfDeath: input.trust?.dateOfDeath ?? null,
-      year: input.year,
-      endMonth: input.trust?.endMonth ?? 3,
-      yearEnd: input.trust?.yearEnd ?? `${input.year}-03-31`,
-      netIncome: beforeLosses,
-      lossesBroughtForward: input.lossesBroughtForward,
-      allocations: input.trust?.allocations ?? [],
-    });
-    lossesUsed = dec(trust.lossesUsed);
-    taxable = dec(trust.trusteeIncome);
-    carried = dec(trust.lossCarriedForward);
-    tax = dec(trust.tax);
-  } else if (isPositive(beforeLosses)) {
-    lossesUsed = cmp(input.lossesBroughtForward, beforeLosses) < 0 ? input.lossesBroughtForward : beforeLosses;
-    taxable = sub(beforeLosses, lossesUsed);
-    carried = sub(input.lossesBroughtForward, lossesUsed);
-  } else {
-    carried = sub(input.lossesBroughtForward, beforeLosses);
-  }
-  // Tax is worked out on whole dollars of taxable income: the returns' box (IR4 30A, IR3 worksheet 1) drops the cents.
-  tax ??= taxOn(truncate(taxable, 0), input.type, input.year);
-  // The IR4's box 30 and the IR3 guide's Question 36 worksheet (ITX58-ITX61).
-  const overseas = input.overseasTaxPaid ?? ZERO_DECIMAL;
-  const broughtForward = input.type === "individual" ? (input.imputationBroughtForward ?? ZERO_DECIMAL) : ZERO_DECIMAL;
-  const imputation = add(input.imputationCredits ?? ZERO_DECIMAL, broughtForward);
-  const afterOverseas = cmp(overseas, tax) > 0 ? ZERO_DECIMAL : sub(tax, overseas);
-  let afterImputation = cmp(imputation, afterOverseas) > 0 ? ZERO_DECIMAL : sub(afterOverseas, imputation);
-  let excessImputation = cmp(imputation, afterOverseas) > 0 ? sub(imputation, afterOverseas) : ZERO_DECIMAL;
-  let imputationLoss = input.type === "company" ? roundHalfUp(divide(excessImputation, COMPANY_RATE, 6), 2) : ZERO_DECIMAL;
-  let taxToPay = sub(afterImputation, input.taxCredits);
-  let shownOverseas = overseas;
-  let shownImputation = sub(imputation, broughtForward);
-  let shownCredits = input.taxCredits;
-  let returned: TrustReturn | null = null;
-  if (trust) {
-    // TRU15-TRU18: only the trustee's share of the credits comes off; the tax the trustee pays for beneficiaries goes on.
-    const year = input.year;
-    const years: BeneficiaryYear[] =
-      input.trust?.years ??
-      (input.trust?.allocations ?? []).map(({ beneficiary, amount }) => ({
-        beneficiary: { ...beneficiary, irdNumber: null, jurisdiction: beneficiary.jurisdiction ?? null, tin: null },
-        amount,
-        trusteePaysTax: false,
-        otherIncome: ZERO_DECIMAL,
-        taxableDistribution: ZERO_DECIMAL,
-        nonTaxableDistribution: ZERO_DECIMAL,
-        withdrawn: ZERO_DECIMAL,
-        openingBalance: ZERO_DECIMAL,
-      }));
-    returned = trustReturn({
-      trustClass: input.trust?.trustClass ?? "complying",
-      trust,
-      credits: { overseas, imputation: input.imputationCredits ?? ZERO_DECIMAL, other: input.taxCredits },
-      years,
-      taxOn: (income, kind) => taxOn(truncate(income, 0), kind === "company" ? "company" : "individual", year),
-    });
-    const credits = { overseas: dec(returned.trusteeCredits.overseas), imputation: dec(returned.trusteeCredits.imputation), other: dec(returned.trusteeCredits.other) };
-    const after = trusteeAfterCredits({ tax, trusteeRate: dec(trust.trusteeRate), credits });
-    afterImputation = after.afterImputation;
-    excessImputation = after.excessImputation;
-    imputationLoss = after.imputationLoss;
-    taxToPay = add(after.result, dec(returned.beneficiaryTax));
-    shownOverseas = credits.overseas;
-    shownImputation = credits.imputation;
-    shownCredits = credits.other;
-  }
-  carried = add(carried, imputationLoss);
-  return {
-    netProfit: money(netProfit),
-    adjustments,
-    otherIncome: money(otherIncome),
-    beforeLosses: money(beforeLosses),
-    lossesBroughtForward: money(input.lossesBroughtForward),
-    lossesUsed: money(lossesUsed),
-    taxableIncome: money(taxable),
-    lossCarriedForward: money(carried),
-    tax: money(tax),
-    overseasTaxPaid: money(shownOverseas),
-    imputationCredits: money(shownImputation),
-    imputationBroughtForward: money(broughtForward),
-    excessImputationCredits: money(excessImputation),
-    imputationLoss: money(imputationLoss),
-    taxCredits: money(shownCredits),
-    trust,
-    trustReturn: returned,
-    taxToPay: money(taxToPay),
-    rit: money(isNegative(taxToPay) ? ZERO_DECIMAL : taxToPay),
-  };
-}
 
 /**
  * The income year a payment to IRD on this date is most likely towards (ITX38),

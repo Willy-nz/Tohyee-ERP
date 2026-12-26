@@ -1,3 +1,4 @@
+import { listDividends } from "@/lib/tax/income/dividends";
 import { boundedLimit, CURSOR, limitInput, pageAfter } from "@/lib/ai/limits";
 import { type AiTool, DATE, schema, type ToolContext, ToolFileAnswer } from "@/lib/ai/tools";
 import { IDEMPOTENCY, idempotencyKey } from "@/lib/ai/write-tools";
@@ -61,12 +62,12 @@ export const TAX_READ_TOOLS: readonly AiTool[] = [
     level: "read",
     minRole: "admin",
     description:
-      "What's typed for an income year (the 2026 income year is 1 April 2025 to 31 March 2026): IRD's assessed RIT and filing date, losses brought forward, tax credits, other income, payments to IRD towards that year, and the year's provisional tax option (standard, estimation with its estimates, ratio with IRD's ratio, or AIM through other software, where Tohyee works out no instalments or interest). Don't assume the standard option. Owners and admins only.",
+      "What's typed for an income year (the 2026 income year is 1 April 2025 to 31 March 2026): IRD's assessed RIT and filing date, losses brought forward, tax credits, the dividends list (which replaces the typed imputation credits when it has any), imputation credits (imputationBasis says whether income already includes them: gross, net, or null when nobody has said: the Income tax page uses the books if they prove it, and warns if not), other income, payments to IRD towards that year, and the year's provisional tax option (standard, estimation with its estimates, ratio with IRD's ratio, or AIM through other software, where Tohyee works out no instalments or interest). Don't assume the standard option. Owners and admins only.",
     inputSchema: schema({ incomeYear: { type: "integer", minimum: 2025, maximum: 2100 } }, ["incomeYear"]),
     async run(tx, args, context) {
       requireTaxRole(context);
       const incomeYear = requireIncomeYear(args.incomeYear);
-      return { figures: await getIncomeTaxYear(tx, incomeYear), payments: await listPayments(tx, incomeYear), provisionalOption: await getProvisionalOption(tx, incomeYear) };
+      return { figures: await getIncomeTaxYear(tx, incomeYear), dividends: await listDividends(tx, incomeYear), payments: await listPayments(tx, incomeYear), provisionalOption: await getProvisionalOption(tx, incomeYear) };
     },
   },
 ];

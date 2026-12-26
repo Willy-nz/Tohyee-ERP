@@ -27,7 +27,8 @@ import {
 } from "@/lib/tax/income/ird-import-kinds";
 import { getIrdDocument } from "@/lib/tax/income/ird-documents";
 import { incomeYearOf, isSupportedIncomeYear, money, moneyText, shortDate } from "@/lib/tax/income/rules";
-import { addPayment, getIncomeTaxYear, requireIncomeYear, saveIncomeTaxYear } from "@/lib/tax/income/service";
+import { addPayment, getIncomeTaxYear, requireIncomeYear } from "@/lib/tax/income/service";
+import { saveIncomeTaxYear } from "@/lib/tax/income/year-save";
 import { asRecord, optionalBoolean, optionalId, optionalString, requireArray, requireId, requireIdempotencyKey, requireOneOf, requireString } from "@/lib/validation";
 
 /*

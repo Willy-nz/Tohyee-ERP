@@ -9,7 +9,8 @@ import { createFixedAsset, createFixedAssetType } from "@/lib/fixed-assets/servi
 import { postJournal } from "@/lib/ledger/journals";
 import { setTaxDetails } from "@/lib/tax/income/assets";
 import { listIr10Accounts, setIr10Account } from "@/lib/tax/income/ir10";
-import { buildIncomeTax, getIncomeTaxSettings, saveIncomeTaxYear, setAccountTreatment, updateIncomeTaxSettings } from "@/lib/tax/income/service";
+import { buildIncomeTax, getIncomeTaxSettings, setAccountTreatment, updateIncomeTaxSettings } from "@/lib/tax/income/service";
+import { saveIncomeTaxYear } from "@/lib/tax/income/year-save";
 import { apiRequest, createTestOrganisation, createTestUser, describeWithDatabase, inOrganisation, key, sessionCookieFor, startTestServer, type TestServer } from "../helpers/test-server";
 
 const noContext = undefined as unknown;
@@ -34,7 +35,7 @@ describeWithDatabase("income tax: the IR10 financial statements summary", () => 
     const settings = await as((tx) => getIncomeTaxSettings(tx));
     await as((tx) => updateIncomeTaxSettings(tx, { taxpayerType: "company", agentExtension: false, version: settings.version }));
     await as((tx) => createAccount(tx, { code: "1410", name: "Stock on hand", accountType: "inventory" }));
-    await as(async (tx) => setAccountTreatment(tx, { accountId: await accountId("6050"), treatment: "entertainment_50" }));
+    await as(async (tx) => setAccountTreatment(tx, { incomeYear: 2026, accountId: await accountId("6050"), treatment: "entertainment_50" }));
     // Opening: bank 50,000.00 and stock 10,000.00 from the owner.
     await journal("2025-03-31", [{ accountCode: "1000", debitAmount: "50000.00" }, { accountCode: "1410", debitAmount: "10000.00" }, { accountCode: "3000", creditAmount: "60000.00" }]);
     await journal("2025-06-30", [{ accountCode: "1100", debitAmount: "30000.00" }, { accountCode: "1000", debitAmount: "170000.00" }, { accountCode: "4000", creditAmount: "200000.00" }]);

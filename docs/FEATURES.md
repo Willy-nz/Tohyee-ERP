@@ -3309,7 +3309,10 @@ that something happened.
   expected end-of-year tax; and due dates moved to the next business day.
   The Overview says what the end-of-year figure assumes is paid, shows
   overdue instalments first, and says when the figures are part-year
-  because nothing is budgeted for the rest of the year (ITX9a-ITX9c).
+  because nothing is budgeted for the rest of the year (ITX9a-ITX9c). Next
+  year's provisional tax, while this year is unfinished, uses actuals and
+  the overall budget and is labelled a forecast, or part of a year when
+  nothing is budgeted (ITX77).
   IRD's figures and payments to IRD are typed in and labelled. Nothing
   posts, files, pays or chooses a provisional tax option.
 - **Provisional tax payments and where they go** (examples ITX6A-ITX6H, tenant migration 0170; Codex, delegated by owner; not yet reviewed by an accountant). On the
@@ -3334,6 +3337,13 @@ that something happened.
   year of sale) and closing ATV. In taxable income, those assets' book
   depreciation and book gains and losses come out and the tax figures go
   in; assets without tax details keep book depreciation and are listed.
+- **Income tax settings by year, and the figures as filed** (ITX75, ITX76,
+  tenant migrations 0356 and 0357): changing an account's treatment or an
+  asset's business use % applies from the income year on screen and leaves
+  earlier years alone. A sale uses the percentages the depreciation was
+  claimed at. When a return's filing date and assessed RIT are typed, Tohyee
+  keeps a copy of the year's figures that never changes, and the Returns
+  page shows it beside today's.
 - **IR10 financial statements summary** (examples ITX19-ITX24, tenant migration 0152; from IRD's IR10 and IR10G, not yet reviewed): for a finished income year, the Income tax page fills all 60
   IR10 boxes from the books, the taxable income workpaper and the fixed
   asset register (purchases worked out from direct costs and stock, bank
@@ -3348,7 +3358,9 @@ that something happened.
   dividends paid (credits at most 28/72, a different ratio from the year's
   first dividend flagged), dividends received, RWT, refunds and other
   entries, with a running balance. A debit balance at 31 March shows
-  further income tax and the 10% penalty due 20 June.
+  further income tax and the 10% penalty due 20 June. A typed opening
+  balance replaces every entry before its date, and the page lists what it
+  left out (ITX70).
 - **IRD documents read by the connected AI** (examples ITX30-ITX35, tenant migration 0154): owners and admins
   upload IRD files (assessments, statements, letters from myIR) on the
   Income tax page. The organisation's own AI, when its key's owner is an
@@ -3384,7 +3396,8 @@ that something happened.
   date rule (SPS 24/01), and provisional tax dates follow the Income Tax Act
   2007 schedule 3 part A for every balance date month. End-of-year tax for
   April to September balance dates is due in February (April with a tax
-  agent) of the calendar year after the balance date.
+  agent) of the calendar year after the balance date. When the month is
+  January, it's due on the 15th (ITX43).
 - **Use-of-money interest estimate** (examples ITX44-ITX48): the Income tax page estimates interest so far and if
   everything's paid on its due date, at IRD's dated rates, simple and daily,
   with the $60,000 rules for the standard option and nothing on $100 or
@@ -3419,10 +3432,26 @@ that something happened.
   income year takes imputation credits received and overseas tax paid apart
   from the refundable tax credits, in the IR4 and IR3's order. A company's
   excess imputation credits become a loss carried forward; an individual's
-  carry forward as credits.
+  carry forward as credits. When credits are typed, a person says whether
+  income already includes them; if only the cash dividend is in, they're
+  added to income on their own line, and until someone answers the page
+  warns and doesn't show a loss carried forward (ITX72, ITX73). RWT on
+  interest or dividends recorded after tax can be added the same way (ITX74).
 - **Imputation credits brought forward** (ITX65): a sole
   trader types last year's excess imputation credits from IRD's letter
   (IR3 box 34); Tohyee says if its own figure for last year differs.
+- **Residential rentals** (ITX78-ITX82, tenant migration 0359; from IRD's
+  guides, not yet reviewed): add a rental property on the Tax calculation
+  page and say which accounts, or shares of them, are its own. Its losses are
+  ring-fenced, in a portfolio or on their own, and carried forward to later
+  rental income. Handles a sale (released, moved or kept), the 2025 interest
+  limit and exemptions, and fills IR3 question 22, IR4 question 19 or IR6
+  question 15. Refuses property outside the rules, saying why. Not worked out:
+  mixed-use holiday homes, bright-line profit itself, and losses on land sales.
+- **Dividends received** (ITX83-ITX85, tenant migration 0360): a list for the
+  year, filled from what the books show, works out the credits to add, RWT and
+  the most each dividend can carry. Without a list, a typed total of credits
+  is settled when the books prove how it was entered, and asked about if not.
 - **Whole dollars on the returns and IR10** (ITX66): taxable
   income (IR4 30A, IR3 worksheet 1), next year's provisional tax and every
   IR10 box drop their cents, and the tax is worked out on whole dollars.

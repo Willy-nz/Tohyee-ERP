@@ -18,6 +18,7 @@ export const PUT = route<Context>(async (request, context) => {
       investmentBoost: body.investmentBoost,
       openingIncomeYear: body.openingIncomeYear,
       openingAtv: body.openingAtv,
+      incomeYear: body.incomeYear,
       version: body.version,
     }),
   );
