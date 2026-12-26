@@ -1,5 +1,7 @@
 "use client";
 
+import { AmountInput } from "@/components/amount-input";
+import { ContactPicker, useChosenContacts } from "@/components/contact-picker";
 import { InfoTip } from "@/components/info-tip";
 import { DateInput } from "@/components/date-input";
 import Link from "next/link";
@@ -104,15 +106,12 @@ export function CustomerFields({
   setup,
   draft,
   onChange,
-  customers,
   contactId,
   children,
 }: {
   setup: CustomerSetup | null | undefined;
   draft: CustomerDraft;
   onChange: (draft: CustomerDraft) => void;
-  /** Other customers, for the parent select. */
-  customers: Contact[];
   contactId: string | null;
   /** More fields for the same row (like the default salesperson). */
   children?: ReactNode;
@@ -120,9 +119,8 @@ export function CustomerFields({
   const advanced = Boolean(setup?.advancedFeatures);
   const set = (patch: Partial<CustomerDraft>) => onChange({ ...draft, ...patch });
   const terms: Option[] = (setup?.paymentTerms ?? []).map((term) => ({ id: term.id, name: term.name, isActive: term.isActive }));
-  const parents: Option[] = customers
-    .filter((contact) => contact.isCustomer && contact.id !== contactId)
-    .map((contact) => ({ id: contact.id, name: contact.name, isActive: !contact.isArchived }));
+  const organisationId = useWorkspace().current?.id ?? "";
+  const parents = useChosenContacts(organisationId, [draft.parentContactId]);
   return (
     <>
       <Field label="Delivery address" hint="Where goods go, if not the billing address.">
@@ -138,11 +136,24 @@ export function CustomerFields({
         />
         {advanced || draft.creditLimit ? (
           <Field label="Credit limit" hint="Checked when an invoice is approved. Blank for none.">
-            <input inputMode="decimal" value={draft.creditLimit} onChange={(event) => set({ creditLimit: event.target.value })} maxLength={20} />
+            <AmountInput negative={false} value={draft.creditLimit} onChange={(typed) => set({ creditLimit: typed })} maxLength={20} />
           </Field>
         ) : null}
         {advanced || draft.parentContactId ? (
-          <ListSelect label="Parent customer" hint="For head offices and branches." options={parents} value={draft.parentContactId} onChange={(id) => set({ parentContactId: id })} />
+          <Field label="Parent customer" hint="For head offices and branches.">
+            <ContactPicker
+              organisationId={organisationId}
+              type="customers"
+              excludeId={contactId}
+              placeholder="None"
+              value={draft.parentContactId}
+              chosenName={parents.get(draft.parentContactId)?.name}
+              onChange={(contact) => {
+                if (contact) parents.remember(contact);
+                set({ parentContactId: contact?.id ?? "" });
+              }}
+            />
+          </Field>
         ) : null}
         {advanced || draft.customerGroupId ? (
           <ListSelect label="Customer group" options={setup?.customerGroups ?? []} value={draft.customerGroupId} onChange={(id) => set({ customerGroupId: id })} />
@@ -493,7 +504,7 @@ function NameInputs({
       </Field>
       {withPercent ? (
         <Field label="Percent on base price" hint="-10 is 10% off; 5 is 5% on.">
-          <input inputMode="decimal" value={percent} onChange={(event) => setPercent(event.target.value)} maxLength={12} required style={{ width: 110 }} />
+          <AmountInput negative={false} value={percent} onChange={(typed) => setPercent(typed)} maxLength={12} required style={{ width: 110 }} />
         </Field>
       ) : null}
       <Button type="submit" size="small" disabled={busy || !name.trim()}>
