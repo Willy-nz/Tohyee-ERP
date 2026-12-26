@@ -10,7 +10,9 @@ import { forgetServerRole, pairAsBackupServer, serverIdentity, serverRole } from
 import { checkMainReachable, lastPractice, practiseSwitchOver, setMainAddress } from "@/lib/backup-server/practice";
 import { refreshCopies } from "@/lib/backup-server/refresh";
 import { BACKUP_SERVER_ADMINS_ONLY, FENCED_MESSAGE } from "@/lib/backup-server/rules";
-import { checkMainMoved, mainAfterAll, makeMainServer } from "@/lib/backup-server/switch";
+import { type MainMoved, writtenNote } from "@/lib/backup-server/moved-note";
+import { checkMainMoved, mainAfterAll, makeMainServer, uncheckedNote } from "@/lib/backup-server/switch";
+import { serverRecoveryKey } from "@/lib/backups/recovery-key";
 import { exportRecoveryKit } from "@/lib/backups/recovery-kit";
 import { backUpNow, updateBackupSettings } from "@/lib/backups/service";
 import { closeOrganisationPool, getAdminPool } from "@/lib/db/pools";
@@ -181,6 +183,56 @@ describeWithDatabase("backup server: switching over", () => {
     expect(((await change.json()) as { error: string }).error).toBe(FENCED_MESSAGE);
     // People who aren't server admins can still read here.
     expect(await (await roleRoute.GET(apiRequest("/api/server-role", { cookie: await sessionCookieFor(kim) }), noContext)).json()).toEqual({ role: "fenced", maySwitchOver: false });
+  });
+
+  it("BKS17 a note that wasn't made with the main's recovery key, or is dated in the future, doesn't stop the server", async () => {
+    const file = path.join(folder, "_backup-server", "main-moved.json");
+    const real = await fs.readFile(file, "utf8");
+    const written = JSON.parse(real) as Record<string, unknown>;
+    const key = (await serverRecoveryKey(1))!;
+    const soon = new Date(Date.now() + 60_000).toISOString();
+    const signed = (note: MainMoved, by = key.key) => writtenNote(note, { version: 1, key: by });
+    // Start as a main that's never been stopped.
+    const unfence = async () => {
+      await coreQuery("delete from server_settings where key in ('main_since', 'server_fenced')");
+      forgetServerRole();
+    };
+    await unfence();
+    const other = { serverId: "somewhere-else", at: soon, byEmail: "x@example.com" };
+    const wrong = {
+      "no code": JSON.stringify(other),
+      "a code made with another key": signed(other, Buffer.alloc(32, 7)),
+      "a code for another time": JSON.stringify({ ...written, at: soon }),
+      "a key this server doesn't have": JSON.stringify({ ...written, keyVersion: 9 }),
+      "a date far ahead": signed({ ...other, at: "2099-01-01T00:00:00.000Z" }),
+    };
+    try {
+      for (const [what, text] of Object.entries(wrong)) {
+        await fs.writeFile(file, text);
+        expect(await checkMainMoved(), what).toBeNull();
+        expect(await serverRole(), what).toBe("main");
+      }
+      // Server admins are told once, and it's on the Backup server page until it's gone.
+      const told = await coreQuery("select 1 from admin_audit_events where event_type = 'server.moved_note_unchecked'");
+      expect(told.rows).toHaveLength(1);
+      expect(await uncheckedNote()).not.toBeNull();
+      await fs.rm(file);
+      expect(await checkMainMoved()).toBeNull();
+      expect(await uncheckedNote()).toBeNull();
+      // A real one from a server whose clock is a little ahead stops it, and saying it's the main after all still holds.
+      const ahead = new Date(Date.now() + 10 * 60_000).toISOString();
+      await fs.writeFile(file, signed({ ...other, at: ahead }));
+      expect(await checkMainMoved()).toMatchObject({ at: ahead });
+      expect(await serverRole()).toBe("fenced");
+      await mainAfterAll({ user: moana });
+      expect(await checkMainMoved()).toBeNull();
+      expect(await serverRole()).toBe("main");
+    } finally {
+      await fs.writeFile(file, real);
+      await unfence();
+    }
+    expect(await checkMainMoved()).toMatchObject({ byEmail: aroha.email });
+    expect(await serverRole()).toBe("fenced");
   });
 
   it("BKS18 a server admin can say it's the main after all; the same note doesn't fence it again", async () => {

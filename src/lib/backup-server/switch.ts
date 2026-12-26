@@ -2,10 +2,12 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { writeAdminAuditEvent } from "@/lib/audit";
 import { verifyPassword } from "@/lib/auth/password";
-import { FENCED_SETTING, forgetServerRole, getBackupServerSettings, serverIdentity, serverRole } from "@/lib/backup-server/mode";
+import { backupSource, FENCED_SETTING, forgetServerRole, getBackupServerSettings, serverIdentity, serverRole } from "@/lib/backup-server/mode";
+import { type MainMoved, MAX_CLOCK_AHEAD_MS, readNote, writtenNote } from "@/lib/backup-server/moved-note";
 import { copiesState, STATUS_FOLDER } from "@/lib/backup-server/refresh";
 import { getBackupSettings } from "@/lib/backups/service";
 import { coreQuery, withCoreTransaction } from "@/lib/db/transactions";
+import { sendSecurityAlert } from "@/lib/email/mailer";
 import { ForbiddenError, ValidationError } from "@/lib/errors";
 import { getRemoteAccess } from "@/lib/remote/settings";
 import { deleteServerSetting, readServerSetting, writeServerValue } from "@/lib/server-settings";
@@ -23,7 +25,9 @@ const MOVED_FILE = "main-moved.json";
 const MAIN_SINCE = "main_since";
 const REFUSED = "server.switch_over_refused";
 
-export type MainMoved = { serverId: string; at: string; byEmail: string };
+/** A note this server found but couldn't check: kept to show server admins, and to email them once about it. */
+const UNCHECKED_NOTE = "main_moved_unchecked";
+type UncheckedNote = { at?: string; foundAt?: string };
 
 export type OutsideLink = { method: string; address: string | null; on: boolean; reachable: "yes" | "no" | "not checked"; note: string };
 
@@ -125,6 +129,8 @@ export async function makeMainServer(auth: Who, input: { password?: unknown; old
   const settings = await getBackupServerSettings();
   const copies = await copiesState();
   const serverId = await serverIdentity();
+  // Read before this stops being a backup server, which forgets it.
+  const recoveryKey = (await backupSource().catch(() => null))?.material.recoveryKey ?? null;
 
   let noteWritten = false;
   if (settings.folder) {
@@ -132,9 +138,10 @@ export async function makeMainServer(auth: Who, input: { password?: unknown; old
       const target = path.join(settings.folder, STATUS_FOLDER);
       await fs.mkdir(target, { recursive: true });
       const moved: MainMoved = { serverId, at: now.toISOString(), byEmail: auth.user.email };
-      await fs.writeFile(path.join(target, `${MOVED_FILE}.partial`), JSON.stringify(moved, null, 2));
+      await fs.writeFile(path.join(target, `${MOVED_FILE}.partial`), writtenNote(moved, recoveryKey));
       await fs.rename(path.join(target, `${MOVED_FILE}.partial`), path.join(target, MOVED_FILE));
-      noteWritten = true;
+      // Without its code the old main can't check the note, so it can't be relied on to stop.
+      noteWritten = recoveryKey !== null;
     } catch {
       noteWritten = false;
     }
@@ -166,28 +173,61 @@ export async function makeMainServer(auth: Who, input: { password?: unknown; old
  * On a main server (BKS17): looks in its own backups folder for a note
  * saying another server was made the main after this one last became it.
  * If there is one, this server is fenced: no changes, no jobs. Returns the
- * note when it has just been fenced.
+ * note when it has just been fenced. A note that wasn't made with this
+ * server's recovery key changes nothing: server admins are told about it.
  */
-export async function checkMainMoved(): Promise<MainMoved | null> {
+export async function checkMainMoved(now = new Date()): Promise<MainMoved | null> {
   if ((await serverRole()) !== "main") return null;
   const folder = (await getBackupSettings()).folder;
-  let note: MainMoved;
-  try {
-    note = JSON.parse(await fs.readFile(path.join(folder, STATUS_FOLDER, MOVED_FILE), "utf8")) as MainMoved;
-  } catch {
+  const text = await fs.readFile(path.join(folder, STATUS_FOLDER, MOVED_FILE), "utf8").catch(() => null);
+  const found = text === null ? null : await readNote(text, now);
+  if (!found) {
+    await forgetUncheckedNote();
     return null;
   }
-  if (typeof note?.serverId !== "string" || typeof note.at !== "string" || !Number.isFinite(new Date(note.at).getTime())) return null;
+  const { note } = found;
   if (note.serverId === (await serverIdentity())) return null;
   const since = (await readServerSetting<{ at?: string }, Record<string, never>>(MAIN_SINCE)).value.at;
   // A note from before this server was last made the main is old news.
   if (since && new Date(since).getTime() >= new Date(note.at).getTime()) return null;
+  if (!found.trusted) {
+    await tellAboutUncheckedNote(note, now);
+    return null;
+  }
   await withCoreTransaction(async (client) => {
-    await writeServerValue(client, FENCED_SETTING, { at: new Date().toISOString(), movedAt: note.at, byEmail: String(note.byEmail ?? "").slice(0, 200) }, "tohyee");
+    await writeServerValue(client, FENCED_SETTING, { at: now.toISOString(), movedAt: note.at, byEmail: note.byEmail.slice(0, 200) }, "tohyee");
     await writeAdminAuditEvent(client, { userId: null, email: "tohyee" }, { eventType: "server.fenced", entityType: "server_setting", entityId: FENCED_SETTING, details: { movedAt: note.at } });
   });
   forgetServerRole();
   return note;
+}
+
+async function forgetUncheckedNote(): Promise<void> {
+  if ((await uncheckedNote()) !== null) await withCoreTransaction((client) => deleteServerSetting(client, UNCHECKED_NOTE));
+}
+
+/** On a main server: when it found a note it couldn't check, for the Backup server page. Null when there isn't one. */
+export async function uncheckedNote(): Promise<{ foundAt: string } | null> {
+  const stored = (await readServerSetting<UncheckedNote, Record<string, never>>(UNCHECKED_NOTE)).value;
+  return stored.foundAt ? { foundAt: stored.foundAt } : null;
+}
+
+/** Tells the server admins once, however often the note changes, until it's gone. */
+async function tellAboutUncheckedNote(note: MainMoved, now: Date): Promise<void> {
+  if ((await uncheckedNote()) !== null) return;
+  await withCoreTransaction(async (client) => {
+    await writeServerValue(client, UNCHECKED_NOTE, { at: note.at, foundAt: now.toISOString() } satisfies UncheckedNote, "tohyee");
+    await writeAdminAuditEvent(client, { userId: null, email: "tohyee" }, { eventType: "server.moved_note_unchecked", entityType: "server_setting", entityId: UNCHECKED_NOTE, details: { at: note.at } });
+  });
+  console.warn("[tohyee] A note in the backups folder says another server was made the main one, but it can't be checked, so this server carries on.");
+  const admins = await coreQuery<{ email: string }>("select email from users where is_server_admin and is_active");
+  for (const { email } of admins.rows) {
+    await sendSecurityAlert(email, "a note says another server is the main one", [
+      "A note in this server's backups folder says another Tohyee server was made the main one, but this server can't check who wrote it. It's carrying on as the main server.",
+      "If you did make your backup server the main one, stop using this server: turn it off, or set it up as the backup server.",
+      `If you didn't, delete ${MOVED_FILE} from the ${STATUS_FOLDER} folder inside the backups folder, and check who can write to that folder.`,
+    ]).catch(() => false);
+  }
 }
 
 /**
@@ -199,9 +239,12 @@ export async function checkMainMoved(): Promise<MainMoved | null> {
 export async function mainAfterAll(auth: Who, now = new Date()): Promise<void> {
   if (!auth.user.isServerAdmin) throw new ForbiddenError("Only a server admin can do this.");
   if ((await serverRole()) !== "fenced") throw new ValidationError("This server isn't waiting on that: it's already the main, or it's a backup server.");
+  // The other server's clock may be ahead of this one's: its note is older than this either way.
+  const movedAt = new Date((await readServerSetting<{ movedAt?: string }, Record<string, never>>(FENCED_SETTING)).value.movedAt ?? "").getTime();
+  const since = movedAt > now.getTime() && movedAt <= now.getTime() + MAX_CLOCK_AHEAD_MS ? new Date(movedAt) : now;
   await withCoreTransaction(async (client) => {
     await deleteServerSetting(client, FENCED_SETTING);
-    await writeServerValue(client, MAIN_SINCE, { at: now.toISOString() }, auth.user.email);
+    await writeServerValue(client, MAIN_SINCE, { at: since.toISOString() }, auth.user.email);
     await writeAdminAuditEvent(client, { userId: auth.user.id, email: auth.user.email }, { eventType: "server.main_after_all", entityType: "server_setting", entityId: FENCED_SETTING });
   });
   forgetServerRole();

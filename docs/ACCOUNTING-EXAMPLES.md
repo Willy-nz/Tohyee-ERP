@@ -25807,7 +25807,10 @@ read their books on an old main that has stopped. Tested in
   was made the main after this one last was, it **stops**: every change is
   refused with "This server is no longer the main one", no jobs run, and a
   banner says so. People can still read their books there. The new main
-  isn't stopped by its own note. If the note couldn't be written (the
+  isn't stopped by its own note. The note carries a code made with the main's
+  recovery key, which both servers hold: one without a right code, or dated
+  more than a day ahead, doesn't stop a server. It carries on, and its server
+  admins are told by email and on the Backup server page. If the note couldn't be written (the
   folder was unreachable), the switch-over screen says to keep the old
   main off.
 - **BKS18 A mistake.** On a stopped old main, a server admin on the server
