@@ -9,7 +9,8 @@ import { addAllocation, reallocate, removeAllocation, setEffectiveDate } from "@
 import { bookPayments, countBookPayment, setPaymentAccounts } from "@/lib/tax/income/book-payments";
 import { buildIca } from "@/lib/tax/income/ica";
 import { addIrdDocument } from "@/lib/tax/income/ird-documents";
-import { addPayment, buildIncomeTax, getIncomeTaxSettings, listPayments, saveIncomeTaxYear, updateIncomeTaxSettings } from "@/lib/tax/income/service";
+import { addPayment, buildIncomeTax, getIncomeTaxSettings, listPayments, updateIncomeTaxSettings } from "@/lib/tax/income/service";
+import { saveIncomeTaxYear } from "@/lib/tax/income/year-save";
 import { apiRequest, createTestOrganisation, createTestUser, describeWithDatabase, inOrganisation, key, sessionCookieFor, startTestServer, type TestServer } from "../helpers/test-server";
 
 const PDF = new TextEncoder().encode("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n");

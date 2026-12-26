@@ -6,7 +6,8 @@ import type { OrgTx } from "@/lib/db/org-transaction";
 import { postJournal } from "@/lib/ledger/journals";
 import { saveBusinessStructure } from "@/lib/organisations/entity";
 import { addBeneficiary, deleteBeneficiary, listBeneficiaryIncome, saveBeneficiaryIncome, updateBeneficiary } from "@/lib/tax/income/beneficiaries";
-import { buildIncomeTax, getIncomeTaxSettings, getIncomeTaxYear, saveIncomeTaxYear, updateIncomeTaxSettings } from "@/lib/tax/income/service";
+import { buildIncomeTax, getIncomeTaxSettings, getIncomeTaxYear, updateIncomeTaxSettings } from "@/lib/tax/income/service";
+import { saveIncomeTaxYear } from "@/lib/tax/income/year-save";
 import { apiRequest, createTestOrganisation, createTestUser, describeWithDatabase, inOrganisation, key, sessionCookieFor, startTestServer, type TestServer } from "../helpers/test-server";
 
 /** Income tax for trusts (TRU1-TRU27, following common practice, not yet reviewed). A made-up trust. */

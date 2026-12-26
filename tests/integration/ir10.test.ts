@@ -9,7 +9,8 @@ import { createFixedAsset, createFixedAssetType } from "@/lib/fixed-assets/servi
 import { postJournal } from "@/lib/ledger/journals";
 import { setTaxDetails } from "@/lib/tax/income/assets";
 import { listIr10Accounts, setIr10Account } from "@/lib/tax/income/ir10";
-import { buildIncomeTax, getIncomeTaxSettings, saveIncomeTaxYear, setAccountTreatment, updateIncomeTaxSettings } from "@/lib/tax/income/service";
+import { buildIncomeTax, getIncomeTaxSettings, setAccountTreatment, updateIncomeTaxSettings } from "@/lib/tax/income/service";
+import { saveIncomeTaxYear } from "@/lib/tax/income/year-save";
 import { apiRequest, createTestOrganisation, createTestUser, describeWithDatabase, inOrganisation, key, sessionCookieFor, startTestServer, type TestServer } from "../helpers/test-server";
 
 const noContext = undefined as unknown;

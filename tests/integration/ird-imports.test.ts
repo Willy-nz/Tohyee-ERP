@@ -8,7 +8,8 @@ import { coreQuery } from "@/lib/db/transactions";
 import type { IrdImportMapping } from "@/lib/tax/income/ird-import-kinds";
 import { addIrdDocument, getIrdDocumentContent } from "@/lib/tax/income/ird-documents";
 import { acceptImportRow, acceptImportRows, createIrdImport, declineImportRow, deleteIrdMapping, getIrdImport, importedFigures, listIrdMappings, previewIrdImport, readIrdImportFile } from "@/lib/tax/income/ird-imports";
-import { addPayment, buildIncomeTax, getIncomeTaxSettings, getIncomeTaxYear, listPayments, saveIncomeTaxYear, updateIncomeTaxSettings } from "@/lib/tax/income/service";
+import { addPayment, buildIncomeTax, getIncomeTaxSettings, getIncomeTaxYear, listPayments, updateIncomeTaxSettings } from "@/lib/tax/income/service";
+import { saveIncomeTaxYear } from "@/lib/tax/income/year-save";
 import { apiRequest, createTestOrganisation, createTestUser, describeWithDatabase, inOrganisation, key, sessionCookieFor, startTestServer, type TestServer } from "../helpers/test-server";
 
 const noContext = undefined as unknown;

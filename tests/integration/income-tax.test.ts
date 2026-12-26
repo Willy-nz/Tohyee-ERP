@@ -16,10 +16,10 @@ import {
   getIncomeTaxSettings,
   getIncomeTaxYear,
   removePayment,
-  saveIncomeTaxYear,
   setAccountTreatment,
   updateIncomeTaxSettings,
 } from "@/lib/tax/income/service";
+import { saveIncomeTaxYear } from "@/lib/tax/income/year-save";
 import { apiRequest, createTestOrganisation, createTestUser, describeWithDatabase, inOrganisation, key, sessionCookieFor, startTestServer, type TestServer } from "../helpers/test-server";
 
 const noContext = undefined as unknown;

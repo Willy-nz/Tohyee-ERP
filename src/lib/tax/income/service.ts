@@ -24,9 +24,7 @@ import { AIM_NOTE, provisionalForYear } from "@/lib/tax/income/provisional-build
 import type { ProvisionalOptionSetting } from "@/lib/tax/income/provisional-option-store";
 import { optionRequirements, type ProvisionalOption } from "@/lib/tax/income/provisional-options";
 import {
-  EXPENSE_TREATMENTS,
   endOfYearTaxDue,
-  INCOME_TREATMENTS,
   INTEREST_THRESHOLD,
   incomeYearDates,
   incomeYearLabel,
@@ -46,8 +44,6 @@ import {
   TAXPAYER_TYPES,
   TAXPAYER_TYPE_LABELS,
   type TaxpayerType,
-  TREATMENT_LABELS,
-  TREATMENTS,
   type Treatment,
   type Workpaper,
   workpaper,
@@ -55,7 +51,12 @@ import {
   accountAdjustment,
   FIRST_SUPPORTED_INCOME_YEAR,
 } from "@/lib/tax/income/rules";
-import { optionalBoolean, optionalString, requireBoolean, requireId, requireIdempotencyKey, requireOneOf, requireString } from "@/lib/validation";
+import { type AccountTreatment, listAccountTreatments } from "@/lib/tax/income/treatments";
+import { emptyYear, getIncomeTaxYear, type IncomeTaxYear, requireIncomeYear, requireVersion } from "@/lib/tax/income/years";
+import { optionalString, requireBoolean, requireId, requireIdempotencyKey, requireOneOf, requireString } from "@/lib/validation";
+
+export { type AccountTreatment, listAccountTreatments, setAccountTreatment } from "@/lib/tax/income/treatments";
+export { getIncomeTaxYear, type IncomeTaxYear, requireIncomeYear } from "@/lib/tax/income/years";
 
 /*
  * Income tax, stage 1 (examples ITX1-ITX10): the taxable income
@@ -117,12 +118,6 @@ export async function getIncomeTaxSettings(tx: OrgTx): Promise<IncomeTaxSettings
   return toSettings(result.rows[0]);
 }
 
-function requireVersion(input: unknown): number {
-  const value = typeof input === "string" ? Number(input) : input;
-  if (typeof value !== "number" || !Number.isInteger(value) || value < 1) throw new ValidationError("version must be the version you loaded.");
-  return value;
-}
-
 /** Company or individual, and whether a tax agent's extension of time applies (ITX1, ITX10). */
 export async function updateIncomeTaxSettings(
   tx: OrgTx,
@@ -163,227 +158,6 @@ export async function updateIncomeTaxSettings(
     },
   });
   return toSettings(updated.rows[0]);
-}
-
-// --- Account treatments --------------------------------------------------------
-
-export type AccountTreatment = {
-  accountId: string;
-  code: string;
-  name: string;
-  side: "income" | "expense";
-  isActive: boolean;
-  treatment: Treatment;
-  businessUsePercent: string | null;
-  /** Set on this account, rather than the default. */
-  isSet: boolean;
-};
-
-type TreatmentRow = {
-  id: string;
-  code: string;
-  name: string;
-  account_class: "revenue" | "expense";
-  system_key: string | null;
-  is_active: boolean;
-  treatment: Treatment | null;
-  business_use_percent: string | null;
-};
-
-function toTreatment(row: TreatmentRow): AccountTreatment {
-  // The capital gains on disposal account starts as not taxable (ITX2).
-  const fallback: Treatment = row.system_key === "fixed_asset_capital_gain" ? "not_taxable" : "full";
-  return {
-    accountId: row.id,
-    code: row.code,
-    name: row.name,
-    side: row.account_class === "revenue" ? "income" : "expense",
-    isActive: row.is_active,
-    treatment: row.treatment ?? fallback,
-    businessUsePercent: row.business_use_percent,
-    isSet: row.treatment !== null,
-  };
-}
-
-export async function listAccountTreatments(tx: OrgTx): Promise<AccountTreatment[]> {
-  const result = await tx.query<TreatmentRow>(
-    `select a.id::text, a.code, a.name, a.account_class, a.system_key, a.is_active, t.treatment, t.business_use_percent::text
-       from accounts a left join account_tax_treatments t on t.account_id = a.id
-      where a.account_class in ('revenue', 'expense')
-      order by a.code, a.id`,
-  );
-  return result.rows.map(toTreatment);
-}
-
-/** Sets how an income or expense account counts for income tax (ITX2). */
-export async function setAccountTreatment(tx: OrgTx, input: { accountId: unknown; treatment: unknown; businessUsePercent?: unknown }): Promise<AccountTreatment> {
-  const accountId = requireId(input.accountId, "accountId");
-  const treatment = requireOneOf(input.treatment, "treatment", TREATMENTS);
-  const found = await tx.query<TreatmentRow>(
-    `select a.id::text, a.code, a.name, a.account_class, a.system_key, a.is_active, t.treatment, t.business_use_percent::text
-       from accounts a left join account_tax_treatments t on t.account_id = a.id where a.id = $1 for update of a`,
-    [accountId],
-  );
-  const row = found.rows[0];
-  if (!row) throw new NotFoundError("Account not found.");
-  if (row.account_class !== "revenue" && row.account_class !== "expense") throw new ValidationError(`${row.code} ${row.name} isn't an income or expense account, so it has no income tax treatment.`);
-  const side = row.account_class === "revenue" ? "income" : "expense";
-  const allowed = side === "income" ? INCOME_TREATMENTS : EXPENSE_TREATMENTS;
-  if (!allowed.includes(treatment)) {
-    throw new ValidationError(`${row.code} ${row.name} is an ${side} account: choose ${allowed.map((entry) => TREATMENT_LABELS[entry]).join(", ")}.`);
-  }
-  let percent: string | null = null;
-  if (treatment === "business_use") {
-    percent = parseDecimalInput(input.businessUsePercent, "businessUsePercent", { maxScale: 2, allowZero: true });
-    if (cmp(dec(percent), dec("100")) >= 0) throw new ValidationError("businessUsePercent must be under 100 (100% business use counts in full).");
-  }
-  const before = toTreatment(row);
-  await tx.query(
-    `insert into account_tax_treatments (account_id, treatment, business_use_percent, updated_by_email) values ($1, $2, $3::numeric, $4)
-     on conflict (account_id) do update set treatment = excluded.treatment, business_use_percent = excluded.business_use_percent,
-       updated_by_email = excluded.updated_by_email, updated_at = now()`,
-    [accountId, treatment, percent, tx.actor.email],
-  );
-  await writeAuditEvent(tx, {
-    eventType: "income_tax.treatment_set",
-    entityType: "account",
-    entityId: accountId,
-    details: { code: row.code, from: { treatment: before.treatment, businessUsePercent: before.businessUsePercent }, to: { treatment, businessUsePercent: percent } },
-  });
-  return { ...before, treatment, businessUsePercent: percent, isSet: true };
-}
-
-// --- Typed IRD figures ---------------------------------------------------------
-
-export type IncomeTaxYear = {
-  incomeYear: number;
-  assessedRit: string | null;
-  returnFiledOn: string | null;
-  lossesBroughtForward: string;
-  /** RWT, PAYE and other refundable credits (IR4 box 17A, IR3 box 21A). */
-  taxCredits: string;
-  /** Imputation credits on dividends received (IR4 and IR3 box 14). */
-  imputationCredits: string;
-  /** Overseas tax paid (IR4 box 18A, IR3 box 17A). */
-  overseasTaxPaid: string;
-  /** An individual's excess imputation credits brought forward, from IRD's letter (IR3 box 34). */
-  imputationBroughtForward: string;
-  otherIncome: string;
-  /** IR10 box 1: more than one line of business. */
-  multipleActivity: boolean;
-  /** 0 until something's typed for the year. */
-  version: number;
-  updatedByEmail: string | null;
-  updatedAt: string | null;
-};
-
-type YearRow = {
-  income_year: number;
-  assessed_rit: string | null;
-  return_filed_on: string | null;
-  losses_brought_forward: string;
-  tax_credits: string;
-  imputation_credits: string;
-  overseas_tax_paid: string;
-  imputation_brought_forward: string;
-  other_income: string;
-  multiple_activity: boolean;
-  version: number;
-  updated_by_email: string | null;
-  updated_at: string;
-};
-
-const YEAR_COLUMNS = "income_year, assessed_rit::text, return_filed_on::text, losses_brought_forward::text, tax_credits::text, imputation_credits::text, overseas_tax_paid::text, imputation_brought_forward::text, other_income::text, multiple_activity, version, updated_by_email, updated_at";
-
-function toYear(row: YearRow): IncomeTaxYear {
-  return {
-    incomeYear: row.income_year,
-    assessedRit: row.assessed_rit,
-    returnFiledOn: row.return_filed_on,
-    lossesBroughtForward: row.losses_brought_forward,
-    taxCredits: row.tax_credits,
-    imputationCredits: row.imputation_credits,
-    overseasTaxPaid: row.overseas_tax_paid,
-    imputationBroughtForward: row.imputation_brought_forward,
-    otherIncome: row.other_income,
-    multipleActivity: row.multiple_activity,
-    version: row.version,
-    updatedByEmail: row.updated_by_email,
-    updatedAt: new Date(row.updated_at).toISOString(),
-  };
-}
-
-function emptyYear(incomeYear: number): IncomeTaxYear {
-  return { incomeYear, assessedRit: null, returnFiledOn: null, lossesBroughtForward: "0.00", taxCredits: "0.00", imputationCredits: "0.00", overseasTaxPaid: "0.00", imputationBroughtForward: "0.00", otherIncome: "0.00", multipleActivity: false, version: 0, updatedByEmail: null, updatedAt: null };
-}
-
-export function requireIncomeYear(input: unknown): number {
-  const value = typeof input === "string" && /^\d{4}$/.test(input.trim()) ? Number(input) : input;
-  if (typeof value !== "number" || !Number.isInteger(value) || !isSupportedIncomeYear(value)) {
-    throw new ValidationError(`incomeYear must be a year from ${FIRST_SUPPORTED_INCOME_YEAR} (the 2026 income year is 1 April 2025 to 31 March 2026).`);
-  }
-  return value;
-}
-
-export async function getIncomeTaxYear(tx: OrgTx, incomeYear: number): Promise<IncomeTaxYear> {
-  const result = await tx.query<YearRow>(`select ${YEAR_COLUMNS} from income_tax_years where income_year = $1`, [incomeYear]);
-  return result.rows[0] ? toYear(result.rows[0]) : emptyYear(incomeYear);
-}
-
-function amountOrZero(input: unknown, field: string, allowNegative = false): string {
-  if (input == null || input === "") return "0";
-  return parseDecimalInput(input, field, { maxScale: 2, allowZero: true, allowNegative });
-}
-
-/** Saves what IRD has for an income year, typed in (ITX3-ITX6). */
-export async function saveIncomeTaxYear(
-  tx: OrgTx,
-  input: { incomeYear: unknown; assessedRit?: unknown; returnFiledOn?: unknown; lossesBroughtForward?: unknown; taxCredits?: unknown; imputationCredits?: unknown; overseasTaxPaid?: unknown; imputationBroughtForward?: unknown; otherIncome?: unknown; multipleActivity?: unknown; version: unknown },
-): Promise<IncomeTaxYear> {
-  const incomeYear = requireIncomeYear(input.incomeYear);
-  const version = typeof input.version === "number" && input.version === 0 ? 0 : requireVersion(input.version);
-  const assessedRit = input.assessedRit == null || input.assessedRit === "" ? null : parseDecimalInput(input.assessedRit, "assessedRit", { maxScale: 2, allowZero: true });
-  const returnFiledOn = input.returnFiledOn == null || input.returnFiledOn === "" ? null : parseIsoDate(input.returnFiledOn, "returnFiledOn");
-  if ((assessedRit === null) !== (returnFiledOn === null)) {
-    throw new ValidationError("Type both IRD's assessed RIT and the date the return was filed, or neither.");
-  }
-  const yearEnd = incomeYearDates(incomeYear, await financialYearEndMonth(tx)).end;
-  if (returnFiledOn !== null && returnFiledOn <= yearEnd) throw new ValidationError(`The ${incomeYear} return can't be filed before the income year ends on ${shortDate(yearEnd)}.`);
-  const losses = amountOrZero(input.lossesBroughtForward, "lossesBroughtForward");
-  const credits = amountOrZero(input.taxCredits, "taxCredits");
-  const otherIncome = amountOrZero(input.otherIncome, "otherIncome", true);
-  const multipleActivity = optionalBoolean(input.multipleActivity, "multipleActivity") ?? false;
-  const before = await getIncomeTaxYear(tx, incomeYear);
-  // Left out (undefined), these two keep what's saved, so callers from before they existed don't wipe them.
-  const imputation = input.imputationCredits === undefined ? before.imputationCredits : amountOrZero(input.imputationCredits, "imputationCredits");
-  const overseas = input.overseasTaxPaid === undefined ? before.overseasTaxPaid : amountOrZero(input.overseasTaxPaid, "overseasTaxPaid");
-  const broughtForward = input.imputationBroughtForward === undefined ? before.imputationBroughtForward : amountOrZero(input.imputationBroughtForward, "imputationBroughtForward");
-  if (!isZero(dec(broughtForward))) {
-    const type = await tx.query<{ taxpayer_type: string | null }>("select taxpayer_type from income_tax_settings where id");
-    if (type.rows[0]?.taxpayer_type === "company") throw new ValidationError("A company doesn't bring excess imputation credits forward: they become a loss to carry forward instead.");
-  }
-  if (before.version !== version) throw new ConflictError(`Someone else changed the ${incomeYear} figures. Reload and try again.`);
-  const saved = await tx.query<YearRow>(
-    `insert into income_tax_years (income_year, assessed_rit, return_filed_on, losses_brought_forward, tax_credits, other_income, multiple_activity, updated_by_email, imputation_credits, overseas_tax_paid, imputation_brought_forward)
-     values ($1, $2::numeric, $3::date, $4::numeric, $5::numeric, $6::numeric, $8, $7, $9::numeric, $10::numeric, $11::numeric)
-     on conflict (income_year) do update set assessed_rit = excluded.assessed_rit, return_filed_on = excluded.return_filed_on,
-       losses_brought_forward = excluded.losses_brought_forward, tax_credits = excluded.tax_credits, other_income = excluded.other_income,
-       imputation_credits = excluded.imputation_credits, overseas_tax_paid = excluded.overseas_tax_paid, imputation_brought_forward = excluded.imputation_brought_forward,
-       multiple_activity = excluded.multiple_activity, version = income_tax_years.version + 1, updated_by_email = excluded.updated_by_email, updated_at = now()
-     returning ${YEAR_COLUMNS}`,
-    [incomeYear, assessedRit, returnFiledOn, losses, credits, otherIncome, tx.actor.email, multipleActivity, imputation, overseas, broughtForward],
-  );
-  const after = toYear(saved.rows[0]);
-  await writeAuditEvent(tx, {
-    eventType: "income_tax.year_saved",
-    entityType: "income_tax_year",
-    entityId: String(incomeYear),
-    details: {
-      from: { assessedRit: before.assessedRit, returnFiledOn: before.returnFiledOn, lossesBroughtForward: before.lossesBroughtForward, taxCredits: before.taxCredits, imputationCredits: before.imputationCredits, overseasTaxPaid: before.overseasTaxPaid, imputationBroughtForward: before.imputationBroughtForward, otherIncome: before.otherIncome, multipleActivity: before.multipleActivity },
-      to: { assessedRit: after.assessedRit, returnFiledOn: after.returnFiledOn, lossesBroughtForward: after.lossesBroughtForward, taxCredits: after.taxCredits, imputationCredits: after.imputationCredits, overseasTaxPaid: after.overseasTaxPaid, imputationBroughtForward: after.imputationBroughtForward, otherIncome: after.otherIncome, multipleActivity: after.multipleActivity },
-    },
-  });
-  return after;
 }
 
 // --- Typed adjustments and payments -----------------------------------------
