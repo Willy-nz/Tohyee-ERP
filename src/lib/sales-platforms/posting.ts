@@ -34,6 +34,7 @@ import {
 } from "@/lib/sales-platforms/orders";
 import { addedChargeMessage, coveredMessage, isAddedChargeMessage, orderCover } from "@/lib/sales-platforms/order-edits";
 import { SALES_PLATFORM_LABELS, type SalesPlatform, type SyncResult } from "@/lib/sales-platforms/types";
+import { enteredByHandMessage, refundEnteredByHand, refundHasCreditNote } from "@/lib/sales-platforms/refund-recheck";
 import { restockSent } from "@/lib/sales-platforms/sent-cancelled";
 import { closeHeld, countSent, holdAfterInvoicing, holdLines, refundHeld, saveHeld, takeRefundFromHeld } from "@/lib/sales-platforms/when-sent";
 
@@ -894,18 +895,33 @@ export async function postOrder(tx: OrgTx, context: PostingContext, order: Platf
   const overseas = await contactIsOverseas(tx, doc.contact_id!);
   const items = await linkedItems(tx, posting, order.lines.flatMap((line) => (line.variantId ? [line.variantId] : [])));
   for (const refund of order.refunds) {
-    if (await findDocument(tx, posting, "refund", refund.externalId)) continue;
+    // SPC59-SPC60: one kept with no credit note may have been read before its money went back, so it's looked at again.
+    const earlier = await findDocument(tx, posting, "refund", refund.externalId);
+    if (earlier && (await refundHasCreditNote(tx, earlier.id))) continue;
     // What was sent before the refund counts first, so the refund comes out of what was still held then (SWS5).
     if (!(await countWhatWasSent(refund.processedAt ?? refund.createdAt))) return;
     const held = heldOrder ? await refundHeld(tx, posting.connectionId, id) : null;
     const plan = planRefund(order, refund, posting, items, overseas, held);
+    if (plan.ok === "pending") {
+      failedRefund = true;
+      if (await log(tx, context, { action: "waiting", recordKind: "refund", externalId: refund.externalId, message: `${plan.reason} It's read again at the next sync.` })) {
+        context.counts.waiting = (context.counts.waiting ?? 0) + 1;
+      }
+      continue;
+    }
     if (plan.ok === "nothing") {
+      if (earlier) continue;
       await saveDocument(tx, posting, "refund", refund.externalId, { state: "done", order_external_id: id, name: order.name });
       await log(tx, context, { action: "skipped", recordKind: "refund", externalId: refund.externalId, message: plan.reason });
       continue;
     }
     if (!plan.ok) {
       await refused(tx, context, "refund", refund.externalId, plan.reason);
+      continue;
+    }
+    const byHand = earlier ? await refundEnteredByHand(tx, { invoiceId: doc.invoice_id, total: plan.total }) : null;
+    if (byHand) {
+      await log(tx, context, { action: "skipped", recordKind: "refund", externalId: refund.externalId, message: enteredByHandMessage(order, plan.refunded, byHand) });
       continue;
     }
     if (!owingInvoice && (!refundTarget?.ok || !refundTarget.accountCode)) {

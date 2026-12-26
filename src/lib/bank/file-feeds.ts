@@ -508,6 +508,7 @@ async function checkMailbox(organisation: OrganisationRecord, actor: Actor, row:
       { host: row.imap_host!, port: 993, username: row.imap_username!, password: decryptSecret(row.imap_password_ciphertext!) },
       row.mail_folder_id!,
       skip,
+      (name) => STATEMENT_FILE.test(name),
     );
   }
   let files = 0;

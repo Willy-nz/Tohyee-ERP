@@ -1817,6 +1817,14 @@ subfolder `ANZ business`.
   them.
 - **BF10** Removing a feed keeps every import it made and what's been seen,
   so linking the same subfolder again doesn't import old files twice.
+- **BF11** (following common practice, not yet reviewed) An IMAP mailbox
+  gives the same kinds of file as a Gmail one. A message in its Inbox has
+  `K-200.pdf` and `june.ofx` with two lines (-46.00 Z ENERGY, 115.00 KORU
+  LTD): the check imports **2** lines and ignores the PDF. Before this only
+  spreadsheet and text files were seen there, and the message was marked
+  read. After the update (tenant migration 0350) each IMAP message that gave
+  no lines is read once more; one that did, and every Gmail and Microsoft
+  message, isn't. A line already in the account is still recognised (BK2).
 
 **Questions for the owner (automatic statement files), decided**:
 1. Every 6 hours by default, 1 to 24 as Akahu: **yes**.
@@ -1826,7 +1834,8 @@ subfolder `ANZ business`.
    Analytics, and organisation admins pick subfolders of it (BF9): **yes**
   .
 
-Tests: `tests/integration/bank-file-feeds.test.ts`.
+Tests: `tests/integration/bank-file-feeds.test.ts`; BF11:
+`tests/integration/imap-bills-and-bank-files.test.ts`.
 
 Not supported yet (refused rather than guessed): zipped statement files;
 Tohyee's own email addresses (no relay); checking a file's account number
@@ -7339,12 +7348,29 @@ approve. The 60 days are counted back from the day the orders are read.
   before GST), which is more than the 40.00 INV-0001 put in sales. Once the
   11.50 is invoiced (SPC57), the 50.00 is moved from sales to 2350 in one
   journal, as SWS13 does.
+- **SPC59 A refund still going through** (following common practice, not yet
+  reviewed). #1001 (46.00) has 23.00 refunded on 6 Oct, and Shopify says the
+  refund's payment is **pending**. Nothing is posted; the log says it's
+  still going through, and the order is read again at each sync, whether or
+  not it changes in the shop. When it succeeds, one credit note of 23.00 is
+  made and paid back (SPC14): sales go from 40.00 to 20.00 and GST from 6.00
+  to 3.00. If it fails, nothing is posted. A refund sent back as 10.00 and
+  13.00 with only the 10.00 through waits for both, then makes one credit
+  note of 23.00.
+- **SPC60 Refunds missed before SPC59.** They were kept as finished with no
+  credit note. After the update (tenant migration 0350) their orders are
+  read again at the next sync: one that has since gone through is posted,
+  once, as SPC59; one that returned no money is left as it was. If an
+  approved credit note entered by hand has the same customer and total and
+  is dated on or after the invoice, the refund isn't posted: the log says
+  "#1001's refund of 23.00 looks like CN-0001, which was entered by hand".
 
 Built. Tests: `tests/integration/shopify-order-history.test.ts` (SPC47-SPC51)
 and `tests/unit/sales-platform-order-history.test.ts`. SPC54-SPC55:
 `tests/unit/sales-platform-orders.test.ts` and
 `tests/integration/sales-platform-orders.test.ts`. SPC56-SPC58:
-`tests/integration/sales-platform-order-edits.test.ts`. Not built: posting
+`tests/integration/sales-platform-order-edits.test.ts`. SPC59-SPC60:
+`tests/integration/sales-platform-pending-refund.test.ts`. Not built: posting
 the added lines and their payment without a person (see issue #136).
 
 ### Shopify products as stock or non-stock (SSD1-SSD3; the details are Claude's, not yet reviewed)
@@ -10086,6 +10112,13 @@ connected AI key at the draft level owned by the owner (admin).
   when and why.
 - **BI7** An AI key at the read level can list and read the inbox but not
   make drafts; a viewer can see the inbox but not change it.
+- **BI8** (following common practice, not yet reviewed) The bills mailbox is
+  an IMAP one. An email with `K-200.pdf` adds **1** item, as a Gmail one
+  does (BI2). Before this an IMAP mailbox's PDFs and pictures weren't seen,
+  and the email was marked read with nothing added. After the update (tenant
+  migration 0350) each IMAP email that added nothing is read once more, so
+  older bills can arrive in the inbox now; one whose file is already on a
+  bill says so (DU1). An email that did add a file isn't read again.
 
 ### Duplicate bills
 

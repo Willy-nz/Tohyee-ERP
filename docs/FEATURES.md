@@ -1056,7 +1056,7 @@ that something happened.
   usual; a locked period leaves it waiting with the reason. Nobody approves
   their own document. The connected AI can submit and list, never approve.
   Repeating bills under a rule are submitted instead.
-- **Bills inbox** (Purchases, `/operations/bills/inbox`; BI1-BI7, tenant migration 0097): supplier
+- **Bills inbox** (Purchases, `/operations/bills/inbox`; BI1-BI8, tenant migration 0097): supplier
   bills and receipts (PDF, JPG, PNG, HEIC) waiting to be entered, uploaded
   several at a time or read from a **mailbox folder or Gmail label** (an
   admin's own CRM mailbox or IMAP, every hour or with Check now, each email
@@ -1194,7 +1194,7 @@ that something happened.
   label (the admin's own CRM mailbox, or IMAP with an app password), every
   6 hours by default (1-24) or with Check now. Each file is imported as if
   by hand, read again only when it changes; CSV and Excel files must match
-  the columns of the last file imported by hand, or they wait (examples BF1-BF10). **SimpleFIN bank feeds** for overseas
+  the columns of the last file imported by hand, or they wait (examples BF1-BF11). **SimpleFIN bank feeds** for overseas
   accounts (mostly US banks): the organisation connects its own SimpleFIN
   Bridge account with a setup token, links each account (its currency must
   match, so USD accounts work), chooses the bank's time zone, and transactions
@@ -1832,7 +1832,8 @@ that something happened.
   tax codes; untaxed lines take the zero-rated or exempt code chosen, or
   the GST code when GST is in their price (SPC52).
   Guest checkouts go to the customer contact chosen for them, or are
-  refused (SPC24). An order paid in another currency comes in at the
+  refused (SPC24). A refund still going through waits and is read again
+  until it's done (SPC59). An order paid in another currency comes in at the
   shop's own amounts, which are what its payout pays, and the log says what
   was paid (SPC54, tenant migration 0343 tries the ones refused before
   again); one whose converted lines don't add up to its total is

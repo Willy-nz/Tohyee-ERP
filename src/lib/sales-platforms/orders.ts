@@ -492,7 +492,12 @@ export type RefundPlan =
       restockSent: Array<{ lineId: string; quantity: string }>;
     }
   | Refusal
-  | { ok: "nothing"; reason: string };
+  | { ok: "nothing"; reason: string }
+  /** SPC59: the shop hasn't finished giving the money back; read again at the next sync. */
+  | { ok: "pending"; reason: string };
+
+/** Refund transactions whose outcome isn't known yet: they can still succeed or fail (SPC59). */
+const UNFINISHED = new Set(["PENDING", "AWAITING_RESPONSE", "UNKNOWN"]);
 
 /**
  * A refund's credit note lines (SPC14): each refunded line at Shopify's
@@ -514,6 +519,10 @@ export function planRefund(
   if (refund.incomplete) return refuse(`${what} has more lines or transactions than Tohyee reads.`);
   if (refund.adjustments > 0) return refuse(`${what} has an order adjustment (a refund that differs from its lines); refunds like that aren't supported yet.`);
   if (returned.some((t) => t.gateway === "gift_card")) return refuse(`${what} went back to a gift card; gift cards aren't supported yet.`);
+  // SPC59: part of a refund still going through would leave its credit note short, so all of it waits.
+  if (refund.transactions.some((t) => t.kind === "REFUND" && !t.test && UNFINISHED.has(t.status))) {
+    return { ok: "pending", reason: `${what} is still going through in ${rules.platformName ?? "Shopify"}, so it isn't posted yet.` };
+  }
   if (!isPositive(refunded)) return { ok: "nothing", reason: `${what} returned no money, so there's nothing to post.` };
   const at = refund.processedAt ?? refund.createdAt ?? returned[0]?.processedAt ?? order.processedAt;
   // A refund is taxed as the order was: registered or not on the order's date.
