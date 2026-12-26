@@ -6,6 +6,7 @@ import { useApiData } from "@/components/hooks";
 import { Button,Card,Field,Notice,ui } from "@/components/ui";
 import { api,errorMessage } from "@/lib/client/api";
 import { formatMoney,personName } from "@/lib/format";
+import { provenText,type ProvenBasis } from "@/lib/tax/income/dividend-list";
 import { IMPUTATION_BASES,IMPUTATION_BASIS_LABELS } from "@/lib/tax/income/dividend-credits";
 import { incomeYearLabel,type TaxpayerType } from "@/lib/tax/income/rules";
 import type { IncomeTaxReport,IncomeTaxYear } from "@/lib/tax/income/service";
@@ -29,7 +30,7 @@ export function YearFigures({ organisationId, incomeYear, type, years, endMonth,
       </Field>
       {report && report.supported ? (
         <>
-          <YearForm key={`${year}-${report.typed.version}`} organisationId={organisationId} typed={report.typed} type={type} lastYearExcess={report.lastYearExcessImputation} onSaved={() => { loaded.reload(); onSaved(); }} />
+          <YearForm key={`${year}-${report.typed.version}`} organisationId={organisationId} typed={report.typed} listed={report.dividends.length > 0} proven={report.provenCredits} type={type} lastYearExcess={report.lastYearExcessImputation} onSaved={() => { loaded.reload(); onSaved(); }} />
           <Payments key={`p-${year}`} organisationId={organisationId} incomeYear={year} payments={report.payments} total={report.paidTotal} instalmentCount={report.provisional.kind === "schedule" ? report.provisional.instalments.length : 3} onSaved={() => { loaded.reload(); onSaved(); }} />
         </>
       ) : loaded.error ? (
@@ -46,7 +47,7 @@ function isSome(value: string): boolean {
   return /[1-9]/.test(value);
 }
 
-function YearForm({ organisationId, typed, type, lastYearExcess, onSaved }: { organisationId: string; typed: IncomeTaxYear; type: TaxpayerType; lastYearExcess: string | null; onSaved: () => void }) {
+function YearForm({ organisationId, typed, listed, proven, type, lastYearExcess, onSaved }: { organisationId: string; typed: IncomeTaxYear; listed: boolean; proven: ProvenBasis | null; type: TaxpayerType; lastYearExcess: string | null; onSaved: () => void }) {
   const [form, setForm] = useState({
     assessedRit: typed.assessedRit ?? "",
     returnFiledOn: typed.returnFiledOn ?? "",
@@ -84,16 +85,18 @@ function YearForm({ organisationId, typed, type, lastYearExcess, onSaved }: { or
         <Field label="Losses brought forward">
           <input inputMode="decimal" value={form.lossesBroughtForward} onChange={(event) => set("lossesBroughtForward")(event.target.value)} />
         </Field>
-        <Field label="Tax credits" hint="PAYE, RWT and other credits that are refunded if more than the tax. Not imputation credits or overseas tax.">
+        <Field label="Tax credits" hint={`PAYE, RWT and other credits that are refunded if more than the tax. Not imputation credits or overseas tax${listed ? ", or RWT on the dividends listed" : ""}.`}>
           <input inputMode="decimal" value={form.taxCredits} onChange={(event) => set("taxCredits")(event.target.value)} />
         </Field>
+        {listed ? null : (
         <Field label="Imputation credits received" hint="Allowable credits on this year's dividends (the limit for each dividend isn't checked). They can bring the tax to nil but aren't refunded.">
           <input inputMode="decimal" value={form.imputationCredits} onChange={(event) => set("imputationCredits")(event.target.value)} />
         </Field>
-        {isSome(form.imputationCredits) ? (
-          <Field label="Does income already include these credits?" hint="A dividend is taxable with its credits. Look at how dividends are in the books, other income and adjustments.">
+        )}
+        {!listed && isSome(form.imputationCredits) ? (
+          <Field label="Does income already include these credits?" hint={proven ? provenText(proven, formatMoney(typed.imputationCredits)) : "A dividend is taxable with its credits. Or list the dividends under Tax calculation."}>
             <select value={form.imputationBasis} onChange={(event) => set("imputationBasis")(event.target.value)}>
-              <option value="">Not answered</option>
+              <option value="">{proven ? "Worked out from the books" : "Not answered"}</option>
               {IMPUTATION_BASES.map((basis) => (
                 <option key={basis} value={basis}>
                   {IMPUTATION_BASIS_LABELS[basis]}

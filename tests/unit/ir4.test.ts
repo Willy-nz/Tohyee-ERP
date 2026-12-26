@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { dec } from "@/lib/money/decimal";
 import { ir4Return } from "@/lib/tax/income/ir4";
-import { workpaper } from "@/lib/tax/income/rules";
+import { workpaper } from "@/lib/tax/income/workpaper";
 
 const paper = (income: string, losses = "0", credits = "0") =>
   workpaper({ type: "company", year: 2026, accounts: [], typedAdjustments: [{ description: "Income", amount: dec(income) }], otherIncome: dec("0"), lossesBroughtForward: dec(losses), taxCredits: dec(credits) });

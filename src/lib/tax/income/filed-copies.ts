@@ -14,6 +14,10 @@ export type FiledFigures = Pick<Supported, "label" | "start" | "end" | "accounts
   taxpayerType: Supported["settings"]["taxpayerType"];
   /** Assets with tax figures for the year. */
   taxAssets: Supported["taxAssets"];
+  /** Left out of copies kept before these existed. */
+  dividends?: Supported["dividends"];
+  rental?: Supported["rental"];
+  rentalProperties?: Supported["rentalProperties"];
 };
 export type FiledCopy = { id: string; returnFiledOn: string; assessedRit: string; figures: FiledFigures; createdByEmail: string | null; createdAt: string };
 
@@ -50,6 +54,9 @@ export async function keepFiledCopy(tx: OrgTx, input: { returnFiledOn: string; a
     adjustments: report.adjustments,
     taxAssets: report.taxAssets.filter((asset) => asset.year !== null),
     paidTotal: report.paidTotal,
+    dividends: report.dividends,
+    rental: report.rental,
+    rentalProperties: report.rentalProperties,
     ir3: report.ir3,
     ir4: report.ir4,
     ir6: report.ir6,

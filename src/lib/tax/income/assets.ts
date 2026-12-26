@@ -313,6 +313,8 @@ export type AssetAdjustments = {
   notSetUp: string[];
   /** Depreciation accounts of assets with tax details that have budget amounts in the rest of the year. */
   budgetedDepreciationAccounts: string[];
+  /** What those assets' book depreciation and disposals did to income, by account: already swapped for tax figures (ITX78). */
+  bookEffects: Map<string, Decimal>;
 };
 
 /** The lines that swap book depreciation and disposal results for tax ones, for assets with tax details (ITX18). */
@@ -327,11 +329,14 @@ export async function assetAdjustments(
   const assets = (await tx.query<AssetRow>(`${ASSETS_SQL} where f.status in ('registered', 'disposed') order by f.asset_number`)).rows;
   const withDetails = assets.filter((row) => row.d_method !== null);
   const notSetUp = assets.filter((row) => row.d_method === null && !(row.disposal_date !== null && row.disposal_date < start)).map((row) => `${row.asset_number} ${row.name}`);
-  if (withDetails.length === 0) return { adjustments: [], notSetUp, budgetedDepreciationAccounts: [] };
+  if (withDetails.length === 0) return { adjustments: [], notSetUp, budgetedDepreciationAccounts: [], bookEffects: new Map() };
   const ids = withDetails.map((row) => row.id);
+  const bookEffects = new Map<string, Decimal>();
   const contribution = (accountId: string, credit: Decimal, debit: Decimal) => {
     const treatment = treatments.get(accountId);
-    return mul(sub(credit, debit), factor(treatment?.treatment, treatment?.businessUsePercent ?? null));
+    const amount = mul(sub(credit, debit), factor(treatment?.treatment, treatment?.businessUsePercent ?? null));
+    bookEffects.set(accountId, add(bookEffects.get(accountId) ?? ZERO_DECIMAL, amount));
+    return amount;
   };
   // Book depreciation the ledger shows in the year for these assets (runs and disposals dated in it).
   const lines = await tx.query<{ asset_id: string; amount: string }>(
@@ -386,7 +391,7 @@ export async function assetAdjustments(
       return account ? `${account.code} ${account.name}` : entry.account_id;
     });
   }
-  return { adjustments, notSetUp, budgetedDepreciationAccounts };
+  return { adjustments, notSetUp, budgetedDepreciationAccounts, bookEffects };
 }
 
 export type TaxAssetTotals = {

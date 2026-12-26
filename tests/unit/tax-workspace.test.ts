@@ -18,7 +18,7 @@ const due = (key: string, dueDate: string, amount: string | null, estimate = tru
 function emptyYear(): Record<string, unknown> {
   return {
     supported: true, incomeYear: 2027, years: [2026, 2027], endMonth: 3,
-    accounts: [], adjustments: [], taxAssets: [], budgetName: null, payments: [], filedCopies: [],
+    accounts: [], adjustments: [], taxAssets: [], budgetName: null, payments: [], filedCopies: [], dividends: [], rentalProperties: [], rental: null, provenCredits: null,
     typed: { version: 0 }, settings: { version: 0, taxpayerType: "company" },
     lastYear: { incomeYear: 2026, rit: null, typed: false, filedOn: null },
     workpaper: { taxableIncome: "0.00", rit: "0.00" },
@@ -217,7 +217,7 @@ describe("ITX9a-ITX9c: unpaid instalments and part-year figures are said, not hi
   });
 });
 
-describe("ITX70, ITX73, ITX76, ITX77 on screen", () => {
+describe("ITX73, ITX76, ITX77 on screen", () => {
   const paper = { netProfit: "7200.00", adjustments: [], otherIncome: "0.00", imputationAdded: "0.00", rwtAdded: "0.00", beforeLosses: "7200.00", lossesBroughtForward: "0.00", lossesUsed: "0.00", taxableIncome: "7200.00", tax: "2016.00", overseasTaxPaid: "0.00", imputationCredits: "2800.00", taxCredits: "0.00", rit: "0.00", lossCarriedForward: "2800.00", imputationLoss: "2800.00", excessImputationCredits: "784.00", imputationUnanswered: true };
   const text = () => render().replace(/&#x27;/g, "'");
 
@@ -227,8 +227,9 @@ describe("ITX70, ITX73, ITX76, ITX77 on screen", () => {
     expect(text()).toContain("not whether income already includes them");
     expect(text()).toContain("Not known yet");
     expect(text()).not.toContain('data-export-value="2800.00"');
-    // ITX71 is on the same page.
-    expect(text()).toContain("doesn't ring-fence residential rental losses");
+    // ITX78, ITX83: no dividends and no rentals, so only the buttons to add one.
+    expect(text()).toContain("Add a rental property");
+    expect(text()).not.toMatch(/ring-fenc|Residential rentals|Dividends received/);
     state.report = { ...emptyYear(), start: "2025-04-01", typed: { version: 1 }, workpaper: { ...paper, imputationAdded: "2800.00", lossCarriedForward: "0.00", imputationLoss: "0.00", excessImputationCredits: "0.00", imputationUnanswered: false } };
     expect(text()).toContain("Imputation credits on dividends, added to income");
     expect(text()).not.toContain("Not known yet");

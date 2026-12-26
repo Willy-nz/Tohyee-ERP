@@ -1,6 +1,6 @@
 import { add, dec, type Decimal, isNegative, isPositive, neg, sub, truncate, ZERO_DECIMAL } from "@/lib/money/decimal";
-import { rentalBoxNote } from "@/lib/tax/income/residential-rental";
-import { money, nextYearStandard, type Workpaper } from "@/lib/tax/income/rules";
+import { money, nextYearStandard } from "@/lib/tax/income/rules";
+import { type Workpaper } from "@/lib/tax/income/workpaper";
 
 /*
  * The IR3 individual return's income boxes and the guide's Question 36 tax
@@ -11,10 +11,11 @@ import { money, nextYearStandard, type Workpaper } from "@/lib/tax/income/rules"
  * Tohyee's workpaper; boxes Tohyee has nothing for are zero, with notes.
  */
 
-export const IR3_BOXES = ["24", "other", "28", "29", "30", "31A", "31B", "32", "W1", "W2", "W3", "W4", "W5", "W6", "W7", "W8", "W9", "W10", "W11", "W12", "W13", "W14", "W15", "W16"] as const;
+export const IR3_BOXES = ["22H", "24", "other", "28", "29", "30", "31A", "31B", "32", "W1", "W2", "W3", "W4", "W5", "W6", "W7", "W8", "W9", "W10", "W11", "W12", "W13", "W14", "W15", "W16"] as const;
 export type Ir3Box = (typeof IR3_BOXES)[number];
 
 export const IR3_BOX_LABELS: Record<Ir3Box, string> = {
+  "22H": "Net residential income (boxes 22A to 22I are below)",
   "24": "Self-employed net income",
   other: "Other income typed in Tohyee, and credits added to income (put it in its own box: 11B, 13B, 14B, 23, 27…)",
   "28": "Total income",
@@ -66,7 +67,8 @@ export function ir3Return(input: { incomeYear: number; workpaper: Workpaper; pai
   const paper = input.workpaper;
   const other = dec(paper.outsideBusiness);
   const box28 = dec(paper.beforeLosses);
-  const box24 = sub(box28, other);
+  const box22H = dec(paper.residentialNet ?? "0");
+  const box24 = sub(sub(box28, other), box22H);
   const box29 = ZERO_DECIMAL;
   const box30 = sub(box28, box29);
   const box31A = dec(paper.lossesBroughtForward);
@@ -92,6 +94,7 @@ export function ir3Return(input: { incomeYear: number; workpaper: Workpaper; pai
   const signed16 = sub(signed14, w15);
   const outcome = isNegative(signed16) ? "refund" : "tax_to_pay";
   const boxes: Record<Ir3Box, string> = {
+    "22H": money(box22H),
     "24": money(box24),
     other: money(other),
     "28": money(box28),
@@ -124,8 +127,7 @@ export function ir3Return(input: { incomeYear: number; workpaper: Workpaper; pai
     outcome,
     nextYear: standard ? { incomeYear: input.incomeYear + 1, ...standard } : null,
     notes: [
-      "Box 24 holds all the books' income after tax adjustments. Interest, dividends, rents and property sales belong in their own boxes (13, 14, 22, 23, 25) instead. Moving a profit there doesn't change box 28.",
-      rentalBoxNote("28"),
+      "Box 24 holds all the books' income after tax adjustments. Interest, dividends, other rents and property sales belong in their own boxes (13, 14, 23, 25) instead; moving them doesn't change box 28. A residential rental belongs in 22: add it under Tax calculation, so its losses are ring-fenced.",
       "The other income typed in Tohyee is one figure, so put it in the box that fits it (salary or wages from your summary of income in 11B, interest in 13B, and so on). It's in box 28 either way. Imputation credits and RWT added to income are in it too: they go with the dividends or interest they came on.",
       "Worksheet box 12 is the tax credits typed for the year (the box 21A subtotal: PAYE, RWT and other credits); 5 the overseas tax paid and 7 the imputation credits received, as typed. Imputation credits more than worksheet 6 carry forward to next year's box 34 (the guide's excess imputation credits worksheet), shown on the workpaper. Worksheet 8 is the excess brought forward typed from IRD's letter.",
       "Tohyee doesn't work out the independent earner tax credit (worksheet 3), PIE income (35), the ACC earners' levy, Working for Families or student loan repayments, so those are 0.00 or left out. Donations are claimed on an IR526, not in the IR3.",

@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { dec } from "@/lib/money/decimal";
 import {
-  accountAdjustment,
   endOfYearTaxDue,
   incomeYearLabel,
   incomeYearDates,
@@ -12,12 +11,11 @@ import {
   suggestedIncomeYear,
   taxOn,
   taxRatesNote,
-  workpaper,
   type AllocationStatus,
   type AppliesTo,
   type Payment,
-  type WorkpaperAccount,
 } from "@/lib/tax/income/rules";
+import { accountAdjustment, workpaper, type WorkpaperAccount } from "@/lib/tax/income/workpaper";
 import { requirements, underpaymentInterest } from "@/lib/tax/income/uomi";
 
 /** A payment to IRD: bank date, amount, and (optionally) where it's allocated and how sure that is. */

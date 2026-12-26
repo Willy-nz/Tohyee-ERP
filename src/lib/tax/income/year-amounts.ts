@@ -2,7 +2,8 @@ import type { OrgTx } from "@/lib/db/org-transaction";
 import { addDays, monthEndOf, monthStartOf } from "@/lib/financial-year";
 import { add, dec, type Decimal, isZero, ZERO_DECIMAL } from "@/lib/money/decimal";
 import { accountTotals, financialYearEndMonth, naturalAmount } from "@/lib/reports/financial";
-import { incomeYearDates, type WorkpaperAccount } from "@/lib/tax/income/rules";
+import { incomeYearDates } from "@/lib/tax/income/rules";
+import { type WorkpaperAccount } from "@/lib/tax/income/workpaper";
 import { type AccountTreatment, listAccountTreatments } from "@/lib/tax/income/treatments";
 
 /* An income year's income and expenses for the workpaper (ITX9, ITX77). */

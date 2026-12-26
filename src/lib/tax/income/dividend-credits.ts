@@ -41,7 +41,7 @@ export function totalAdded(credits: CreditsInIncome): Decimal {
 }
 
 export const IMPUTATION_UNANSWERED_WARNING =
-  "Imputation credits are typed, but not whether income already includes them. If it doesn't, the tax is too low, and any loss or credits carried forward are wrong. Answer it under IRD's figures.";
+  "Imputation credits are typed, but not whether income already includes them. If it doesn't, the tax is too low, and any loss or credits carried forward are wrong.";
 export const ALLOWABLE_CREDITS_NOTE = "Imputation credits come off the tax as typed. Type only allowable credits: Tohyee doesn't check the limit for each dividend.";
 export const RWT_UNANSWERED_NOTE =
   "Tax credits are typed. If any are RWT on interest or dividends recorded after tax, that RWT is income too: type it as RWT not yet in income (0.00 if there's none).";

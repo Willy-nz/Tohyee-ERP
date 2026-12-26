@@ -3,7 +3,8 @@ import { dec } from "@/lib/money/decimal";
 import { ir3Return } from "@/lib/tax/income/ir3";
 import { ir4Return } from "@/lib/tax/income/ir4";
 import type { ImputationBasis } from "@/lib/tax/income/dividend-credits";
-import { type TaxpayerType, workpaper } from "@/lib/tax/income/rules";
+import { type TaxpayerType } from "@/lib/tax/income/rules";
+import { workpaper } from "@/lib/tax/income/workpaper";
 
 const paper = (type: TaxpayerType, booked: string, basis: ImputationBasis | null, input: { imputation?: string; other?: string; tax?: string; rwt?: string | null; forward?: string } = {}) =>
   workpaper({

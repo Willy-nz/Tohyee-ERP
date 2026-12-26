@@ -11,6 +11,7 @@ import { EXPENSE_TREATMENTS,INCOME_TREATMENTS,TAXPAYER_TYPE_LABELS,TREATMENT_LAB
 import type { IncomeTaxSettings,ReportAccount } from "@/lib/tax/income/service";
 import { TRUST_CLASS_LABELS, TRUST_CLASSES, type TrustClass } from "@/lib/tax/income/trust-return";
 import { TRUST_KIND_LABELS, TRUST_KINDS, type TrustKind } from "@/lib/tax/income/trusts";
+import { provenText } from "@/lib/tax/income/dividend-list";
 import { Status,Supported,negated } from "@/components/income-tax/shared";
 import { LeaveAddBackPanel } from "@/components/income-tax/leave-add-back";
 
@@ -281,9 +282,20 @@ export function Workpaper({ organisationId, report, onSaved }: { organisationId:
               </td>
             </tr>
           ) : null}
+          {(paper.dividendsAdded ?? "0.00") !== "0.00" ? (
+            <tr>
+              <td>Dividends listed that aren&apos;t in the books</td>
+              <td className={ui.num}>
+                <Money value={paper.dividendsAdded} />
+              </td>
+            </tr>
+          ) : null}
           {paper.imputationAdded !== "0.00" ? (
             <tr>
-              <td>Imputation credits on dividends, added to income</td>
+              <td>
+                Imputation credits on dividends, added to income
+                {report.provenCredits ? <div className={ui.muted}>{provenText(report.provenCredits, formatMoney(report.typed.imputationCredits))}</div> : null}
+              </td>
               <td className={ui.num}>
                 <Money value={paper.imputationAdded} />
               </td>
@@ -333,7 +345,7 @@ export function Workpaper({ organisationId, report, onSaved }: { organisationId:
           ) : null}
           {paper.imputationCredits !== "0.00" ? (
             <tr>
-              <td>Imputation credits received (typed; not below nil)</td>
+              <td>Imputation credits received (not below nil)</td>
               <td className={ui.num}>
                 <Money value={negated(paper.imputationCredits)} />
               </td>

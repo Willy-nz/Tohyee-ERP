@@ -7,7 +7,8 @@ import { add, cmp, dec, type Decimal, isNegative, isPositive, isZero, neg, sub, 
 import { accountTotals, earningsOf, financialYearEndMonth, naturalAmount } from "@/lib/reports/financial";
 import { taxAssetTotals } from "@/lib/tax/income/assets";
 import { allowedBoxes, allowedRoles, defaultBox, defaultRole, IR10_BOX_LABELS, IR10_ROLES, type Ir10Role } from "@/lib/tax/income/ir10-boxes";
-import { incomeYearDates, money, moneyText, type Treatment, type Workpaper } from "@/lib/tax/income/rules";
+import { incomeYearDates, money, moneyText, type Treatment } from "@/lib/tax/income/rules";
+import { type Workpaper } from "@/lib/tax/income/workpaper";
 import { requireId } from "@/lib/validation";
 
 /*

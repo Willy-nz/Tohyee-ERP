@@ -315,6 +315,8 @@ import { migration as m0342 } from "@/lib/db/migrations/tenant/0342-workshop-bac
 import { migration as m0343 } from "@/lib/db/migrations/tenant/0343-retry-orders-paid-in-another-currency";
 import { migration as m0344 } from "@/lib/db/migrations/tenant/0344-books-check";
 import { migration as m0345 } from "@/lib/db/migrations/tenant/0345-shared-calendar";
+import { migration as m0360 } from "@/lib/db/migrations/tenant/0360-dividends-received";
+import { migration as m0359 } from "@/lib/db/migrations/tenant/0359-residential-rentals";
 import { migration as m0357 } from "@/lib/db/migrations/tenant/0357-income-tax-filed-copies";
 import { migration as m0356 } from "@/lib/db/migrations/tenant/0356-income-tax-settings-by-year";
 import { migration as m0355 } from "@/lib/db/migrations/tenant/0355-dividend-credits-in-income";
@@ -709,4 +711,6 @@ export const tenantMigrations: readonly Migration[] = [
   m0355,
   m0356,
   m0357,
+  m0359,
+  m0360,
 ];
