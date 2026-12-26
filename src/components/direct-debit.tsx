@@ -41,6 +41,7 @@ export function GoCardlessSettingsCard({ organisationId }: { organisationId: str
   const [status, setStatus] = useState<GoCardlessStatus | null>(null);
   const [token, setToken] = useState("");
   const [environment, setEnvironment] = useState<"live" | "sandbox">("live");
+  const [replacing, setReplacing] = useState(false);
   const [codes, setCodes] = useState<{ clearing: string; payout: string; fees: string } | null>(null);
   const { busy, message, setMessage, run } = useRunner();
   const current = status ?? loaded.data?.gocardless ?? null;
@@ -164,6 +165,11 @@ export function GoCardlessSettingsCard({ organisationId }: { organisationId: str
               </Button>
             ) : null}
             {can("admin") ? (
+              <Button variant="secondary" disabled={busy || !current.secretsAvailable} onClick={() => setReplacing(!replacing)}>
+                Replace token
+              </Button>
+            ) : null}
+            {can("admin") ? (
               <Button
                 variant="danger"
                 disabled={busy}
@@ -182,6 +188,32 @@ export function GoCardlessSettingsCard({ organisationId }: { organisationId: str
               </Button>
             ) : null}
           </div>
+          {replacing && can("admin") ? (
+            <div style={{ display: "grid", gap: 12, maxWidth: 520 }}>
+              <Field label="New access token" hint={`For the same GoCardless account${current.creditorName ? ` (${current.creditorName})` : ""}. Collections on the way and payouts carry on.`}>
+                <input type="password" autoComplete="off" value={token} onChange={(event) => setToken(event.target.value)} />
+              </Field>
+              <div className={ui.actions} style={{ justifyContent: "flex-start" }}>
+                <Button
+                  disabled={busy || !token.trim()}
+                  onClick={() =>
+                    void run(async () => {
+                      const result = await api<{ gocardless: GoCardlessStatus }>("/api/online-payments/gocardless", {
+                        method: "POST",
+                        body: { organisationId, token, environment: current.environment },
+                      });
+                      setStatus(result.gocardless);
+                      setToken("");
+                      setReplacing(false);
+                      setMessage({ tone: "success", text: "Token replaced." });
+                    })
+                  }
+                >
+                  {busy ? "Checking…" : "Save token"}
+                </Button>
+              </div>
+            </div>
+          ) : null}
         </>
       ) : null}
       {current.failed.length ? (

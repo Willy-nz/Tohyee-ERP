@@ -18278,6 +18278,29 @@ debit authority through GoCardless's page.
   cancelled (as PN10).
 - **GC10** The same notice twice from GoCardless changes nothing (as the
   other providers' duplicate protection).
+- **GC11** (following common practice, not yet reviewed) Someone cancels
+  the 115.00 collection in GoCardless itself, and Koru Cafe's authority is
+  still active. The invoice says "Cancelled in GoCardless" and stays due;
+  Tohyee doesn't ask again by itself, however many checks run. "Try again"
+  makes the next check ask for a new one. Cancellations of Tohyee's own
+  (GC8, GC9) and those that come with a cancelled authority (GC7) work as
+  before: after GC8, the new amount is asked for at the same check.
+- **GC12** (following common practice, not yet reviewed) The access token is
+  revoked while 115.00 is on its way. "Replace token" takes a new one for
+  the same GoCardless account; one for another account, or for sandbox
+  instead of live, is refused and nothing changes. The accounts, the
+  collection and the day payouts are read from stay as they were, so the
+  collection is recorded (Dr 1070 115.00, Cr 1100 115.00) and a payout paid
+  while the token was dead is posted, once (GC5).
+- **GC13** (following common practice, not yet reviewed) Two organisations
+  share a GoCardless account and each has an invoice with the same number
+  inside Tohyee's database, 115.00 each. Two payments are asked for, one on
+  each customer's authority. Before every new collection Tohyee looks
+  through the payments on the customer's authority: one already there for
+  the invoice (its answer was lost, or it was asked for before this was
+  built) is kept instead of asking twice. A payment that is for another
+  authority, invoice or organisation is never recorded; one kept by mistake
+  before says so on the invoice and waits for "Try again".
 
 Questions for the owner:
 1. Collect every invoice for a customer with an authority automatically on

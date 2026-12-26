@@ -833,7 +833,7 @@ that something happened.
   customer), links to PayPal's page, and records PayPal payments into the
   PayPal bank account for the invoice's currency. Only invoices in a
   currency whose PayPal balance is linked offer it.
-- **Direct debit with GoCardless** (Settings, Online payments; GC1-GC10, tenant migration 0113): an admin connects the
+- **Direct debit with GoCardless** (Settings, Online payments; GC1-GC13, tenant migrations 0113 and 0351): an admin connects the
   organisation's own GoCardless account with an access token and chooses
   a clearing bank account, the payout bank account and a fees account. A
   contact gets a link to GoCardless's page to sign a BECS NZ authority.
@@ -841,7 +841,9 @@ that something happened.
   date unless ticked "don't collect this one"; confirmed collections are
   recorded as payments into the clearing account, failures are voided and
   shown on the invoice and in the top bar with "Try again" (no automatic
-  retry), and payouts are posted with their fees (without GST). Tested
+  retry), and payouts are posted with their fees (without GST). One
+  cancelled in GoCardless isn't asked for again until "Try again" (GC11),
+  and a revoked token can be replaced without disconnecting (GC12). Tested
   against a pretend GoCardless only.
 - **Farm calendar from email** (Farm › Farm calendar, FC1-FC16, tenant migration 0162, not yet reviewed): each member
   connects their own Gmail or Microsoft mailbox, read-only, and Tohyee reads
