@@ -11,6 +11,7 @@ import { useApiData } from "@/components/hooks";
 import { ForeignTotals } from "@/components/fx-totals";
 import { CustomValuesText, useCustomFields } from "@/components/custom-fields";
 import { TrackingTagsText, useTracking } from "@/components/tracking";
+import { needsVoidGstReason, VoidGstReasonField } from "@/components/documents/void-gst-reason";
 import { formatRate, formatUnitPrice, InvoiceStatusBadge, PaidStatusBadge } from "@/components/invoices/invoice-editor";
 import { InvoicePayments } from "@/components/invoices/invoice-payments";
 import { Badge, Button, Card, Field, Notice, Page, PageHeader, Stat, ui } from "@/components/ui";
@@ -19,6 +20,7 @@ import { api, errorMessage, newIdempotencyKey } from "@/lib/client/api";
 import type { CreditNoteApplication } from "@/lib/credit-notes/applications";
 import type { CreditNoteSummary } from "@/lib/credit-notes/service";
 import { formatDate, formatDateTime, formatMoney, formatQuantity, todayInBrowser, personName } from "@/lib/format";
+import type { VoidGstReason } from "@/lib/documents/opening-void";
 import type { OverpaymentApplication } from "@/lib/invoices/overpayments";
 import type { CustomerPayment } from "@/lib/invoices/payments";
 import type { Invoice } from "@/lib/invoices/service";
@@ -101,6 +103,8 @@ function VoidInvoicePanel({
   const confirm = useConfirm();
   const [voidKey] = useState(() => newIdempotencyKey("invoice-void"));
   const [voidDate, setVoidDate] = useState(todayInBrowser());
+  const [gstReason, setGstReason] = useState<VoidGstReason | "">("");
+  const askReason = needsVoidGstReason(invoice);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -113,7 +117,7 @@ function VoidInvoicePanel({
     try {
       const result = await api<{ invoice: Invoice }>(`/api/invoices/${invoice.id}/void`, {
         method: "POST",
-        body: { organisationId, source: "ui", idempotencyKey: voidKey, voidDate },
+        body: { organisationId, source: "ui", idempotencyKey: voidKey, voidDate, ...(askReason ? { gstReason } : {}) },
       });
       onChanged(result.invoice, `Voided ${result.invoice.invoiceNumber}. Its journal was reversed on ${formatDate(result.invoice.voidDate)}.`);
     } catch (caught) {
@@ -138,7 +142,8 @@ function VoidInvoicePanel({
         <Field label="Void date">
           <DateInput value={voidDate} min={invoice.invoiceDate} onChange={(event) => setVoidDate(event.target.value)} required />
         </Field>
-        <Button variant="danger" onClick={() => void voidInvoice()} disabled={busy || !voidDate || hasPayments}>
+        {askReason ? <VoidGstReasonField value={gstReason} onChange={setGstReason} /> : null}
+        <Button variant="danger" onClick={() => void voidInvoice()} disabled={busy || !voidDate || hasPayments || (askReason && !gstReason)}>
           {busy ? "Working…" : "Void invoice"}
         </Button>
         <Button variant="secondary" onClick={onClose} disabled={busy}>

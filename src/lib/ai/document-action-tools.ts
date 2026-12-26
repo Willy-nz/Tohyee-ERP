@@ -16,6 +16,7 @@ import { ConflictError, ForbiddenError } from "@/lib/errors";
 import { requestHash } from "@/lib/idempotency";
 import { removeOverpaymentApplication, voidOverpaymentRefund } from "@/lib/invoices/overpayments";
 import { voidPayment } from "@/lib/invoices/payments";
+import { VOID_GST_REASONS } from "@/lib/documents/opening-void";
 import { deleteInvoice, getInvoice, voidInvoice } from "@/lib/invoices/service";
 import { voidPaymentBatch } from "@/lib/payments/batches";
 import { refreshInvoiceLinks } from "@/lib/payments/links";
@@ -110,8 +111,14 @@ export function tool(action: Action): AiTool {
   };
 }
 
-const voidDated = (fn: (tx: OrgTx, id: unknown, command: { source: string; idempotencyKey: string; voidDate: unknown }) => Promise<unknown>, key: string) =>
-  (tx: OrgTx, args: Args, command: { source: string; idempotencyKey: string }) => fn(tx, args[key], { ...command, voidDate: args.voidDate });
+const voidDated = (fn: (tx: OrgTx, id: unknown, command: { source: string; idempotencyKey: string; voidDate: unknown; gstReason?: unknown }) => Promise<unknown>, key: string) =>
+  (tx: OrgTx, args: Args, command: { source: string; idempotencyKey: string }) => fn(tx, args[key], { ...command, voidDate: args.voidDate, ...(args.gstReason == null ? {} : { gstReason: args.gstReason }) });
+
+const GST_REASON = {
+  type: "string",
+  enum: [...VOID_GST_REASONS],
+  description: "Only for one brought in from the old system (isOpeningBalance) that has GST: ask the person which. entered_by_mistake changes no GST; supply_cancelled corrects its GST on voidDate.",
+} as const;
 
 export const DOCUMENT_ACTION_TOOLS: AiTool[] = [
   // Voids: an exact reversal on the void date, the record kept and marked voided.
@@ -120,7 +127,7 @@ export const DOCUMENT_ACTION_TOOLS: AiTool[] = [
     title: "Void an invoice",
     description: "Void on an approved invoice: reverses it on voidDate and keeps it, marked voided. Its payments must be voided or removed first, as on the screen; its online payment link is switched off.",
     level: "full",
-    input: { invoiceId: ID("invoice"), voidDate: VOID_DATE },
+    input: { invoiceId: ID("invoice"), voidDate: VOID_DATE, gstReason: GST_REASON },
     required: ["invoiceId", "voidDate"],
     shows: (tx, args) => getInvoice(tx, args.invoiceId),
     act: voidDated(voidInvoice, "invoiceId"),
@@ -143,7 +150,7 @@ export const DOCUMENT_ACTION_TOOLS: AiTool[] = [
     title: "Void a bill",
     description: "Void on an approved bill: reverses it on voidDate and keeps it, marked voided. Its payments must be voided or removed first, as on the screen.",
     level: "full",
-    input: { billId: ID("bill"), voidDate: VOID_DATE },
+    input: { billId: ID("bill"), voidDate: VOID_DATE, gstReason: GST_REASON },
     required: ["billId", "voidDate"],
     shows: (tx, args) => getBill(tx, args.billId),
     act: voidDated(voidBill, "billId"),

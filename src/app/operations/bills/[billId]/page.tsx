@@ -18,6 +18,7 @@ import type { DuplicateWarning } from "@/lib/bills/duplicates";
 import type { Bill } from "@/lib/bills/service";
 import { api, errorMessage, newIdempotencyKey } from "@/lib/client/api";
 import { formatDate, formatDateTime, formatMoney, formatQuantity, todayInBrowser, personName } from "@/lib/format";
+import type { VoidGstReason } from "@/lib/documents/opening-void";
 import { AMOUNTS_MODE_LABELS } from "@/lib/invoices/amounts";
 import type { SupplierCreditNoteApplication } from "@/lib/supplier-credit-notes/applications";
 import type { SupplierCreditNoteSummary } from "@/lib/supplier-credit-notes/service";
@@ -25,6 +26,8 @@ import { RdLineTags } from "@/components/rd";
 import { RecordExtrasPanel } from "@/components/records/record-extras";
 import { SpreadThisCard } from "@/components/spread-this";
 import { BillAssetPrompt } from "@/components/fixed-assets";
+import { SecondHandCard } from "@/components/bills/second-hand";
+import { needsVoidGstReason, VoidGstReasonField } from "@/components/documents/void-gst-reason";
 import { LandedCostCard } from "@/components/bills/landed-cost";
 import { RecodeCard } from "@/components/recode";
 import { useConfirm } from "@/components/confirm-dialog";
@@ -56,6 +59,8 @@ function BillActions({
   const [approveKey] = useState(() => newIdempotencyKey("bill-approve"));
   const [voidKey] = useState(() => newIdempotencyKey("bill-void"));
   const [voidDate, setVoidDate] = useState(todayInBrowser());
+  const [gstReason, setGstReason] = useState<VoidGstReason | "">("");
+  const askReason = needsVoidGstReason(bill);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -105,7 +110,7 @@ function BillActions({
     void run(async () => {
       const result = await api<{ bill: Bill }>(`/api/bills/${bill.id}/void`, {
         method: "POST",
-        body: { organisationId, source: "ui", idempotencyKey: voidKey, voidDate },
+        body: { organisationId, source: "ui", idempotencyKey: voidKey, voidDate, ...(askReason ? { gstReason } : {}) },
       });
       onChanged(
         result.bill,
@@ -176,7 +181,8 @@ function BillActions({
               required
             />
           </Field>
-          <Button variant="danger" onClick={voidBill} disabled={busy || !voidDate || hasPayments}>
+          {askReason ? <VoidGstReasonField value={gstReason} onChange={setGstReason} /> : null}
+          <Button variant="danger" onClick={voidBill} disabled={busy || !voidDate || hasPayments || (askReason && !gstReason)}>
             {busy ? "Working…" : "Void bill"}
           </Button>
         </div>
@@ -445,6 +451,7 @@ function BillView({ organisationId, billId }: { organisationId: string; billId: 
         />
       ) : null}
       {creditApplied.length > 0 ? <BillCredit creditApplied={creditApplied} /> : null}
+      <SecondHandCard organisationId={organisationId} billId={bill.id} draft={bill.status === "draft"} hasGst={hasTax} canEdit={can("bookkeeper")} />
       {can("bookkeeper") ? (
         <BillActions
           key={bill.status}
