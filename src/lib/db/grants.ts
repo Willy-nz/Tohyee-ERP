@@ -19,6 +19,7 @@ const APPEND_ONLY_TABLES = [
   "gst_returns",
   "gst_return_adjustments",
   "gst_return_lines",
+  "gst_gap_answers",
   "fixed_asset_depreciation_lines",
   "bank_reconciliation_splits",
   "ledger_foreign_opening_balances",

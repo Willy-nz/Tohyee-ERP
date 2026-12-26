@@ -29,7 +29,8 @@ import { agedReceivables } from "@/lib/reports/aged-receivables";
 import { bankReconciliationReport } from "@/lib/reports/bank-reconciliation";
 import { financialYearEndMonth } from "@/lib/reports/financial";
 import { describeGstPeriodSetting, gstPeriodAfter } from "@/lib/reports/gst-boxes";
-import { latestFiledGstPeriod, loadGstPeriodSetting } from "@/lib/reports/gst-return";
+import { filedElsewhere, gapNeedsAnswer, gstGapsBefore } from "@/lib/reports/gst-gaps";
+import { latestFiledGstPeriod, loadGstPeriodSetting } from "@/lib/reports/gst-periods";
 import { requireString } from "@/lib/validation";
 
 /**
@@ -483,9 +484,32 @@ async function gstCheck(tx: OrgTx, periodEnd: string): Promise<PeriodCheck> {
     next.periodEnd <= periodEnd && (registration.until === null || next.periodStart <= registration.until);
     next = gstPeriodAfter(setting, next)
   ) {
+    if (await filedElsewhere(tx, next.periodStart, next.periodEnd)) continue;
     unfiled.push({ label: `${longDate(next.periodStart)} to ${longDate(next.periodEnd)}`, detail: "Not filed yet.", href: "/operations/gst-return" });
   }
   const basis = setting ? `GST period setting: ${describeGstPeriodSetting(setting)}.` : "No GST period setting, so each period is as long as the latest filed return (set it in Settings).";
+  // LG11: earlier periods with no return in Tohyee that nobody has said how they were handled.
+  const gaps = (await gstGapsBefore(tx, last.periodStart)).filter((gap) => gap.periodStart <= periodEnd && gapNeedsAnswer(gap));
+  if (gaps.length > 0) {
+    const inGaps = `${gaps.length} earlier GST ${gaps.length === 1 ? "period has" : "periods have"} no return in Tohyee. On the GST return, say whether each was filed outside Tohyee or missed.`;
+    return {
+      key: "gst",
+      title,
+      status: "warning",
+      summary: unfiled.length === 0 ? inGaps : `${inGaps} ${unfiled.length} GST ${unfiled.length === 1 ? "return ends" : "returns end"} by ${longDate(periodEnd)} and ${unfiled.length === 1 ? "isn't" : "aren't"} filed.`,
+      items: [
+        ...gaps.map((gap) => ({
+          label: `${longDate(gap.periodStart)} to ${longDate(gap.periodEnd)}`,
+          detail: gap.answer
+            ? "Marked as filed outside Tohyee, but its entries have changed since."
+            : `No return in Tohyee: ${gap.entries} ${gap.entries === 1 ? "entry" : "entries"} with GST (sales ${gap.salesGst}, purchases ${gap.purchasesGst}).`,
+          href: "/operations/gst-return",
+        })),
+        ...unfiled,
+      ],
+      fix,
+    };
+  }
   if (unfiled.length === 0) return pass("gst", title, `Filed to ${longDate(last.periodEnd)}. ${basis}`);
   return {
     key: "gst",

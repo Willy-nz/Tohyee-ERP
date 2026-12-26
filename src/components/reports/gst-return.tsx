@@ -34,6 +34,8 @@ import type {
   FiledGstReturnSummary,
   GstBasisChange,
   GstEventType,
+  GstFinalReturn,
+  GstGap,
   GstLateClaim,
   GstReturnLine,
 } from "@/lib/reports/gst-return";
@@ -41,6 +43,7 @@ import { GST_BASIS_LABELS, type GstBasis, type TaxCategory } from "@/lib/tax/cat
 import type { GstPeriodRegistration } from "@/lib/tax/registration";
 import { useConfirm } from "@/components/confirm-dialog";
 import { InfoTip } from "@/components/info-tip";
+import { FinalReturnNotice, GstGapsCard, unansweredGaps } from "@/components/reports/gst-return-notices";
 
 type Calculated = GstReturnFigures & {
   periodStart: string;
@@ -53,6 +56,8 @@ type Calculated = GstReturnFigures & {
   filedReturns: FiledGstReturnSummary[];
   basisChange: GstBasisChange | null;
   lateClaims: GstLateClaim[];
+  gaps: GstGap[];
+  finalReturn: GstFinalReturn | null;
   /** NR6: registration ended in this period, with the fixed assets still held then. */
   registrationEnded?: { until: string; assetsHeld: Array<{ assetNumber: string; name: string; cost: string }> } | null;
   /** : how much of the period GST registration covers, and whether it's confirmed. */
@@ -564,7 +569,7 @@ function LateClaimsCard({
   return (
     <Card
       title={`Late claims (${included.length} of ${claims.length} included)`}
-      description="Transactions approved or changed after the return for their period was filed. They count in this return's boxes unless you untick them; an unticked one is offered again next time."
+      description="Transactions approved or changed after the return for their period was filed, or from a period marked as missed. They count in this return's boxes unless you untick them; an unticked one is offered again next time."
     >
       <div className={ui.tableWrap}>
         <table id="gst-return-late-claims" className={ui.table}>
@@ -574,7 +579,7 @@ function LateClaimsCard({
               <th>Date</th>
               <th>Transaction</th>
               <th>Contact</th>
-              <th>From the return for</th>
+              <th>Period</th>
               <th className={ui.num}>Amount incl. GST</th>
               <th className={ui.num}>GST</th>
             </tr>
@@ -586,7 +591,8 @@ function LateClaimsCard({
                   <input
                     type="checkbox"
                     aria-label={`Include ${DOCUMENT_LABELS[claim.documentType]} ${claim.documentNumber}`}
-                    checked={!excluded.includes(claim.key)}
+                    checked={claim.held === null && !excluded.includes(claim.key)}
+                    disabled={claim.held !== null}
                     onChange={(event) => onToggle(claim.key, event.target.checked)}
                   />
                 </td>
@@ -594,10 +600,14 @@ function LateClaimsCard({
                 <td>
                   {DOCUMENT_LABELS[claim.documentType]} {claim.documentNumber}
                   <span className={ui.muted}> · {claim.reversal ? "changed since, taken back off" : EVENT_LABELS[claim.eventType]}</span>
+                  {claim.held ? <div>{claim.held}</div> : null}
                   {claim.irdNote ? <div className={ui.muted}>{claim.irdNote} You can still include it.</div> : null}
                 </td>
                 <td>{claim.contactName}</td>
-                <td>{periodLabel(claim.from)}</td>
+                <td>
+                  {periodLabel(claim.from)}
+                  {claim.from.gstReturnId === null ? " (missed)" : ""}
+                </td>
                 <td className={ui.num}>
                   <Money value={claim.amount} />
                 </td>
@@ -780,9 +790,11 @@ export function GstReturnReport({ organisationId }: { organisationId: string }) 
 
   async function markAsFiled() {
     const odd = offSetting && setting ? ` This isn't one of your usual GST periods (${describeGstPeriodSetting(setting)}), so check the dates first.` : "";
+    const gaps = data ? unansweredGaps(data.gaps) : "";
+    const skipped = gaps ? ` There's no return in Tohyee for ${gaps}, and GST in it isn't in this one.` : "";
     if (
       !(await confirm(
-        `Mark the GST return for ${formatDate(start)} to ${formatDate(periodEnd)} as filed?${odd} Its figures are stored as they are now, and this can't be changed or undone.`,
+        `Mark the GST return for ${formatDate(start)} to ${formatDate(periodEnd)} as filed?${odd}${skipped} Its figures are stored as they are now, and this can't be changed or undone.`,
       ))
     ) {
       return;
@@ -895,6 +907,9 @@ export function GstReturnReport({ organisationId }: { organisationId: string }) 
                       .join(", ")}.`}
               </Notice>
             ) : null}
+            {data.finalReturn ? (
+              <FinalReturnNotice finalReturn={data.finalReturn} added={adjustments} onAdd={(adjustment) => void keepAdjustment(adjustment)} />
+            ) : null}
             {data.basisChange ? (
               <BasisChangeNotice
                 change={data.basisChange}
@@ -915,6 +930,17 @@ export function GstReturnReport({ organisationId }: { organisationId: string }) 
         ) : null}
       </section>
 
+      {data ? (
+        <GstGapsCard
+          organisationId={organisationId}
+          gaps={data.gaps}
+          canAnswer={can("admin")}
+          onAnswered={() => {
+            setFileKey(newIdempotencyKey("gst"));
+            setVersion((value) => value + 1);
+          }}
+        />
+      ) : null}
       {data ? (
         <LateClaimsCard
           claims={data.lateClaims}

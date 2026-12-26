@@ -1134,7 +1134,8 @@ that something happened.
   way; spend and receive money count on their date on every basis (examples
   G1-G22). Drafts, manual journals, stock movements and FX revaluations
   never count. After a change of basis the next return suggests IRD's IR546
-  adjustment for debtors and creditors, added with one click. Lines go into boxes by their tax code's category
+  adjustment for debtors and creditors, added with one click. Changing to the
+  payments basis is refused while foreign-currency sales are open (MC84). Lines go into boxes by their tax code's category
   (standard, zero rated, exempt, out of scope), and every box can be opened
   to see its lines. GST on transactions is shown next to Box 8 and Box 12 for
   information (the difference is rounding). Box 9 and Box 13 adjustments are
@@ -3259,7 +3260,23 @@ that something happened.
   was filed but dated in its period is offered in the next return, counted
   in the ordinary boxes unless unticked, with "IRD says ..." notes for
   purchases more than 2 years old and changes over $1,000. Filed returns
-  list what later returns claimed for them.
+  list what later returns claimed for them. An entry dated before a change of
+  GST basis and made after it counts once, on the new basis; one Tohyee can't
+  be sure of is listed and left out (G23-G25).
+- **GST periods with no return** (examples LG8-LG12, tenant migration 0353):
+  the GST return and period close list earlier periods with no return in
+  Tohyee. Nothing in them is claimed until an admin says each was filed
+  outside Tohyee (nothing claimed) or missed (offered as late claims). Every
+  answer is kept.
+- **Final GST return** (NR9): suggests the GST on money customers still
+  owe and suppliers are still owed, only where it hasn't counted yet.
+- **Second-hand goods** (examples SHG1-SHG6, tenant migration 0354): a draft
+  bill from a seller who isn't registered for GST can be marked, with their
+  address; its GST counts when and as it's paid, on every GST basis. Limits
+  on buying from associated persons aren't worked out.
+- **Voiding opening invoices and bills** (IM29): one with GST asks whether it
+  was entered by mistake (no GST change) or its supply was cancelled (its GST
+  is corrected on the void date).
 - **Income tax, stage 1** (examples ITX1-ITX10, tenant migration 0150), from IRD's published rules and **not yet reviewed by an
   accountant** (the screen says so): for a company or a sole trader with a
   31 March balance date, from the 2025 income year. Tax › Income tax
