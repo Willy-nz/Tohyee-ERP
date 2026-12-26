@@ -3885,6 +3885,29 @@ that something happened.
   A tractor fix the device refused is kept trying, in order, and a job
   isn't sent until its whole track is kept. Not yet tried on a real phone.
 
+- **Bookkeeping on a phone, and not losing what's typed**:
+  - Bank lines to reconcile are cards on a phone, and Review opens the form
+    at full width under the line. Bills and invoices are two-line rows, with
+    a Sort choice. The GST return shows its result and amount first, and
+    every box's amount stays on screen. Pay runs show the latest 10, with
+    Show more.
+  - Leaving a half-typed invoice, bill, credit note, supplier credit note,
+    quote, order, journal, bank line or GST adjustment asks first. An
+    invoice or bill is also kept on the device as it's typed, and comes back
+    after Back, a reload or a closed browser: only for the same person and
+    organisation, for 30 days, and never over a version saved since. It's
+    deleted once saved, on signing out, and when someone else signs in there.
+    It isn't sent by itself.
+  - Amounts can be typed or pasted as `$1,250.50`; `1,25` is marked beside
+    its box. The server still takes plain numbers only.
+  - The Contacts page shows 50 at a time, and invoices, bills and
+    reconciling search for a contact as you type.
+  - A page that's slow for 30 seconds says "Tohyee is taking a while"; only
+    a lost connection says offline. The offline banner says records are kept
+    on the device only where a form on the page keeps them, and not when the
+    device's storage is refusing them.
+  - Not yet tried on a real phone.
+
 - **Offline work and safety without a signal**: safety reports with photos, pre-start checks, marking your
   action done, induction sign-offs, signing in and out, and the Log's
   records are kept on the device first and sent once when Tohyee can be
