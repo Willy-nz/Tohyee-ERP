@@ -93,7 +93,7 @@ function DoneButton({ organisationId, farm, task, onDone }: { organisationId: st
 
 function TaskLine({ organisationId, farm, task, canRecord, onChanged, onOpen, open, children }: { organisationId: string; farm: Farm; task: FarmTask; canRecord: boolean; onChanged: (message?: string) => void; onOpen?: () => void; open?: boolean; children?: ReactNode }) {
   const today = todayInBrowser();
-  const { items } = useOfflineQueue(organisationId);
+  const { items } = useOfflineQueue(organisationId, { records: false });
   const pending = items.some((item) => item.kind === TASK_DONE_KIND && item.status !== "synced" && item.meta.taskId === task.id);
   return (
     <li style={{ display: "grid", gap: 4, padding: "10px 0", borderBottom: "1px solid var(--border)" }}>
