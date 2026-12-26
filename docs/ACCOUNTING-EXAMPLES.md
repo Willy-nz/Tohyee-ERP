@@ -24129,7 +24129,7 @@ all 30 sold as bobby calves.
 - LV6, LV11, LV23 and LV29 come out the same as before: none has bought
   stock and deaths together.
 
-## AI: a person approves voids, deletes and roll-backs (AIH1-AIH6; built by Claude 14 Nov 2026, neither other accounting software nor ERP software has an equivalent, the details are Claude's, not yet reviewed)
+## AI: a person approves voids, deletes and roll-backs (AIH1-AIH7; built by Claude 14 Nov 2026, neither other accounting software nor ERP software has an equivalent, the details are Claude's, not yet reviewed)
 
 At Full access an AI voids, deletes, removes and rolls back in two calls: the
 first shows what it acts on, the second (with the hash from the first) does
@@ -24160,6 +24160,14 @@ Made-up invoice: INV-0042 to Aroha Made-up, 100.00, approved.
   roll-back, go ahead as always. An AI discarding its own unposted draft
   journal has no second step and isn't held. Turning the setting off puts
   AIH1 back; a request already waiting can still be approved or declined.
+- **AIH7** (following common practice, not yet reviewed) What the person sees
+  is the record and everything the AI asked for, in words. Books locked to
+  31 May 2026, and the AI asks to unlock them: "Lock date: 31 May 2026 → no
+  lock date, so every period is unlocked", with its reason. A payment, refund
+  or application shows its own date and amount as well as the document it's
+  on; selling an asset shows its proceeds. A request that can't say what it
+  acts on isn't left for a person: the AI is told a person can do it in
+  Tohyee.
 
 ## Analytics: a profit and loss follows the page's dropdown (APS1-APS10; built by Claude 17 Nov 2026, following common practice, not yet reviewed)
 
