@@ -326,7 +326,7 @@ export async function xlsxStructure(checked: CheckedXlsx): Promise<XlsxStructure
   // Excel writes date1904="1"; other programs may write "true".
   const workbookXml = checked.parts.get("xl/workbook.xml")!.toString("utf8");
   const date1904 = Boolean(parsed.properties?.model?.date1904) ||
-    /<(?:\w+:)?workbookPr\b[^>]*\bdate1904\s*=\s*["'](?:1|true)["']/.test(workbookXml);
+    /<(?:\w+:)?workbookPr\b[^<>]*\bdate1904\s*=\s*["'](?:1|true)["']/.test(workbookXml);
   return { sheets, date1904, sharedStrings: target("sharedStrings"), styles: target("styles") };
 }
 

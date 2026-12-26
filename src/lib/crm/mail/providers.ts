@@ -46,7 +46,10 @@ export type Participant = { email: string; name: string | null };
 export type ProviderMessage = {
   externalId: string;
   threadId: string | null;
+  /** When it says it was sent, but never later than it arrived. */
   sentAt: string;
+  /** When it arrived in the mailbox, by the mail service's clock. */
+  receivedAt: string;
   from: Participant;
   to: Participant[];
   subject: string | null;
@@ -85,6 +88,10 @@ export class ProviderError extends Error {
 
 const TIMEOUT_MS = 30_000;
 const MAX_MESSAGES = 500;
+/** Emails read in one sync, in batches of 500. The rest wait for the next sync. */
+const MAX_BATCHES = 4;
+/** Gmail only lists newest first, so its ids are all listed before the oldest are read. */
+const MAX_LISTED = 100_000;
 
 async function request<T>(url: string, init: RequestInit = {}): Promise<T> {
   let response: Response;
@@ -217,12 +224,16 @@ export async function mailboxAddress(provider: MailProvider, accessToken: string
 // ---------------------------------------------------------------------------
 // Emails
 
+const MAX_ADDRESS_LENGTH = 1000;
+
 /** "Aroha Ngata <aroha@manukavets.nz>, bob@x.nz" → participants. */
 export function parseAddressList(header: string | undefined): Participant[] {
   if (!header) return [];
   const out: Participant[] = [];
   const pattern = /(?:"?([^"<,]*?)"?\s*<([^>\s]+@[^>\s]+)>|([^\s<>,;"]+@[^\s<>,;"]+))/g;
-  for (const match of header.matchAll(pattern)) {
+  // One address at a time, and short ones only: a header can be any length.
+  const parts = header.replace(/\s+/g, " ").split(",").filter((part) => part.length <= MAX_ADDRESS_LENGTH);
+  for (const match of parts.flatMap((part) => [...part.matchAll(pattern)])) {
     const email = (match[2] ?? match[3] ?? "").trim().toLowerCase();
     if (!email) continue;
     const name = match[1]?.trim() || null;
@@ -247,77 +258,115 @@ type GmailMessage = {
   payload?: { headers?: Array<{ name: string; value: string }> };
 };
 
-/** Emails since a time, newest first, at most 500 a sync. */
-export async function listMessages(provider: MailProvider, accessToken: string, since: Date): Promise<ProviderMessage[]> {
-  const messages: ProviderMessage[] = [];
+type GraphAddress = { emailAddress?: { address?: string; name?: string } };
+type GraphMessage = {
+  id: string;
+  conversationId?: string;
+  subject?: string | null;
+  bodyPreview?: string | null;
+  from?: GraphAddress | null;
+  toRecipients?: GraphAddress[];
+  ccRecipients?: GraphAddress[];
+  sentDateTime?: string | null;
+  receivedDateTime?: string | null;
+};
+
+/** When an email arrived and was sent, as far as the mail service and the email say. */
+function times(received: string | number | null | undefined, sent: string | null | undefined): { receivedAt: string; sentAt: string } {
+  const read = (value: string | number | null | undefined) => {
+    const time = value === null || value === undefined ? NaN : new Date(value).getTime();
+    return Number.isNaN(time) ? null : time;
+  };
+  const arrived = read(received) ?? read(sent) ?? Date.now();
+  return { receivedAt: new Date(arrived).toISOString(), sentAt: new Date(Math.min(read(sent) ?? arrived, arrived)).toISOString() };
+}
+
+async function gmailMessage(id: string, accessToken: string): Promise<ProviderMessage | null> {
+  const params = new URLSearchParams({ format: "metadata" });
+  for (const header of ["From", "To", "Cc", "Subject", "Date"]) params.append("metadataHeaders", header);
+  let message: GmailMessage;
+  try {
+    message = await request<GmailMessage>(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(id)}?${params}`, bearer(accessToken));
+  } catch (error) {
+    // Deleted since it was listed.
+    if (error instanceof ProviderError && error.status === 404) return null;
+    throw error;
+  }
+  const header = (name: string) => message.payload?.headers?.find((h) => h.name.toLowerCase() === name.toLowerCase())?.value;
+  const from = parseAddressList(header("From"))[0];
+  if (!from) return null;
+  const { receivedAt } = times(message.internalDate ? Number(message.internalDate) : null, header("Date"));
+  return {
+    externalId: message.id,
+    threadId: message.threadId ?? null,
+    sentAt: receivedAt,
+    receivedAt,
+    from,
+    to: [...parseAddressList(header("To")), ...parseAddressList(header("Cc"))],
+    subject: clip(header("Subject"), 500),
+    preview: clip(message.snippet, 300),
+  };
+}
+
+function graphMessage(message: GraphMessage): ProviderMessage | null {
+  const person = (value: GraphAddress | null | undefined): Participant | null =>
+    value?.emailAddress?.address ? { email: value.emailAddress.address.toLowerCase(), name: value.emailAddress.name ?? null } : null;
+  const from = person(message.from);
+  if (!from) return null;
+  return {
+    externalId: message.id,
+    threadId: message.conversationId ?? null,
+    ...times(message.receivedDateTime, message.sentDateTime),
+    from,
+    to: [...(message.toRecipients ?? []), ...(message.ccRecipients ?? [])].map(person).filter((p): p is Participant => p !== null),
+    subject: clip(message.subject, 500),
+    preview: clip(message.bodyPreview, 300),
+  };
+}
+
+/**
+ * Emails that arrived since a time, oldest first, in batches of up to 500 and
+ * at most 2,000 a sync. Oldest first means stopping part way leaves only
+ * newer emails, which the next sync starts from.
+ */
+export async function* messageBatches(provider: MailProvider, accessToken: string, since: Date): AsyncGenerator<ProviderMessage[]> {
   if (provider === "google") {
     const ids: string[] = [];
     let pageToken: string | undefined;
     do {
-      const params = new URLSearchParams({ q: `after:${Math.floor(since.getTime() / 1000)}`, maxResults: "100" });
+      const params = new URLSearchParams({ q: `after:${Math.floor(since.getTime() / 1000)}`, maxResults: "500" });
       if (pageToken) params.set("pageToken", pageToken);
       const page = await request<GmailList>(`https://gmail.googleapis.com/gmail/v1/users/me/messages?${params}`, bearer(accessToken));
       ids.push(...(page?.messages ?? []).map((m) => m.id));
       pageToken = page?.nextPageToken;
-    } while (pageToken && ids.length < MAX_MESSAGES);
-    for (const id of ids.slice(0, MAX_MESSAGES)) {
-      const params = new URLSearchParams({ format: "metadata" });
-      for (const header of ["From", "To", "Cc", "Subject", "Date"]) params.append("metadataHeaders", header);
-      const message = await request<GmailMessage>(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(id)}?${params}`, bearer(accessToken));
-      const header = (name: string) => message.payload?.headers?.find((h) => h.name.toLowerCase() === name.toLowerCase())?.value;
-      const from = parseAddressList(header("From"))[0];
-      if (!from) continue;
-      messages.push({
-        externalId: message.id,
-        threadId: message.threadId ?? null,
-        sentAt: new Date(Number(message.internalDate ?? Date.parse(header("Date") ?? "") ?? Date.now())).toISOString(),
-        from,
-        to: [...parseAddressList(header("To")), ...parseAddressList(header("Cc"))],
-        subject: clip(header("Subject"), 500),
-        preview: clip(message.snippet, 300),
-      });
+    } while (pageToken && ids.length < MAX_LISTED);
+    ids.reverse();
+    for (let start = 0; start < Math.min(ids.length, MAX_BATCHES * MAX_MESSAGES); start += MAX_MESSAGES) {
+      const batch: ProviderMessage[] = [];
+      for (const id of ids.slice(start, start + MAX_MESSAGES)) {
+        const message = await gmailMessage(id, accessToken);
+        if (message) batch.push(message);
+      }
+      yield batch;
     }
-    return messages;
+    return;
   }
-  type GraphAddress = { emailAddress?: { address?: string; name?: string } };
-  type GraphMessage = {
-    id: string;
-    conversationId?: string;
-    subject?: string | null;
-    bodyPreview?: string | null;
-    from?: GraphAddress | null;
-    toRecipients?: GraphAddress[];
-    ccRecipients?: GraphAddress[];
-    sentDateTime?: string | null;
-    receivedDateTime?: string | null;
-  };
-  const person = (value: GraphAddress | null | undefined): Participant | null =>
-    value?.emailAddress?.address ? { email: value.emailAddress.address.toLowerCase(), name: value.emailAddress.name ?? null } : null;
   const params = new URLSearchParams({
     $filter: `receivedDateTime ge ${since.toISOString()}`,
     $select: "id,conversationId,subject,bodyPreview,from,toRecipients,ccRecipients,sentDateTime,receivedDateTime",
-    $orderby: "receivedDateTime desc",
+    $orderby: "receivedDateTime asc",
     $top: "50",
   });
   let next: string | undefined = `https://graph.microsoft.com/v1.0/me/messages?${params}`;
-  while (next && messages.length < MAX_MESSAGES) {
-    const page: { value?: GraphMessage[]; "@odata.nextLink"?: string } = await request(next, bearer(accessToken));
-    for (const message of page?.value ?? []) {
-      const from = person(message.from);
-      if (!from) continue;
-      messages.push({
-        externalId: message.id,
-        threadId: message.conversationId ?? null,
-        sentAt: new Date(message.sentDateTime ?? message.receivedDateTime ?? Date.now()).toISOString(),
-        from,
-        to: [...(message.toRecipients ?? []), ...(message.ccRecipients ?? [])].map(person).filter((p): p is Participant => p !== null),
-        subject: clip(message.subject, 500),
-        preview: clip(message.bodyPreview, 300),
-      });
+  for (let count = 0; next && count < MAX_BATCHES; count += 1) {
+    const batch: ProviderMessage[] = [];
+    while (next && batch.length < MAX_MESSAGES) {
+      const page: { value?: GraphMessage[]; "@odata.nextLink"?: string } = await request(next, bearer(accessToken));
+      batch.push(...(page?.value ?? []).map(graphMessage).filter((message) => message !== null));
+      next = page?.["@odata.nextLink"];
     }
-    next = page?.["@odata.nextLink"];
+    yield batch;
   }
-  return messages.slice(0, MAX_MESSAGES);
 }
 
 // ---------------------------------------------------------------------------

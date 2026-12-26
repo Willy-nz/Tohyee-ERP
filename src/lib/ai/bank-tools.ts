@@ -804,9 +804,11 @@ export const BANK_WRITE_TOOLS: readonly AiTool[] = [
     ),
     async run(tx, args, context) {
       if (args.previewHash == null || args.previewHash === "") {
+        const { hash, ...plan } = await planRecode(tx, { bankTransactionIds: args.bankTransactionIds, change: args.change });
         return {
           preview: true,
-          ...(await planRecode(tx, { bankTransactionIds: args.bankTransactionIds, change: args.change })),
+          ...plan,
+          previewHash: hash,
           next: "Check this is what the person asked for. To go ahead, call recode_bank_transactions again with the same bankTransactionIds and change, this previewHash and a new idempotencyKey.",
         };
       }

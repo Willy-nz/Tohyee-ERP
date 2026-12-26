@@ -59,10 +59,18 @@ in File Explorer under **This PC**).
    Get-Content "E:\Tohyee signing key\tohyee-release-PRIVATE-key.xml" -Raw | Set-Clipboard
    ```
 
-2. On GitHub, open the repository › **Settings** › **Secrets and
-   variables** › **Actions** › **New repository secret**.
-3. **Name:** `TOHYEE_RELEASE_SIGNING_KEY`. **Secret:** paste (Ctrl+V).
-   Press **Add secret**.
+2. On GitHub, open the repository › **Settings** › **Environments** and
+   open **release-signing** (press **New environment** and give it that name
+   if it isn't there). Then:
+   - Tick **Required reviewers**, add yourself, and press **Save protection
+     rules**. Each release then waits for you to press **Approve** before it's
+     signed.
+   - Under **Deployment branches and tags**, choose **Selected branches and
+     tags**, and add a rule for the **tag** `v*`.
+3. In the same place, under **Environment secrets**, press **Add environment
+   secret**. **Name:** `TOHYEE_RELEASE_SIGNING_KEY`. **Secret:** paste
+   (Ctrl+V). Press **Add secret**. Don't also add it as a repository secret:
+   that one wouldn't wait for you.
 4. Clear the clipboard:
 
    ```powershell
@@ -162,6 +170,12 @@ secrets a release has only the test build, and its notes say so.
 
 Now a change, including a new version number (which makes a release), only
 reaches `main` through a pull request whose checks passed.
+
+Then do the same for release tags, since pushing one makes a release:
+**Settings** › **Rules** › **Rulesets** › **New ruleset** › **New tag
+ruleset**. Target the tags `v*`, tick **Restrict updates** and **Restrict
+deletions**, set it to **Active** and press **Create**. Leave **Restrict
+creations** unticked: the release build makes the tag itself.
 
 ## If a key is lost or stolen
 

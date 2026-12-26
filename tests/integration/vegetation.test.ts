@@ -256,6 +256,17 @@ describeWithDatabase("satellite vegetation", () => {
     expect(csv.text.split("\n")[0]).toContain("Greenness (NDVI), not feed available. Blank means no clear view, not zero.");
     expect(csv.text).toContain("acquired_at_utc,paddock");
     expect(csv.text).not.toMatch(/kg ?DM/i);
+    // A paddock's name can't come out as a formula; a negative number stays a number.
+    const { name } = (await as(owner)((tx) => tx.query<{ name: string }>("select name from paddocks where id = $1", [w.one]))).rows[0];
+    const rename = (to: string) => as(owner)((tx) => tx.query("update paddocks set name = $2 where id = $1", [w.one, to]));
+    await rename("=1+1");
+    try {
+      const again = await call(owner, exportRoute.GET as Handler, `/api/farming/farms/${w.home}/vegetation/export`, { farmId: w.home });
+      expect(again.text).toContain(",'=1+1,");
+      expect(again.text).not.toMatch(/(^|,)=1/m);
+    } finally {
+      await rename(name);
+    }
   });
 
   it("the AI reads observations with acquisition time, coverage and uncertainty, never kg DM/ha, and only farms the person can see", async () => {

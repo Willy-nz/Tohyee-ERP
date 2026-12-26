@@ -111,7 +111,7 @@ function Connection({ organisationId, farmId, status, canManage, onChange }: { o
       <Field label="openpasture's address" hint="As your browser opens it, such as http://192.168.1.20:7878. It has to be reachable from the computer Tohyee runs on.">
         <input value={address} onChange={(event) => setAddress(event.target.value)} placeholder="http://192.168.1.20:7878" autoComplete="off" />
       </Field>
-      <Field label="App token" hint={connection ? "Leave empty to keep the saved one." : "On the openpasture computer, run: openpasture token"}>
+      <Field label="App token" hint={connection ? "Leave empty to keep the saved one. A new address needs it again." : "On the openpasture computer, run: openpasture token"}>
         <input type="password" value={token} onChange={(event) => setToken(event.target.value)} autoComplete="off" />
       </Field>
       {!status.secretsAvailable ? <Notice tone="warning">This server has no secret key set, so it can&apos;t keep a token. A server admin sets TOHYEE_SECRET_KEY first.</Notice> : null}

@@ -121,6 +121,27 @@ async function insertBackupCodes(client: DbClient, userId: string): Promise<stri
   return codes;
 }
 
+/** Counts one try against the person before it's checked, or says their account is locked. */
+async function countAgainstUser(client: DbClient, userId: string): Promise<"ok" | "locked"> {
+  const now = new Date();
+  const user = await client.query(
+    `update users set two_step_failed_count = two_step_failed_count + 1
+      where id = $1 and (locked_until is null or locked_until <= $3) and two_step_failed_count < $2`,
+    [userId, MAX_USER_FAILURES, now],
+  );
+  if (user.rowCount === 1) return "ok";
+  // A count at the limit with no lock running (a try that was counted and
+  // then interrupted before recordFailure) starts the lock now, so it ends.
+  const started = await client.query(
+    `update users set two_step_failed_count = 0, locked_until = $3::timestamptz + ($4::int * interval '1 minute')
+      where id = $1 and (locked_until is null or locked_until <= $3) and two_step_failed_count >= $2`,
+    [userId, MAX_USER_FAILURES, now, LOCKOUT_MINUTES],
+  );
+  // As when recordFailure starts a lock: the sign-ins part-way through end with it.
+  if (started.rowCount === 1) await client.query("delete from sessions where user_id = $1 and two_step_pending", [userId]);
+  return "locked";
+}
+
 /**
  * Counts this attempt against the pending session and the user **before** the
  * code is checked, in one statement each, so codes sent at once can't
@@ -143,23 +164,7 @@ async function claimAttempt(state: SessionState): Promise<void> {
       await client.query("delete from sessions where id = $1 and two_step_pending", [state.sessionId]);
       return "ended" as const;
     }
-    const now = new Date();
-    const user = await client.query(
-      `update users set two_step_failed_count = two_step_failed_count + 1
-        where id = $1 and (locked_until is null or locked_until <= $3) and two_step_failed_count < $2`,
-      [state.user.id, MAX_USER_FAILURES, now],
-    );
-    if (user.rowCount === 1) return "ok" as const;
-    // A count at the limit with no lock running (a try that was counted and
-    // then interrupted before recordFailure) starts the lock now, so it ends.
-    const started = await client.query(
-      `update users set two_step_failed_count = 0, locked_until = $3::timestamptz + ($4::int * interval '1 minute')
-        where id = $1 and (locked_until is null or locked_until <= $3) and two_step_failed_count >= $2`,
-      [state.user.id, MAX_USER_FAILURES, now, LOCKOUT_MINUTES],
-    );
-    // As when recordFailure starts a lock: the sign-ins part-way through end with it.
-    if (started.rowCount === 1) await client.query("delete from sessions where user_id = $1 and two_step_pending", [state.user.id]);
-    return "locked" as const;
+    return countAgainstUser(client, state.user.id);
   });
   if (outcome === "locked") throw new TooManyRequestsError("Too many wrong codes. Try again later.");
   if (outcome === "ended") throw new UnauthorizedError("Too many wrong codes. Sign in with your password again.");
@@ -345,7 +350,25 @@ export async function verifySecondStep(
   return { ...signed, usedBackupCode: true, backupCodesLeft: left };
 }
 
-/** New backup codes (the old ones stop working). Needs a current authenticator code. */
+/** After a wrong code from someone already signed in (counted by countAgainstUser): locks the account at the limit. */
+async function lockAfterWrongCode(user: SessionUser): Promise<void> {
+  const locked = await withCoreTransaction(async (client) => {
+    const result = await client.query(
+      `update users set two_step_failed_count = 0, locked_until = $4::timestamptz + ($3::int * interval '1 minute')
+        where id = $1 and two_step_failed_count >= $2`,
+      [user.id, MAX_USER_FAILURES, LOCKOUT_MINUTES, new Date()],
+    );
+    if (result.rowCount === 1) await client.query("delete from sessions where user_id = $1 and two_step_pending", [user.id]);
+    return result.rowCount === 1;
+  });
+  if (!locked) return;
+  await sendSecurityAlert(user.email, "sign-in locked after wrong codes", [
+    `Someone signed in as you entered ${MAX_USER_FAILURES} wrong two-step codes, so your account is locked for ${LOCKOUT_MINUTES} minutes.`,
+  ]);
+  throw new TooManyRequestsError(`Too many wrong codes. Your account is locked for ${LOCKOUT_MINUTES} minutes.`);
+}
+
+/** New backup codes (the old ones stop working). Needs a current authenticator code; wrong ones count as they do at sign-in. */
 export async function regenerateBackupCodes(user: SessionUser, input: { code: unknown }): Promise<string[]> {
   requireKey();
   const code = typeof input.code === "string" ? input.code : "";
@@ -355,12 +378,19 @@ export async function regenerateBackupCodes(user: SessionUser, input: { code: un
   );
   const row = found.rows[0];
   if (!row?.totp_secret_ciphertext) throw new ConflictError("Two-step sign-in isn't set up for this account.");
-  const step = matchTotp(decryptSecret(row.totp_secret_ciphertext), code, {
+  const secret = decryptSecret(row.totp_secret_ciphertext);
+  if ((await withCoreTransaction((client) => countAgainstUser(client, user.id))) === "locked") throw new TooManyRequestsError("Too many wrong codes. Try again later.");
+  const step = matchTotp(secret, code, {
     lastUsedStep: row.totp_last_step === null ? null : Number(row.totp_last_step),
   });
+  if (step === null) await lockAfterWrongCode(user);
   if (step === null) throw new ValidationError("That code isn't right. Enter the code your authenticator app shows now.");
   const codes = await withCoreTransaction(async (client) => {
-    await client.query("update users set totp_last_step = $2 where id = $1", [user.id, step]);
+    const claimed = await client.query(
+      "update users set totp_last_step = $2, two_step_failed_count = 0 where id = $1 and (totp_last_step is null or totp_last_step < $2)",
+      [user.id, step],
+    );
+    if (claimed.rowCount !== 1) throw new ValidationError("That code was just used. Wait for the next one.");
     const fresh = await insertBackupCodes(client, user.id);
     await writeAdminAuditEvent(client, { userId: user.id, email: user.email }, {
       eventType: "user.backup_codes_replaced",

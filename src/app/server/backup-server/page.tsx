@@ -14,7 +14,7 @@ import { formatDateTime } from "@/lib/format";
 /** Server › Backup server (BKS4-BKS7): make this Tohyee keep a copy of another one. */
 export default function BackupServerPage() {
   const { user } = useWorkspace();
-  const loaded = useApiData<{ backupServer: BackupServerSettings; copies: CopiesState | null; quiet: QuietState | null; main: MainReach | null; practice: { last: PracticeResult | null; due: boolean } | null; keepRemovedDays: number }>(user.isServerAdmin ? "/api/admin/backup-server" : null);
+  const loaded = useApiData<{ backupServer: BackupServerSettings; copies: CopiesState | null; quiet: QuietState | null; main: MainReach | null; practice: { last: PracticeResult | null; due: boolean } | null; keepRemovedDays: number; uncheckedNote: { foundAt: string } | null }>(user.isServerAdmin ? "/api/admin/backup-server" : null);
   if (!user.isServerAdmin) {
     return (
       <Page>
@@ -28,6 +28,12 @@ export default function BackupServerPage() {
       <PageHeader title="Backup server" />
       <p className={ui.muted}>A second Tohyee, at a second place, that keeps a copy of the main one and can take over if the main is lost.</p>
       {loaded.error ? <Notice tone="error">{loaded.error}</Notice> : null}
+      {loaded.data?.uncheckedNote ? (
+        <Notice tone="warning">
+          A note in the backups folder, found {formatDateTime(loaded.data.uncheckedNote.foundAt)}, says another server is the main one, but Tohyee can&apos;t check who wrote it. If you did make your backup server the main one, stop using this one. If not, delete
+          main-moved.json from the _backup-server folder and check who can write to it.
+        </Notice>
+      ) : null}
       {!settings ? (
         loaded.error ? null : (
           <p className={ui.muted}>Loading…</p>

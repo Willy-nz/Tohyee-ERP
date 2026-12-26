@@ -7,6 +7,7 @@ import {
   RowError,
 } from "@/lib/bank/formats/common";
 import { decodeXml } from "@/lib/bank/formats/xlsx";
+import { elementContents, firstElement, replaceTags } from "@/lib/xml/scan";
 
 /**
  * Statement file formats that carry their own structure: OFX (and QFX/QBO),
@@ -151,11 +152,11 @@ export function readQif(text: string, dateOrder?: DateOrder): StatementReadResul
 function xmlValue(xml: string, path: string[]): string | null {
   let scope = xml;
   for (const name of path) {
-    const match = new RegExp(`<(?:\\w+:)?${name}\\b[^>]*>([\\s\\S]*?)<\\/(?:\\w+:)?${name}>`).exec(scope);
-    if (!match) return null;
-    scope = match[1];
+    const inside = firstElement(scope, name);
+    if (inside === null) return null;
+    scope = inside;
   }
-  const text = decodeXml(scope.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim();
+  const text = decodeXml(replaceTags(scope, " ")).replace(/\s+/g, " ").trim();
   return text || null;
 }
 
@@ -163,14 +164,14 @@ function xmlValue(xml: string, path: string[]): string | null {
 export function readCamt053(text: string): StatementReadResult {
   const lines: ParsedStatementLine[] = [];
   const errors: string[] = [];
-  const entries = [...text.matchAll(/<(?:\w+:)?Ntry\b[^>]*>([\s\S]*?)<\/(?:\w+:)?Ntry>/g)].map((match) => match[1]);
+  const entries = [...elementContents(text, "Ntry")];
   entries.forEach((entry, index) => {
     const label = `Entry ${index + 1}`;
     try {
       const status = xmlValue(entry, ["Sts", "Cd"]) ?? xmlValue(entry, ["Sts"]);
       if (status && status.toUpperCase() !== "BOOK") return;
       const direction = xmlValue(entry, ["CdtDbtInd"]);
-      const rawAmount = /<(?:\w+:)?Amt\b[^>]*>([^<]+)<\/(?:\w+:)?Amt>/.exec(entry)?.[1];
+      const rawAmount = /<(?:\w+:)?Amt\b[^<>]*>([^<]+)<\/(?:\w+:)?Amt>/.exec(entry)?.[1];
       const unsigned = parseBankAmount(rawAmount ?? "");
       if (unsigned === null) throw new RowError("has no amount.");
       if (direction !== "CRDT" && direction !== "DBIT") throw new RowError("doesn't say whether it's a credit or a debit.");
@@ -184,7 +185,7 @@ export function readCamt053(text: string): StatementReadResult {
         direction === "CRDT"
           ? xmlValue(entry, ["RltdPties", "Dbtr", "Nm"]) ?? xmlValue(entry, ["RltdPties", "Dbtr", "Pty", "Nm"])
           : xmlValue(entry, ["RltdPties", "Cdtr", "Nm"]) ?? xmlValue(entry, ["RltdPties", "Cdtr", "Pty", "Nm"]);
-      const unstructured = [...entry.matchAll(/<(?:\w+:)?Ustrd>([\s\S]*?)<\/(?:\w+:)?Ustrd>/g)].map((match) => decodeXml(match[1]).trim());
+      const unstructured = [...elementContents(entry, "Ustrd")].map((inside) => decodeXml(inside).trim());
       const endToEnd = xmlValue(entry, ["Refs", "EndToEndId"]);
       const reference = xmlValue(entry, ["CdtrRefInf", "Ref"]) ?? (endToEnd && endToEnd !== "NOTPROVIDED" ? endToEnd : null);
       const bankReference = xmlValue(entry, ["AcctSvcrRef"]) ?? xmlValue(entry, ["NtryRef"]);
@@ -204,14 +205,14 @@ export function readCamt053(text: string): StatementReadResult {
     }
   });
   let closingBalance: StatementReadResult["closingBalance"] = null;
-  for (const balance of text.matchAll(/<(?:\w+:)?Bal\b[^>]*>([\s\S]*?)<\/(?:\w+:)?Bal>/g)) {
-    const kind = xmlValue(balance[1], ["Tp", "CdOrPrtry", "Cd"]);
+  for (const balance of elementContents(text, "Bal")) {
+    const kind = xmlValue(balance, ["Tp", "CdOrPrtry", "Cd"]);
     if (kind !== "CLBD") continue;
     try {
-      const unsigned = parseBankAmount(/<(?:\w+:)?Amt\b[^>]*>([^<]+)</.exec(balance[1])?.[1] ?? "");
+      const unsigned = parseBankAmount(/<(?:\w+:)?Amt\b[^<>]*>([^<]+)</.exec(balance)?.[1] ?? "");
       if (unsigned !== null) {
-        const negative = xmlValue(balance[1], ["CdtDbtInd"]) === "DBIT";
-        closingBalance = { amount: negative ? `-${unsigned}` : unsigned, date: /<(?:\w+:)?Dt(?:Tm)?>(\d{4}-\d{2}-\d{2})/.exec(balance[1])?.[1] ?? null };
+        const negative = xmlValue(balance, ["CdtDbtInd"]) === "DBIT";
+        closingBalance = { amount: negative ? `-${unsigned}` : unsigned, date: /<(?:\w+:)?Dt(?:Tm)?>(\d{4}-\d{2}-\d{2})/.exec(balance)?.[1] ?? null };
       }
     } catch {
       closingBalance = null;
@@ -224,7 +225,7 @@ export function readCamt053(text: string): StatementReadResult {
     closingBalance,
     accountNumber: xmlValue(text, ["Acct", "Id", "Othr", "Id"]) ?? xmlValue(text, ["Acct", "Id", "IBAN"]),
     currencies: codes([
-      ...[...text.matchAll(/<(?:\w+:)?Amt\b[^>]*\bCcy="([A-Za-z]{3})"/g)].map((match) => match[1]),
+      ...[...text.matchAll(/<(?:\w+:)?Amt\b[^<>]*\bCcy="([A-Za-z]{3})"/g)].map((match) => match[1]),
       xmlValue(text, ["Acct", "Ccy"]),
     ]),
   };

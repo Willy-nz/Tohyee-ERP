@@ -1,5 +1,6 @@
 import net from "node:net";
 import { ValidationError } from "@/lib/errors";
+import { checkedSocket, lookupFrom } from "@/lib/net/checked-connect";
 import { type ConnectionSettings, DATABASE_ENGINES, type DatabaseEngine } from "@/lib/analytics/databases/config";
 import { describeSelect, type ExternalColumn } from "@/lib/analytics/databases/types";
 
@@ -51,6 +52,8 @@ export type SessionOptions = {
   connectTimeoutMs: number;
   /** Date-times with a time zone are read in this one (PostgreSQL). */
   timeZone: string;
+  /** The addresses the server's name gave when it was checked: the only ones connected to. */
+  addresses: readonly string[];
 };
 
 export const MAX_OBJECTS = 2000;
@@ -231,6 +234,7 @@ async function openPostgres(settings: ConnectionSettings, password: string, opti
   const client = new pg.Client({
     host: settings.host,
     port: settings.port ?? DATABASE_ENGINES.postgres.defaultPort,
+    stream: () => checkedSocket(options.addresses),
     database: settings.database,
     user: settings.username,
     password,
@@ -361,6 +365,7 @@ async function openMysql(settings: ConnectionSettings, password: string, options
   const connection = await mysql.createConnection({
     host: settings.host,
     port: settings.port ?? DATABASE_ENGINES.mysql.defaultPort,
+    stream: () => net.connect({ host: settings.host, port: settings.port ?? DATABASE_ENGINES.mysql.defaultPort, lookup: lookupFrom(options.addresses) }).setNoDelay(true),
     database: settings.database,
     user: settings.username,
     password,
@@ -449,11 +454,11 @@ class RedirectRefused extends Error {
  * it has logged in (Azure's redirect, availability groups); following that
  * would send the password somewhere nobody chose, so it's refused.
  */
-export function sqlServerConnector(host: string) {
+export function sqlServerConnector(host: string, addresses: readonly string[]) {
   return (target: { host: string; port: number }, _lookup: unknown, signal?: AbortSignal): Promise<net.Socket> => {
     if (target.host.toLowerCase() !== host.toLowerCase()) return Promise.reject(new RedirectRefused());
     return new Promise((resolve, reject) => {
-      const socket = net.connect({ host: target.host, port: target.port });
+      const socket = net.connect({ host: target.host, port: target.port, lookup: lookupFrom(addresses) });
       const abort = () => {
         socket.destroy();
         reject(new Error("The connection was cancelled (timeout)."));
@@ -484,8 +489,10 @@ export function sqlServerColumn(column: MssqlColumn): ExternalColumn {
 
 async function openSqlServer(settings: ConnectionSettings, password: string, options: SessionOptions, drivers: DriverModules): Promise<ExternalSession> {
   const mssql = await drivers.mssql();
+  // The driver asks SQL Server Browser for a named instance's port itself, so it's given the checked address.
+  const server = settings.instanceName ? options.addresses[0] : settings.host;
   const pool = new mssql.ConnectionPool({
-    server: settings.host,
+    server,
     port: settings.instanceName ? undefined : (settings.port ?? DATABASE_ENGINES.sqlserver.defaultPort),
     database: settings.database,
     user: settings.username,
@@ -499,7 +506,8 @@ async function openSqlServer(settings: ConnectionSettings, password: string, opt
       instanceName: settings.instanceName ?? undefined,
       appName: "Tohyee analytics",
       abortTransactionOnError: true,
-      connector: sqlServerConnector(settings.host),
+      ...(server !== settings.host && net.isIP(settings.host) === 0 ? { serverName: settings.host } : {}),
+      connector: sqlServerConnector(server, options.addresses),
     },
   });
   pool.on?.("error", () => undefined);

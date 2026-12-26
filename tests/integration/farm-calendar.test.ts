@@ -403,6 +403,27 @@ describeWithDatabase("farm calendar from email", () => {
     expect(accounts.rows[0].n).toBe(0);
   });
 
+  it("FC15 a mailbox isn't read while its owner's access has ended or their login is off", async () => {
+    const w = await setup();
+    const { url } = await w.as(mere, (tx) => startFarmMailConnect(tx, { provider: "google" }, "https://tohyee.test"));
+    const claimed = await w.as(mere, (tx) => claimFarmMailState(tx, new URL(url).searchParams.get("state")!));
+    await w.as(mere, async (tx) => saveFarmMailbox(tx, claimed, await fetchFarmMailConnection(claimed, "code", "https://tohyee.test")));
+    const mailbox = (await w.as(mere, (tx) => listFarmMailboxes(tx)))[0];
+    await w.as(mere, (tx) => chooseMailboxFolders(tx, mailbox.id, [{ id: "INBOX" }], [{ id: "INBOX", name: "Inbox", path: "Inbox", parentId: null, depth: 0 }]));
+    const at = new Date(Date.now() - 3_600_000).toISOString();
+    inbox.push({ id: "m1", threadId: "t1", at, from: vet, subject: "TB testing", text: "TB testing at the Home farm on Thursday 22 October." });
+    await coreQuery("update organisation_members set access_ends_at = now() - interval '1 hour' where organisation_id = $1 and user_id = $2", [w.org, mere.id]);
+    expect(await checkFarmMailbox(w.organisation, mailbox.id)).toEqual({ read: 0, items: 0 });
+    await coreQuery("update organisation_members set access_ends_at = null where organisation_id = $1 and user_id = $2", [w.org, mere.id]);
+    await coreQuery("update users set is_active = false where id = $1", [mere.id]);
+    try {
+      expect(await checkFarmMailbox(w.organisation, mailbox.id)).toEqual({ read: 0, items: 0 });
+    } finally {
+      await coreQuery("update users set is_active = true where id = $1", [mere.id]);
+    }
+    expect((await checkFarmMailbox(w.organisation, mailbox.id)).read).toBe(1);
+  });
+
   it("FC15 a mailbox that can't be read three times running is paused", async () => {
     const w = await setup();
     const mailbox = await connect(w, "2026-10-19T09:00:00Z");

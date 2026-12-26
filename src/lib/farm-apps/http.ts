@@ -1,6 +1,6 @@
+import { limitKeyFor } from "@/lib/auth/rate-limit";
 import { readJson, route } from "@/lib/api/http";
 import { MCP_FAILED_KEYS_PER_MINUTE, MCP_REQUESTS_PER_MINUTE, RequestLimiter } from "@/lib/ai/limits";
-import { sessionMetaFrom } from "@/lib/auth/sessions";
 import { type OrgTx, withOrganisationTransaction } from "@/lib/db/org-transaction";
 import { loadMemberNames } from "@/lib/people/names";
 import { authenticateFarmAppKey, bearerFarmAppKey, type FarmAppIdentity } from "@/lib/farm-apps/keys";
@@ -38,7 +38,7 @@ type Work = (tx: OrgTx, input: { url: URL; body: Record<string, unknown>; params
 /** A Farming API endpoint needing `scope` (null: any good key). Recording scopes write; the rest run read-only. */
 export function farmAppEndpoint(scope: FarmAppScope | null, work: Work, options: { writes?: boolean; status?: number } = {}) {
   return withCors(route<Context>(async (request, context) => {
-    const address = sessionMetaFrom(request).ipAddress;
+    const address = limitKeyFor(request);
     if (address && failedKeys.spent(address)) return apiReply({ error: "Too many wrong app keys from this address. Wait a minute and try again.", code: "too_many_failures" }, 429, { "retry-after": "60" });
     const key = bearerFarmAppKey(request.headers.get("authorization"));
     const identity = key ? await authenticateFarmAppKey(key) : null;

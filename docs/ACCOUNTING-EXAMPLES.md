@@ -46,7 +46,7 @@ proves it". Test names start with the example IDs they cover:
   `tests/integration/items.test.ts` (IT1-IT9) and
   `tests/integration/stock.test.ts` (ST1-ST12) and
   `tests/integration/crm.test.ts` (MOD1, CRM1-CRM10) and
-  `tests/integration/crm-mail.test.ts` (MAIL1-MAIL9) and
+  `tests/integration/crm-mail.test.ts` (MAIL1-MAIL9, MAIL11, MAIL12) and
   `tests/integration/crm-replies.test.ts` (MAIL10, RPL1-RPL5, not yet
   reviewed) and
   `tests/integration/sales-platforms.test.ts` (SPC1-SPC10) and
@@ -6412,6 +6412,18 @@ Ngata (aroha@manukavets.nz); the owner connects jade@glenmore.nz.
 - **MAIL9** Disconnecting removes the account and its synced emails and
   meetings from the timeline. Three failed syncs in a row pause it with the
   last error shown.
+- **MAIL11** Leaving (following common practice, not yet reviewed): Ben
+  connected his mailbox and one email with Aroha is on the timeline. Once
+  his access dates have ended, or his login is turned off, nothing more is
+  read from it; it carries on if he's let back in. When he's removed from the
+  organisation its tokens are deleted, and the email already on the timeline
+  stays. A bank feed, bills inbox, lead mailbox or report mailbox that read
+  from it shows why it stopped at its next check.
+- **MAIL12** How far a mailbox has been read goes by when emails arrived,
+  never later than now. An email that arrived on 20 September 2026 but says it
+  was sent in 2038 shows as 20 September, and the next sync starts from then.
+  With 2,100 emails waiting, one sync reads the oldest 2,000 and the next one
+  the other 100.
 
 ### Leads' emails and replies (MAIL10, RPL1-RPL5)
 
@@ -21561,7 +21573,8 @@ Gmail; times are New Zealand time.
 - **FC15 Disconnecting.** Disconnecting deletes the mailbox's tokens and
   everything read from it (its items and the list of emails read). A member
   who leaves the organisation has their farm mailboxes disconnected the
-  same way. A mailbox that can't be read three times running is paused
+  same way. While someone's access dates have ended or their login is off,
+  theirs aren't read. A mailbox that can't be read three times running is paused
   until it's reconnected.
 - **FC16 Not included in the first version** (as  said): attachments,
   sharing with the farm team, repeating arrangements, adding items to
@@ -24189,7 +24202,7 @@ all 30 sold as bobby calves.
 - LV6, LV11, LV23 and LV29 come out the same as before: none has bought
   stock and deaths together.
 
-## AI: a person approves voids, deletes and roll-backs (AIH1-AIH6; built by Claude 14 Nov 2026, neither other accounting software nor ERP software has an equivalent, the details are Claude's, not yet reviewed)
+## AI: a person approves voids, deletes and roll-backs (AIH1-AIH7; built by Claude 14 Nov 2026, neither other accounting software nor ERP software has an equivalent, the details are Claude's, not yet reviewed)
 
 At Full access an AI voids, deletes, removes and rolls back in two calls: the
 first shows what it acts on, the second (with the hash from the first) does
@@ -24220,6 +24233,14 @@ Made-up invoice: INV-0042 to Aroha Made-up, 100.00, approved.
   roll-back, go ahead as always. An AI discarding its own unposted draft
   journal has no second step and isn't held. Turning the setting off puts
   AIH1 back; a request already waiting can still be approved or declined.
+- **AIH7** (following common practice, not yet reviewed) What the person sees
+  is the record and everything the AI asked for, in words. Books locked to
+  31 May 2026, and the AI asks to unlock them: "Lock date: 31 May 2026 → no
+  lock date, so every period is unlocked", with its reason. A payment, refund
+  or application shows its own date and amount as well as the document it's
+  on; selling an asset shows its proceeds. A request that can't say what it
+  acts on isn't left for a person: the AI is told a person can do it in
+  Tohyee.
 
 ## Analytics: a profit and loss follows the page's dropdown (APS1-APS10; built by Claude 17 Nov 2026, following common practice, not yet reviewed)
 
@@ -25859,7 +25880,10 @@ read their books on an old main that has stopped. Tested in
   was made the main after this one last was, it **stops**: every change is
   refused with "This server is no longer the main one", no jobs run, and a
   banner says so. People can still read their books there. The new main
-  isn't stopped by its own note. If the note couldn't be written (the
+  isn't stopped by its own note. The note carries a code made with the main's
+  recovery key, which both servers hold: one without a right code, or dated
+  more than a day ahead, doesn't stop a server. It carries on, and its server
+  admins are told by email and on the Backup server page. If the note couldn't be written (the
   folder was unreachable), the switch-over screen says to keep the old
   main off.
 - **BKS18 A mistake.** On a stopped old main, a server admin on the server
@@ -26044,9 +26068,12 @@ rules for the collars are the farmer's and the collar's, not Tohyee's.
   The token is kept encrypted, so the server needs its secret key. The
   address is http or https with a host and port only; local addresses are
   fine (openpasture usually runs on the farm's own network), link-local
-  ones (169.254.x.x) aren't. A wrong token: "Not saved. openpasture didn't
+  ones (169.254.x.x) aren't. The Tohyee server itself needs a server admin
+  to allow **This computer** under Connections from organisations, and turning
+  off **The local network** there applies here too. A wrong token: "Not saved. openpasture didn't
   accept the token…". Changing the address later forgets what was sent to
-  the old one (VF4); leaving the token empty keeps the saved token.
+  the old one (VF4) and needs the token again; at the same address, leaving
+  the token empty keeps the saved one.
 - **VF2 Reading.** Each time the page opens, or **Read again** is pressed,
   Tohyee reads openpasture's herds, collars and open alerts. Nothing of it
   is kept in Tohyee. If openpasture can't be reached, the page says why and

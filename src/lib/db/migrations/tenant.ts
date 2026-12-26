@@ -321,6 +321,7 @@ import { migration as m0345 } from "@/lib/db/migrations/tenant/0345-shared-calen
 import { migration as m0346 } from "@/lib/db/migrations/tenant/0346-location-notice-ai";
 import { migration as m0347 } from "@/lib/db/migrations/tenant/0347-mob-classes-and-returned-animals";
 import { migration as m0348 } from "@/lib/db/migrations/tenant/0348-pay-run-earnings-entry";
+import { migration as m0358 } from "@/lib/db/migrations/tenant/0358-mailboxes-of-people-who-leave";
 
 /**
  * Migrations applied to every organisation's own database. Each organisation
@@ -709,4 +710,5 @@ export const tenantMigrations: readonly Migration[] = [
   m0346,
   m0347,
   m0348,
+  m0358,
 ];

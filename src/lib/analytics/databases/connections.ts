@@ -177,8 +177,8 @@ export function databaseLoadTimeoutMs(): number {
   return Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : DEFAULT_LOAD_TIMEOUT_MS;
 }
 
-function sessionOptions(timeoutMs: number) {
-  return { timeoutMs, connectTimeoutMs: CONNECT_TIMEOUT_MS, timeZone: businessTimeZone() };
+function sessionOptions(timeoutMs: number, addresses: readonly string[]) {
+  return { timeoutMs, connectTimeoutMs: CONNECT_TIMEOUT_MS, timeZone: businessTimeZone(), addresses };
 }
 
 async function withSession<T>(
@@ -188,8 +188,8 @@ async function withSession<T>(
   work: (session: ExternalSession) => Promise<T>,
   drivers: DriverModules,
 ): Promise<T> {
-  await assertOrganisationMayReach(settings.host, "a database source");
-  const session = await openSession(settings, password, sessionOptions(timeoutMs), drivers);
+  const addresses = await assertOrganisationMayReach(settings.host, "a database source");
+  const session = await openSession(settings, password, sessionOptions(timeoutMs, addresses), drivers);
   try {
     return await work(session);
   } catch (error) {
@@ -466,8 +466,8 @@ export async function readSourceRows(input: {
   const { settings, password, spec, columns, rowLimit } = input;
   const timeoutMs = input.timeoutMs ?? databaseLoadTimeoutMs();
   await refuseTohyeeDatabase(settings);
-  await assertOrganisationMayReach(settings.host, "a database source");
-  const session = await openSession(settings, password, sessionOptions(timeoutMs), input.drivers ?? realDrivers);
+  const addresses = await assertOrganisationMayReach(settings.host, "a database source");
+  const session = await openSession(settings, password, sessionOptions(timeoutMs, addresses), input.drivers ?? realDrivers);
   let external: ExternalColumn[];
   let inner: string;
   try {
