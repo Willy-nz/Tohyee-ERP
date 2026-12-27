@@ -48,7 +48,7 @@ function storedCsvZip(name: string, bytes: Buffer): Buffer {
   return Buffer.concat([header, filename, bytes, entry, filename, end]);
 }
 vi.mock("@/lib/email/mailbox-token", async (original) => ({ ...await original<object>(), reportMailboxToken: mocks.token }));
-vi.mock("@/lib/analytics/report-email-providers", () => ({
+vi.mock("@/lib/email/report-email-providers", () => ({
   listReportFolders: vi.fn(async () => [{ id: "reports", name: "Reports" }]),
   listImapFolders: vi.fn(async () => [{ id: "INBOX", name: "Inbox" }]),
   reportMessages: async function* () { yield* mocks.messages; },

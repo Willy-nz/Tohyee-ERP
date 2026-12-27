@@ -18,7 +18,7 @@ import { getOrganisation, type OrganisationRecord } from "@/lib/organisations/re
 import { getOrganisationSettings } from "@/lib/organisations/settings";
 import { getPayslip } from "@/lib/payroll/payslips";
 import { renderDocumentPdf, renderStatementPdf } from "@/lib/pdf/documents";
-import { renderPayslipPdf } from "@/lib/pdf/payslip";
+import { renderPayslipPdf } from "@/lib/payroll/payslip-pdf";
 import { loadMemberNames, type PeopleNames } from "@/lib/people/names";
 
 /**

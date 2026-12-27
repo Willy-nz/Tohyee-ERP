@@ -1,5 +1,6 @@
 import { ACCOUNT_TYPES, type AccountType, isAccountType } from "@/lib/accounts/types";
-import { parseBankAmount, parseBankDate, RowError } from "@/lib/bank/formats/common";
+import { parseBankAmount, parseBankDate } from "@/lib/bank/formats/common";
+import { RowError } from "@/lib/spreadsheets/delimited";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { ValidationError } from "@/lib/errors";
 import { ITEM_TYPES, type ItemType } from "@/lib/items/pricing";

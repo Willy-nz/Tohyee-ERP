@@ -12,7 +12,7 @@ import {
 } from "@/lib/analytics/xlsx";
 import { writeAuditEvent } from "@/lib/audit";
 import { parseBankDate } from "@/lib/bank/formats/common";
-import { parseDelimited } from "@/lib/bank/formats/table";
+import { parseDelimited } from "@/lib/spreadsheets/delimited";
 import { parseIsoDate } from "@/lib/dates";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";

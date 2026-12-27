@@ -1,7 +1,7 @@
 import { writeAuditEvent } from "@/lib/audit";
-import { decodeText, RowError } from "@/lib/bank/formats/common";
-import { parseDelimited } from "@/lib/bank/formats/table";
-import { readXlsxRows } from "@/lib/bank/formats/xlsx";
+import { decodeText, RowError } from "@/lib/spreadsheets/delimited";
+import { parseDelimited } from "@/lib/spreadsheets/delimited";
+import { readXlsxRows } from "@/lib/spreadsheets/xlsx";
 import { createContact } from "@/lib/contacts/service";
 import { type CrmScope, ownerFor, seesLead } from "@/lib/crm/access";
 import { createOpportunity, createPerson, getPerson } from "@/lib/crm/service";

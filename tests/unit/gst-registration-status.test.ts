@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aiGstRefusal } from "@/lib/ai/gst-evidence";
+import { aiGstRefusal } from "@/lib/bank/gst-evidence";
 import { type PostingRules, gstWaitReason, planOrder } from "@/lib/sales-platforms/orders";
 import { stepGaps, storeGstSetup, suggestTaxCodes, type PostingDraft } from "@/lib/sales-platforms/setup";
 import { NZ_DEFAULT_TAX_CODES } from "@/lib/organisations/default-tax-codes";

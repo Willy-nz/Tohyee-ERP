@@ -1,5 +1,5 @@
 import { json, route, searchParams, withOrganisation } from "@/lib/api/http";
-import { printedDocument } from "@/lib/documents/print";
+import { printedDocument } from "@/lib/printed-documents/print";
 import { linkBeforeSending } from "@/lib/payments/links";
 
 /** GET ?kind=invoice|credit_note|quote|purchase_order&id=: what the printed document shows. Stores and posts nothing. */

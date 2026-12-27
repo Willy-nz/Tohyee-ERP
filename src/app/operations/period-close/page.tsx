@@ -11,7 +11,7 @@ import { useWorkspace } from "@/components/workspace";
 import { api, errorMessage } from "@/lib/client/api";
 import { monthLabel } from "@/lib/financial-year";
 import { formatDate, formatDateTime } from "@/lib/format";
-import type { CheckStatus, PeriodChecklist, PeriodList, PeriodMonth, PeriodStatus } from "@/lib/ledger/period-close";
+import type { CheckStatus, PeriodChecklist, PeriodList, PeriodMonth, PeriodStatus } from "@/lib/period-close/period-close";
 
 function StatusBadge({ status }: { status: PeriodStatus | "open" | "closed" }) {
   if (status === "closed") return <Badge tone="green">Closed</Badge>;

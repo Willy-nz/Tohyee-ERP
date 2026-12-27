@@ -1,6 +1,6 @@
 import { json, readJson, route, searchParams, withOrganisation } from "@/lib/api/http";
 import { MailOwner } from "@/lib/private-mail/access";
-import { myMailAiKeys, setMailAiKey } from "@/lib/private-mail/ai";
+import { myMailAiKeys, setMailAiKey } from "@/lib/ai/private-mail-keys";
 
 /** GET ?organisationId=: the Owner's own working AI keys, and which can read their mail (PM15). */
 export const GET = route(async (request) => {

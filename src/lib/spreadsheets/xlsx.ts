@@ -1,6 +1,6 @@
 import { inflateRawSync } from "node:zlib";
 import { SaxesParser } from "saxes";
-import { RowError } from "@/lib/bank/formats/common";
+import { RowError } from "@/lib/spreadsheets/delimited";
 
 /**
  * A small reader for Excel .xlsx files: the first worksheet's cells as text,

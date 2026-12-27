@@ -30,7 +30,8 @@ import { saleWarning, type Withholding } from "@/lib/farming/treatment-rules";
 import { leavingWithholding, looseTreatmentWarning, mobWithholdings, paddockWithholdings } from "@/lib/farming/withholding";
 import { requestHash } from "@/lib/idempotency";
 import { className, findClass, KIND_NAMES, LIVESTOCK_KINDS, type LivestockKind } from "@/lib/livestock/classes";
-import { getLivestockSettings, getMovement, recordMovement, voidMovement } from "@/lib/livestock/movements";
+import { getMovement, recordMovement, voidMovement } from "@/lib/livestock/movements";
+import { getLivestockSettings } from "@/lib/reports/livestock-settings";
 import { add, cmp, dec, divide, parseDecimalInput, toFixedString, ZERO_DECIMAL } from "@/lib/money/decimal";
 import { asRecord, optionalId, optionalString, requireArray, requireId, requireOneOf } from "@/lib/validation";
 

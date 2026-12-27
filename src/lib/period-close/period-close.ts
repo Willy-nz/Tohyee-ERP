@@ -15,7 +15,7 @@ import {
 import { previewDepreciationRun } from "@/lib/fixed-assets/runs";
 import { formatDate, formatMoney } from "@/lib/format";
 import { foreignAccountState, RUN_NOT_VOIDED } from "@/lib/ledger/foreign";
-import { openCurrencyBalances } from "@/lib/ledger/fx-revaluation";
+import { openCurrencyBalances } from "@/lib/period-close/fx-revaluation";
 import { getPeriodControls, type PeriodControls, setLockDate } from "@/lib/ledger/period-controls";
 import { currencyMinorUnits } from "@/lib/money/currency";
 import { add, dec, type Decimal, isNegative, isPositive, isZero, neg, sub, toFixedString } from "@/lib/money/decimal";

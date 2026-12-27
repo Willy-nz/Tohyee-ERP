@@ -1,9 +1,10 @@
 import { deflateRawSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
-import { parseBankAmount, RowError } from "@/lib/bank/formats/common";
+import { parseBankAmount } from "@/lib/bank/formats/common";
+import { RowError } from "@/lib/spreadsheets/delimited";
 import { readCamt053 } from "@/lib/bank/formats/statements";
-import { parseDelimited } from "@/lib/bank/formats/table";
-import { readXlsxRows } from "@/lib/bank/formats/xlsx";
+import { parseDelimited } from "@/lib/spreadsheets/delimited";
+import { readXlsxRows } from "@/lib/spreadsheets/xlsx";
 import { readDbf, readShp } from "@/lib/farming/formats";
 import { htmlToText } from "@/lib/farming/mail-providers";
 

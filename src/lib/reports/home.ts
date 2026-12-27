@@ -4,7 +4,7 @@ import type { OrgTx } from "@/lib/db/org-transaction";
 import { ValidationError } from "@/lib/errors";
 import { addDays, financialYearStart, monthEndOf, monthStartOf } from "@/lib/financial-year";
 import { add, dec, toFixedString, ZERO_DECIMAL } from "@/lib/money/decimal";
-import { paydayFilingDueDate } from "@/lib/payroll/payday-filing";
+import { paydayFilingDueDate } from "@/lib/tax/tax-working-days";
 import { financialYearEndMonth, profitAndLoss } from "@/lib/reports/financial";
 import { gstPeriodAfter } from "@/lib/reports/gst-boxes";
 import { calculateGstReturn, latestFiledGstPeriod, loadGstPeriodSetting } from "@/lib/reports/gst-return";

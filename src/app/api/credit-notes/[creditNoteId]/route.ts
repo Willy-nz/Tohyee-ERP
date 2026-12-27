@@ -1,5 +1,5 @@
 import { json, readJson, route, searchParams, withOrganisation } from "@/lib/api/http";
-import { creditNoteInvoiceNumbers, creditNoteLinkWarning } from "@/lib/documents/print";
+import { creditNoteInvoiceNumbers, creditNoteLinkWarning } from "@/lib/printed-documents/print";
 import { deleteCreditNote, getCreditNote, updateCreditNote } from "@/lib/credit-notes/service";
 
 type Context = { params: Promise<{ creditNoteId: string }> };

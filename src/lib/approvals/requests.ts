@@ -1,4 +1,4 @@
-import { personsBehindAgents } from "@/lib/ai/agents";
+import { personsBehindAgents } from "@/lib/people/agents";
 import { writeAuditEvent } from "@/lib/audit";
 import { type Role, roleAtLeast } from "@/lib/auth/roles";
 import type { OrgTx } from "@/lib/db/org-transaction";

@@ -3,7 +3,7 @@ import { parseIsoDate } from "@/lib/dates";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { ConflictError,ForbiddenError,ValidationError } from "@/lib/errors";
 import { assertSameRequest,requestHash } from "@/lib/idempotency";
-import { controlAccountCode,type ControlAccount } from "@/lib/invoices/service";
+import { controlAccountCode, type ControlAccount } from "@/lib/accounts/control-accounts";
 import { getJournal,parseJournalBody,postJournalBody } from "@/lib/ledger/journals";
 import { assertPostingDateAllowed } from "@/lib/ledger/period-controls";
 import { accountingEnabled } from "@/lib/organisations/accounting-switch";

@@ -9,6 +9,7 @@ import { addDistribution, addHolding, addMovement, coopShareSchedule, removeDist
 import { setFarmingEnabled } from "@/lib/farming/paddocks";
 import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { addAttachment, removeAttachment } from "@/lib/records/extras";
+import { packCoopShares } from "@/lib/farming/coop-share-pack";
 import { buildAccountantPack } from "@/lib/reports/accountant-pack";
 import { apiRequest, createTestOrganisation, createTestUser, describeWithDatabase, inOrganisation, key, sessionCookieFor, startTestServer, type TestServer } from "../helpers/test-server";
 
@@ -171,7 +172,7 @@ describeWithDatabase("co-op share register", () => {
   });
 
   it("CSR9: in the year-end pack, with the statements the year's entries name", async () => {
-    const pack = await as((tx) => buildAccountantPack(tx, { yearEnd: "2026-05-31" }, new Date("2026-10-20T00:00:00Z")));
+    const pack = await as((tx) => buildAccountantPack(tx, { yearEnd: "2026-05-31" }, packCoopShares, new Date("2026-10-20T00:00:00Z")));
     const files = await unzip(pack.bytes);
     expect(pack.files).toContain("Co-op shares.csv");
     const csv = files.get("Co-op shares.csv")!.toString("utf8");
@@ -192,7 +193,7 @@ describeWithDatabase("co-op share register", () => {
 
     // No farming, no register in the pack.
     await as((tx) => setFarmingEnabled(tx, { enabled: false }));
-    const without = await as((tx) => buildAccountantPack(tx, { yearEnd: "2026-05-31" }));
+    const without = await as((tx) => buildAccountantPack(tx, { yearEnd: "2026-05-31" }, packCoopShares));
     expect(without.files.some((name) => name.startsWith("Co-op"))).toBe(false);
     await as((tx) => setFarmingEnabled(tx, { enabled: true }));
   });

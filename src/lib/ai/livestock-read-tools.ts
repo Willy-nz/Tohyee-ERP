@@ -5,7 +5,8 @@ import type { OrgTx } from "@/lib/db/org-transaction";
 import { listAccountSales } from "@/lib/livestock/account-sales";
 import { listHighPriced } from "@/lib/livestock/high-priced";
 import { listManagementValues, managementReport } from "@/lib/livestock/management";
-import { getLivestockSettings, listLocations, listOpenings, previewAgeing, requireLivestock } from "@/lib/livestock/movements";
+import { listLocations, listOpenings, previewAgeing, requireLivestock } from "@/lib/livestock/movements";
+import { getLivestockSettings } from "@/lib/reports/livestock-settings";
 import { listRates, previewValuation } from "@/lib/livestock/valuation";
 
 /*

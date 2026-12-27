@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { assertPublicMailHost } from "@/lib/net/mail-host";
-import { imapReportMessages, listImapFolders, listReportFolders, reportMessages } from "@/lib/analytics/report-email-providers";
+import { imapReportMessages, listImapFolders, listReportFolders, reportMessages } from "@/lib/email/report-email-providers";
 import { writeAuditEvent } from "@/lib/audit";
 import { FEED_ACTOR } from "@/lib/bank/akahu/sync";
 import { bankFilesFolderStatus, organisationBankFilesFolder, resolveSubfolder } from "@/lib/bank/file-folders";

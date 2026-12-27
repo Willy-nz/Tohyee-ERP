@@ -1,6 +1,6 @@
 import { writeAuditEvent } from "@/lib/audit";
 import { parseAccountCodeInput } from "@/lib/accounts/service";
-import { GST_EVIDENCE } from "@/lib/ai/gst-evidence";
+import { GST_EVIDENCE } from "@/lib/bank/gst-evidence";
 import { getStatementLine } from "@/lib/bank/accounts";
 import { lineErrorText } from "@/lib/bank/bulk";
 import {

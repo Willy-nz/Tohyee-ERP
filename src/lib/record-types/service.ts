@@ -22,7 +22,7 @@ import {
   type RecordType,
   standardField,
   withFieldAdded,
-} from "./layout";
+} from "@/lib/record-types/layout";
 
 /**
  * Record types and their page layouts (examples CRT1-CRT13), after

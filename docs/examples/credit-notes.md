@@ -110,7 +110,7 @@ A supplier credit note is credit a supplier gives us, e.g. for goods returned
 or an overcharge on a bill. It's the mirror of a sales credit note. Its lines
 work exactly like bill lines (the same amounts modes and line maths in
 `src/lib/invoices/amounts.ts`, and the bill line account rules in
-`src/lib/bills/accounts.ts`).
+`src/lib/accounts/bill-line-accounts.ts`).
 
 - The supplier must be an active contact marked as a supplier. There's no
   Tohyee number: the supplier's credit note number is required, and a

@@ -6,7 +6,7 @@ import type { OrgTx } from "@/lib/db/org-transaction";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { formatMoney } from "@/lib/format";
 import { assertSameRequest, requestHash } from "@/lib/idempotency";
-import { controlAccountCode } from "@/lib/invoices/service";
+import { controlAccountCode } from "@/lib/accounts/control-accounts";
 import { getJournal, parseJournalBody, postJournalBody } from "@/lib/ledger/journals";
 import { assertPostingDateAllowed } from "@/lib/ledger/period-controls";
 import { add, cmp, dec, isZero, parseDecimalInput, sub, toFixedString, toPlainString, ZERO_DECIMAL } from "@/lib/money/decimal";

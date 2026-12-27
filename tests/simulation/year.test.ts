@@ -17,7 +17,7 @@ import type { OrgTx } from "@/lib/db/org-transaction";
 import { recordPayment, voidPayment } from "@/lib/invoices/payments";
 import { approveInvoice, createInvoice, voidInvoice } from "@/lib/invoices/service";
 import { postJournal } from "@/lib/ledger/journals";
-import { closePeriod, periodChecklist } from "@/lib/ledger/period-close";
+import { closePeriod, periodChecklist } from "@/lib/period-close/period-close";
 import { add, dec, type Decimal, divide, mul, neg, roundHalfUp, sub, toFixedString } from "@/lib/money/decimal";
 import { recordPaymentBatch } from "@/lib/payments/batches";
 import { fixedAssetRegister } from "@/lib/fixed-assets/register";

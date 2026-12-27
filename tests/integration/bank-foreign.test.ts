@@ -13,7 +13,7 @@ import type { OrgTx } from "@/lib/db/org-transaction";
 import { coreQuery } from "@/lib/db/transactions";
 import { approveInvoice, createInvoice } from "@/lib/invoices/service";
 import { foreignAccountState, recordForeignOpeningBalance } from "@/lib/ledger/foreign";
-import { type FxRevaluationRun, postFxRevaluation, voidFxRevaluation } from "@/lib/ledger/fx-revaluation";
+import { type FxRevaluationRun, postFxRevaluation, voidFxRevaluation } from "@/lib/period-close/fx-revaluation";
 import { updatePeriodControls } from "@/lib/ledger/period-controls";
 import { getJournal, postJournal } from "@/lib/ledger/journals";
 import { dec, sub, toFixedString } from "@/lib/money/decimal";

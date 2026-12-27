@@ -1,5 +1,5 @@
 import { json, readJson, route, searchParams, withOrganisation } from "@/lib/api/http";
-import { addNotebookEntry, listNotebook } from "@/lib/ai-workspace/notebook";
+import { addNotebookEntry, listNotebook } from "@/lib/farming/notebook";
 
 /** The farm notebook (AIW1): notes by category, newest first. */
 export const GET = route(async (request) => {

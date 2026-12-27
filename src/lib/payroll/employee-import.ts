@@ -1,6 +1,6 @@
-import { decodeText, RowError } from "@/lib/bank/formats/common";
-import { parseDelimited } from "@/lib/bank/formats/table";
-import { readXlsxRows } from "@/lib/bank/formats/xlsx";
+import { decodeText, RowError } from "@/lib/spreadsheets/delimited";
+import { parseDelimited } from "@/lib/spreadsheets/delimited";
+import { readXlsxRows } from "@/lib/spreadsheets/xlsx";
 import { writeAuditEvent } from "@/lib/audit";
 import { fromCsvCell } from "@/lib/csv";
 import type { OrgTx } from "@/lib/db/org-transaction";

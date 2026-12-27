@@ -1,5 +1,5 @@
 import { json, readJson, route, withOrganisation } from "@/lib/api/http";
-import { voidFxRevaluation } from "@/lib/ledger/fx-revaluation";
+import { voidFxRevaluation } from "@/lib/period-close/fx-revaluation";
 
 type Context = { params: Promise<{ revaluationId: string }> };
 

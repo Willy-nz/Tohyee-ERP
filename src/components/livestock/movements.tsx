@@ -15,7 +15,8 @@ import { dec } from "@/lib/money/decimal";
 import { rationsAdjustmentPosting } from "@/lib/livestock/rations-rules";
 import type { RationsYear } from "@/lib/livestock/rations-adjustments";
 import { classesOf,KIND_NAMES,LIVESTOCK_KINDS,type LivestockKind } from "@/lib/livestock/classes";
-import type { LivestockLocation,LivestockSettings,Movement,MovementType } from "@/lib/livestock/movements";
+import type { LivestockLocation, Movement, MovementType } from "@/lib/livestock/movements";
+import type { LivestockSettings } from "@/lib/reports/livestock-settings";
 import { MOVEMENT_LABELS,MOVEMENT_ORDER,NotOn,Steps,YearPicker,defaultYear,useLivestockSettings,yearEnds } from "@/components/livestock/shared";
 
 // Movements ------------------------------------------------------------------------

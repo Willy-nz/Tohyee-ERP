@@ -1,4 +1,4 @@
-import type { PrintedDocument } from "@/lib/documents/print";
+import type { PrintedDocument } from "@/lib/printed-documents/print";
 import { formatRate, formatUnitPrice } from "@/lib/documents/format";
 import type { PrintKind } from "@/lib/documents/tax-invoice";
 import { formatDate, formatGstNumber, formatMoney, formatQuantity } from "@/lib/format";

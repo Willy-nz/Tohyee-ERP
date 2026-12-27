@@ -11,7 +11,7 @@ import type { OrgTx } from "@/lib/db/org-transaction";
 import { coreQuery } from "@/lib/db/transactions";
 import { recordPayment } from "@/lib/invoices/payments";
 import { approveInvoice, createInvoice, getInvoice } from "@/lib/invoices/service";
-import { postFxRevaluation } from "@/lib/ledger/fx-revaluation";
+import { postFxRevaluation } from "@/lib/period-close/fx-revaluation";
 import { getJournal } from "@/lib/ledger/journals";
 import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { approvePurchaseOrder, copyPurchaseOrderToBill, createPurchaseOrder } from "@/lib/purchase-orders/service";

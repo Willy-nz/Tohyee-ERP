@@ -8,8 +8,6 @@ import { parseExchangeRate } from "@/lib/ledger/journals";
 import { currencyMinorUnits } from "@/lib/money/currency";
 import { add, cmp, dec, isZero, mul, mulDiv, neg, roundHalfUp, sub, toFixedString, toPlainString, ZERO_DECIMAL } from "@/lib/money/decimal";
 import { convertAtRate } from "@/lib/money/fx";
-import { countsWhenSettled } from "@/lib/reports/gst-boxes";
-import type { GstBasis } from "@/lib/tax/categories";
 
 /**
  * Foreign-currency invoices, bills and credit notes (examples MC1-MC13),
@@ -24,7 +22,7 @@ import type { GstBasis } from "@/lib/tax/categories";
 
 export type DocumentKind = "invoice" | "bill" | "credit_note" | "supplier_credit_note";
 
-const DOCUMENT_NOUNS: Record<DocumentKind, string> = {
+export const DOCUMENT_NOUNS: Record<DocumentKind, string> = {
   invoice: "invoice",
   bill: "bill",
   credit_note: "credit note",
@@ -126,21 +124,6 @@ export function assertForeignLinesSupported(
       );
     }
   });
-}
-
-/**
- * Foreign-currency sales documents while sales count when they're settled
- * (the payments basis) aren't supported yet: which rate the GST return
- * should count a part payment at isn't settled (MC11).
- */
-export async function assertForeignSalesBasis(tx: OrgTx, kind: DocumentKind, currencyCode: string): Promise<void> {
-  if (currencyCode === tx.baseCurrency || (kind !== "invoice" && kind !== "credit_note")) return;
-  const basis = (await tx.query<{ gst_basis: GstBasis }>("select gst_basis from organisation_settings where id = true")).rows[0]?.gst_basis;
-  if (basis && countsWhenSettled(basis, "sales")) {
-    throw new ValidationError(
-      `Foreign-currency ${DOCUMENT_NOUNS[kind]}s aren't supported yet while sales count for GST when they're paid (the payments basis): refused rather than guessed.`,
-    );
-  }
 }
 
 export type BaseAmounts = {

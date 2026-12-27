@@ -42,7 +42,7 @@ vi.mock("@/lib/email/mailbox-token", async (original) => ({
     return { provider: "google", token: "test-token" };
   }),
 }));
-vi.mock("@/lib/analytics/report-email-providers", () => ({
+vi.mock("@/lib/email/report-email-providers", () => ({
   listReportFolders: vi.fn(async () => [{ id: "Label_7", name: "Bank/ANZ" }]),
   listImapFolders: vi.fn(async () => [{ id: "INBOX", name: "Inbox" }]),
   reportMessages: async function* () {

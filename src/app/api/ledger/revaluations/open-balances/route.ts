@@ -1,6 +1,6 @@
 import { json, route, searchParams, withOrganisation } from "@/lib/api/http";
 import { parseIsoDate } from "@/lib/dates";
-import { openCurrencyBalances } from "@/lib/ledger/fx-revaluation";
+import { openCurrencyBalances } from "@/lib/period-close/fx-revaluation";
 
 /**
  * GET: open foreign-currency invoices, bills and credit notes on accounts

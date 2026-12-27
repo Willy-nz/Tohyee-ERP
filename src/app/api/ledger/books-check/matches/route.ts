@@ -1,5 +1,5 @@
 import { json, route, searchParams, withOrganisation } from "@/lib/api/http";
-import { matchesToCheck } from "@/lib/ledger/books-check-matches";
+import { matchesToCheck } from "@/lib/books-check/books-check-matches";
 
 /** A page of the bank lines an AI matched, dated on or before `asAt` (BC11). Bookkeepers. */
 export const GET = route(async (request) => {

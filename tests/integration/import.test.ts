@@ -6,7 +6,7 @@ import * as recordsRoute from "@/app/api/import/records/route";
 import { listAccounts } from "@/lib/accounts/service";
 import type { SessionUser } from "@/lib/auth/sessions";
 import { listBankAccounts, listStatementLines } from "@/lib/bank/accounts";
-import { parseDelimited } from "@/lib/bank/formats/table";
+import { parseDelimited } from "@/lib/spreadsheets/delimited";
 import { importStatementFile } from "@/lib/bank/imports";
 import { reconcileStatementLine, suggestionsForLine } from "@/lib/bank/reconcile";
 import { recordSupplierPayment } from "@/lib/bills/payments";

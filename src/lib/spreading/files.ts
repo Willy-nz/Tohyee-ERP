@@ -1,5 +1,5 @@
 import { writeAuditEvent } from "@/lib/audit";
-import { parseDelimited } from "@/lib/bank/formats/table";
+import { parseDelimited } from "@/lib/spreadsheets/delimited";
 import { fromCsvCell, toCsv } from "@/lib/csv";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { HttpError, ValidationError } from "@/lib/errors";

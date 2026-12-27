@@ -21,7 +21,7 @@ import {
   type Tile,
   updateDashboard,
 } from "@/lib/analytics/dashboards";
-import { DATE_PRESETS, type DatePreset, isDatePreset, presetRange } from "@/lib/analytics/date-ranges";
+import { DATE_PRESETS, type DatePreset, isDatePreset, presetRange } from "@/lib/date-ranges";
 import { hiddenFarmTables, requireAnalyticsTable } from "@/lib/analytics/farm-access";
 import { columnKind, FILTER_OPS, opsFor } from "@/lib/analytics/filters";
 import { GA_REPORTS } from "@/lib/analytics/google-analytics-reports";

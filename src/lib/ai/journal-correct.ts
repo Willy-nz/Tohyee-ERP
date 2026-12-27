@@ -1,7 +1,7 @@
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { ConflictError } from "@/lib/errors";
 import { requestHash } from "@/lib/idempotency";
-import { isAiVia } from "@/lib/ai/journal-void";
+import { isAiVia } from "@/lib/people/ai-via";
 import { correctJournal, getJournal, type JournalWithLines, parseJournalBody } from "@/lib/ledger/journals";
 import { getPeriodControls } from "@/lib/ledger/period-controls";
 import { add, dec, isZero, sub, toFixedString } from "@/lib/money/decimal";

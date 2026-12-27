@@ -11,8 +11,8 @@ import {
   parseEmployerIrdNumber,
   type PaydayFilingEmployee,
   type PaydayFilingHeader,
-  paydayFilingDueDate,
 } from "@/lib/payroll/payday-filing";
+import { paydayFilingDueDate } from "@/lib/tax/tax-working-days";
 
 /**
  * Examples PF1-PF7 in docs/ACCOUNTING-EXAMPLES.md ("Payday filing file

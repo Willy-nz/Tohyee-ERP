@@ -10,7 +10,7 @@ import type { SessionUser } from "@/lib/auth/sessions";
 import { createContact } from "@/lib/contacts/service";
 import { type Forecast, forecast, setQuota } from "@/lib/crm/forecast";
 import type { OpportunityStageSetup } from "@/lib/crm/forecast-figures";
-import { createRecordType } from "@/lib/crm/record-types/service";
+import { createRecordType } from "@/lib/record-types/service";
 import {
   createOpportunity,
   getOpportunity,

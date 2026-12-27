@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { addNotebookEntry } from "@/lib/ai-workspace/notebook";
+import { addNotebookEntry } from "@/lib/farming/notebook";
 import type { SessionUser } from "@/lib/auth/sessions";
 import { todayIsoDate } from "@/lib/dates";
 import type { OrgTx } from "@/lib/db/org-transaction";

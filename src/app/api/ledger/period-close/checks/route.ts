@@ -1,5 +1,5 @@
 import { json, route, searchParams, withOrganisation } from "@/lib/api/http";
-import { periodChecklist } from "@/lib/ledger/period-close";
+import { periodChecklist } from "@/lib/period-close/period-close";
 
 /** The period close checklist for the month ending `periodEnd` (PC2-PC9). Posts nothing. Viewers. */
 export const GET = route(async (request) => {

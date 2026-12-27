@@ -1,7 +1,7 @@
 import { parseAccountCodeInput } from "@/lib/accounts/service";
 import type { AccountClass, AccountType } from "@/lib/accounts/types";
 import { writeAuditEvent } from "@/lib/audit";
-import { billLineAccountProblem } from "@/lib/bills/accounts";
+import { billLineAccountProblem } from "@/lib/accounts/bill-line-accounts";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { assertSameRequest, requestHash } from "@/lib/idempotency";

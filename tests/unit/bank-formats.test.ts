@@ -2,7 +2,8 @@ import { deflateRawSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { parseBankAmount, parseBankDate } from "@/lib/bank/formats/common";
 import { readStatementFile } from "@/lib/bank/formats";
-import { parseDelimited, readTable } from "@/lib/bank/formats/table";
+import { readTable } from "@/lib/bank/formats/table";
+import { parseDelimited } from "@/lib/spreadsheets/delimited";
 
 /** The three BK1 transactions, as every format should read them. */
 const BK1 = [

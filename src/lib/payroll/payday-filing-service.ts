@@ -12,9 +12,9 @@ import {
   parseContactName,
   parseContactPhone,
   parseEmployerIrdNumber,
-  paydayFilingDueDate,
   type PaydayFilingFile,
 } from "@/lib/payroll/payday-filing";
+import { paydayFilingDueDate } from "@/lib/tax/tax-working-days";
 import { payRunReference, type PayRunStatus } from "@/lib/payroll/pay-runs";
 import { decryptSecret } from "@/lib/secrets";
 

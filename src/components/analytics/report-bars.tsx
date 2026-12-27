@@ -18,7 +18,7 @@ Filter,
 ColumnInfo
 } from "@/lib/analytics/query";
 import { api,errorMessage } from "@/lib/client/api";
-import { DATE_PRESETS,isDatePreset,matchingPreset,presetRange } from "@/lib/analytics/date-ranges";
+import { DATE_PRESETS,isDatePreset,matchingPreset,presetRange } from "@/lib/date-ranges";
 import { filterComplete } from "@/lib/analytics/filters";
 import { fieldLabel,tableLabel } from "@/lib/analytics/labels";
 import { formatDate,formatDateTime } from "@/lib/format";

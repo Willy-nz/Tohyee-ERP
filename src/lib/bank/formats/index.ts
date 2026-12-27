@@ -1,7 +1,9 @@
-import { decodeText, type ParsedStatementLine, RowError, type StatementFormat } from "@/lib/bank/formats/common";
+import { type ParsedStatementLine, type StatementFormat } from "@/lib/bank/formats/common";
+import { decodeText, RowError } from "@/lib/spreadsheets/delimited";
 import { readCamt053, readMt940, readOfx, readQif } from "@/lib/bank/formats/statements";
-import { parseDelimited, readTable, type SkippedRow, type TableLayout } from "@/lib/bank/formats/table";
-import { readXlsxRows } from "@/lib/bank/formats/xlsx";
+import { readTable, type SkippedRow, type TableLayout } from "@/lib/bank/formats/table";
+import { parseDelimited } from "@/lib/spreadsheets/delimited";
+import { readXlsxRows } from "@/lib/spreadsheets/xlsx";
 
 export type { ParsedStatementLine, StatementFormat } from "@/lib/bank/formats/common";
 export { STATEMENT_FORMAT_LABELS } from "@/lib/bank/formats/common";

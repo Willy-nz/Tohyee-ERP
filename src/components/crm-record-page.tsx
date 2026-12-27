@@ -38,7 +38,7 @@ import { useWorkspace } from "@/components/workspace";
 import { api } from "@/lib/client/api";
 import type { Contact } from "@/lib/contacts/service";
 import { type DetailField, detailSections, pastByMonth, upcomingAndOverdue } from "@/lib/crm/record-page";
-import { customIdOf, LAYOUT_RECORD_NAMES, type LayoutRecord, type RecordType, standardFieldApplies } from "@/lib/crm/record-types/layout";
+import { customIdOf, LAYOUT_RECORD_NAMES, type LayoutRecord, type RecordType, standardFieldApplies } from "@/lib/record-types/layout";
 import { FORECAST_CATEGORY_LABELS } from "@/lib/crm/forecast-figures";
 import type { Activity, ActivityKind, Opportunity, Person, RelatedDocument, StageHistoryEntry, Task, TimelineEntry } from "@/lib/crm/service";
 import { contactUses, type CustomFieldUse, type CustomValue, type CustomValues, customValueText } from "@/lib/custom-fields/values";

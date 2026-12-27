@@ -1,3 +1,8 @@
+/** Requests per key per minute. An AI asking a question makes a handful. */
+export const MCP_REQUESTS_PER_MINUTE = 120;
+/** Wrong or revoked keys per address per minute before that address is told to wait. */
+export const MCP_FAILED_KEYS_PER_MINUTE = 30;
+
 /**
  * A fixed-window counter per key, kept in memory (a restart starts again).
  * Returns false once a key has used its requests for the current minute.

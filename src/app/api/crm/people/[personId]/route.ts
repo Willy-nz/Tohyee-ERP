@@ -1,6 +1,6 @@
 import { json, readJson, route, searchParams } from "@/lib/api/http";
 import { withCrm } from "@/lib/crm/http";
-import { getRecordType } from "@/lib/crm/record-types/service";
+import { getRecordType } from "@/lib/record-types/service";
 import { getPerson, listActivities, listOpportunities, listTasks, personTimeline, updatePerson } from "@/lib/crm/service";
 
 type Context = { params: Promise<{ personId: string }> };

@@ -11,7 +11,7 @@ import { assertNoApprovalNeeded, assertNotWaitingForApproval } from "@/lib/appro
 import { billDuplicateWarnings } from "@/lib/bills/duplicates";
 import { assertInventoryLines, planDocumentStock, planDocumentVoid, stockLinesAtBase } from "@/lib/inventory/stock";
 import { fillLinesFromItems, isBlank, LINE_ITEM_COLUMNS, LINE_ITEM_JOINS, lineForHash, lineItemFields, type LineItemFields, type LineItemRef, type LineItemRow, parseLineItem, resolveLineItems, type ResolvedLineItem } from "@/lib/items/lines";
-import { billLineAccountProblem } from "@/lib/bills/accounts";
+import { billLineAccountProblem } from "@/lib/accounts/bill-line-accounts";
 import { dueDateFromSupplierTerms } from "@/lib/customers/service";
 import { parseIsoDate } from "@/lib/dates";
 import type { OrgTx } from "@/lib/db/org-transaction";
@@ -27,7 +27,8 @@ import {
   type AmountsMode,
   type PaidStatus,
 } from "@/lib/invoices/amounts";
-import { controlAccountCode, GST_ACCOUNT, setBaseLineAmounts, type ControlAccount, type ForeignOption } from "@/lib/invoices/service";
+import { setBaseLineAmounts, type ForeignOption } from "@/lib/invoices/service";
+import { controlAccountCode, GST_ACCOUNT, type ControlAccount } from "@/lib/accounts/control-accounts";
 import { assertForeignLinesSupported, contactCurrency, convertDocumentLines, exchangeRateWithSource, keptRateSource, parseRateInput } from "@/lib/fx/documents";
 import { type AvailableOn, sideRefusal } from "@/lib/tax-available-on";
 import type { TaxCategory } from "@/lib/tax/categories";

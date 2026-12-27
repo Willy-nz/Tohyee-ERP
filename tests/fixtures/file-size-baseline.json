@@ -76,7 +76,7 @@
   "src/lib/inventory/stock.ts": 809,
   "src/lib/invoices/overpayments.ts": 1072,
   "src/lib/invoices/service.ts": 1814,
-  "src/lib/ledger/fx-revaluation.ts": 1011,
+  "src/lib/period-close/fx-revaluation.ts": 1011,
   "src/lib/ledger/journals.ts": 1176,
   "src/lib/livestock/movements.ts": 1289,
   "src/lib/livestock/valuation.ts": 1167,

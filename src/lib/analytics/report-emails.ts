@@ -6,13 +6,13 @@ import { organisationSourceFolder } from "@/lib/analytics/folders";
 import { requireAnalytics } from "@/lib/analytics/sources";
 import {
   extractReportAttachment,
-  MAX_ATTACHMENT_BYTES,
   MAX_CHECK_BYTES,
   reportFileKey,
   reportXlsxExpansionBytes,
   saveReportFile,
 } from "@/lib/analytics/report-email-files";
-import { imapReportMessages, listImapFolders, listReportFolders, reportMessages, type ImapCredentials } from "@/lib/analytics/report-email-providers";
+import { MAX_ATTACHMENT_BYTES } from "@/lib/email/attachment-limit";
+import { imapReportMessages, listImapFolders, listReportFolders, reportMessages, type ImapCredentials } from "@/lib/email/report-email-providers";
 import { reportMailboxToken } from "@/lib/email/mailbox-token";
 import { requireCrm } from "@/lib/organisations/crm-switch";
 import { type Actor, type OrgTx, withOrganisationTransaction } from "@/lib/db/org-transaction";

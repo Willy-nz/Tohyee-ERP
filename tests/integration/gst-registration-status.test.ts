@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
 import * as adminOrganisationsRoute from "@/app/api/admin/organisations/route";
 import * as impactRoute from "@/app/api/organisations/[organisationId]/settings/gst-impact/route";
-import { assertAiGstTreatment } from "@/lib/ai/gst-evidence";
+import { assertAiGstTreatment } from "@/lib/bank/gst-evidence";
 import { READ_TOOLS } from "@/lib/ai/tools";
 import type { SessionUser } from "@/lib/auth/sessions";
 import { listBankAccounts, listStatementLines } from "@/lib/bank/accounts";

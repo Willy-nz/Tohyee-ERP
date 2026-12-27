@@ -7,7 +7,7 @@ import { annualHolidayPay, checkCashUp, earnedTowardsNext, terminationHolidayPay
 import { addDays, eachDay, earlierOf, laterOf } from "@/lib/payroll/leave/dates";
 import { payment } from "@/lib/payroll/leave/earnings";
 import { holidaysInUntakenLeave, type ObservedHoliday, observedHolidays, publicHolidayWorkedPay, suggestOtherwiseWorkingDay } from "@/lib/payroll/leave/public-holidays";
-import type { AnniversaryRegion } from "@/lib/payroll/leave/public-holiday-dates";
+import type { AnniversaryRegion } from "@/lib/public-holiday-dates";
 import { compareLeave, hoursAt, type LeaveQuantity, leaveHours, signOfLeave, unitsOf } from "@/lib/payroll/leave/quantity";
 import { EMPLOYMENT_LEAVE_ACT_STARTS, NOT_SUPPORTED } from "@/lib/payroll/leave/rules";
 import { BEREAVEMENT_DAYS, type BereavementKind, dayLeaveTaken, partDaySickPay } from "@/lib/payroll/leave/sick";

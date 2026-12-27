@@ -1,4 +1,5 @@
 import { route, searchParams, withOrganisation } from "@/lib/api/http";
+import { packCoopShares } from "@/lib/farming/coop-share-pack";
 import { buildAccountantPack } from "@/lib/reports/accountant-pack";
 
 function asciiFileName(name: string): string {
@@ -17,7 +18,7 @@ function asciiFileName(name: string): string {
  */
 export const GET = route(async (request) => {
   const params = searchParams(request);
-  const pack = await withOrganisation(request, params.get("organisationId"), "viewer", (tx) => buildAccountantPack(tx, { yearEnd: params.get("yearEnd") }));
+  const pack = await withOrganisation(request, params.get("organisationId"), "viewer", (tx) => buildAccountantPack(tx, { yearEnd: params.get("yearEnd") }, packCoopShares));
   return new Response(new Uint8Array(pack.bytes), {
     status: 200,
     headers: {

@@ -8,7 +8,7 @@ import { useConfirm } from "@/components/confirm-dialog";
 import { useApiData } from "@/components/hooks";
 import { Badge, Button, Card, Empty, Field, Notice, ui } from "@/components/ui";
 import { api, errorMessage } from "@/lib/client/api";
-import type { MailAiKey } from "@/lib/private-mail/ai";
+import type { MailAiKey } from "@/lib/ai/private-mail-keys";
 import type { MailFolder } from "@/lib/farming/mail-providers";
 import type { FilingOptions, FilingOverview } from "@/lib/private-mail/filing-types";
 import { FilePanel, FilingCard } from "@/components/my-mail-filing";

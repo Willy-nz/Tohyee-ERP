@@ -1,9 +1,10 @@
 import { createHash } from "node:crypto";
 import { writeAuditEvent } from "@/lib/audit";
 import { parseIsoDate } from "@/lib/dates";
-import { decodeText, parseBankAmount, parseBankDate, RowError } from "@/lib/bank/formats/common";
-import { parseDelimited } from "@/lib/bank/formats/table";
-import { readXlsxRows } from "@/lib/bank/formats/xlsx";
+import { parseBankAmount, parseBankDate } from "@/lib/bank/formats/common";
+import { decodeText, RowError } from "@/lib/spreadsheets/delimited";
+import { parseDelimited } from "@/lib/spreadsheets/delimited";
+import { readXlsxRows } from "@/lib/spreadsheets/xlsx";
 import { fromCsvCell } from "@/lib/csv";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";

@@ -8,7 +8,7 @@ import { tenantMigrations } from "@/lib/db/migrations/tenant";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { applyMapping, autoMap, findHeaderRow } from "@/lib/import/fields";
 import { exportCsv, importMasterRecords } from "@/lib/import/service";
-import { parseDelimited } from "@/lib/bank/formats/table";
+import { parseDelimited } from "@/lib/spreadsheets/delimited";
 import { approveInvoice, createInvoice, getInvoice, updateInvoice } from "@/lib/invoices/service";
 import { getJournal } from "@/lib/ledger/journals";
 import { getOrganisationSettings } from "@/lib/organisations/settings";

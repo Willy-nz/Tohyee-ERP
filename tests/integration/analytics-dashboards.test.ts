@@ -21,7 +21,7 @@ import * as tablesRoute from "@/app/api/analytics/tables/route";
 import * as valuesRoute from "@/app/api/analytics/values/route";
 import * as directorySettingsRoute from "@/app/api/organisations/[organisationId]/directory/route";
 import * as settingsRoute from "@/app/api/organisations/[organisationId]/settings/route";
-import { presetRange } from "@/lib/analytics/date-ranges";
+import { presetRange } from "@/lib/date-ranges";
 import { closeAnalytics } from "@/lib/analytics/engine";
 import type { SessionUser } from "@/lib/auth/sessions";
 import { coreQuery } from "@/lib/db/transactions";

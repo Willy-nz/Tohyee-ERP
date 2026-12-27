@@ -1,6 +1,6 @@
 import { ValidationError } from "@/lib/errors";
 import { addDays, financialYearStart } from "@/lib/financial-year";
-import { addMonthsToMonthStart } from "@/lib/analytics/date-ranges";
+import { addMonthsToMonthStart } from "@/lib/date-ranges";
 import type { Filter, Grain, TileQuery } from "@/lib/analytics/query";
 
 /**

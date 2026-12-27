@@ -18,8 +18,8 @@ import {
 import { contactUses, type CustomField, type CustomFieldUse, type CustomValues, customValuesKey, defaultValues, isSwitchedOn } from "@/lib/custom-fields/values";
 import type { CustomFieldContext } from "@/lib/custom-fields/service";
 import type { Role } from "@/lib/auth/roles";
-import { standardFieldApplies } from "@/lib/crm/record-types/layout";
-import { checkAgainstLayout, chooseRecordType, getRecordType, type LayoutValues } from "@/lib/crm/record-types/service";
+import { standardFieldApplies } from "@/lib/record-types/layout";
+import { checkAgainstLayout, chooseRecordType, getRecordType, type LayoutValues } from "@/lib/record-types/service";
 import { listMembers } from "@/lib/organisations/members";
 import {
   CUSTOMER_DETAIL_FIELDS,
