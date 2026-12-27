@@ -24,9 +24,16 @@ describe("AI tools for every screen action", () => {
 
   it("lists every screen action, and nothing that's gone", () => {
     const listed = new Set(Object.keys(SCREEN_COVERAGE));
-    expect(routes.filter((route) => !listed.has(route)), "new screen actions: add them to src/lib/ai/screen-coverage.ts").toEqual([]);
+    expect(routes.filter((route) => !listed.has(route)), "new screen actions: add them to their area in src/lib/ai/screen-coverage/").toEqual([]);
     const present = new Set(routes);
-    expect([...listed].filter((route) => !present.has(route)), "gone: take them out of screen-coverage.ts").toEqual([]);
+    expect([...listed].filter((route) => !present.has(route)), "gone: take them out of src/lib/ai/screen-coverage/").toEqual([]);
+  });
+
+  it("lists each action in one area only", () => {
+    const folder = path.join(process.cwd(), "src/lib/ai/screen-coverage");
+    const listed = readdirSync(folder).flatMap((name) => [...readFileSync(path.join(folder, name), "utf8").matchAll(/"((?:POST|PUT|PATCH|DELETE) \/api[^"]*)":/g)].map((match) => match[1]));
+    expect(listed.filter((route, index) => listed.indexOf(route) !== index)).toEqual([]);
+    expect(listed.sort()).toEqual(Object.keys(SCREEN_COVERAGE).sort());
   });
 
   it("names only tools that exist", () => {
