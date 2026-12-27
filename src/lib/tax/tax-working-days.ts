@@ -1,4 +1,5 @@
-import { publicHolidayYear } from "@/lib/payroll/leave/public-holiday-dates";
+import { parseIsoDate } from "@/lib/dates";
+import { publicHolidayYear } from "@/lib/public-holiday-dates";
 
 /**
  * A "working day" for tax: the Income Tax Act 2007's s YA 1
@@ -63,4 +64,13 @@ export function taxWorkingDaysAfter(date: string, count: number): string {
     if (isTaxWorkingDay(current)) counted += 1;
   }
   return current;
+}
+
+/**
+ * When the EI is due: "within 2 working days after payday" for the online
+ * group (Tax Administration Act 1994 s 23E(2)(b)), working days as the
+ * Income Tax Act's s YA 1 defines them (replacing's weekends-only count; docs/sources/working-day-tax.md).
+ */
+export function paydayFilingDueDate(payDateInput: string): string {
+  return taxWorkingDaysAfter(parseIsoDate(payDateInput, "Pay date"), 2);
 }

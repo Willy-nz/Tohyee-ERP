@@ -19,8 +19,8 @@ import {
   updateOpportunity,
   updatePerson,
 } from "@/lib/crm/service";
-import { customKey, layoutFields, type PageLayout, type RecordType } from "@/lib/crm/record-types/layout";
-import { createRecordType, listRecordTypes, updateRecordType } from "@/lib/crm/record-types/service";
+import { customKey, layoutFields, type PageLayout, type RecordType } from "@/lib/record-types/layout";
+import { createRecordType, listRecordTypes, updateRecordType } from "@/lib/record-types/service";
 import { createCustomField, createCustomFieldSection } from "@/lib/custom-fields/service";
 import { todayIsoDate } from "@/lib/dates";
 import { applyMigrations } from "@/lib/db/migrations/runner";

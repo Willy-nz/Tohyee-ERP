@@ -4,7 +4,7 @@ import { writeAuditEvent } from "@/lib/audit";
 import { getContact } from "@/lib/contacts/service";
 import { parseIsoDate, parseOptionalIsoDate, todayIsoDate } from "@/lib/dates";
 import type { OrgTx } from "@/lib/db/org-transaction";
-import { type PrintedDocument, printedDocument } from "@/lib/documents/print";
+import { type PrintedDocument, printedDocument } from "@/lib/printed-documents/print";
 import type { PrintKind } from "@/lib/documents/tax-invoice";
 import { headerText, requireAddresses, splitAddresses } from "@/lib/email/addresses";
 import { getEmailTemplate, getOrganisationEmailSettings, NOT_SET_UP } from "@/lib/email/settings";

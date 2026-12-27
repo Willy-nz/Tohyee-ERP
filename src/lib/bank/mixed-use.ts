@@ -1,4 +1,4 @@
-import { aiGstRefusal, GST_EVIDENCE, type GstEvidence } from "@/lib/ai/gst-evidence";
+import { aiGstRefusal, GST_EVIDENCE, type GstEvidence } from "@/lib/bank/gst-evidence";
 import { isBankOrCreditCard } from "@/lib/accounts/types";
 import { writeAuditEvent } from "@/lib/audit";
 import { lineErrorText } from "@/lib/bank/bulk";

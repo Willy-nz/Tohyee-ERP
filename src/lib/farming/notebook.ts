@@ -12,9 +12,9 @@ import { requireId, requireOneOf, requireString } from "@/lib/validation";
  * Notes are archived, never deleted.
  */
 
-import { NOTEBOOK_CATEGORIES, type NotebookCategory, type NotebookEntry } from "./notebook-labels";
+import { NOTEBOOK_CATEGORIES, type NotebookCategory, type NotebookEntry } from "@/lib/farming/notebook-labels";
 
-export { NOTEBOOK_CATEGORIES, NOTEBOOK_CATEGORY_LABELS, type NotebookCategory, type NotebookEntry } from "./notebook-labels";
+export { NOTEBOOK_CATEGORIES, NOTEBOOK_CATEGORY_LABELS, type NotebookCategory, type NotebookEntry } from "@/lib/farming/notebook-labels";
 
 type Row = {
   id: string;

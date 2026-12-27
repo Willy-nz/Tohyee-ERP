@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Badge, Empty, ui } from "@/components/ui";
 import { formatMoney } from "@/lib/format";
-import type { BooksCheck } from "@/lib/ledger/books-check";
+import type { BooksCheck } from "@/lib/books-check/books-check";
 
 /** Income and expenses that aren't like the three months before (BC8). */
 export function UnusualMonth({ check }: { check: BooksCheck }) {

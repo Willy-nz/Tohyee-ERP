@@ -5,7 +5,7 @@ import { Fragment, type FormEvent, useState } from "react";
 import { Badge, Button, Empty, Notice, ui } from "@/components/ui";
 import { api, errorMessage } from "@/lib/client/api";
 import { formatDateTime, formatMoney } from "@/lib/format";
-import type { BalanceState, BalanceToCheck, BooksCheck } from "@/lib/ledger/books-check";
+import type { BalanceState, BalanceToCheck, BooksCheck } from "@/lib/books-check/books-check";
 import styles from "./books-check.module.css";
 
 const STATES: Record<BalanceState, { label: string; tone: "green" | "amber" | "neutral" }> = {

@@ -1,6 +1,6 @@
 "use client";
 
-import { coveredYears } from "@/lib/payroll/leave/public-holiday-dates";
+import { coveredYears } from "@/lib/public-holiday-dates";
 import { useModules } from "@/components/modules";
 
 import { DateInput } from "@/components/date-input";

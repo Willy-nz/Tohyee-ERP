@@ -13,7 +13,7 @@ import { api, errorMessage, newIdempotencyKey } from "@/lib/client/api";
 import { formatDate, formatMoney, todayInBrowser, personName } from "@/lib/format";
 import { rateInEffect } from "@/lib/fx/rate-text";
 import type { ExchangeRatesList } from "@/lib/fx/rates";
-import type { FxRevaluationDocument, FxRevaluationRun, OpenForeignDocument } from "@/lib/ledger/fx-revaluation";
+import type { FxRevaluationDocument, FxRevaluationRun, OpenForeignDocument } from "@/lib/period-close/fx-revaluation";
 
 type BalanceDraft = { key: number; accountCode: string; foreignAmount: string; closingRate: string };
 

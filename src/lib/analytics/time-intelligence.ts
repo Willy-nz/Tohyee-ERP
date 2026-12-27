@@ -1,5 +1,5 @@
 import { ValidationError } from "@/lib/errors";
-import { financialQuarter, lastMonths } from "@/lib/analytics/date-ranges";
+import { financialQuarter, lastMonths } from "@/lib/date-ranges";
 import { financialYearStart, monthStartOf } from "@/lib/financial-year";
 import type { Grain } from "@/lib/analytics/query";
 

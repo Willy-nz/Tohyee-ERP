@@ -1,6 +1,6 @@
-import { decodeText, RowError } from "@/lib/bank/formats/common";
-import { parseDelimited } from "@/lib/bank/formats/table";
-import { readXlsxRows } from "@/lib/bank/formats/xlsx";
+import { decodeText, RowError } from "@/lib/spreadsheets/delimited";
+import { parseDelimited } from "@/lib/spreadsheets/delimited";
+import { readXlsxRows } from "@/lib/spreadsheets/xlsx";
 import { fromCsvCell } from "@/lib/csv";
 import { ValidationError } from "@/lib/errors";
 import { findHeaderRow, headingsOf, IMPORT_KINDS, type ImportKind } from "@/lib/import/fields";

@@ -3,6 +3,7 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import type { SessionUser } from "@/lib/auth/sessions";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { postJournal } from "@/lib/ledger/journals";
+import { packCoopShares } from "@/lib/farming/coop-share-pack";
 import { buildAccountantPack } from "@/lib/reports/accountant-pack";
 import { trialBalance } from "@/lib/reports/financial";
 import { createZip } from "@/lib/zip/write";
@@ -77,7 +78,7 @@ describeWithDatabase("year-end accountant pack", () => {
     // After the year end: not in the pack's P&L.
     await journal("2026-04-02", "1000", "4000", "999.00");
 
-    const pack = await as((tx) => buildAccountantPack(tx, { yearEnd: "2026-03-31" }, new Date("2026-10-14T00:00:00Z")));
+    const pack = await as((tx) => buildAccountantPack(tx, { yearEnd: "2026-03-31" }, packCoopShares, new Date("2026-10-14T00:00:00Z")));
     expect(pack.fileName).toMatch(/year-end pack 2026-03-31\.zip$/);
     const files = await unzip(pack.bytes);
     expect([...files.keys()].sort()).toEqual(

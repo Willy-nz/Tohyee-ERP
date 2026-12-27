@@ -1,6 +1,6 @@
 import { add, cmp, dec, type Decimal, isPositive, mul, sub } from "@/lib/money/decimal";
 import { addDays, eachDay, WEEKDAY_NAMES, weekdayIndex } from "./dates";
-import { type AnniversaryRegion, ANNIVERSARY_REGION_LABELS, coveredYears, publicHolidayYear } from "./public-holiday-dates";
+import { type AnniversaryRegion, ANNIVERSARY_REGION_LABELS, coveredYears, publicHolidayYear } from "@/lib/public-holiday-dates";
 import { refuse } from "./rules";
 import { isUsualWorkingDay, usualHoursOn, type WorkPattern } from "./work-pattern";
 

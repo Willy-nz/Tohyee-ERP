@@ -12,8 +12,8 @@ import { approveCreditNote, createCreditNote } from "@/lib/credit-notes/service"
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { recordPayment, voidPayment } from "@/lib/invoices/payments";
 import { approveInvoice, createInvoice, getInvoice } from "@/lib/invoices/service";
-import { periodChecklist } from "@/lib/ledger/period-close";
-import { type FxRevaluationRun, postFxRevaluation, voidFxRevaluation } from "@/lib/ledger/fx-revaluation";
+import { periodChecklist } from "@/lib/period-close/period-close";
+import { type FxRevaluationRun, postFxRevaluation, voidFxRevaluation } from "@/lib/period-close/fx-revaluation";
 import { getJournal, postJournal } from "@/lib/ledger/journals";
 import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { recordPaymentBatch } from "@/lib/payments/batches";

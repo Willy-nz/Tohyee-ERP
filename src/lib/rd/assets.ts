@@ -4,7 +4,8 @@ import type { OrgTx } from "@/lib/db/org-transaction";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { assertSameRequest, requestHash } from "@/lib/idempotency";
 import { add, cmp, dec, parseDecimalInput, toFixedString, ZERO_DECIMAL } from "@/lib/money/decimal";
-import { incomeYearOf, RD_INELIGIBLE_REASON_CODES, RD_INELIGIBLE_REASONS, usageSplit, type RdIneligibleReason } from "@/lib/rd/amounts";
+import { RD_INELIGIBLE_REASON_CODES, RD_INELIGIBLE_REASONS, usageSplit, type RdIneligibleReason } from "@/lib/rd/amounts";
+import { incomeYearOf } from "@/lib/tax/income-years";
 import {
   iso,
   loadHistories,

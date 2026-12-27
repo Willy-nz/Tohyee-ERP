@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { writeAuditEvent } from "@/lib/audit";
 import { addStatementLines, lockStatementAccount, type AddLinesResult } from "@/lib/bank/accounts";
-import { RowError } from "@/lib/bank/formats/common";
+import { RowError } from "@/lib/spreadsheets/delimited";
 import {
   detectFormat,
   MAX_STATEMENT_FILE_BYTES,

@@ -5,7 +5,7 @@ import { useApiData } from "@/components/hooks";
 import { Button, Empty, Notice, ui } from "@/components/ui";
 import { api, errorMessage } from "@/lib/client/api";
 import { formatDateTime } from "@/lib/format";
-import type { EntryCounts, EntryView } from "@/lib/ledger/books-check-entries";
+import type { EntryCounts, EntryView } from "@/lib/books-check/books-check-entries";
 import styles from "./books-check.module.css";
 
 export type CheckRow = {

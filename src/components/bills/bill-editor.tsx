@@ -20,7 +20,7 @@ import { TrackingSelects, useTracking } from "@/components/tracking";
 import { formatRate, InvoiceStatusBadge } from "@/components/invoices/invoice-editor";
 import { Button, Field, Notice, Stat, ui } from "@/components/ui";
 import type { Account } from "@/lib/accounts/service";
-import { billLineAccountProblem } from "@/lib/bills/accounts";
+import { billLineAccountProblem } from "@/lib/accounts/bill-line-accounts";
 import type { Bill, BillStatus } from "@/lib/bills/service";
 import { api, errorMessage, newIdempotencyKey } from "@/lib/client/api";
 import type { Contact } from "@/lib/contacts/service";

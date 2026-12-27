@@ -1,4 +1,4 @@
-import { isAiVia } from "@/lib/ai/journal-void";
+import { isAiVia } from "@/lib/people/ai-via";
 import { writeAuditEvent } from "@/lib/audit";
 import { parseIsoDate } from "@/lib/dates";
 import type { OrgTx } from "@/lib/db/org-transaction";

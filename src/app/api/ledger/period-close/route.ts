@@ -1,6 +1,6 @@
 import { json, readJson, route, searchParams, withOrganisation } from "@/lib/api/http";
 import { ValidationError } from "@/lib/errors";
-import { closePeriod, listPeriods, reopenPeriod } from "@/lib/ledger/period-close";
+import { closePeriod, listPeriods, reopenPeriod } from "@/lib/period-close/period-close";
 
 /** The financial years and months with their status, and the close and reopen history (PC1). Viewers. */
 export const GET = route(async (request) => {

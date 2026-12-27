@@ -18,7 +18,7 @@ import { loadToolModules, type ToolModules } from "@/lib/ai/tool-modules";
 import { noteAiUseFrom } from "@/lib/ai/key-addresses";
 import { aiActor, authenticateAiToken, type AiTokenIdentity } from "@/lib/ai/tokens";
 import { withOrganisationTransaction } from "@/lib/db/org-transaction";
-import { keyCanReadMail } from "@/lib/private-mail/ai";
+import { keyCanReadMail } from "@/lib/ai/private-mail-keys";
 import { sessionMetaFrom } from "@/lib/auth/sessions";
 import { accessRefusalForAiToken } from "@/lib/organisations/access";
 import { ForbiddenError, PayloadTooLargeError } from "@/lib/errors";

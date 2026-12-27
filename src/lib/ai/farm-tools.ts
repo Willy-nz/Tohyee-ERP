@@ -1,6 +1,6 @@
 import { boundedLimit, CURSOR, limitInput, pageByPosition } from "@/lib/ai/limits";
 import { type AiTool, DATE, type JsonSchema, schema, ToolFileAnswer } from "@/lib/ai/tools";
-import { addNotebookEntry, listNotebook, NOTEBOOK_CATEGORIES, updateNotebookEntry } from "@/lib/ai-workspace/notebook";
+import { addNotebookEntry, listNotebook, NOTEBOOK_CATEGORIES, updateNotebookEntry } from "@/lib/farming/notebook";
 import { aiFilePicture, aiFileText, listAiFiles, READ_CHUNK } from "@/lib/ai-workspace/files";
 import { addDatasetRows, AGGREGATES, COLUMN_TYPES, GRAINS, listDatasets, OPERATORS, queryDataset, saveDataset } from "@/lib/ai-workspace/datasets";
 import { getAiDashboard, listAiDashboards } from "@/lib/ai-workspace/dashboards";

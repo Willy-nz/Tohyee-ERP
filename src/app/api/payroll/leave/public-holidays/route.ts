@@ -1,5 +1,5 @@
 import { json, readJson, route, searchParams, withPayrollAccess } from "@/lib/api/http";
-import { PUBLIC_HOLIDAY_YEARS } from "@/lib/payroll/leave/public-holiday-dates";
+import { PUBLIC_HOLIDAY_YEARS } from "@/lib/public-holiday-dates";
 import { decidePublicHoliday, listPublicHolidayDecisions } from "@/lib/payroll/leave-records";
 
 /** The public holiday dates Tohyee has and the decisions recorded. Query: organisationId, employeeId?, from?, to?. */

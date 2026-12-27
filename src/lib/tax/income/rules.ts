@@ -1,5 +1,5 @@
 import { addDays } from "@/lib/financial-year";
-import { incomeYearDates as rdIncomeYearDates, incomeYearOf as rdIncomeYearOf } from "@/lib/rd/amounts";
+import { incomeYearDates as rdIncomeYearDates, incomeYearOf as rdIncomeYearOf } from "@/lib/tax/income-years";
 import { add, cmp, dec, type Decimal, divide, isNegative, isPositive, mul, roundHalfUp, sub, toFixedString, truncate, ZERO_DECIMAL } from "@/lib/money/decimal";
 import { onTimeBy, type OnTimeBy } from "@/lib/tax/payment-dates";
 import { coverageNote, ritWords, type YearCoverage } from "@/lib/tax/income/coverage";

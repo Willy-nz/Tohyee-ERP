@@ -8,7 +8,7 @@ import type {
 Aggregate,ColumnInfo,
 Grain,PivotGrain,Visual
 } from "@/lib/analytics/query";
-import { type DatePreset } from "@/lib/analytics/date-ranges";
+import { type DatePreset } from "@/lib/date-ranges";
 import { fieldLabel } from "@/lib/analytics/labels";
 import styles from "@/components/analytics-dashboards.module.css";
 

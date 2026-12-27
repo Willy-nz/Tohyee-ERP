@@ -24,7 +24,7 @@ import {
   type RecordType,
   STANDARD_FIELDS,
   standardField,
-} from "@/lib/crm/record-types/layout";
+} from "@/lib/record-types/layout";
 import type { CustomField } from "@/lib/custom-fields/values";
 
 /**

@@ -1,3 +1,4 @@
+import { isAiVia } from "@/lib/people/ai-via";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { writeAuditEvent } from "@/lib/audit";
 import { ConflictError, ValidationError } from "@/lib/errors";
@@ -15,11 +16,6 @@ import { requireId } from "@/lib/validation";
  * line is reconciled with a bank statement line, when it's already been
  * reversed, and (if the organisation set one) after the time limit.
  */
-
-/** Whether a "via" is an AI key or app: any AI connection, not a person or a signing link. */
-export function isAiVia(via: string | null | undefined): boolean {
-  return typeof via === "string" && /^AI (key|app) "/.test(via);
-}
 
 export type AiJournalVoidSettings = { maxDays: number | null };
 

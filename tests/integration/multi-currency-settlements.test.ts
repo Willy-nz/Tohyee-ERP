@@ -20,9 +20,9 @@ import { approvePurchaseOrder, copyPurchaseOrderToBill, createPurchaseOrder } fr
 import { acceptQuote, createQuote, finaliseQuote } from "@/lib/quotes/service";
 import { createRepeatingBill, runRepeatingBills } from "@/lib/repeating/bills";
 import { createRepeatingInvoice, getRepeatingInvoice, runRepeatingInvoices } from "@/lib/repeating/service";
-import { postFxRevaluation } from "@/lib/ledger/fx-revaluation";
+import { postFxRevaluation } from "@/lib/period-close/fx-revaluation";
 import { getJournal } from "@/lib/ledger/journals";
-import { periodChecklist } from "@/lib/ledger/period-close";
+import { periodChecklist } from "@/lib/period-close/period-close";
 import { agedReceivables } from "@/lib/reports/aged-receivables";
 import { trialBalance } from "@/lib/reports/financial";
 import { refundSupplierCreditNote, voidSupplierCreditNoteRefund } from "@/lib/supplier-credit-notes/refunds";

@@ -14,7 +14,7 @@ import { reconcileStatementLine, suggestionsForLine, unreconcileStatementLine } 
 import type { SessionUser } from "@/lib/auth/sessions";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { coreQuery } from "@/lib/db/transactions";
-import { comparedAccounts } from "@/lib/ledger/books-check-compared";
+import { comparedAccounts } from "@/lib/books-check/books-check-compared";
 import { correctJournal, getJournal, type JournalWithLines } from "@/lib/ledger/journals";
 import { updatePeriodControls } from "@/lib/ledger/period-controls";
 import { createEmployee } from "@/lib/payroll/employees";

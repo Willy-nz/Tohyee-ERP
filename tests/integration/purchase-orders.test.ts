@@ -5,7 +5,7 @@ import { approveBill, createBill, deleteBill, getBill, updateBill, voidBill } fr
 import { archiveContact, type Contact, createContact, updateContact } from "@/lib/contacts/service";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { coreQuery } from "@/lib/db/transactions";
-import { printedDocument } from "@/lib/documents/print";
+import { printedDocument } from "@/lib/printed-documents/print";
 import { createItem, updateItem } from "@/lib/items/service";
 import { getJournal } from "@/lib/ledger/journals";
 import { updateOrganisationSettings } from "@/lib/organisation-settings/update";

@@ -12,7 +12,7 @@ import { hasPayrollAccess, requirePayrollAccess } from "@/lib/organisations/payr
 import { addDays } from "@/lib/payroll/leave/dates";
 import { type DepartmentLiability, liabilityChanges, postingLines } from "@/lib/payroll/leave/liability-posting";
 import { leaveLiabilityReport } from "@/lib/payroll/leave-reports";
-import { leaveLiabilityAccountIds } from "@/lib/payroll/pay-items";
+import { leaveLiabilityAccountIds } from "@/lib/organisations/payroll-settings-row";
 import { loadTrackingContext, missingRequired, sortedTags, trackingKey, type TrackingTags } from "@/lib/tracking/service";
 import { optionalSource, requireIdempotencyKey } from "@/lib/validation";
 

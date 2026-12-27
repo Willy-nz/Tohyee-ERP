@@ -2,7 +2,7 @@ import { writeAuditEvent } from "@/lib/audit";
 import { parseIsoDate } from "@/lib/dates";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { ValidationError } from "@/lib/errors";
-import { type EntryCounts, type EntryView, ENTRY_VIEWS, PAGE_SIZE, parseIds, requirePerson } from "@/lib/ledger/books-check-entries";
+import { type EntryCounts, type EntryView, ENTRY_VIEWS, PAGE_SIZE, parseIds, requirePerson } from "@/lib/books-check/books-check-entries";
 import { dec, toFixedString } from "@/lib/money/decimal";
 import { JOURNAL_SOURCES_SQL, type JournalSource, journalSource, SOURCE_COLUMNS, SOURCE_JOINS, type SourceRow } from "@/lib/reports/journal-sources";
 import { optionalString, requireOneOf } from "@/lib/validation";

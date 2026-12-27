@@ -1,7 +1,7 @@
 import { onTimeBy as paymentDeadline } from "@/lib/tax/payment-dates";
-import { coveredYears } from "@/lib/payroll/leave/public-holiday-dates";
+import { coveredYears } from "@/lib/public-holiday-dates";
 import { addDays } from "@/lib/financial-year";
-import { incomeYearLabel } from "@/lib/rd/amounts";
+import { incomeYearLabel } from "@/lib/tax/income-years";
 
 /**
  * R&D Tax Incentive due dates and reminders (examples RD24, RD25, RD41). Pure and browser-safe.

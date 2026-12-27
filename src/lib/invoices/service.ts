@@ -1,3 +1,4 @@
+import { controlAccountCode, GST_ACCOUNT, RECEIVABLE_ACCOUNT } from "@/lib/accounts/control-accounts";
 import { documentFilters, type DocumentFilters } from "@/lib/document-search";
 import { getGstRegistration, isRegisteredOn, registrationRefusal } from "@/lib/tax/registration";
 import { openingAmounts, openingLineDescription, type OpeningLine } from "@/lib/import/opening-gst";
@@ -27,7 +28,6 @@ import {
 import { getJournal, parseJournalBody, postJournalBody, sameForeign } from "@/lib/ledger/journals";
 import {
   assertForeignLinesSupported,
-  assertForeignSalesBasis,
   contactCurrency,
   convertDocumentLines,
   exchangeRateWithSource,
@@ -35,6 +35,7 @@ import {
   parseRateInput,
 } from "@/lib/fx/documents";
 import { type AvailableOn, sideRefusal } from "@/lib/tax-available-on";
+import { assertForeignSalesBasis } from "@/lib/tax/foreign-sales-basis";
 import type { TaxCategory } from "@/lib/tax/categories";
 import { assertPostingDateAllowed } from "@/lib/ledger/period-controls";
 import { currencyMinorUnits } from "@/lib/money/currency";
@@ -1368,40 +1369,6 @@ export async function deleteInvoice(tx: OrgTx, invoiceIdInput: unknown): Promise
       total: current.total,
     },
   });
-}
-
-export type ControlAccount = { systemKey: string; label: string; accountClass: string };
-
-export const RECEIVABLE_ACCOUNT: ControlAccount = { systemKey: "accounts_receivable", label: "accounts receivable", accountClass: "asset" };
-export const GST_ACCOUNT: ControlAccount = { systemKey: "gst", label: "GST", accountClass: "liability" };
-
-/**
- * A control account, found by its system key (see the default chart: 1100
- * for accounts receivable, 2000 for accounts payable and 2100 for GST).
- * `refused` says what can't be done without it.
- */
-export async function controlAccountCode(tx: OrgTx, control: ControlAccount, refused: string): Promise<string> {
-  const result = await tx.query<{ code: string; name: string; account_class: string; currency_code: string | null }>(
-    "select code, name, account_class, currency_code from accounts where system_key = $1",
-    [control.systemKey],
-  );
-  const row = result.rows[0];
-  if (!row) {
-    throw new ValidationError(
-      `No account is set up as ${control.label}, so ${refused}. A new organisation gets one in its starting chart of accounts.`,
-    );
-  }
-  if (row.account_class !== control.accountClass) {
-    throw new ValidationError(
-      `Account ${row.code} (${row.name}) is used for ${control.label}, so it has to be an ${control.accountClass} account.`,
-    );
-  }
-  if (row.currency_code !== null) {
-    throw new ValidationError(
-      `Account ${row.code} (${row.name}) is used for ${control.label}, so it has to be in the base currency, not ${row.currency_code}.`,
-    );
-  }
-  return row.code;
 }
 
 async function invoiceControlAccounts(tx: OrgTx): Promise<{ receivable: string; gst: string }> {

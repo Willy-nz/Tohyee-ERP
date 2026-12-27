@@ -4,8 +4,8 @@ import Link from "next/link";
 import { Fragment } from "react";
 import { CheckList, type CheckPage } from "@/components/books-check/check-list";
 import { formatDate, formatMoney } from "@/lib/format";
-import type { EntryPage, EntrySet, EntryToCheck } from "@/lib/ledger/books-check-entries";
-import type { MatchPage } from "@/lib/ledger/books-check-matches";
+import type { EntryPage, EntrySet, EntryToCheck } from "@/lib/books-check/books-check-entries";
+import type { MatchPage } from "@/lib/books-check/books-check-matches";
 import styles from "./books-check.module.css";
 
 type ListProps = { organisationId: string; asAt: string; onChanged: () => void };

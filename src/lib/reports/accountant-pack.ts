@@ -1,5 +1,4 @@
 import { listBankAccounts } from "@/lib/bank/accounts";
-import { coopShareSchedule, hasCoopShareRegister, scheduleSourceFiles } from "@/lib/farming/coop-shares";
 import { parseIsoDate } from "@/lib/dates";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { ValidationError } from "@/lib/errors";
@@ -31,11 +30,11 @@ import { createZip, type ZipEntry } from "@/lib/zip/write";
  * Nothing is posted or changed.
  */
 
-const text = (value: string): ReportExportCell => ({ text: value });
-const amount = (value: string): ReportExportCell => ({ text: value, value, numeric: true });
-const row = (cells: ReportExportCell[], kind?: ReportExportRow["kind"]): ReportExportRow => ({ cells, ...(kind ? { kind } : {}) });
+export const text = (value: string): ReportExportCell => ({ text: value });
+export const amount = (value: string): ReportExportCell => ({ text: value, value, numeric: true });
+export const row = (cells: ReportExportCell[], kind?: ReportExportRow["kind"]): ReportExportRow => ({ cells, ...(kind ? { kind } : {}) });
 
-function nzDate(iso: string): string {
+export function nzDate(iso: string): string {
   const [year, month, day] = iso.split("-");
   return `${day}/${month}/${year}`;
 }
@@ -72,8 +71,16 @@ function termRows(heading: string, group: { total: string; current: { sections: 
 
 export type AccountantPack = { fileName: string; bytes: Buffer; files: string[] };
 
+/** A co-op share register for the pack. The farm side makes it (farming/coop-share-pack.ts) and the caller passes it in. */
+export type PackCoopShares = { tables: ReportExportTable[]; statements: Array<{ id: string; fileName: string; content: Uint8Array }> };
+
 /** Builds the pack for the financial year ending `yearEnd` (YYYY-MM-DD). */
-export async function buildAccountantPack(tx: OrgTx, input: { yearEnd: unknown }, now = new Date()): Promise<AccountantPack> {
+export async function buildAccountantPack(
+  tx: OrgTx,
+  input: { yearEnd: unknown },
+  loadCoopShares: (tx: OrgTx, year: { yearStart: string; yearEnd: string }) => Promise<PackCoopShares | null>,
+  now = new Date(),
+): Promise<AccountantPack> {
   const yearEnd = parseIsoDate(input.yearEnd, "Year end");
   const yearStart = financialYearStart(yearEnd, await financialYearEndMonth(tx));
   const settings = await getOrganisationSettings(tx);
@@ -283,52 +290,11 @@ export async function buildAccountantPack(tx: OrgTx, input: { yearEnd: unknown }
   }
 
   const coopFiles: string[] = [];
-  if (await hasCoopShareRegister(tx)) {
-    const register = await coopShareSchedule(tx, { yearEnd });
-    const source = (entry: { sourceReference: string | null; file: { fileName: string; removed: boolean } | null }) =>
-      text([entry.sourceReference, entry.file ? `${entry.file.fileName}${entry.file.removed ? " (removed)" : ""}` : null].filter(Boolean).join("; "));
-    const shareRows: ReportExportRow[] = [];
-    const paidRows: ReportExportRow[] = [];
-    for (const holding of register.holdings) {
-      const name = [text(holding.coopName), text(holding.shareClass)];
-      shareRows.push(row([...name, text(nzDate(yearStart)), text("Opening"), amount(holding.opening.quantity), amount(holding.opening.value), text("")], "section"));
-      for (const movement of holding.movements) {
-        shareRows.push(row([...name, text(nzDate(movement.date)), text(movement.kindLabel), amount(movement.quantity), amount(movement.value), source(movement)]));
-      }
-      shareRows.push(row([...name, text(nzDate(yearEnd)), text("Closing"), amount(holding.closing.quantity), amount(holding.closing.value), text("")], "total"));
-      for (const paid of holding.distributions) {
-        paidRows.push(row([...name, text(nzDate(paid.date)), text(paid.kindLabel), amount(paid.amount), paid.imputationCredits === null ? text("") : amount(paid.imputationCredits), source(paid)]));
-      }
-    }
-    const totals = register.totals;
-    add(
-      "Co-op shares.csv",
-      reportCsv(
-        data("coop-share-register", "Co-op share register", period, [
-          {
-            title: "Shares",
-            columns: ["Co-op", "Share class", "Date", "Movement", "Quantity", "Value", "Source statement"],
-            rows: [
-              ...shareRows,
-              row([text(""), text(""), text(""), text("Total opening value"), text(""), amount(totals.openingValue), text("")], "total"),
-              row([text(""), text(""), text(""), text("Total closing value"), text(""), amount(totals.closingValue), text("")], "total"),
-            ],
-          },
-          {
-            title: "Dividends, rebates and retentions",
-            columns: ["Co-op", "Share class", "Date", "Kind", "Amount", "Imputation credits", "Source statement"],
-            rows: [
-              ...paidRows,
-              row([text(""), text(""), text(""), text("Total dividends"), amount(totals.dividends), amount(totals.imputationCredits), text("")], "total"),
-              row([text(""), text(""), text(""), text("Total rebates"), amount(totals.rebates), text(""), text("")], "total"),
-              row([text(""), text(""), text(""), text("Total retentions"), amount(totals.retentions), text(""), text("")], "total"),
-            ],
-          },
-        ]),
-      ),
-    );
+  const coopShares = await loadCoopShares(tx, { yearStart, yearEnd });
+  if (coopShares) {
+    add("Co-op shares.csv", reportCsv(data("coop-share-register", "Co-op share register", period, coopShares.tables)));
     coopFiles.push("Co-op shares.csv");
-    for (const file of await scheduleSourceFiles(tx, register)) {
+    for (const file of coopShares.statements) {
       const name = `Co-op share statements/${file.id} ${safeName(file.fileName)}`;
       add(name, file.content);
       coopFiles.push(name);

@@ -2,7 +2,7 @@
 
 import { useApiData } from "@/components/hooks";
 import { Field } from "@/components/ui";
-import type { LayoutRecord, RecordType } from "@/lib/crm/record-types/layout";
+import type { LayoutRecord, RecordType } from "@/lib/record-types/layout";
 
 /** An organisation's record types for one kind of record, in their order (CRT1). */
 export function useRecordTypes(organisationId: string, record: LayoutRecord) {

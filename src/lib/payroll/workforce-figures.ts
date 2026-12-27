@@ -1,4 +1,4 @@
-import { splitByPercentages } from "@/lib/payroll/allocation-split";
+import { splitByPercentages } from "@/lib/money/allocation-split";
 import { add, dec, type Decimal, divide, divideTruncated, mul, toFixedString, ZERO_DECIMAL } from "@/lib/money/decimal";
 
 /**

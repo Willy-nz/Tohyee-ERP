@@ -43,7 +43,7 @@ import { requireAnalytics } from "@/lib/analytics/sources";
 import { quickTotal, shareOf } from "@/lib/analytics/quick-calcs";
 import { parseParameters, parseSwitches, tileParameters, type NumberParameter, type TileSwitches } from "@/lib/analytics/parameters";
 import { modelTables, questionTables, tablesWithModel, type AnalyticsModel } from "@/lib/analytics/model";
-import { type DatePreset, isDatePreset, presetRange } from "@/lib/analytics/date-ranges";
+import { type DatePreset, isDatePreset, presetRange } from "@/lib/date-ranges";
 import { todayIsoDate } from "@/lib/dates";
 import { PaperError, parsePaper, type PaperSettings } from "@/lib/analytics/paper";
 import { getOrganisationSettings } from "@/lib/organisations/settings";

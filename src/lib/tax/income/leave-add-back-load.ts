@@ -1,6 +1,6 @@
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { dec } from "@/lib/money/decimal";
-import { leaveLiabilityAccountIds } from "@/lib/payroll/pay-items";
+import { leaveLiabilityAccountIds } from "@/lib/organisations/payroll-settings-row";
 import { type LeaveAddBack, leaveAddBack } from "@/lib/tax/income/leave-add-back";
 
 /** Loads the suggestion for an income year from the employee entitlements account and the adjustments. */

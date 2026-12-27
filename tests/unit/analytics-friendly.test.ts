@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { columnValues, runTile } from "@/lib/analytics/dashboards";
-import { financialQuarter, matchingPreset, presetRange } from "@/lib/analytics/date-ranges";
+import { financialQuarter, matchingPreset, presetRange } from "@/lib/date-ranges";
 import { showValue } from "@/lib/analytics/display";
 import { closeAnalytics, replaceTableFromSelect } from "@/lib/analytics/engine";
 import { fieldLabel, tableDescription, tableLabel } from "@/lib/analytics/labels";

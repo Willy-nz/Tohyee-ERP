@@ -6,7 +6,7 @@ import { applyCreditNote } from "@/lib/credit-notes/applications";
 import { approveCreditNote, createCreditNote } from "@/lib/credit-notes/service";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { coreQuery } from "@/lib/db/transactions";
-import { printedDocument } from "@/lib/documents/print";
+import { printedDocument } from "@/lib/printed-documents/print";
 import { renderDocumentPdf } from "@/lib/pdf/documents";
 import { recordPayment } from "@/lib/invoices/payments";
 import { approveInvoice, createInvoice, voidInvoice } from "@/lib/invoices/service";

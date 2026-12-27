@@ -532,7 +532,7 @@ account's format and number are in `bank_account_settings` (admins set them,
 Settings › Bank files). Payslips (`payslips.ts`) are built from the approved
 pay run's snapshot with the year to date summed from approved runs in the tax
 year (`payslip-figures.ts`); `payslip-layout.ts` (browser-safe) lays out
-the rows both the page and the PDF (`src/lib/pdf/payslip.ts`) show. Payslip
+the rows both the page and the PDF (`src/lib/payroll/payslip-pdf.ts`) show. Payslip
 emails are `document_emails` rows of kind `payslip` (pay run and employee,
 no contact): the text is fixed and has no figures, and the outbox writes the
 PDF when it sends, loading the payslip as the person who asked, so it needs
@@ -649,7 +649,7 @@ hours, AWE over 12 calendar months, AWE since the start for holidays in
 advance, the four-week OWP, ADP); `annual.ts` (anniversaries moved by
 unpaid leave, holiday pay, cash-up limits, holiday pay on finishing);
 `sick.ts` (sick and family violence balances with carry-over, the hours
-test, part days); `public-holiday-dates.ts` (Employment NZ's dates as data)
+test, part days); `src/lib/public-holiday-dates.ts` (Employment NZ's dates as data)
 and `public-holidays.ts` (s 45/s 45A moves per employee, the otherwise
 working day suggestion, s 50, the s 40(3) walk). The database side:
 `leave-settings.ts` (dated usual week and settings, the organisation's
@@ -1076,7 +1076,7 @@ Enforced by the app (and covered by tests):
   is recalculated, so retries still work after a period is locked.
 - Period close (YE1-YE4, PC1-PC12): the lock date in
   `accounting_period_controls` is the last day closed. Closing a month runs
-  its checklist (`src/lib/ledger/period-close.ts`, worked out from the books,
+  its checklist (`src/lib/period-close/period-close.ts`, worked out from the books,
   posting nothing) and moves the lock to the month end; reopening moves it
   to the day before the month, reopening every later month (ERP software's
   rule). Both take the controls row lock and write an audit event (with the
@@ -1120,7 +1120,7 @@ Enforced by the app (and covered by tests):
   starting chart), so it can't be archived either. Bill lines go to active,
   base-currency accounts of type expense or direct costs, or to asset
   accounts other than bank and accounts receivable; the accounts payable and
-  GST accounts are refused (`src/lib/bills/accounts.ts`, which the editor also
+  GST accounts are refused (`src/lib/accounts/bill-line-accounts.ts`, which the editor also
   uses to filter its account list). Bill amounts are worked out with the same
   code as sales invoices.
 - Supplier payments debit the accounts payable account above and credit an
@@ -1384,8 +1384,8 @@ Enforced by the app (and covered by tests):
   and refuses a type of another kind); `contacts.owner_user_id` is the
   company's owner (a member, checked like other CRM owners). The pure
   layout rules (standard fields per kind, locked and system fields,
-  normalising a layout) are in `src/lib/crm/record-types/layout.ts`; the
-  service (`src/lib/crm/record-types/service.ts`) checks a save against
+  normalising a layout) are in `src/lib/record-types/layout.ts`; the
+  service (`src/lib/record-types/service.ts`) checks a save against
   the record's type: required fields must be filled in (server-side, on
   every save of that record, stage moves included, only while the CRM is
   on) and read-only ones are refused (403) for anyone below admin. A new

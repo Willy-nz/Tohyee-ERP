@@ -1,5 +1,6 @@
 import { json, readJson, route, searchParams, withOrganisation } from "@/lib/api/http";
-import { getLivestockSettings, updateLivestockSettings } from "@/lib/livestock/movements";
+import { updateLivestockSettings } from "@/lib/livestock/movements";
+import { getLivestockSettings } from "@/lib/reports/livestock-settings";
 
 /** GET: whether livestock is on and its first income year. */
 export const GET = route(async (request) => {

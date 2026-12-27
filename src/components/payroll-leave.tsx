@@ -11,7 +11,7 @@ import { useWorkspace } from "@/components/workspace";
 import { api, errorMessage, newIdempotencyKey } from "@/lib/client/api";
 import { formatDate, formatMoney, todayInBrowser } from "@/lib/format";
 import type { EmployeeSummary } from "@/lib/payroll/employees";
-import { ANNIVERSARY_REGION_LABELS, ANNIVERSARY_REGIONS, type PublicHolidayYear } from "@/lib/payroll/leave/public-holiday-dates";
+import { ANNIVERSARY_REGION_LABELS, ANNIVERSARY_REGIONS, type PublicHolidayYear } from "@/lib/public-holiday-dates";
 import { LEAVE_TYPE_LABELS, LEAVE_TYPES, type LeaveType } from "@/lib/payroll/leave/rules";
 import { BEREAVEMENT_LABELS, type BereavementKind } from "@/lib/payroll/leave/sick";
 import type { OpeningBalances } from "@/lib/payroll/leave-opening";

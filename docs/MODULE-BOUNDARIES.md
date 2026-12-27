@@ -19,8 +19,7 @@ was written are listed there as `FARM_CROSSINGS`. That list only gets shorter.
 
 - `src/lib/ai/*` farm tool files and `src/lib/demo/build/*`: these are lists of what each
   module offers (AI tools, demo data). They stay until each module registers its own.
-- `private-mail`, `chat`, `reports`, `records`, `signing`, `native`, `client`,
-  `ai-workspace`, `analytics`: a handful of files each. These are the ones to untangle.
+- `private-mail`, `chat`, `signing`, `native`, `client`, `analytics`: a handful of files each. These are the ones to untangle.
 
 ## Layers
 

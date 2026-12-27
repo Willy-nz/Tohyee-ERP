@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { RecordDetails } from "@/components/crm-record-details";
 import type { Role } from "@/lib/auth/roles";
 import { detailSections, monthLabel, nzMonth, pastByMonth, upcomingAndOverdue } from "@/lib/crm/record-page";
-import { customKey, type PageLayout, standardFieldApplies } from "@/lib/crm/record-types/layout";
+import { customKey, type PageLayout, standardFieldApplies } from "@/lib/record-types/layout";
 import type { Task, TimelineEntry } from "@/lib/crm/service";
 import type { CustomField } from "@/lib/custom-fields/values";
 

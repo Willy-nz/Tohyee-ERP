@@ -1,3 +1,4 @@
+import { RowError } from "@/lib/spreadsheets/delimited";
 import { dec, isZero, significantScale, toFixedString } from "@/lib/money/decimal";
 
 /**
@@ -38,8 +39,6 @@ export const STATEMENT_FORMAT_LABELS: Readonly<Record<StatementFormat | "akahu" 
 };
 
 export type DateOrder = "dmy" | "mdy" | "ymd";
-
-export class RowError extends Error {}
 
 const MAX_AMOUNT_LENGTH = 200;
 
@@ -163,17 +162,6 @@ export function describe(parts: Array<string | null | undefined>, fallback = "Tr
     }
   }
   return cleanText(words.join(" "), 500) ?? fallback;
-}
-
-/** Decodes a file as UTF-8, falling back to Windows-1252 (common for bank exports). */
-export function decodeText(bytes: Uint8Array): string {
-  let text: string;
-  try {
-    text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-  } catch {
-    text = new TextDecoder("windows-1252").decode(bytes);
-  }
-  return text.replace(/^﻿/, "");
 }
 
 export function makeLine(fields: {

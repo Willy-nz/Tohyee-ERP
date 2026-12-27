@@ -4,7 +4,7 @@ import { ValidationError } from "@/lib/errors";
 import { financialYearEnd, financialYearStart } from "@/lib/financial-year";
 import { agedClassSql, mobClassSql } from "@/lib/livestock/class-ageing";
 import { className, findClass } from "@/lib/livestock/classes";
-import { getLivestockSettings } from "@/lib/livestock/movements";
+import { getLivestockSettings } from "@/lib/reports/livestock-settings";
 
 /*
  * A mob's class on a date (MOB6, following common practice, not yet

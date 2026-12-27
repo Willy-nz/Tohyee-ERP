@@ -1,5 +1,5 @@
 import { json, route, searchParams, withOrganisation } from "@/lib/api/http";
-import { entriesToCheck } from "@/lib/ledger/books-check-entries";
+import { entriesToCheck } from "@/lib/books-check/books-check-entries";
 
 /** A page of the transactions or journals to check (`set`), dated on or before `asAt` (BC1-BC3, BC10). Bookkeepers. */
 export const GET = route(async (request) => {

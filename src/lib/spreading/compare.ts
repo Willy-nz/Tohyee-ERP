@@ -1,6 +1,6 @@
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { formatMoney } from "@/lib/format";
-import type { Compared } from "@/lib/ledger/books-check-compared";
+import type { Compared } from "@/lib/books-check/books-check-compared";
 import { dec, isZero } from "@/lib/money/decimal";
 import { getSpreadWorksheet } from "@/lib/spreading/service";
 

@@ -11,8 +11,6 @@ import { api, ApiError, errorMessage, newIdempotencyKey } from "@/lib/client/api
 import { formatDate, formatDateTime, personName, todayInBrowser } from "@/lib/format";
 import type { AssetRd, UsageEntry } from "@/lib/rd/assets";
 import {
-  incomeYearLabel,
-  incomeYearOf,
   RD_CATEGORY_LABELS,
   RD_FLAG_LABELS,
   RD_FLAGS,
@@ -27,6 +25,7 @@ import {
   type RdLineCategory,
   type RdPlace,
 } from "@/lib/rd/amounts";
+import { incomeYearLabel, incomeYearOf } from "@/lib/tax/income-years";
 import type { HistoryEntry, Timeliness } from "@/lib/rd/common";
 import type { RdCosts, RdCostActivity } from "@/lib/rd/costs";
 import type { RdFile, RdFilePurpose } from "@/lib/rd/files";

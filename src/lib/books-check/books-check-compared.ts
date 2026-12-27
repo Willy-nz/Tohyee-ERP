@@ -1,7 +1,7 @@
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { formatMoney } from "@/lib/format";
 import { fixedAssetRegister } from "@/lib/fixed-assets/register";
-import type { PeriodCheck } from "@/lib/ledger/period-close";
+import type { PeriodCheck } from "@/lib/period-close/period-close";
 import { add, dec, type Decimal, isZero, neg, sub, toFixedString, ZERO_DECIMAL } from "@/lib/money/decimal";
 import { hasPayrollAccess, payrollEnabled } from "@/lib/organisations/payroll-access";
 

@@ -14,21 +14,21 @@ import { fileURLToPath } from "node:url";
 import ts from "typescript";
 
 export const LAYERS = [
-  { name: "Foundations", folders: ["charts", "db", "lists", "location", "money", "net", "network", "people", "ui", "xml", "zip"] },
+  { name: "Foundations", folders: ["charts", "db", "lists", "location", "money", "net", "network", "people", "spreadsheets", "ui", "xml", "zip"] },
   { name: "People and the server", folders: ["api", "auth", "backup-server", "backups", "email", "organisations", "remote", "security", "server-admin", "server-stats", "updates", "users"] },
-  { name: "The books' core", folders: ["accounts", "contacts", "custom-fields", "customers", "documents", "fx", "inventory", "items", "ledger", "pdf", "records", "salespeople", "tracking"] },
+  { name: "The books' core", folders: ["accounts", "contacts", "custom-fields", "customers", "documents", "fx", "inventory", "items", "ledger", "pdf", "record-types", "records", "salespeople", "tracking"] },
   {
     name: "Accounting",
-    folders: ["approvals", "bank", "batches", "bills", "budgets", "cash-flow", "credit-notes", "expense-claims", "fixed-assets", "import", "invoices", "organisation-settings", "payments", "purchase-orders", "quotes", "repeating", "reports", "sales-orders", "supplier-credit-notes", "tax"],
+    folders: ["approvals", "bank", "batches", "bills", "books-check", "budgets", "cash-flow", "credit-notes", "expense-claims", "fixed-assets", "import", "invoices", "organisation-settings", "payments", "period-close", "printed-documents", "purchase-orders", "quotes", "repeating", "reports", "sales-orders", "supplier-credit-notes", "tax"],
   },
   {
     name: "Modules",
     folders: [
-      "analytics", "camera-postbox", "chat", "commentary", "consolidation", "crm", "document-emails", "effluent", "farm-apps", "farming", "livestock", "office", "payroll", "private-mail", "projects", "rd", "safety",
+      "analytics", "camera-postbox", "chat", "commentary", "consolidation", "crm", "document-emails", "effluent", "farm-apps", "farming", "livestock", "payroll", "private-mail", "projects", "rd", "safety",
       "sales-platforms", "saved-searches", "security-cameras", "shared-calendar", "signing", "social", "spreading", "virtual-fencing", "weather", "workshop",
     ],
   },
-  { name: "Across everything", folders: ["ai", "ai-workspace", "client", "dashboard", "demo", "native", "notices", "offline", "search"] },
+  { name: "Across everything", folders: ["ai", "ai-workspace", "client", "dashboard", "demo", "native", "notices", "office", "offline", "search"] },
 ];
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");

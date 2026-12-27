@@ -15,10 +15,10 @@
 - Code that runs in the browser may import **types** from server modules, but
   **values** only from browser-safe modules (`money/decimal`, `money/currency`, `money/fx`, `fx/rate-text`,
   `accounts/types`, `auth/roles`, `crm/forecast-figures`, `tax/categories`, `tax/exports`, `tax/purchase-defaults`, `tax-available-on`, `gst-period`, `contacts/countries`, `invoices/amounts`,
-  `bills/accounts`, `rd/amounts`, `customers/terms`, `repeating/schedule`, `repeating/bill-rules`, `reports/gst-boxes`, `items/pricing`, `budgets/fill`, `fixed-assets/depreciation`, `projects/amounts`, `import/fields`, `financial-year`, `format`, `errors`, `charts/theme`, `documents/format`,
+  `accounts/bill-line-accounts`, `rd/amounts`, `tax/income-years`, `public-holiday-dates`, `customers/terms`, `repeating/schedule`, `repeating/bill-rules`, `reports/gst-boxes`, `items/pricing`, `budgets/fill`, `fixed-assets/depreciation`, `projects/amounts`, `import/fields`, `financial-year`, `format`, `errors`, `charts/theme`, `documents/format`,
   `documents/tax-invoice`, `farming/farm-words`, `farming/pasture-rules`, `farming/mob-rules`, `farming/stock-units`, `farming/treatment-rules`, `farming/planning-rules`, `farming/farm-terms`, `email/addresses`, `email/templates`,
   `payroll/bank-account-number`, `offline/idb`, `offline/queue`, `offline/queue-order`, `offline/device`, `offline/packs`, `offline/pack-inventory`, `ai/tool-names` (and its folder), `ai/access-levels`, `payroll/payslip-figures`, `payroll/payslip-layout`, `payroll/timesheet-split`, `payroll/workforce-figures`,
-  and the pure Holidays Act modules under `payroll/leave/` (`rules`, `public-holiday-dates`, `sick`, `quantity`, `dates`, and the rest there)).
+  and the pure Holidays Act modules under `payroll/leave/` (`rules`, `sick`, `quantity`, `dates`, and the rest there)).
 
 - Charts: every chart takes its colours and styling from
   `src/lib/charts/theme.ts` (ECharts) or the `--chart-*` CSS variables
@@ -39,7 +39,7 @@
   tried with a real X" honesty notes, accounting labels (excl./incl. GST,
   GST return box numbers in IRD's wording, account codes) and notes that
   explain why a control is locked.
-- Browser-safe value modules also include `chat/rules`, `ui/info-tip`, `ui/menu-keys`, `bank/mixed-use-rules`, `analytics/date-ranges`, `reports/report-dates`, `money/typed-amount` and `offline/form-drafts`.
+- Browser-safe value modules also include `chat/rules`, `ui/info-tip`, `ui/menu-keys`, `bank/mixed-use-rules`, `date-ranges`, `reports/report-dates`, `money/typed-amount` and `offline/form-drafts`.
 - Standard reports use `ReportFrame`, `ReportToolbar` and `StatementHeading` (`src/components/reports/report-frame.tsx`) and the `statement` table class: dates and filters apply on Update, Export is the shared menu, explanations go behind the toolbar's (i).
 - One primary button per screen; less-used actions go in the "⋯" `MoreMenu`
   (`src/components/more-menu.tsx`).

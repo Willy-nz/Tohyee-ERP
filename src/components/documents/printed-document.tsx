@@ -7,7 +7,7 @@ import { OrganisationLogo } from "@/components/organisation/logo";
 import { formatRate, formatUnitPrice } from "@/lib/documents/format";
 import { PrintButton } from "@/components/reports/ledger-reports";
 import { Card, Notice, ui } from "@/components/ui";
-import type { PrintedDocument } from "@/lib/documents/print";
+import type { PrintedDocument } from "@/lib/printed-documents/print";
 import type { PrintKind } from "@/lib/documents/tax-invoice";
 import { formatDate, formatGstNumber, formatMoney, formatQuantity } from "@/lib/format";
 

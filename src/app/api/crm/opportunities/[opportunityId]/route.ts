@@ -1,6 +1,6 @@
 import { json, readJson, route, searchParams } from "@/lib/api/http";
 import { withCrm } from "@/lib/crm/http";
-import { getRecordType } from "@/lib/crm/record-types/service";
+import { getRecordType } from "@/lib/record-types/service";
 import { getOpportunity, listActivities, listTasks, opportunityStageHistory, opportunityTimeline, updateOpportunity } from "@/lib/crm/service";
 import { getInvoice } from "@/lib/invoices/service";
 

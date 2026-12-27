@@ -30,7 +30,7 @@ import type { OrgRunner, OrgTx } from "@/lib/db/org-transaction";
 import { ConflictError, ValidationError } from "@/lib/errors";
 import { dec, sub, toFixedString } from "@/lib/money/decimal";
 import { requireArray, requireId, requireIdempotencyKey } from "@/lib/validation";
-import { GST_EVIDENCE_FIELD } from "@/lib/ai/gst-evidence";
+import { GST_EVIDENCE_FIELD } from "@/lib/bank/gst-evidence";
 
 /**
  * Bank reconciliation for a connected AI (examples AIB1-AIB8). The read tools are for any key; the rest need a Full access

@@ -1,5 +1,5 @@
 import { json, readJson, route, searchParams, withOrganisation } from "@/lib/api/http";
-import { listFxRevaluations, postFxRevaluation } from "@/lib/ledger/fx-revaluation";
+import { listFxRevaluations, postFxRevaluation } from "@/lib/period-close/fx-revaluation";
 
 export const GET = route(async (request) => {
   const params = searchParams(request);

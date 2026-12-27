@@ -7,8 +7,8 @@ import { keptCustom, loadCustomFieldContext, missingRequiredField, parseCustomIn
 import { type CustomValues, customValuesKey, defaultValues, isSwitchedOn } from "@/lib/custom-fields/values";
 import type { Role } from "@/lib/auth/roles";
 import { assertSeesOwner, type CrmScope, ownerFor, seesLead, seesOwner } from "@/lib/crm/access";
-import { checkAgainstLayout, chooseRecordType, getRecordType, type LayoutValues } from "@/lib/crm/record-types/service";
-import type { RecordType } from "@/lib/crm/record-types/layout";
+import { checkAgainstLayout, chooseRecordType, getRecordType, type LayoutValues } from "@/lib/record-types/service";
+import type { RecordType } from "@/lib/record-types/layout";
 import { todayIsoDate } from "@/lib/dates";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";

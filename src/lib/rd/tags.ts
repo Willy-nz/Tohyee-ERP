@@ -5,7 +5,6 @@ import { assertSameRequest, requestHash } from "@/lib/idempotency";
 import { add, cmp, dec, parseDecimalInput, toFixedString, ZERO_DECIMAL } from "@/lib/money/decimal";
 import {
   countedAmount,
-  incomeYearOf,
   RD_CATEGORY_LABELS,
   RD_INELIGIBLE_REASON_CODES,
   RD_INELIGIBLE_REASONS,
@@ -15,6 +14,7 @@ import {
   type RdLineCategory,
   type RdPlace,
 } from "@/lib/rd/amounts";
+import { incomeYearOf } from "@/lib/tax/income-years";
 import { iso, loadHistory, rdSettings, requireUuid, timeliness, timeZone, writeHistory, yearLabel, type HistoryEntry, type RdSettings, type Timeliness } from "@/lib/rd/common";
 import { listRdFiles, type RdFile } from "@/lib/rd/files";
 import { approvedYearsFor, type RdActivityRef } from "@/lib/rd/register";

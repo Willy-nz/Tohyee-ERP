@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { requireFarmAccess } from "./access";
 import { createAccount } from "@/lib/accounts/service";
 import { writeAuditEvent } from "@/lib/audit";
-import { parseDelimited } from "@/lib/bank/formats/table";
+import { parseDelimited } from "@/lib/spreadsheets/delimited";
 import { parseIsoDate } from "@/lib/dates";
 import { type ImportOrigin, importSource } from "@/lib/farming/soil";
 import type { OrgTx } from "@/lib/db/org-transaction";

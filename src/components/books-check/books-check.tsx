@@ -9,9 +9,9 @@ import { Notice, PageHeader, RefreshProblem, ui } from "@/components/ui";
 import { useWorkspace } from "@/components/workspace";
 import { addDays, monthEndOf, monthLabel, monthStartOf } from "@/lib/financial-year";
 import { todayInBrowser } from "@/lib/format";
-import type { BooksCheck } from "@/lib/ledger/books-check";
-import type { EntryCounts } from "@/lib/ledger/books-check-entries";
-import type { PeriodList } from "@/lib/ledger/period-close";
+import type { BooksCheck } from "@/lib/books-check/books-check";
+import type { EntryCounts } from "@/lib/books-check/books-check-entries";
+import type { PeriodList } from "@/lib/period-close/period-close";
 import styles from "./books-check.module.css";
 
 type Tab = "transactions" | "journals" | "matches" | "balances" | "unusual" | "month";

@@ -6,7 +6,7 @@ import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { assertSameRequest, requestHash } from "@/lib/idempotency";
 import { add, cmp, dec, type Decimal, isZero, parseDecimalInput, sub, toFixedString, toPlainString, ZERO_DECIMAL } from "@/lib/money/decimal";
 import { requirePayrollAccess } from "@/lib/organisations/payroll-access";
-import { assertTotalsOneHundred, parseAllocationPercentage } from "@/lib/payroll/allocation-split";
+import { assertTotalsOneHundred, parseAllocationPercentage } from "@/lib/money/allocation-split";
 import { listAllocations } from "@/lib/payroll/allocations";
 import { firstPayRate, payRateOn } from "@/lib/payroll/pay-rates";
 import { labourCostReport } from "@/lib/payroll/reports";

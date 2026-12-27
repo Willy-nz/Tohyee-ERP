@@ -1,8 +1,8 @@
 import { addDays } from "@/lib/financial-year";
-import { publicHolidayYear } from "@/lib/payroll/leave/public-holiday-dates";
+import { publicHolidayYear } from "@/lib/public-holiday-dates";
 
 // Payment deadlines use national holidays. Employment information filing
-// has a separate Christmas exclusion and uses payroll/tax-working-days.
+// has a separate Christmas exclusion and uses tax/tax-working-days.
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 export function weekdayName(date: string): string {

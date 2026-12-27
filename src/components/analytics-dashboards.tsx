@@ -37,7 +37,7 @@ import type {
 Filter
 } from "@/lib/analytics/query";
 import { api,ApiError,errorMessage } from "@/lib/client/api";
-import { presetRange } from "@/lib/analytics/date-ranges";
+import { presetRange } from "@/lib/date-ranges";
 import { booleanText } from "@/lib/analytics/display";
 import { valueLabel } from "@/lib/analytics/value-labels";
 import { fieldLabel } from "@/lib/analytics/labels";

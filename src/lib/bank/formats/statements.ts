@@ -4,9 +4,9 @@ import {
   type ParsedStatementLine,
   parseBankAmount,
   parseBankDate,
-  RowError,
 } from "@/lib/bank/formats/common";
-import { decodeXml } from "@/lib/bank/formats/xlsx";
+import { RowError } from "@/lib/spreadsheets/delimited";
+import { decodeXml } from "@/lib/spreadsheets/xlsx";
 import { elementContents, firstElement, replaceTags } from "@/lib/xml/scan";
 
 /**

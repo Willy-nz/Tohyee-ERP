@@ -3,7 +3,7 @@ import { ConflictError, ValidationError } from "@/lib/errors";
 import { requestHash } from "@/lib/idempotency";
 import { applyMovement, type CostingInput, type CostingResult } from "@/lib/inventory/costing";
 import { formatDate } from "@/lib/format";
-import { controlAccountCode, type ControlAccount } from "@/lib/invoices/service";
+import { controlAccountCode, type ControlAccount } from "@/lib/accounts/control-accounts";
 import { parseJournalBody, postJournalBody } from "@/lib/ledger/journals";
 import type { ItemType } from "@/lib/items/pricing";
 import { currencyMinorUnits } from "@/lib/money/currency";

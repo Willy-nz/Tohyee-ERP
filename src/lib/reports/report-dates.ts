@@ -1,4 +1,4 @@
-import { addMonthsToMonthStart, financialQuarter, presetRange } from "@/lib/analytics/date-ranges";
+import { addMonthsToMonthStart, financialQuarter, presetRange } from "@/lib/date-ranges";
 import { addDays, financialYearEnd, financialYearStart, MONTH_NAMES, monthEndOf, monthStartOf } from "@/lib/financial-year";
 
 /**

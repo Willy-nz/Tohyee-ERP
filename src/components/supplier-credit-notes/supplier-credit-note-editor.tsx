@@ -18,7 +18,7 @@ import { formatRate } from "@/components/invoices/invoice-editor";
 import { useUnsavedForm } from "@/components/use-unsaved-form";
 import { Button, Field, Notice, Stat, ui } from "@/components/ui";
 import type { Account } from "@/lib/accounts/service";
-import { billLineAccountProblem } from "@/lib/bills/accounts";
+import { billLineAccountProblem } from "@/lib/accounts/bill-line-accounts";
 import { api, errorMessage, newIdempotencyKey } from "@/lib/client/api";
 import type { Contact } from "@/lib/contacts/service";
 import { formatMoney, todayInBrowser } from "@/lib/format";

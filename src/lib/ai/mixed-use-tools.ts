@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { batchAnswer, savepointRunner } from "@/lib/ai/bank-tools";
 import { BANK_ACCOUNT_CODE, BANK_ACCOUNT_ID, accountFromArgs, namesAccount } from "@/lib/ai/account-ref";
-import { GST_EVIDENCE_FIELD } from "@/lib/ai/gst-evidence";
+import { GST_EVIDENCE_FIELD } from "@/lib/bank/gst-evidence";
 import { boundedLimit, CURSOR, limitInput, pageAfter, positionOf } from "@/lib/ai/limits";
 import { type AiTool, type JsonSchema, schema } from "@/lib/ai/tools";
 import { listAccountUsage, listReviewLines, MAX_REVIEW_ACTIONS, REVIEW_STATES, reviewLine, startReviewBatch, undoReview } from "@/lib/bank/mixed-use";

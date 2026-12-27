@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import * as historyRoute from "@/app/api/import/history/route";
 import { createAccount } from "@/lib/accounts/service";
 import type { SessionUser } from "@/lib/auth/sessions";
-import { parseDelimited } from "@/lib/bank/formats/table";
+import { parseDelimited } from "@/lib/spreadsheets/delimited";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { applyMapping, autoMap, findHeaderRow, type ImportRecord } from "@/lib/import/fields";
 import { importConversion } from "@/lib/import/conversion";

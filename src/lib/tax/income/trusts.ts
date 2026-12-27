@@ -1,5 +1,5 @@
 // The app-wide income year rule (early balance dates count toward the next 31 March; TXF1).
-import { incomeYearOf } from "@/lib/rd/amounts";
+import { incomeYearOf } from "@/lib/tax/income-years";
 import { add, cmp, dec, type Decimal, isPositive, isZero, mul, roundHalfUp, sub, toFixedString, toPlainString, truncate, ZERO_DECIMAL } from "@/lib/money/decimal";
 
 /*
