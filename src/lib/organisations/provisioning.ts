@@ -1,5 +1,4 @@
-import { NZ_DEFAULT_CHART } from "@/lib/accounts/default-chart";
-import { classOfType } from "@/lib/accounts/types";
+import { NZ_DEFAULT_CHART } from "@/lib/organisations/default-chart";
 import { coreDatabaseName } from "@/lib/db/connection";
 import { restrictDatabaseConnect } from "@/lib/db/grants";
 import { applyTenantMigrations } from "@/lib/db/migrations";
@@ -7,8 +6,8 @@ import { connectAsAdmin, getAdminPool } from "@/lib/db/pools";
 import { quoteSqlIdentifier } from "@/lib/db/sql";
 import { coreQuery, wrapClient } from "@/lib/db/transactions";
 import { NotFoundError } from "@/lib/errors";
-import { startPayrollAccess } from "@/lib/payroll/access";
-import { defaultTaxCodeKey, NZ_DEFAULT_TAX_CODES } from "@/lib/tax/default-codes";
+import { startPayrollAccess } from "@/lib/organisations/payroll-access";
+import { defaultTaxCodeKey, NZ_DEFAULT_TAX_CODES } from "@/lib/organisations/default-tax-codes";
 
 type ProvisioningRow = {
   id: string;
@@ -124,7 +123,7 @@ async function seedOrganisationDatabase(organisation: ProvisioningRow): Promise<
         await client.query(
           `insert into accounts (code, name, account_class, account_type, system_key)
            values ($1, $2, $3, $4, $5)`,
-          [account.code, account.name, classOfType(account.type), account.type, account.systemKey ?? null],
+          [account.code, account.name, account.accountClass, account.type, account.systemKey ?? null],
         );
       }
     }

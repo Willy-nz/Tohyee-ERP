@@ -8,7 +8,7 @@ import { getJournal, parseJournalBody, postJournalBody } from "@/lib/ledger/jour
 import { assertPostingDateAllowed } from "@/lib/ledger/period-controls";
 import { add, dec, isZero, sub, toFixedString } from "@/lib/money/decimal";
 import { accountingEnabled, requireAccounting } from "@/lib/organisations/accounting-switch";
-import { hasPayrollAccess, requirePayrollAccess } from "@/lib/payroll/access";
+import { hasPayrollAccess, requirePayrollAccess } from "@/lib/organisations/payroll-access";
 import { addDays } from "@/lib/payroll/leave/dates";
 import { type DepartmentLiability, liabilityChanges, postingLines } from "@/lib/payroll/leave/liability-posting";
 import { leaveLiabilityReport } from "@/lib/payroll/leave-reports";

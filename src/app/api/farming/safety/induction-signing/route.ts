@@ -1,6 +1,6 @@
 import { json, readJson, route, searchParams, withFarmWork } from "@/lib/api/http";
 import { publicOrigin } from "@/lib/auth/origin";
-import { kickEmailOutbox } from "@/lib/email/outbox";
+import { kickEmailOutbox } from "@/lib/document-emails/outbox";
 import { parseOrganisationId } from "@/lib/organisations/registry";
 import { canRecordSafety } from "@/lib/safety/records";
 import { listInductionRequests, sendInductionForSigning } from "@/lib/signing/inductions";

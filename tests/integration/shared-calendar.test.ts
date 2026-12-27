@@ -8,7 +8,7 @@ import * as screenEventRoute from "@/app/api/screens/v1/calendar/[eventId]/route
 import * as screenSummaryRoute from "@/app/api/screens/v1/summary/route";
 import type { SessionUser } from "@/lib/auth/sessions";
 import { coreQuery, withCoreTransaction } from "@/lib/db/transactions";
-import { revokeUserAiKeys } from "@/lib/ai/tokens";
+import { revokeUserAiKeys } from "@/lib/auth/user-keys";
 import { todayIsoDate } from "@/lib/dates";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { addJob, updateJobSettings } from "@/lib/workshop/jobs";

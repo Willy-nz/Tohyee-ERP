@@ -1,7 +1,7 @@
 import { json, readJson, requireAuth, route } from "@/lib/api/http";
 import { requireServerAdmin } from "@/lib/auth/guard";
 import { createOrganisation, listAllOrganisations } from "@/lib/organisations/admin";
-import { applyInitialModules, parseInitialModules } from "@/lib/organisations/initial-modules";
+import { applyInitialModules, parseInitialModules } from "@/lib/organisation-settings/initial-modules";
 
 /** Every organisation on this server (server admins only). */
 export const GET = route(async (request) => {

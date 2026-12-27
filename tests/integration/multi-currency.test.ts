@@ -15,7 +15,7 @@ import { approveInvoice, createInvoice, getInvoice } from "@/lib/invoices/servic
 import { periodChecklist } from "@/lib/ledger/period-close";
 import { type FxRevaluationRun, postFxRevaluation, voidFxRevaluation } from "@/lib/ledger/fx-revaluation";
 import { getJournal, postJournal } from "@/lib/ledger/journals";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { recordPaymentBatch } from "@/lib/payments/batches";
 import { agedPayables } from "@/lib/reports/aged-payables";
 import { agedReceivables } from "@/lib/reports/aged-receivables";

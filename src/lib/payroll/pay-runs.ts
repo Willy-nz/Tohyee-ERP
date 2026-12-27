@@ -4,7 +4,7 @@ import type { OrgTx } from "@/lib/db/org-transaction";
 import { ConflictError,ValidationError } from "@/lib/errors";
 import { formatDate } from "@/lib/format";
 import { assertSameRequest,requestHash } from "@/lib/idempotency";
-import { requirePayrollAccess } from "@/lib/payroll/access";
+import { requirePayrollAccess } from "@/lib/organisations/payroll-access";
 import type { PayFrequency } from "@/lib/payroll/groups";
 import {
 lineAmount,

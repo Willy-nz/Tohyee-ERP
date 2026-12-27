@@ -3,7 +3,7 @@ import type { SessionUser } from "@/lib/auth/sessions";
 import { listBudgets, createBudget } from "@/lib/budgets/service";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { postJournal } from "@/lib/ledger/journals";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { accountTransactions } from "@/lib/reports/account-transactions";
 import { budgetVsActual } from "@/lib/reports/budget-vs-actual";
 import { computeCustomReport, createCustomReport } from "@/lib/reports/custom";

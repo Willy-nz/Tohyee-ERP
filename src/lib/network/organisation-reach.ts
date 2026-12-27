@@ -3,7 +3,7 @@ import { isIP } from "node:net";
 import { networkInterfaces } from "node:os";
 import type { AdminActor } from "@/lib/audit";
 import { writeAdminAuditEvent } from "@/lib/audit";
-import { ipv4Inside, ipv6Groups, privateAddress } from "@/lib/analytics/mail-host";
+import { ipv4Inside, ipv6Groups, privateAddress } from "@/lib/net/mail-host";
 import { withCoreTransaction } from "@/lib/db/transactions";
 import { ValidationError } from "@/lib/errors";
 import { readServerSetting, writeServerValue } from "@/lib/server-settings";

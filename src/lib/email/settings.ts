@@ -1,4 +1,4 @@
-import { checkMailHost } from "@/lib/analytics/mail-host";
+import { checkMailHost } from "@/lib/net/mail-host";
 import { writeAuditEvent } from "@/lib/audit";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { headerText, optionalAddress } from "@/lib/email/addresses";
@@ -10,8 +10,8 @@ import {
   type EmailDocumentKind,
   type EmailTemplate,
 } from "@/lib/email/templates";
-import { googleApp, microsoftApp } from "@/lib/crm/mail/service";
-import type { ProviderApp } from "@/lib/crm/mail/providers";
+import { googleApp, microsoftApp } from "@/lib/email/provider-apps";
+import type { ProviderApp } from "@/lib/email/oauth-providers";
 import { UnavailableError, ValidationError } from "@/lib/errors";
 import { decryptSecret, encryptSecret, secretsAvailable } from "@/lib/secrets";
 import { optionalString, requireOneOf, requireString } from "@/lib/validation";

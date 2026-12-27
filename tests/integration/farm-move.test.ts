@@ -11,7 +11,7 @@ import { addPaddock, saveFarm, setFarmingEnabled } from "@/lib/farming/paddocks"
 import { farmTimeline } from "@/lib/farming/timeline";
 import { recordTreatment } from "@/lib/farming/treatments";
 import { headCount, listMovements, setOpenings, updateLivestockSettings } from "@/lib/livestock/movements";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { createTestOrganisation, createTestUser, describeWithDatabase, inOrganisation, startTestServer, type TestServer } from "../helpers/test-server";
 
 /** Moving stock to another farm in the same organisation (OPF7-OPF13, following common practice, not yet reviewed). */

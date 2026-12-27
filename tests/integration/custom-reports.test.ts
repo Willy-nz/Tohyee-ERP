@@ -11,7 +11,7 @@ import { coreQuery } from "@/lib/db/transactions";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { approveInvoice, createInvoice } from "@/lib/invoices/service";
 import { postJournal } from "@/lib/ledger/journals";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { accountTransactions, type AccountTransactions } from "@/lib/reports/account-transactions";
 import {
   computeCustomReport,

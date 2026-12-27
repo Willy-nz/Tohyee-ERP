@@ -1,4 +1,4 @@
-import { assertPublicMailHost } from "@/lib/analytics/mail-host";
+import { assertPublicMailHost } from "@/lib/net/mail-host";
 import { UnavailableError, ValidationError } from "@/lib/errors";
 import { readLimitedBytes } from "@/lib/net/limited-body";
 import { publicFetchLike } from "@/lib/net/public-fetch";

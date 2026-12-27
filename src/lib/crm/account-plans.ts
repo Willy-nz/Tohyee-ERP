@@ -3,7 +3,7 @@ import { getContact } from "@/lib/contacts/service";
 import { assertSeesOwner, type CrmScope, ownerFilter } from "@/lib/crm/access";
 import { getOpportunity, listTasks, type Opportunity, type Task } from "@/lib/crm/service";
 import { BUYING_ROLES, type BuyingRole, GOAL_STATUSES, type GoalStatus } from "@/lib/crm/account-plan-types";
-import { requireCrm } from "@/lib/crm/switch";
+import { requireCrm } from "@/lib/organisations/crm-switch";
 import { parseOptionalIsoDate, todayIsoDate } from "@/lib/dates";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { ConflictError, ValidationError } from "@/lib/errors";

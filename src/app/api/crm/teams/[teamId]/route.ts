@@ -1,4 +1,5 @@
-import { json, readJson, route, searchParams, withCrm } from "@/lib/api/http";
+import { json, readJson, route, searchParams } from "@/lib/api/http";
+import { withCrm } from "@/lib/crm/http";
 import { removeSalesTeam, updateSalesTeam } from "@/lib/crm/teams";
 
 type Context = { params: Promise<{ teamId: string }> };

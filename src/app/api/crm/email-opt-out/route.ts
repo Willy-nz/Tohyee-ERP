@@ -1,4 +1,5 @@
-import { json, readJson, route, withCrm } from "@/lib/api/http";
+import { json, readJson, route } from "@/lib/api/http";
+import { withCrm } from "@/lib/crm/http";
 import { setEmailOptOut } from "@/lib/crm/sales-email";
 
 /** Marks a lead or person as not to be emailed, or clears it: `leadId` or `personId`, `optOut`. */

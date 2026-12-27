@@ -5,7 +5,7 @@ import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { formatDate } from "@/lib/format";
 import { assertSameRequest, requestHash } from "@/lib/idempotency";
 import { dec, isNegative, parseDecimalInput, toPlainString } from "@/lib/money/decimal";
-import { requirePayrollAccess } from "@/lib/payroll/access";
+import { requirePayrollAccess } from "@/lib/organisations/payroll-access";
 import { checkOpeningBalances, type OpeningBalanceFigures, type OpeningEarningsRow } from "@/lib/payroll/leave/opening";
 import { weekHours } from "@/lib/payroll/leave/work-pattern";
 import { loadOpening, type OpeningFacts } from "@/lib/payroll/leave-facts";

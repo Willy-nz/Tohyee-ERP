@@ -4,7 +4,7 @@ import type { OrgTx } from "@/lib/db/org-transaction";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import { add, cmp, dec, isNegative, isPositive, isZero, parseDecimalInput, sub, toFixedString } from "@/lib/money/decimal";
 import { splitByPercentages } from "@/lib/payroll/allocation-split";
-import { type AvailableOn, isAvailableOn, onlyWords, ruleSides } from "@/lib/tax/available-on";
+import { type AvailableOn, isAvailableOn, onlyWords, ruleSides } from "@/lib/tax-available-on";
 import { assertRequiredTags, checkNewTags, loadTrackingContext, parseTrackingInput, sortedTags, type TrackingTags } from "@/lib/tracking/service";
 import type { AccountClass } from "@/lib/accounts/types";
 import { asRecord, optionalBoolean, optionalId, optionalString, requireArray, requireId, requireOneOf, requireString } from "@/lib/validation";

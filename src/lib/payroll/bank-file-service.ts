@@ -5,7 +5,7 @@ import type { OrgTx } from "@/lib/db/org-transaction";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { cmp, dec, isZero, ZERO_DECIMAL } from "@/lib/money/decimal";
 import { getOrganisationSettings } from "@/lib/organisations/settings";
-import { requirePayrollAccess } from "@/lib/payroll/access";
+import { requirePayrollAccess } from "@/lib/organisations/payroll-access";
 import { formatNzBankAccount, maskBankAccount, NZ_BANK_ACCOUNT_SHAPE, parseNzBankAccount } from "@/lib/payroll/bank-account-number";
 import { BANK_FILE_FORMAT_LABELS, BANK_FILE_FORMATS, type BankFile, type BankFileFormat, type BankFilePayment, makeBankFile, REFUSED_BANKS } from "@/lib/payroll/bank-files";
 import { listWagePayments } from "@/lib/payroll/wage-payments";

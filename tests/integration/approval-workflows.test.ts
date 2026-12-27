@@ -20,7 +20,7 @@ import { getBudget, listBudgets, setBudgetAmounts } from "@/lib/budgets/service"
 import { createContact, type Contact } from "@/lib/contacts/service";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { coreQuery } from "@/lib/db/transactions";
-import { processOrganisationOutbox } from "@/lib/email/outbox";
+import { processOrganisationOutbox } from "@/lib/document-emails/outbox";
 import { updateLocalMailRelay } from "@/lib/email/local-relay";
 import { prepareSmtpServer, updateOrganisationEmailSettings } from "@/lib/email/settings";
 import { setSmtpPortForTests } from "@/lib/email/smtp";
@@ -28,7 +28,7 @@ import { approveExpenseClaim, createExpenseClaim, declineExpenseClaim, getExpens
 import { updatePeriodControls } from "@/lib/ledger/period-controls";
 import { getJournal, postJournal } from "@/lib/ledger/journals";
 import { getOrganisation } from "@/lib/organisations/registry";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { approvePurchaseOrder, createPurchaseOrder, getPurchaseOrder } from "@/lib/purchase-orders/service";
 import { createRepeatingBill, getRepeatingBill, runRepeatingBills } from "@/lib/repeating/bills";
 import { createTrackingValue, getTrackingSetup } from "@/lib/tracking/service";

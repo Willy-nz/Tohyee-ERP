@@ -29,7 +29,7 @@ import { financialYearEnd } from "@/lib/financial-year";
 import { headCount, listMovements, MOVEMENT_TYPES, requireLivestock } from "@/lib/livestock/movements";
 import { listLivestockSuggestions, suggestLivestockMovements } from "@/lib/livestock/suggestions";
 import { listElections, listValuations } from "@/lib/livestock/valuation";
-import { hasPayrollAccess, PAYROLL_MINIMUM_ROLE } from "@/lib/payroll/access";
+import { hasPayrollAccess, PAYROLL_MINIMUM_ROLE } from "@/lib/organisations/payroll-access";
 import { listEmployees } from "@/lib/payroll/employees";
 
 /*

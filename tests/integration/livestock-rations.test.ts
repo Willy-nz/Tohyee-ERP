@@ -6,7 +6,7 @@ import { coreQuery } from "@/lib/db/transactions";
 import { getJournal, postJournal } from "@/lib/ledger/journals";
 import { headCount, recordMovement, setOpenings, updateLivestockSettings, voidMovement } from "@/lib/livestock/movements";
 import { addRationsAdjustment, getRationsYear, voidRationsAdjustment } from "@/lib/livestock/rations-adjustments";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { calculateGstReturn, fileGstReturn } from "@/lib/reports/gst-return";
 import { cashFlowStatement } from "@/lib/reports/statements";
 import { apiRequest, createTestOrganisation, createTestUser, describeWithDatabase, inOrganisation, key, sessionCookieFor, startTestServer, type TestServer } from "../helpers/test-server";

@@ -1,5 +1,5 @@
 import { json, route, searchParams, withOrganisation } from "@/lib/api/http";
-import { getStatementRun } from "@/lib/email/documents";
+import { getStatementRun } from "@/lib/document-emails/documents";
 
 type Context = { params: Promise<{ batchId: string }> };
 

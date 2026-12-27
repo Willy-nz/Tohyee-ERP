@@ -1,4 +1,5 @@
-import { json, route, searchParams, withCrm } from "@/lib/api/http";
+import { json, route, searchParams } from "@/lib/api/http";
+import { withCrm } from "@/lib/crm/http";
 import { listAccounts } from "@/lib/crm/mail/service";
 
 /** Every connected mailbox in the organisation, with who connected it and how its last sync went. */

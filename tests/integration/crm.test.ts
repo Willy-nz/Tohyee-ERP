@@ -24,7 +24,7 @@ import type { OrgTx } from "@/lib/db/org-transaction";
 import { coreQuery } from "@/lib/db/transactions";
 import { approveInvoice, createInvoice } from "@/lib/invoices/service";
 import { postJournal } from "@/lib/ledger/journals";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { profitAndLossSplit } from "@/lib/reports/financial";
 import { createTrackingCategory, createTrackingValue } from "@/lib/tracking/service";
 import {

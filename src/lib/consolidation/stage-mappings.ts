@@ -4,7 +4,7 @@ import { memberRecord, withSteward } from "@/lib/consolidation/steward";
 import type { ConsolidationGroup } from "@/lib/consolidation/types";
 import { invalidateGroupWorkspace } from "@/lib/consolidation/workspace-cache";
 import { type MemberStage, resolveStages, type StageMapping } from "@/lib/consolidation/workspace-figures";
-import { crmEnabled } from "@/lib/crm/switch";
+import { crmEnabled } from "@/lib/organisations/crm-switch";
 import { withOrganisationTransaction } from "@/lib/db/org-transaction";
 import { withCoreTransaction } from "@/lib/db/transactions";
 import { ValidationError } from "@/lib/errors";

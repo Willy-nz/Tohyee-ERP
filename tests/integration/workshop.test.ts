@@ -9,7 +9,7 @@ import { createContact } from "@/lib/contacts/service";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { coreQuery } from "@/lib/db/transactions";
 import { getOrganisation } from "@/lib/organisations/registry";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { addAttachment } from "@/lib/records/extras";
 import { connectStore, syncConnection, updateConnectionSettings } from "@/lib/sales-platforms/service";
 import { setSalesPlatformFetchForTests } from "@/lib/sales-platforms/shopify";

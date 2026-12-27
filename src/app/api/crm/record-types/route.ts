@@ -1,4 +1,5 @@
-import { json, readJson, route, searchParams, withCrm } from "@/lib/api/http";
+import { json, readJson, route, searchParams } from "@/lib/api/http";
+import { withCrm } from "@/lib/crm/http";
 import { createRecordType, listRecordTypes } from "@/lib/crm/record-types/service";
 
 /** The CRM's record types with their page layouts (CRT1), for companies, people and opportunities, or one of them with `record`. */

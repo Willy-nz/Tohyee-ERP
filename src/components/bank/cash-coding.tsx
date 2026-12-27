@@ -16,7 +16,7 @@ import type { BulkResult } from "@/lib/bank/bulk";
 import { api, errorMessage, newIdempotencyKey } from "@/lib/client/api";
 import { formatDate, formatMoney } from "@/lib/format";
 import type { TaxCode } from "@/lib/tax/codes";
-import { isAvailableOn, type TaxSide } from "@/lib/tax/available-on";
+import { isAvailableOn, type TaxSide } from "@/lib/tax-available-on";
 import type { TrackingSetup, TrackingTags } from "@/lib/tracking/service";
 
 /** A line's own values; blank means "as for all". `taxCode` "none" is no GST. */

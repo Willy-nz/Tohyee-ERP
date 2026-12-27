@@ -13,7 +13,7 @@ import { coreQuery } from "@/lib/db/transactions";
 import { addDays } from "@/lib/financial-year";
 import { todayIsoDate } from "@/lib/dates";
 import { createItem } from "@/lib/items/service";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import {
   apiRequest,
   createTestOrganisation,

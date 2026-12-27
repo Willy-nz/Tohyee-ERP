@@ -8,7 +8,7 @@ import { createContact } from "@/lib/contacts/service";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { getInvoice } from "@/lib/invoices/service";
 import { correctJournal } from "@/lib/ledger/journals";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { getOrganisation } from "@/lib/organisations/registry";
 import { connectStore, syncConnection, updateConnectionSettings } from "@/lib/sales-platforms/service";
 import { applyWhenSentToInvoiced, ordersToApplyWhenSent } from "@/lib/sales-platforms/apply-when-sent";

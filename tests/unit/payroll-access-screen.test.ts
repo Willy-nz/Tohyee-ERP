@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { NO_PAYROLL_ACCESS } from "@/components/payroll-access";
-import { PAYROLL_ACCESS_MESSAGE } from "@/lib/payroll/access";
+import { PAYROLL_ACCESS_MESSAGE } from "@/lib/organisations/payroll-access";
 
 describe("payroll access message (PE10)", () => {
   it("the screen says the same as the API when someone has no payroll access", () => {

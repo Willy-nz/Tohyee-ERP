@@ -1,4 +1,5 @@
-import { json, readJson, route, withCrm } from "@/lib/api/http";
+import { json, readJson, route } from "@/lib/api/http";
+import { withCrm } from "@/lib/crm/http";
 import { feedMailFolders } from "@/lib/bank/file-feeds";
 
 /** The folders or labels a lead mailbox can read: as the bills inbox's (BI2). Nothing is saved. Admins. */

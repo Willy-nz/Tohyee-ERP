@@ -4,7 +4,7 @@ import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { writeAuditEvent } from "@/lib/audit";
 import { assertSameRequest, requestHash } from "@/lib/idempotency";
 import { cmp, dec, parseDecimalInput, toPlainString } from "@/lib/money/decimal";
-import { requirePayrollAccess } from "@/lib/payroll/access";
+import { requirePayrollAccess } from "@/lib/organisations/payroll-access";
 import { primaryDepartments } from "@/lib/payroll/allocations";
 import { markEmployeeDetailsChanged } from "@/lib/payroll/draft-changes";
 import { checkGroupForEmployee, PAY_FREQUENCIES, PAY_FREQUENCY_WORDS } from "@/lib/payroll/groups";

@@ -1,7 +1,7 @@
 import { json, readJson, requireAuth, route, withOrganisation } from "@/lib/api/http";
 import { requireServerAdmin } from "@/lib/auth/guard";
 import { getGoogleSignInSettings, saveGoogleSignInSettings } from "@/lib/auth/google-sign-in";
-import { googleApp } from "@/lib/crm/mail/service";
+import { googleApp } from "@/lib/email/provider-apps";
 
 /**
  * POST `{ organisationId, enabled? }`: uses the Google app an organisation

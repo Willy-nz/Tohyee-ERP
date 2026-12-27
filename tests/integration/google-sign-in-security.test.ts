@@ -20,7 +20,7 @@ import { hashPassword, verifyPassword } from "@/lib/auth/password";
 import type { SessionUser } from "@/lib/auth/sessions";
 import { recoverPeople } from "@/lib/backups/recovery";
 import { backUpNow, listBackupFiles, updateBackupSettings } from "@/lib/backups/service";
-import { setMailFetchForTests } from "@/lib/crm/mail/providers";
+import { setMailFetchForTests } from "@/lib/email/oauth-providers";
 import { coreQuery, withCoreTransaction } from "@/lib/db/transactions";
 import { type OutgoingEmail, setEmailSenderForTests, updateEmailSettings } from "@/lib/email/mailer";
 import { authenticateFarmAppKey, createFarmAppKey } from "@/lib/farm-apps/keys";

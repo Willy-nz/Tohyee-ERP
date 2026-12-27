@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { NZ_DEFAULT_CHART } from "@/lib/accounts/default-chart";
+import { NZ_DEFAULT_CHART } from "@/lib/organisations/default-chart";
 import { ACCOUNT_TYPES } from "@/lib/accounts/types";
-import { NZ_DEFAULT_TAX_CODES } from "@/lib/tax/default-codes";
+import { NZ_DEFAULT_TAX_CODES } from "@/lib/organisations/default-tax-codes";
 import {
   customerChoiceOf,
   customerChoiceSettings,

@@ -12,7 +12,7 @@ import { approveInvoice, createInvoice, updateInvoice } from "@/lib/invoices/ser
 import { itemLineDefaults } from "@/lib/items/lines";
 import { addItemUnit, createItem, type Item, listItems, updateItem, updateItemUnit } from "@/lib/items/service";
 import { getJournal } from "@/lib/ledger/journals";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { approveSupplierCreditNote, createSupplierCreditNote } from "@/lib/supplier-credit-notes/service";
 import {
   apiRequest,

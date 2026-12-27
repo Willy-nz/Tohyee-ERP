@@ -25,7 +25,7 @@ import type { ExpenseClaim, ExpenseClaimMileage, ExpenseClaimStatus, ExpenseClai
 import { formatDate, formatDateTime, formatGstNumber, todayInBrowser, personName } from "@/lib/format";
 import { calculateInvoice, PAID_STATUS_LABELS } from "@/lib/invoices/amounts";
 import { isDecimalString } from "@/lib/money/decimal";
-import { codesForSide } from "@/lib/tax/available-on";
+import { codesForSide } from "@/lib/tax-available-on";
 import type { TrackingTags } from "@/lib/tracking/service";
 import { useConfirm } from "@/components/confirm-dialog";
 

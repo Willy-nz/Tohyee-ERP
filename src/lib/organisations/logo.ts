@@ -3,7 +3,7 @@ import { PDFDocument } from "pdf-lib";
 import { writeAuditEvent } from "@/lib/audit";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { ValidationError } from "@/lib/errors";
-import { cleanFileName, formatFileSize } from "@/lib/records/file-types";
+import { cleanFileName, formatFileSize } from "@/lib/file-types";
 
 /**
  * The organisation's logo (Settings, admins): a PNG or JPEG of at most

@@ -1,6 +1,6 @@
 import { json, MAX_FILE_JSON_BYTES, readJson, route, searchParams, withPayrollAccess } from "@/lib/api/http";
 import { publicOrigin } from "@/lib/auth/origin";
-import { kickEmailOutbox } from "@/lib/email/outbox";
+import { kickEmailOutbox } from "@/lib/document-emails/outbox";
 import { parseOrganisationId } from "@/lib/organisations/registry";
 import { listEmploymentAgreements, sendEmploymentAgreement } from "@/lib/signing/employment";
 import { loadMemberDirectory, signingEmailReadiness } from "@/lib/signing/service";

@@ -11,7 +11,7 @@ import { getAdminPool } from "@/lib/db/pools";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { coreQuery } from "@/lib/db/transactions";
 import { createContact } from "@/lib/contacts/service";
-import { queueDocumentEmail } from "@/lib/email/documents";
+import { queueDocumentEmail } from "@/lib/document-emails/documents";
 import { headCount } from "@/lib/livestock/movements";
 import { add, dec, sub, toFixedString } from "@/lib/money/decimal";
 import { listOrganisationsForJobs } from "@/lib/organisations/admin";

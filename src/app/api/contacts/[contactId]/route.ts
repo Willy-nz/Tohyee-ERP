@@ -1,4 +1,5 @@
-import { json, readJson, route, withCrm } from "@/lib/api/http";
+import { json, readJson, route } from "@/lib/api/http";
+import { withCrm } from "@/lib/crm/http";
 import { salesContactInput } from "@/lib/crm/sales-contacts";
 import { ForbiddenError } from "@/lib/errors";
 import { archiveContact, unarchiveContact, updateContact } from "@/lib/contacts/service";

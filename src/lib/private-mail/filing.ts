@@ -34,7 +34,7 @@ import {
 } from "@/lib/private-mail/filing-types";
 import type { AttachmentMeta, Envelope } from "@/lib/private-mail/store";
 import { addAttachment, addNote } from "@/lib/records/extras";
-import { checkAttachment, formatFileSize } from "@/lib/records/file-types";
+import { checkAttachment, formatFileSize } from "@/lib/file-types";
 import { RECORD_TYPE_SLUGS } from "@/lib/records/types";
 import { parseIsoDate } from "@/lib/dates";
 

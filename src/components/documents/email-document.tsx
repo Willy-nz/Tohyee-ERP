@@ -6,7 +6,7 @@ import { useApiData } from "@/components/hooks";
 import { Badge, Button, Card, Field, Notice, RefreshProblem, ui } from "@/components/ui";
 import { useWorkspace } from "@/components/workspace";
 import { api, errorMessage, newIdempotencyKey } from "@/lib/client/api";
-import type { DocumentEmail, PreparedEmail } from "@/lib/email/documents";
+import type { DocumentEmail, PreparedEmail } from "@/lib/document-emails/documents";
 import { EMAIL_KIND_NOUNS, type EmailDocumentKind } from "@/lib/email/templates";
 import { formatDateTime, personName } from "@/lib/format";
 

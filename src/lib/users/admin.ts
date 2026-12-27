@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { revokeUserAiKeys } from "@/lib/ai/tokens";
+import { revokeUserAiKeys } from "@/lib/auth/user-keys";
 import { type AdminActor, writeAdminAuditEvent } from "@/lib/audit";
 import { endPasskeys } from "@/lib/auth/passkey-end";
 import { normaliseEmail, parseDisplayName } from "@/lib/auth/service";

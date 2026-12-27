@@ -1,4 +1,5 @@
-import { json, readJson, route, withCrm } from "@/lib/api/http";
+import { json, readJson, route } from "@/lib/api/http";
+import { withCrm } from "@/lib/crm/http";
 import { updateEmailTemplate } from "@/lib/crm/sales-email";
 
 type Context = { params: Promise<{ templateId: string }> };

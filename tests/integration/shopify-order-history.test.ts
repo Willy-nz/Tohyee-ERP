@@ -4,7 +4,7 @@ import { listStatementLines } from "@/lib/bank/accounts";
 import { importStatementFile } from "@/lib/bank/imports";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { getOrganisation } from "@/lib/organisations/registry";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { salesPlatformDiagnostics } from "@/lib/sales-platforms/diagnostics";
 import { payoutGuidanceForLine, payoutMatchReport } from "@/lib/sales-platforms/payout-reconcile";
 import { connectStore, listConnections, listSyncLog, syncConnection, testConnection, updateConnectionSettings } from "@/lib/sales-platforms/service";

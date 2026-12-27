@@ -87,7 +87,7 @@
 
   /**
    * What an answer from /api/auth/session says about `userId` (decision
-   * 1052; the page's copy is sessionCheck in src/lib/offline/account.ts).
+   * 1052; the page's copy is sessionCheck in src/lib/auth/expected-account.ts).
    * Only "verified" renews the device's offline session: never a page,
    * public or not, never another account, never a refusal.
    */

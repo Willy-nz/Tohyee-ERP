@@ -3,7 +3,7 @@ import path from "node:path";
 import vm from "node:vm";
 import { IDBFactory, IDBKeyRange } from "fake-indexeddb";
 import { describe, expect, it } from "vitest";
-import { sessionCheck } from "@/lib/offline/account";
+import { sessionCheck } from "@/lib/auth/expected-account";
 import { OFFLINE_SCREENS, screensMissing } from "@/lib/offline/screens";
 
 /*

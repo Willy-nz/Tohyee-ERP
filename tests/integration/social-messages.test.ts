@@ -8,11 +8,11 @@ import { setMetaRetryDelaysForTests } from "@/lib/analytics/meta";
 import { META_MESSAGE_PERMISSIONS } from "@/lib/analytics/meta-reports";
 import type { SessionUser } from "@/lib/auth/sessions";
 import { getLead } from "@/lib/crm/leads";
-import { setMailFetchForTests } from "@/lib/crm/mail/providers";
+import { setMailFetchForTests } from "@/lib/email/oauth-providers";
 import { createPerson } from "@/lib/crm/service";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { coreQuery } from "@/lib/db/transactions";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { getOrganisation } from "@/lib/organisations/registry";
 import { encryptSecret } from "@/lib/secrets";
 import {

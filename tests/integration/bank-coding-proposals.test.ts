@@ -18,7 +18,7 @@ import { type OrgRunner, type OrgTx, withOrganisationTransaction } from "@/lib/d
 import { coreQuery } from "@/lib/db/transactions";
 import { updatePeriodControls } from "@/lib/ledger/period-controls";
 import { getOrganisation } from "@/lib/organisations/registry";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import {
   apiRequest,
   createTestOrganisation,

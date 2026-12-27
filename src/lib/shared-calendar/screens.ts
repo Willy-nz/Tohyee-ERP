@@ -1,6 +1,6 @@
 import { limitKeyFor } from "@/lib/auth/rate-limit";
 import { createHash, randomBytes } from "node:crypto";
-import { RequestLimiter } from "@/lib/ai/limits";
+import { RequestLimiter } from "@/lib/net/request-limiter";
 import { readJson, route } from "@/lib/api/http";
 import { writeAdminAuditEvent } from "@/lib/audit";
 import type { AuthContext } from "@/lib/auth/guard";

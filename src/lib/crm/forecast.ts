@@ -12,7 +12,7 @@ import {
   weightedAmount,
 } from "@/lib/crm/forecast-figures";
 import type { CrmScope } from "@/lib/crm/access";
-import { requireCrm } from "@/lib/crm/switch";
+import { requireCrm } from "@/lib/organisations/crm-switch";
 import { parseIsoDate, todayIsoDate } from "@/lib/dates";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { NotFoundError, ValidationError } from "@/lib/errors";

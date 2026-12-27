@@ -1,6 +1,6 @@
 import { readJson, route, withOrganisation } from "@/lib/api/http";
 import { roleAtLeast } from "@/lib/auth/roles";
-import { hasPayrollAccess } from "@/lib/payroll/access";
+import { hasPayrollAccess } from "@/lib/organisations/payroll-access";
 import { exportClaim } from "@/lib/rd/claim";
 
 /**

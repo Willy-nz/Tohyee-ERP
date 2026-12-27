@@ -8,18 +8,8 @@ import { formatDate } from "@/lib/format";
 import { assertSameRequest, requestHash } from "@/lib/idempotency";
 import { dec, toFixedString } from "@/lib/money/decimal";
 import { basisChangeFor } from "@/lib/reports/gst-basis-change";
-import {
-  calculateGstBoxes,
-  changedGstBoxes,
-  type GstAdjustment,
-  type GstBoxChange,
-  type GstBoxes,
-  type GstPeriodSetting,
-  type GstReturnFigures,
-  parseGstAdjustments,
-  parseGstPeriod,
-  suggestedGstPeriod,
-} from "@/lib/reports/gst-boxes";
+import { calculateGstBoxes, changedGstBoxes, type GstAdjustment, type GstBoxChange, type GstBoxes, type GstReturnFigures, parseGstAdjustments, parseGstPeriod, suggestedGstPeriod } from "@/lib/reports/gst-boxes";
+import type { GstPeriodSetting } from "@/lib/gst-period";
 import { figuresFrom, type GstDocumentType, type GstReturnLine, STORED_LINE_COLUMNS, STORED_LINE_FROM, storedLine, type StoredLineRow, workOut } from "@/lib/reports/gst-events";
 import { finalReturnFor } from "@/lib/reports/gst-final-return";
 import { assertNotHandledAsGap, gapNeedsAnswer, type GstGap, gstGapsBefore } from "@/lib/reports/gst-gaps";

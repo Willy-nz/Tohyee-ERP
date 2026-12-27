@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { PayloadTooLargeError, UnauthorizedError, ValidationError } from "@/lib/errors";
 import { readLimitedBytes } from "@/lib/net/limited-body";
-import { checkAttachment } from "@/lib/records/file-types";
+import { checkAttachment } from "@/lib/file-types";
 
 // Keep each new picture small enough for read_ai_upload to show before filing.
 const LIMIT = 5_000_000;

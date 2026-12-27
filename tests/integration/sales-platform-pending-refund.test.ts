@@ -5,7 +5,7 @@ import { approveCreditNote, createCreditNote } from "@/lib/credit-notes/service"
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { migration as readAgain } from "@/lib/db/migrations/tenant/0350-read-missed-mail-and-refunds-again";
 import { getOrganisation } from "@/lib/organisations/registry";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { setSalesPlatformFetchForTests } from "@/lib/sales-platforms/shopify";
 import { connectStore, listSyncLog, syncConnection, updateConnectionSettings } from "@/lib/sales-platforms/service";
 import { CLIENT_ID, CLIENT_SECRET, fakeShopifyStore, order1001, refund6001, storeState } from "../helpers/fake-shopify-orders";

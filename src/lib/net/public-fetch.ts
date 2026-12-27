@@ -1,7 +1,7 @@
 import { request as httpsRequest } from "node:https";
 import type { LookupFunction } from "node:net";
 import { isIP } from "node:net";
-import { checkMailHost, privateAddress } from "@/lib/analytics/mail-host";
+import { checkMailHost, privateAddress } from "@/lib/net/mail-host";
 
 /*
  * Outgoing https calls to an address someone typed (a WooCommerce store, a

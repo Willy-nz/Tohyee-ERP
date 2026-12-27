@@ -6,7 +6,7 @@ import { fromCsvCell } from "@/lib/csv";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { HttpError, ValidationError } from "@/lib/errors";
 import { date, money, number, yesNo } from "@/lib/import/values";
-import { requirePayrollAccess } from "@/lib/payroll/access";
+import { requirePayrollAccess } from "@/lib/organisations/payroll-access";
 import { createEmployee } from "@/lib/payroll/employees";
 import { KIWI_SAVER_STATUSES } from "@/lib/payroll/pay-calculation";
 import { optionalString, requireIdempotencyKey } from "@/lib/validation";

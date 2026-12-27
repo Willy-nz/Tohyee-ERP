@@ -11,7 +11,7 @@ import { offlinePromise, useOfflineRecording } from "@/components/offline-record
 import { useModules } from "@/components/modules";
 import { importOldSafetyDrafts } from "@/components/offline-queue";
 import { PACK_REFRESH_MINUTES } from "@/lib/offline/pack-inventory";
-import { sessionCheck, type SessionCheck } from "@/lib/offline/account";
+import { sessionCheck, type SessionCheck } from "@/lib/auth/expected-account";
 import { holdSending, openQueue, sharedQueue, unsentForAccount } from "@/lib/offline/queue";
 import styles from "./offline-support.module.css";
 

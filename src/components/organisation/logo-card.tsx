@@ -7,7 +7,7 @@ import { Button, Card, Notice, ui } from "@/components/ui";
 import { api, errorMessage } from "@/lib/client/api";
 import { formatDateTime, personName } from "@/lib/format";
 import type { LogoInfo } from "@/lib/organisations/logo";
-import { formatFileSize } from "@/lib/records/file-types";
+import { formatFileSize } from "@/lib/file-types";
 import { useConfirm } from "@/components/confirm-dialog";
 
 /**

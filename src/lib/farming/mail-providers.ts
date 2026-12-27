@@ -1,4 +1,5 @@
-import { type MailProvider, parseAddressList, type Participant, ProviderError, providerFetch } from "@/lib/crm/mail/providers";
+import { parseAddressList, type Participant } from "@/lib/crm/mail/providers";
+import { type MailProvider, ProviderError, providerFetch } from "@/lib/email/oauth-providers";
 import { UnavailableError } from "@/lib/errors";
 import { type SenderCheck, senderCheck } from "@/lib/email/sender-check";
 import { replaceTags, withoutScripts } from "@/lib/xml/scan";

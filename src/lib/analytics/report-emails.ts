@@ -13,13 +13,13 @@ import {
   saveReportFile,
 } from "@/lib/analytics/report-email-files";
 import { imapReportMessages, listImapFolders, listReportFolders, reportMessages, type ImapCredentials } from "@/lib/analytics/report-email-providers";
-import { reportMailboxToken } from "@/lib/crm/mail/service";
-import { requireCrm } from "@/lib/crm/switch";
+import { reportMailboxToken } from "@/lib/email/mailbox-token";
+import { requireCrm } from "@/lib/organisations/crm-switch";
 import { type Actor, type OrgTx, withOrganisationTransaction } from "@/lib/db/org-transaction";
 import { coreQuery } from "@/lib/db/transactions";
 import { ConflictError, ForbiddenError, NotFoundError, UnavailableError, ValidationError } from "@/lib/errors";
 import { localParts } from "@/lib/backups/service";
-import { assertPublicMailHost } from "@/lib/analytics/mail-host";
+import { assertPublicMailHost } from "@/lib/net/mail-host";
 import { getOrganisation, memberAccessCurrentSql, type OrganisationRecord } from "@/lib/organisations/registry";
 import { decryptSecret, encryptSecret } from "@/lib/secrets";
 

@@ -1,7 +1,7 @@
 import { json, readJson, route, searchParams, withOrganisation } from "@/lib/api/http";
 import { publicOrigin } from "@/lib/auth/origin";
 import { parseIsoDate } from "@/lib/dates";
-import { kickEmailOutbox } from "@/lib/email/outbox";
+import { kickEmailOutbox } from "@/lib/document-emails/outbox";
 import { parseOrganisationId } from "@/lib/organisations/registry";
 import { canSendKind, listSigningRequests, loadMemberDirectory, signingEmailReadiness } from "@/lib/signing/service";
 import { notesAreDrafts, sendYearEndForSigning } from "@/lib/signing/year-end";

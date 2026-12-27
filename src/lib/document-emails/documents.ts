@@ -1,4 +1,4 @@
-import { assertNotDemoForEmail } from "@/lib/demo/guard";
+import { assertNotDemoForEmail } from "@/lib/organisations/demo-guard";
 import { getOrganisation } from "@/lib/organisations/registry";
 import { writeAuditEvent } from "@/lib/audit";
 import { getContact } from "@/lib/contacts/service";

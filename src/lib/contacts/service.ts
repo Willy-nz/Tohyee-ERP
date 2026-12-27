@@ -32,7 +32,7 @@ import {
   resolveSupplierPaymentTerm,
 } from "@/lib/customers/service";
 import { findCountry, HOME_COUNTRY } from "@/lib/contacts/countries";
-import { type AvailableOn, isAvailableOn, onlyWords } from "@/lib/tax/available-on";
+import { type AvailableOn, isAvailableOn, onlyWords } from "@/lib/tax-available-on";
 import { parseCurrencyCode } from "@/lib/money/currency";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { resolveDefaultSalesperson } from "@/lib/salespeople/service";

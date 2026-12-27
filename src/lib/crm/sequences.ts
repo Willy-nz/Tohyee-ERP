@@ -2,7 +2,7 @@ import { writeAuditEvent } from "@/lib/audit";
 import { type CrmScope, seesLead } from "@/lib/crm/access";
 import { getLead } from "@/lib/crm/leads";
 import { createTask, getOpportunity, getPerson } from "@/lib/crm/service";
-import { requireCrm } from "@/lib/crm/switch";
+import { requireCrm } from "@/lib/organisations/crm-switch";
 import { todayIsoDate } from "@/lib/dates";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";

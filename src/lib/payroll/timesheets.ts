@@ -7,7 +7,7 @@ import { addDays } from "@/lib/financial-year";
 import { assertSameRequest, requestHash } from "@/lib/idempotency";
 import { add, cmp, dec, divide, type Decimal, sum, toFixedString, ZERO_DECIMAL } from "@/lib/money/decimal";
 import { listMembers } from "@/lib/organisations/members";
-import { hasPayrollAccess, PAYROLL_MINIMUM_ROLE, requirePayrollAccess } from "@/lib/payroll/access";
+import { hasPayrollAccess, PAYROLL_MINIMUM_ROLE, requirePayrollAccess } from "@/lib/organisations/payroll-access";
 import { timesheetFirstDay } from "@/lib/payroll/pay-items";
 import { isWeekStart, parseTimesheetHours, timesheetLateness, WEEKDAY_NAMES, weekDays, weekStartOf } from "@/lib/payroll/timesheet-split";
 import { timeZone } from "@/lib/rd/common";

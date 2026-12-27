@@ -9,7 +9,7 @@ import { farmBenchmarks, setExpenseGroup, setYearFigures } from "@/lib/farming/b
 import { farmBenchmarksByFarm, getFarmReportingSetup, linkFarmTrackingValue, setFarmTrackingCategory, setFarmYearFigures } from "@/lib/farming/farm-reporting";
 import { saveFarm, setFarmingEnabled } from "@/lib/farming/paddocks";
 import { postJournal } from "@/lib/ledger/journals";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { createTrackingCategory, createTrackingValue, getTrackingSetup, updateTrackingValue } from "@/lib/tracking/service";
 import { apiRequest, createTestOrganisation, createTestUser, describeWithDatabase, inOrganisation, key, sessionCookieFor, startTestServer, type TestServer } from "../helpers/test-server";
 

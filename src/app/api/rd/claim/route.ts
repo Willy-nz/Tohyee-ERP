@@ -1,6 +1,6 @@
 import { json, route, searchParams, withOrganisation } from "@/lib/api/http";
 import { roleAtLeast } from "@/lib/auth/roles";
-import { hasPayrollAccess } from "@/lib/payroll/access";
+import { hasPayrollAccess } from "@/lib/organisations/payroll-access";
 import { buildClaimReport } from "@/lib/rd/claim";
 
 /**

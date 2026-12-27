@@ -10,7 +10,7 @@
  * Browser-safe; tests use fake-indexeddb and a pretend server.
  */
 
-import { expectedAccountHeaders, isAccountChanged } from "./account";
+import { expectedAccountHeaders, isAccountChanged } from "@/lib/auth/expected-account";
 import { offlineSession, readDeviceAccount } from "./device";
 import { openOfflineDb } from "./idb";
 import { answerFromEntries, EXTRA_PACK_MONTHS, PACK_MONTHS, PACK_REFRESH_MINUTES, PACK_SECTIONS, type PackEntry, type SectionInfo, type SectionKey } from "./pack-inventory";

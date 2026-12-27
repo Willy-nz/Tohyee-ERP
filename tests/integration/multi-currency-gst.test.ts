@@ -13,7 +13,7 @@ import { recordPayment } from "@/lib/invoices/payments";
 import { approveInvoice, createInvoice, getInvoice } from "@/lib/invoices/service";
 import { postFxRevaluation } from "@/lib/ledger/fx-revaluation";
 import { getJournal } from "@/lib/ledger/journals";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { approvePurchaseOrder, copyPurchaseOrderToBill, createPurchaseOrder } from "@/lib/purchase-orders/service";
 import { acceptQuote, createQuote, finaliseQuote } from "@/lib/quotes/service";
 import { createRepeatingInvoice } from "@/lib/repeating/service";

@@ -1,9 +1,9 @@
 import { ImapFlow, type ImapFlowOptions, type FetchMessageObject, type MessageStructureObject } from "imapflow";
 import type { Readable } from "node:stream";
-import { providerFetch, type MailProvider } from "@/lib/crm/mail/providers";
+import { providerFetch, type MailProvider } from "@/lib/email/oauth-providers";
 import { authenticationResultsFrom, type SenderCheck, senderCheck } from "@/lib/email/sender-check";
 import { UnavailableError, ValidationError } from "@/lib/errors";
-import { checkMailHost } from "./mail-host";
+import { checkMailHost } from "@/lib/net/mail-host";
 import { MAX_ATTACHMENT_BYTES } from "./report-email-files";
 
 export type MailFolder = { id: string; name: string };

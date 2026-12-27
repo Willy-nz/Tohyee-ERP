@@ -5,7 +5,7 @@ import type { OrgTx } from "@/lib/db/org-transaction";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import { formatDate } from "@/lib/format";
 import { add, dec, divide, isPositive, isZero, mul, sub, sum, toFixedString, toPlainString, truncate, ZERO_DECIMAL } from "@/lib/money/decimal";
-import { requirePayrollAccess } from "@/lib/payroll/access";
+import { requirePayrollAccess } from "@/lib/organisations/payroll-access";
 import { annualEntitlement } from "@/lib/payroll/leave/annual";
 import { laterOf } from "@/lib/payroll/leave/dates";
 import { averageWeeklyEarnings, greaterOf, twelveMonthsTo } from "@/lib/payroll/leave/earnings";

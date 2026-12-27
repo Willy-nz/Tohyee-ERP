@@ -27,7 +27,7 @@ import { currencyMinorUnits } from "@/lib/money/currency";
 import { isDecimalString } from "@/lib/money/decimal";
 import type { SupplierCreditNote } from "@/lib/supplier-credit-notes/service";
 import type { TaxCode } from "@/lib/tax/codes";
-import { codesForSide, unavailableNote } from "@/lib/tax/available-on";
+import { codesForSide, unavailableNote } from "@/lib/tax-available-on";
 import { retaxLines, usualWithContact } from "@/lib/tax/exports";
 import { contactPurchaseTaxCode } from "@/lib/tax/purchase-defaults";
 import { type CustomFieldSetup, type CustomValues, copyableValuesFor } from "@/lib/custom-fields/values";

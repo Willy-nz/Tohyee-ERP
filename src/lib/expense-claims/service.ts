@@ -14,7 +14,7 @@ import type { OrgTx } from "@/lib/db/org-transaction";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import { assertSameRequest, requestHash } from "@/lib/idempotency";
 import { calculateInvoice, invoicePaymentStatus, type PaidStatus } from "@/lib/invoices/amounts";
-import { type AvailableOn, sideRefusal } from "@/lib/tax/available-on";
+import { type AvailableOn, sideRefusal } from "@/lib/tax-available-on";
 import { type ControlAccount, controlAccountCode, GST_ACCOUNT } from "@/lib/invoices/service";
 import { getJournal, parseJournalBody, postJournalBody } from "@/lib/ledger/journals";
 import { assertPostingDateAllowed } from "@/lib/ledger/period-controls";

@@ -1,6 +1,6 @@
 import { json, readJson, route, searchParams, withOrganisation } from "@/lib/api/http";
-import { listDocumentEmails, queueDocumentEmail } from "@/lib/email/documents";
-import { kickEmailOutbox } from "@/lib/email/outbox";
+import { listDocumentEmails, queueDocumentEmail } from "@/lib/document-emails/documents";
+import { kickEmailOutbox } from "@/lib/document-emails/outbox";
 import { linkBeforeSending } from "@/lib/payments/links";
 
 /** GET ?kind=&id=: the emails sent (or being sent) about a document, or to a customer for statements. */

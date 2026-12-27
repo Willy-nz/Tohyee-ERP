@@ -1,6 +1,6 @@
 import { route, searchParams, withOrganisation } from "@/lib/api/http";
 import { printedDocument } from "@/lib/documents/print";
-import { loadStatement, parseStatementOptions } from "@/lib/email/documents";
+import { loadStatement, parseStatementOptions } from "@/lib/document-emails/documents";
 import { statementFromParams } from "@/lib/email/params";
 import { getLogo } from "@/lib/organisations/logo";
 import { getOrganisationSettings } from "@/lib/organisations/settings";

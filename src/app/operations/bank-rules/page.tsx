@@ -15,7 +15,7 @@ import type { BankRule, RuleCondition, RuleLine, RuleTextField } from "@/lib/ban
 import type { TrackingTags } from "@/lib/tracking/service";
 import { api, errorMessage } from "@/lib/client/api";
 import type { Contact } from "@/lib/contacts/service";
-import { isAvailableOn, onlyWords, ruleSides } from "@/lib/tax/available-on";
+import { isAvailableOn, onlyWords, ruleSides } from "@/lib/tax-available-on";
 import { useConfirm } from "@/components/confirm-dialog";
 import { TrackingSelects, TrackingTagsText, useTracking } from "@/components/tracking";
 

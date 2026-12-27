@@ -16,7 +16,7 @@ import { addDays, financialYearEnd } from "@/lib/financial-year";
 import { postJournal } from "@/lib/ledger/journals";
 import { recordMovement, setOpenings, updateLivestockSettings } from "@/lib/livestock/movements";
 import { suggestLivestockMovements } from "@/lib/livestock/suggestions";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import * as homeRoute from "@/app/api/farming/home/route";
 import * as preferencesRoute from "@/app/api/dashboard-preferences/route";
 import { apiRequest, createTestOrganisation, createTestUser, describeWithDatabase, inOrganisation, key, sessionCookieFor, startTestServer, type TestServer } from "../helpers/test-server";

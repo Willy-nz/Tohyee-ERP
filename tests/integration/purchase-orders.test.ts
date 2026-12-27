@@ -8,7 +8,7 @@ import { coreQuery } from "@/lib/db/transactions";
 import { printedDocument } from "@/lib/documents/print";
 import { createItem, updateItem } from "@/lib/items/service";
 import { getJournal } from "@/lib/ledger/journals";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import {
   approvePurchaseOrder,
   cancelPurchaseOrder,

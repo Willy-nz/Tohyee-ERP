@@ -3,7 +3,7 @@ import { formatMoney } from "@/lib/format";
 import { fixedAssetRegister } from "@/lib/fixed-assets/register";
 import type { PeriodCheck } from "@/lib/ledger/period-close";
 import { add, dec, type Decimal, isZero, neg, sub, toFixedString, ZERO_DECIMAL } from "@/lib/money/decimal";
-import { hasPayrollAccess, payrollEnabled } from "@/lib/payroll/access";
+import { hasPayrollAccess, payrollEnabled } from "@/lib/organisations/payroll-access";
 
 /**
  * Balance sheet accounts Tohyee can compare with something itself (BC6,

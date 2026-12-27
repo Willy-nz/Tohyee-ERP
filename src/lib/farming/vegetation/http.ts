@@ -1,6 +1,6 @@
 import { ConflictError, ForbiddenError, HttpError, TooManyRequestsError, UnavailableError, ValidationError } from "@/lib/errors";
 import type { OrganisationRecord } from "@/lib/organisations/registry";
-import { DEMO_REFUSED_MESSAGE } from "@/lib/demo/switch";
+import { DEMO_REFUSED_MESSAGE } from "@/lib/organisations/demo-guard";
 import { ProviderError, type ProviderId } from "@/lib/farming/vegetation/provider";
 import { readPicture } from "@/lib/farming/vegetation/storage";
 

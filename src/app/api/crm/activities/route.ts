@@ -1,4 +1,5 @@
-import { json, readJson, route, searchParams, withCrm } from "@/lib/api/http";
+import { json, readJson, route, searchParams } from "@/lib/api/http";
+import { withCrm } from "@/lib/crm/http";
 import { createActivity, listActivities } from "@/lib/crm/service";
 
 /** Calls, meetings and notes, newest first (example CRM7). */

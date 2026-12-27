@@ -1,4 +1,4 @@
-import { revokeUserAiKeys } from "@/lib/ai/tokens";
+import { revokeUserAiKeys } from "@/lib/auth/user-keys";
 import { type AdminActor, writeAdminAuditEvent } from "@/lib/audit";
 import {
   type GoogleIdentity,
@@ -30,7 +30,7 @@ import {
   twoStepRequired,
 } from "@/lib/auth/sessions";
 import { logSignIn } from "@/lib/auth/sign-in-log";
-import { exchangeCode, type ProviderApp } from "@/lib/crm/mail/providers";
+import { exchangeCode, type ProviderApp } from "@/lib/email/oauth-providers";
 import { coreQuery, withCoreTransaction } from "@/lib/db/transactions";
 import { sendSecurityAlert } from "@/lib/email/mailer";
 import { ConflictError, ForbiddenError, NotFoundError, UnauthorizedError, UnavailableError, ValidationError } from "@/lib/errors";

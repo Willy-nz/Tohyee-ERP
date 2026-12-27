@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { boundedJson, boundedLimit, firstRows, RequestLimiter } from "@/lib/ai/limits";
+import { boundedJson, boundedLimit, firstRows } from "@/lib/ai/limits";
+import { RequestLimiter } from "@/lib/net/request-limiter";
 import { handleMcpMessage, type McpServer, negotiateProtocolVersion, protocolHeaderAccepted } from "@/lib/ai/mcp-protocol";
 import { aiTokenDisplayPrefix, bearerAiToken, hashAiToken, looksLikeAiToken, newAiToken } from "@/lib/ai/token-format";
 import { effectiveAccessLevel, isAiAccessLevel, levelAllows } from "@/lib/ai/access-levels";

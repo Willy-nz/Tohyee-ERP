@@ -1,6 +1,6 @@
 import { limitKeyFor } from "@/lib/auth/rate-limit";
 import { NextResponse } from "next/server";
-import { RequestLimiter } from "@/lib/ai/limits";
+import { RequestLimiter } from "@/lib/net/request-limiter";
 import { startAuthorization } from "@/lib/ai/oauth/authorize";
 import { route } from "@/lib/api/http";
 import { returnOrigin } from "@/lib/auth/origin";

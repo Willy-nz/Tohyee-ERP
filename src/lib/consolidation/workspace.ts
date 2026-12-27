@@ -17,7 +17,7 @@ import {
   translateTotals,
 } from "@/lib/consolidation/workspace-figures";
 import { listOpportunities } from "@/lib/crm/service";
-import { crmEnabled } from "@/lib/crm/switch";
+import { crmEnabled } from "@/lib/organisations/crm-switch";
 import { RECEIVABLES_SQL } from "@/lib/customers/service";
 import { parseOptionalIsoDate, todayIsoDate } from "@/lib/dates";
 import { withOrganisationTransaction } from "@/lib/db/org-transaction";

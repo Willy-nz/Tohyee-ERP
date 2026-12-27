@@ -1,5 +1,5 @@
 import { writeAuditEvent } from "@/lib/audit";
-import { requireCrm } from "@/lib/crm/switch";
+import { requireCrm } from "@/lib/organisations/crm-switch";
 import {
   type ForecastCategory,
   isForecastCategory,

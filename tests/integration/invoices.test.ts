@@ -24,7 +24,8 @@ import {
 } from "@/lib/invoices/service";
 import { correctJournal, getJournal, getJournalDetails } from "@/lib/ledger/journals";
 import { updatePeriodControls } from "@/lib/ledger/period-controls";
-import { getOrganisationSettings, updateOrganisationSettings } from "@/lib/organisations/settings";
+import { getOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { createTaxCode } from "@/lib/tax/codes";
 import {
   apiRequest,

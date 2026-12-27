@@ -10,7 +10,7 @@ import { createItem, updateItem } from "@/lib/items/service";
 import { getJournal } from "@/lib/ledger/journals";
 import { updatePeriodControls } from "@/lib/ledger/period-controls";
 import { getOrganisation } from "@/lib/organisations/registry";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import {
   createRepeatingBill,
   getRepeatingBill,

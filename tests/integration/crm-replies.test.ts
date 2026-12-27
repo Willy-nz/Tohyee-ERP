@@ -3,7 +3,7 @@ import * as leadRoute from "@/app/api/crm/leads/[leadId]/route";
 import type { SessionUser } from "@/lib/auth/sessions";
 import { createContact } from "@/lib/contacts/service";
 import { convertLead, createLead } from "@/lib/crm/leads";
-import { setMailFetchForTests } from "@/lib/crm/mail/providers";
+import { setMailFetchForTests } from "@/lib/email/oauth-providers";
 import { claimState, fetchConnection, saveConnection, saveMailSettings, setVisibility, startConnect, syncedFor } from "@/lib/crm/mail/service";
 import { syncAccount } from "@/lib/crm/mail/sync";
 import { noticeReplies, replyTaskText } from "@/lib/crm/replies";
@@ -12,7 +12,7 @@ import { createPerson, listTasks } from "@/lib/crm/service";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { coreQuery } from "@/lib/db/transactions";
 import { getOrganisation } from "@/lib/organisations/registry";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import {
   apiRequest,
   createTestOrganisation,

@@ -7,7 +7,7 @@ import { createContact } from "@/lib/contacts/service";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { coreQuery } from "@/lib/db/transactions";
 import { approveInvoice, createInvoice } from "@/lib/invoices/service";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { addProvisionalEstimate, getProvisionalOption, removeProvisionalEstimate, setProvisionalOption } from "@/lib/tax/income/provisional-option-store";
 import { addPayment, buildIncomeTax, getIncomeTaxSettings, getIncomeTaxYear, updateIncomeTaxSettings } from "@/lib/tax/income/service";
 import { saveIncomeTaxYear } from "@/lib/tax/income/year-save";

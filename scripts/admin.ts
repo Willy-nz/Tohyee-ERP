@@ -17,7 +17,7 @@ import { getBackupServerSettings, pairAsBackupServer, unpairBackupServer } from 
 import { OFFER_AFTER_MINUTES, practiseSwitchOver, setMainAddress } from "@/lib/backup-server/practice";
 import { KEEP_REMOVED_DAYS, refreshCopies } from "@/lib/backup-server/refresh";
 import { mainAfterAll, makeMainServer } from "@/lib/backup-server/switch";
-import { revokeUserAiKeys } from "@/lib/ai/tokens";
+import { revokeUserAiKeys } from "@/lib/auth/user-keys";
 import { endPasskeys } from "@/lib/auth/passkey-end";
 import { hashPassword, validateNewPassword } from "@/lib/auth/password";
 import { normaliseEmail, parseDisplayName } from "@/lib/auth/service";

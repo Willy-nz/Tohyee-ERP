@@ -15,7 +15,8 @@ import {
   updateLivestockSettings,
   voidMovement,
 } from "@/lib/livestock/movements";
-import { getOrganisationSettings, updateOrganisationSettings } from "@/lib/organisations/settings";
+import { getOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import {
   apiRequest,
   createTestOrganisation,

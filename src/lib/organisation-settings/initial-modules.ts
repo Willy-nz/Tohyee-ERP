@@ -1,7 +1,7 @@
 import { withOrganisationTransaction } from "@/lib/db/org-transaction";
 import { ValidationError } from "@/lib/errors";
 import type { OrganisationRecord } from "@/lib/organisations/registry";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 
 /**
  * The modules chosen when an organisation is created (MOD2-MOD4):

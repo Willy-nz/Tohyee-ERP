@@ -3,7 +3,7 @@ import { sendApprovalEmails } from "@/lib/approvals/emails";
 import { sendNotices } from "@/lib/email/notices";
 import { writeAuditEvent } from "@/lib/audit";
 import { type Actor, type OrgTx, withOrganisationTransaction } from "@/lib/db/org-transaction";
-import { EMAIL_HISTORY_ENTITY, loadEmailSubject, type StatementOptions } from "@/lib/email/documents";
+import { EMAIL_HISTORY_ENTITY, loadEmailSubject, type StatementOptions } from "@/lib/document-emails/documents";
 import { emailSummary, renderEmailHtml } from "@/lib/email/html";
 import { explainOpenError, openSender, saveSenderTokens, type Sender, type SendingVia } from "@/lib/email/sender";
 import { getOrganisationEmailSettings, readSendingAccount, type SendingAccount } from "@/lib/email/settings";
@@ -29,7 +29,7 @@ import { loadMemberNames, type PeopleNames } from "@/lib/people/names";
  * 2. load the document and check it can still be sent (a transaction),
  *    then write its PDF,
  * 3. send it through the organisation's SMTP account or Microsoft mailbox
- *    (`sender.ts`; no transaction open), as HTML with the logo and a plain-
+ *    (`email/sender.ts`; no transaction open), as HTML with the logo and a plain-
  *    text version,
  * 4. record what happened (a transaction): `sent` with the SMTP server's
  *    message id and reply (or Microsoft's request id) only when it was

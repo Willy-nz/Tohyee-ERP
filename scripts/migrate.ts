@@ -6,7 +6,7 @@
  * an upgrade by hand.
  */
 import { closeAllPools } from "@/lib/db/pools";
-import { migrateEverything } from "@/lib/db/migrations";
+import { migrateEverything } from "@/lib/organisations/migrate";
 
 async function main() {
   const result = await migrateEverything();

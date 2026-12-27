@@ -5,7 +5,7 @@ import { ValidationError } from "@/lib/errors";
 import { formatDate } from "@/lib/format";
 import { assertSameRequest, requestHash } from "@/lib/idempotency";
 import { dec, isNegative, isZero, parseDecimalInput, sub, toFixedString, toPlainString } from "@/lib/money/decimal";
-import { requirePayrollAccess } from "@/lib/payroll/access";
+import { requirePayrollAccess } from "@/lib/organisations/payroll-access";
 import { getLeaveSummary } from "@/lib/payroll/leave-reports";
 import { optionalSource, optionalString, requireIdempotencyKey } from "@/lib/validation";
 

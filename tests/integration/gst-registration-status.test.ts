@@ -10,7 +10,8 @@ import { createContact } from "@/lib/contacts/service";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { tenantMigrations } from "@/lib/db/migrations/tenant";
 import { approveInvoice, createInvoice } from "@/lib/invoices/service";
-import { getOrganisationSettings, updateOrganisationSettings } from "@/lib/organisations/settings";
+import { getOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { getGstRegistration, gstStatusOn } from "@/lib/tax/registration";
 import {
   apiRequest,

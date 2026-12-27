@@ -8,7 +8,7 @@ import { paddockStatuses } from "@/lib/farming/paddock-status";
 import { addPaddock, saveFarm, setFarmingEnabled } from "@/lib/farming/paddocks";
 import { addGrazing, listGrazings } from "@/lib/farming/pasture";
 import { headCount, listMovements, recordMovement, setOpenings, updateLivestockSettings } from "@/lib/livestock/movements";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { createTestOrganisation, createTestUser, describeWithDatabase, inOrganisation, key, startTestServer, type TestServer } from "../helpers/test-server";
 
 /** Mobs (MOB1-MOB10, common NZ practice, not yet reviewed). Each test gets its own organisation. */

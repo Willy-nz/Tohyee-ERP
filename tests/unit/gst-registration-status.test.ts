@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { aiGstRefusal } from "@/lib/ai/gst-evidence";
 import { type PostingRules, gstWaitReason, planOrder } from "@/lib/sales-platforms/orders";
 import { stepGaps, storeGstSetup, suggestTaxCodes, type PostingDraft } from "@/lib/sales-platforms/setup";
-import { NZ_DEFAULT_TAX_CODES } from "@/lib/tax/default-codes";
+import { NZ_DEFAULT_TAX_CODES } from "@/lib/organisations/default-tax-codes";
 import { gstRegistrationSummary, gstStatusOn, isGstRegisteredOn, type GstRegistration } from "@/lib/tax/registration";
 import { gstChoiceValue, initialRegistrationChoice, registrationChanges, registrationPatch } from "@/lib/tax/registration-choice";
 import { shopifyOrderFromGraphql } from "@/lib/sales-platforms/shopify";

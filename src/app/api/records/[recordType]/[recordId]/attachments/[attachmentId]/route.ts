@@ -1,4 +1,5 @@
-import { json, readJson, route, searchParams, withRecord } from "@/lib/api/http";
+import { json, readJson, route, searchParams } from "@/lib/api/http";
+import { withRecord } from "@/lib/crm/http";
 import { fileResponse } from "@/lib/api/upload";
 import { getAttachmentContent, removeAttachment } from "@/lib/records/extras";
 

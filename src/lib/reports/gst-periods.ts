@@ -1,5 +1,5 @@
 import type { OrgTx } from "@/lib/db/org-transaction";
-import { type GstPeriodSetting, gstPeriodSetting } from "@/lib/reports/gst-boxes";
+import { type GstPeriodSetting, gstPeriodSetting } from "@/lib/gst-period";
 import type { GstBasis } from "@/lib/tax/categories";
 
 /** The organisation's GST basis; locking it also makes filings and answers take turns. */

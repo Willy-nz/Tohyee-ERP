@@ -2,7 +2,7 @@ import { writeAuditEvent } from "@/lib/audit";
 import type { CrmScope } from "@/lib/crm/access";
 import { type Forecast, forecast, type ForecastRow } from "@/lib/crm/forecast";
 import { attainment, type ForecastFigures, FORECAST_PERIODS, type ForecastPeriodKind, periodContaining } from "@/lib/crm/forecast-figures";
-import { requireCrm } from "@/lib/crm/switch";
+import { requireCrm } from "@/lib/organisations/crm-switch";
 import { listSalesTeams } from "@/lib/crm/teams";
 import { parseIsoDate } from "@/lib/dates";
 import type { OrgTx } from "@/lib/db/org-transaction";

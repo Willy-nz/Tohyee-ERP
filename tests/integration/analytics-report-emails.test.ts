@@ -12,8 +12,8 @@ import * as foldersRoute from "@/app/api/organisations/[organisationId]/analytic
 import { checkReportMailbox, runDueReportEmailChecks } from "@/lib/analytics/report-emails";
 import { coreQuery } from "@/lib/db/transactions";
 import { getOrganisation } from "@/lib/organisations/registry";
-import { setMailFetchForTests } from "@/lib/crm/mail/providers";
-import { setMailHostResolverForTests } from "@/lib/analytics/mail-host";
+import { setMailFetchForTests } from "@/lib/email/oauth-providers";
+import { setMailHostResolverForTests } from "@/lib/net/mail-host";
 import { decryptSecret, encryptSecret } from "@/lib/secrets";
 import { apiRequest, createTestOrganisation, createTestUser, describeWithDatabase, inOrganisation, params, sessionCookieFor, startTestServer, type TestServer } from "../helpers/test-server";
 
@@ -47,7 +47,7 @@ function storedCsvZip(name: string, bytes: Buffer): Buffer {
   end.writeUInt32LE(header.length + filename.length + bytes.length, 16);
   return Buffer.concat([header, filename, bytes, entry, filename, end]);
 }
-vi.mock("@/lib/crm/mail/service", async (original) => ({ ...await original<object>(), reportMailboxToken: mocks.token }));
+vi.mock("@/lib/email/mailbox-token", async (original) => ({ ...await original<object>(), reportMailboxToken: mocks.token }));
 vi.mock("@/lib/analytics/report-email-providers", () => ({
   listReportFolders: vi.fn(async () => [{ id: "reports", name: "Reports" }]),
   listImapFolders: vi.fn(async () => [{ id: "INBOX", name: "Inbox" }]),
@@ -266,7 +266,7 @@ describeWithDatabase("report emails", () => {
     expect(stored.rows[0].error).toMatch(/^An Excel attachment couldn't be saved: This file is password-protected/);
   });
   it("refreshes an expired CRM token outside transactions and then reuses the fresh token", async () => {
-    const actual = await vi.importActual<typeof import("@/lib/crm/mail/service")>("@/lib/crm/mail/service");
+    const actual = await vi.importActual<typeof import("@/lib/email/mailbox-token")>("@/lib/email/mailbox-token");
     const organisation = (await getOrganisation(orgId))!;
     await inOrganisation(orgId, actor, async (tx) => {
       await tx.query("update crm_mail_settings set google_client_id='report-test-client',google_client_secret_ciphertext=$1", [encryptSecret("report-client-secret")]);

@@ -11,7 +11,7 @@ import type { OrgRunner, OrgTx } from "@/lib/db/org-transaction";
 import { coreQuery } from "@/lib/db/transactions";
 import { getJournal } from "@/lib/ledger/journals";
 import { updatePeriodControls } from "@/lib/ledger/period-controls";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { calculateGstReturn } from "@/lib/reports/gst-return";
 import { createTaxCode } from "@/lib/tax/codes";
 import { createTrackingValue, getTrackingSetup, updateTrackingCategory } from "@/lib/tracking/service";

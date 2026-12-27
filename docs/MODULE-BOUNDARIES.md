@@ -34,6 +34,11 @@ it, never a later one.
 - What crossed when this was written is in `scripts/module-crossings.json`. That list only
   gets shorter: `node scripts/module-layers.mjs` shows it, and `--write` saves it after some
   are gone. `tests/unit/module-layers.test.ts` fails on a new one.
+- Removing a member has to disconnect their farm and CRM mailboxes, which are higher parts. So
+  `removeMember` and `cancelInvitation` take that as a required argument, and the route passes
+  `disconnectMemberMailboxes` (`src/lib/farming/member-mailboxes.ts`). It won't compile without it.
+- Backups ask `private-mail` which tables hold private mail and whose copies a restore holds.
+  That stays: only the private mail code may touch its tables (`tests/unit/private-mail.test.ts`).
 - Types don't count, as they're gone once Tohyee is built.
 
 ## Checks

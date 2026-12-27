@@ -1,6 +1,5 @@
 import { ForbiddenError, UnavailableError } from "@/lib/errors";
 import type { OrganisationRecord } from "@/lib/organisations/registry";
-import { DEMO_REFUSED_MESSAGE } from "@/lib/demo/switch";
 
 /*
  * What the demo farm won't do: anything that reaches
@@ -10,6 +9,10 @@ import { DEMO_REFUSED_MESSAGE } from "@/lib/demo/switch";
  * those pages still works; only changes are refused. The scheduled jobs are
  * paused for it as well (jobs_paused_at), so nothing runs by itself either.
  */
+
+/** What the demo farm refuses (sending email, bank and IRD feeds, mailboxes and other connections). */
+export const DEMO_REFUSED_MESSAGE =
+  "This is the demo farm: its data is made up, so Tohyee doesn't send email, connect to banks, IRD or mailboxes, or import from other systems for it. Try it in your own organisation.";
 
 const REFUSED: RegExp[] = [
   /^\/api\/email\/(settings|microsoft|google|documents|statements)(\/|$)/,

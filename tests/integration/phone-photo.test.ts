@@ -5,6 +5,7 @@ import * as preview from "@/app/api/ai-workspace/files/[fileId]/route";
 import { aiFilePicture, listAiFiles } from "@/lib/ai-workspace/files";
 import { changeOwnPassword } from "@/lib/auth/service";
 import { coreQuery } from "@/lib/db/transactions";
+import { disconnectMemberMailboxes } from "@/lib/farming/member-mailboxes";
 import { removeMember } from "@/lib/organisations/members";
 import type { SessionUser } from "@/lib/auth/sessions";
 import { apiRequest, createTestOrganisation, createTestUser, describeWithDatabase, inOrganisation, sessionCookieFor, startTestServer, TEST_PASSWORD, type TestServer } from "../helpers/test-server";
@@ -69,7 +70,7 @@ describeWithDatabase("iPhone photo inbox", () => {
     expect((await send(first)).status).toBe(401);
     const second = await issue();
     expect((await send(second)).status).toBe(201);
-    await removeMember({ user: owner, sessionId: "test" }, "owner", org, sam.id);
+    await removeMember({ user: owner, sessionId: "test" }, "owner", org, sam.id, disconnectMemberMailboxes);
     // Added back later, the old key doesn't come back to life.
     await join();
     expect((await send(second)).status).toBe(401);

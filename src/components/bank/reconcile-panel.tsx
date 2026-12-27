@@ -41,7 +41,7 @@ import { AMOUNTS_MODE_LABELS, AMOUNTS_MODES, type AmountsMode, calculateInvoice 
 import { isDecimalString } from "@/lib/money/decimal";
 import { isRateText } from "@/lib/money/fx";
 import type { TaxCode } from "@/lib/tax/codes";
-import { isAvailableOn } from "@/lib/tax/available-on";
+import { isAvailableOn } from "@/lib/tax-available-on";
 import { retaxLines } from "@/lib/tax/exports";
 import { defaultsCheckers, withContactDefaults } from "@/lib/contacts/line-defaults";
 import { contactPurchaseTaxCode } from "@/lib/tax/purchase-defaults";

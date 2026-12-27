@@ -12,7 +12,7 @@ import { createItem, type Item } from "@/lib/items/service";
 import { getJournal } from "@/lib/ledger/journals";
 import { updatePeriodControls } from "@/lib/ledger/period-controls";
 import { dec, sub, toFixedString } from "@/lib/money/decimal";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { inventoryValuation, trialBalance } from "@/lib/reports/financial";
 import { createTrackingValue, getTrackingSetup, updateTrackingValue } from "@/lib/tracking/service";
 import {

@@ -1,5 +1,5 @@
 import { pauseEndText, remotePausedUntil } from "@/lib/auth/remote-pause";
-import { privateAddress } from "@/lib/analytics/mail-host";
+import { privateAddress } from "@/lib/net/mail-host";
 import { forwardedAddresses, twoStepRequired } from "@/lib/auth/sessions";
 import { localHostName } from "@/lib/net/local-names";
 import { ForbiddenError } from "@/lib/errors";

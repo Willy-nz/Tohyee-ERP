@@ -1,4 +1,5 @@
-import { json, readJson, route, searchParams, withCrm } from "@/lib/api/http";
+import { json, readJson, route, searchParams } from "@/lib/api/http";
+import { withCrm } from "@/lib/crm/http";
 import { createTask, listTasks } from "@/lib/crm/service";
 
 /** Tasks, optionally open ones, one assignee's, or about one company (example CRM6). */

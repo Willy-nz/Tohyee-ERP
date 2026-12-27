@@ -1,6 +1,6 @@
 import { simpleParser } from "mailparser";
 import { afterEach, describe, expect, it } from "vitest";
-import { GOOGLE_SEND_SCOPES, ProviderError, setMailFetchForTests } from "@/lib/crm/mail/providers";
+import { GOOGLE_SEND_SCOPES, ProviderError, setMailFetchForTests } from "@/lib/email/oauth-providers";
 import { explainGmailError, explainGoogleSignInError, GmailSendError, MAX_GMAIL_MESSAGE_BYTES, sendRawViaGmail } from "@/lib/email/google";
 import { fallbackMethod } from "@/lib/email/microsoft";
 import { composeRawMessage } from "@/lib/email/smtp";

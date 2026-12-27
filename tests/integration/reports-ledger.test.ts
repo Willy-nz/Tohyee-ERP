@@ -11,7 +11,7 @@ import { coreQuery } from "@/lib/db/transactions";
 import { recordPayment } from "@/lib/invoices/payments";
 import { approveInvoice, createInvoice, voidInvoice } from "@/lib/invoices/service";
 import { correctJournal, postJournal } from "@/lib/ledger/journals";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { dec, sub, toFixedString } from "@/lib/money/decimal";
 import { type AccountTransactions, accountTransactions } from "@/lib/reports/account-transactions";
 import { type AgedPayables, agedPayables } from "@/lib/reports/aged-payables";

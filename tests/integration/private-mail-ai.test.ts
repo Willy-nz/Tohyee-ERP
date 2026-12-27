@@ -6,7 +6,7 @@ import * as mcpRoute from "@/app/api/mcp/route";
 import * as aiKeysRoute from "@/app/api/my-mail/ai-keys/route";
 import * as memberRoute from "@/app/api/organisations/[organisationId]/members/[userId]/route";
 import type { SessionUser } from "@/lib/auth/sessions";
-import { setMailFetchForTests } from "@/lib/crm/mail/providers";
+import { setMailFetchForTests } from "@/lib/email/oauth-providers";
 import { saveMailSettings } from "@/lib/crm/mail/service";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { coreQuery } from "@/lib/db/transactions";

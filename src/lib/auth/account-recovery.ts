@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { revokeUserAiKeys } from "@/lib/ai/tokens";
+import { revokeUserAiKeys } from "@/lib/auth/user-keys";
 import { writeAdminAuditEvent } from "@/lib/audit";
 import { configuredOrigin } from "@/lib/auth/origin";
 import { endPasskeys } from "@/lib/auth/passkey-end";

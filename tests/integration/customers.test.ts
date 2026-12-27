@@ -22,7 +22,7 @@ import { coreQuery } from "@/lib/db/transactions";
 import { approveInvoice, createInvoice, getInvoice, updateInvoice, voidInvoice } from "@/lib/invoices/service";
 import { recordPayment, voidPayment } from "@/lib/invoices/payments";
 import { getJournal } from "@/lib/ledger/journals";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { type AgedReceivables, agedReceivables } from "@/lib/reports/aged-receivables";
 import { balanceSheet } from "@/lib/reports/financial";
 import {

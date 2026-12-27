@@ -1,4 +1,4 @@
-import { revokeUserAiKeys } from "@/lib/ai/tokens";
+import { revokeUserAiKeys } from "@/lib/auth/user-keys";
 import { createHash, randomBytes } from "node:crypto";
 import QRCode from "qrcode";
 import { writeAdminAuditEvent } from "@/lib/audit";

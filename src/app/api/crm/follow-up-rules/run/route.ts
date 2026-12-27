@@ -1,4 +1,5 @@
-import { json, readJson, route, withCrm } from "@/lib/api/http";
+import { json, readJson, route } from "@/lib/api/http";
+import { withCrm } from "@/lib/crm/http";
 import { runFollowUpRules } from "@/lib/crm/follow-ups";
 
 /** Runs the active rules now, or one (`ruleId`), instead of waiting for the next check. */

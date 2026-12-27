@@ -1,7 +1,7 @@
 import { coreQuery } from "@/lib/db/transactions";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { NotFoundError, ValidationError } from "@/lib/errors";
-import { hasPayrollAccess } from "@/lib/payroll/access";
+import { hasPayrollAccess } from "@/lib/organisations/payroll-access";
 
 /*
  * "What they did": one member's own actions in this

@@ -42,7 +42,7 @@
  * it's sent. Browser-safe; tests use fake-indexeddb.
  */
 
-import { expectedAccountHeaders, isAccountChanged } from "./account";
+import { expectedAccountHeaders, isAccountChanged } from "@/lib/auth/expected-account";
 import { isQuotaError, openOfflineDb, request } from "./idb";
 import { blockedBy, FAILURES_IN_A_ROW, hasFiles, needsAttention, nextToSend, NO_ANSWERS_IN_A_ROW, sendTimeoutMs, withoutLetGo } from "./queue-order";
 

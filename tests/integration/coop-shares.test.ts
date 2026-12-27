@@ -7,7 +7,7 @@ import type { OrgTx } from "@/lib/db/org-transaction";
 import { coreQuery } from "@/lib/db/transactions";
 import { addDistribution, addHolding, addMovement, coopShareSchedule, removeDistribution, removeHolding, removeMovement } from "@/lib/farming/coop-shares";
 import { setFarmingEnabled } from "@/lib/farming/paddocks";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { addAttachment, removeAttachment } from "@/lib/records/extras";
 import { buildAccountantPack } from "@/lib/reports/accountant-pack";
 import { apiRequest, createTestOrganisation, createTestUser, describeWithDatabase, inOrganisation, key, sessionCookieFor, startTestServer, type TestServer } from "../helpers/test-server";

@@ -2,7 +2,7 @@ import { json, readJson, requireAuth, route, searchParams, withOrganisation } fr
 import { requireOrganisationRole } from "@/lib/auth/guard";
 import { listMembers } from "@/lib/organisations/members";
 import { parseOrganisationId } from "@/lib/organisations/registry";
-import { listPayrollAccess, setPayrollAccess } from "@/lib/payroll/access";
+import { listPayrollAccess, setPayrollAccess } from "@/lib/organisations/payroll-access";
 
 /** Who has payroll access, and giving or removing it (examples PE9-PE12). Admins only. */
 

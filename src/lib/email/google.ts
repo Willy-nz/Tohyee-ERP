@@ -1,17 +1,6 @@
 import { writeAuditEvent } from "@/lib/audit";
-import {
-  authorisationUrl,
-  exchangeCode,
-  GMAIL_SEND_SCOPE,
-  GOOGLE_SEND_SCOPES,
-  googleAccountAddress,
-  ProviderError,
-  type ProviderApp,
-  providerFetch,
-  refreshAccess,
-  type Tokens,
-} from "@/lib/crm/mail/providers";
-import { googleApp } from "@/lib/crm/mail/service";
+import { authorisationUrl, exchangeCode, GMAIL_SEND_SCOPE, GOOGLE_SEND_SCOPES, googleAccountAddress, ProviderError, type ProviderApp, providerFetch, refreshAccess, type Tokens } from "@/lib/email/oauth-providers";
+import { googleApp } from "@/lib/email/provider-apps";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { claimProviderState, fallbackMethod, newSendingState } from "@/lib/email/microsoft";
 import type { GoogleAccount } from "@/lib/email/settings";

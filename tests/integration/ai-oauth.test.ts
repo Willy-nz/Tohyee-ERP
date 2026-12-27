@@ -16,7 +16,7 @@ import * as authorizeRoute from "@/app/oauth/authorize/route";
 import { consentDetails, OAUTH_BROWSER_COOKIE } from "@/lib/ai/oauth/authorize";
 import { setClientMetadataFetcherForTests } from "@/lib/ai/oauth/clients";
 import { setCodeExchangePauseForTests } from "@/lib/ai/oauth/tokens";
-import { revokeUserAiKeys } from "@/lib/ai/tokens";
+import { revokeUserAiKeys } from "@/lib/auth/user-keys";
 import { changeOwnPassword } from "@/lib/auth/service";
 import type { SessionUser } from "@/lib/auth/sessions";
 import { resetTwoStep } from "@/lib/auth/two-step";

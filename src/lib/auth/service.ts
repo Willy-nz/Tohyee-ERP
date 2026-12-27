@@ -1,4 +1,4 @@
-import { revokeUserAiKeys } from "@/lib/ai/tokens";
+import { revokeUserAiKeys } from "@/lib/auth/user-keys";
 import { timingSafeEqual } from "node:crypto";
 import { endPasskeys } from "@/lib/auth/passkey-end";
 import { writeAdminAuditEvent } from "@/lib/audit";

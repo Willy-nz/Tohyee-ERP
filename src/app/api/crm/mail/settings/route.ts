@@ -1,4 +1,5 @@
-import { json, readJson, route, searchParams, withCrm } from "@/lib/api/http";
+import { json, readJson, route, searchParams } from "@/lib/api/http";
+import { withCrm } from "@/lib/crm/http";
 import { getMailSettings, saveMailSettings } from "@/lib/crm/mail/service";
 
 /** The organisation's Google and Microsoft app, without secrets (example MAIL1). Admins only. */
