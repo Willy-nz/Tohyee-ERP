@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useApiData } from "@/components/hooks";
 import { Badge, Button, Card, Empty, Field, Notice, ui } from "@/components/ui";
 import type { ReportMailbox, ReportEmailCheck } from "@/lib/analytics/report-emails";
-import type { MailFolder } from "@/lib/analytics/report-email-providers";
+import type { MailFolder } from "@/lib/email/report-email-providers";
 import { api, errorMessage } from "@/lib/client/api";
 import { formatDateTime } from "@/lib/format";
 

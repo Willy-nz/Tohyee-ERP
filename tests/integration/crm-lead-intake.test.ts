@@ -30,7 +30,7 @@ vi.mock("@/lib/email/mailbox-token", async (original) => ({
   ...(await original<object>()),
   reportMailboxToken: vi.fn(async () => ({ provider: "google", token: "test-token" })),
 }));
-vi.mock("@/lib/analytics/report-email-providers", () => ({
+vi.mock("@/lib/email/report-email-providers", () => ({
   listReportFolders: vi.fn(async () => [{ id: "Label_5", name: "Leads" }]),
   listImapFolders: vi.fn(async () => [{ id: "INBOX", name: "Inbox" }]),
   reportMessages: async function* () {

@@ -1204,7 +1204,7 @@ Enforced by the app (and covered by tests):
   files folder is a server setting (`bank_file_folders` in the core
   `server_settings`, `src/lib/bank/file-folders.ts`); subfolders are
   resolved through real paths and must stay inside it. Mailbox feeds reuse
-  the report-email readers (`src/lib/analytics/report-email-providers.ts`).
+  the report-email readers (`src/lib/email/report-email-providers.ts`).
 - SimpleFIN feeds (`src/lib/bank/simplefin/`) work like
   Akahu's: a sync reads what to fetch and takes a 10-minute lease in one
   short transaction, calls the Bridge (one request per 90 days, all accounts
@@ -1224,7 +1224,7 @@ Enforced by the app (and covered by tests):
 - The bills inbox (`src/lib/bills/inbox.ts`, `inbox-mailbox.ts`) keeps files in `bill_inbox_items`; making a bill calls
   `createBill`, then `addAttachment` and marks the item, in one
   transaction. Mailboxes are read with the same helpers as automatic
-  statement files (`src/lib/analytics/report-email-providers.ts`, which now
+  statement files (`src/lib/email/report-email-providers.ts`, which now
   also returns each message's sender and subject), a lease per mailbox, each
   attachment in its own transaction and each message remembered in
   `bill_inbox_mail_seen`. MCP tool answers can now carry a file

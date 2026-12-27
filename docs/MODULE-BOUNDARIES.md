@@ -38,6 +38,9 @@ it, never a later one.
   `disconnectMemberMailboxes` (`src/lib/farming/member-mailboxes.ts`). It won't compile without it.
 - Backups ask `private-mail` which tables hold private mail and whose copies a restore holds.
   That stays: only the private mail code may touch its tables (`tests/unit/private-mail.test.ts`).
+- Accepting or declining a quote still loads the CRM (to win its deal) and signing (to stop the
+  customer's link). Both happen partway through one transaction, so they stay in `quotes/service.ts`
+  rather than relying on every caller to remember them.
 - Types don't count, as they're gone once Tohyee is built.
 
 ## Checks

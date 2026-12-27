@@ -4,10 +4,6 @@ import { ValidationError } from "@/lib/errors";
  * and a cap on how much text one tool answer can be.
  */
 
-/** Requests per key per minute. An AI asking a question makes a handful. */
-export const MCP_REQUESTS_PER_MINUTE = 120;
-/** Wrong or revoked keys per address per minute before that address is told to wait. */
-export const MCP_FAILED_KEYS_PER_MINUTE = 30;
 /** A tool answer bigger than this (characters of JSON) is refused with a hint to narrow it. */
 export const MAX_TOOL_TEXT = 200_000;
 

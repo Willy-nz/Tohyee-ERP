@@ -1,7 +1,7 @@
 import { ACCOUNTING_ON_SQL } from "@/lib/organisations/accounting-switch";
 import { createHash } from "node:crypto";
 import { assertPublicMailHost } from "@/lib/net/mail-host";
-import { imapReportMessages, reportMessages } from "@/lib/analytics/report-email-providers";
+import { imapReportMessages, reportMessages } from "@/lib/email/report-email-providers";
 import { writeAuditEvent } from "@/lib/audit";
 import { FEED_ACTOR } from "@/lib/bank/akahu/sync";
 import { addInboxItem, isInboxFileName } from "@/lib/bills/inbox";

@@ -6,7 +6,7 @@ import { useConfirm } from "@/components/confirm-dialog";
 import { useApiData } from "@/components/hooks";
 import { Badge, Button, Empty, Field, Notice, ui } from "@/components/ui";
 import { useWorkspace } from "@/components/workspace";
-import type { MailFolder } from "@/lib/analytics/report-email-providers";
+import type { MailFolder } from "@/lib/email/report-email-providers";
 import type { BankAccount } from "@/lib/bank/accounts";
 import type { BankFileFeed, FeedCheck, FeedFileResult } from "@/lib/bank/file-feeds";
 import { api, errorMessage } from "@/lib/client/api";

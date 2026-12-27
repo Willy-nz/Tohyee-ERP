@@ -1,6 +1,6 @@
 import type { MessageStructureObject } from "imapflow";
 import { describe, expect, it } from "vitest";
-import { mimeParts } from "@/lib/analytics/report-email-providers";
+import { mimeParts } from "@/lib/email/report-email-providers";
 
 describe("IMAP report email attachments", () => {
   it("keeps .xlsx attachments, as Gmail and Microsoft 365 do", () => {

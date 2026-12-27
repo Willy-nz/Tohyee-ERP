@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { RequestLimiter } from "@/lib/net/request-limiter";
 import { assertPublicMailHost } from "@/lib/net/mail-host";
-import { imapReportMessages, reportMessages } from "@/lib/analytics/report-email-providers";
+import { imapReportMessages, reportMessages } from "@/lib/email/report-email-providers";
 import { writeAuditEvent } from "@/lib/audit";
 import { createIntakeLead, optionalCampaign } from "@/lib/crm/leads";
 import { addressGroup } from "@/lib/net/address-group";

@@ -3,10 +3,10 @@ import { constants } from "node:fs";
 import fs, { type FileHandle } from "node:fs/promises";
 import path from "node:path";
 import yauzl from "yauzl";
+import { MAX_ATTACHMENT_BYTES } from "@/lib/email/attachment-limit";
 import { ValidationError } from "@/lib/errors";
 import { checkXlsxArchive } from "@/lib/analytics/xlsx";
 
-export const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024;
 export const MAX_CHECK_BYTES = 100 * 1024 * 1024;
 const MAX_ZIP_ENTRIES = 100;
 const MAX_COMPRESSION_RATIO = 1000;

@@ -4,7 +4,7 @@ import { providerFetch, type MailProvider } from "@/lib/email/oauth-providers";
 import { authenticationResultsFrom, type SenderCheck, senderCheck } from "@/lib/email/sender-check";
 import { UnavailableError, ValidationError } from "@/lib/errors";
 import { checkMailHost } from "@/lib/net/mail-host";
-import { MAX_ATTACHMENT_BYTES } from "./report-email-files";
+import { MAX_ATTACHMENT_BYTES } from "@/lib/email/attachment-limit";
 
 export type MailFolder = { id: string; name: string };
 export type ReportAttachment = { name: string; size: number; read: () => Promise<Buffer> };
