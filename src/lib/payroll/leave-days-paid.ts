@@ -54,15 +54,16 @@ export function leaveDays(facts: EmployeeFacts): LeaveDays {
   const paid = new Map<string, string | null>();
   const hoursOff = new Map<string, Decimal>();
   const off = (date: string, hours: string | null) => {
-    // A public holiday for someone whose hours vary has no hours of its own: an average day of their agreed week (s 17).
     const usual = hours === null ? patternOn(facts, date) : null;
-    hoursOff.set(date, hours !== null ? dec(hours) : !usual ? ZERO_DECIMAL : usual.kind === "fixed" ? usualHoursOn(usual, date) : divide(dec(usual.weekHours), dec(usual.weekDays), 4));
+    hoursOff.set(date, hours !== null ? dec(hours) : usual?.kind === "fixed" ? usualHoursOn(usual, date) : ZERO_DECIMAL);
   };
   const booked = new Set<string>();
   for (const line of facts.lines) {
     if (line.leaveType === "public_holiday" && line.holidayDate) {
       paid.set(line.holidayDate, line.hours);
-      off(line.holidayDate, line.hours);
+      // With hours that vary, the holiday has none of its own: it counts as an average day of the agreed week (s 17).
+      const pattern = line.hours === null ? patternOn(facts, line.holidayDate) : null;
+      off(line.holidayDate, pattern?.kind === "varies" ? toPlainString(divide(dec(pattern.weekHours), dec(pattern.weekDays), 4)) : line.hours);
     }
     if (!DAY_TYPES.includes(line.leaveType)) continue;
     // Part-days worked aren't days away.
