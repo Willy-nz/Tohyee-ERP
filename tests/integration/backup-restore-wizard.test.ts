@@ -10,6 +10,7 @@ import { backupOverview } from "@/lib/backups/overview";
 import { backupFileIn, findBackups, inspectBackup, recoverPeople, recoveryMaterial, testRestore } from "@/lib/backups/recovery";
 import { exportRecoveryKit } from "@/lib/backups/recovery-kit";
 import { backUpNow, cleanUpInterruptedRestores, listBackupFiles, restoreBackup, resumeOrganisationJobs, updateBackupSettings } from "@/lib/backups/service";
+import { coreDatabaseName } from "@/lib/db/connection";
 import { getAdminPool } from "@/lib/db/pools";
 import { quoteSqlIdentifier } from "@/lib/db/sql";
 import { coreQuery } from "@/lib/db/transactions";
@@ -180,7 +181,9 @@ describeWithDatabase("restoring: checks, re-encrypted secrets, paused jobs and p
       ["wiz-co", "ok"],
     ]); // the copy has no backup of its own yet, so there's nothing of it to test
     expect(checks[1].details).toMatchObject({ privateMailCopies: 1, secretsUnreadable: 0 });
-    const scratch = await getAdminPool().query("select datname from pg_database where datname like '%_scratch_%'");
+    // Only this file's own: other test files make scratch databases on the same server at the same time.
+    const mine = coreDatabaseName().toLowerCase().replace(/[^a-z0-9_]/g, "_").slice(0, 20);
+    const scratch = await getAdminPool().query("select datname from pg_database where starts_with(datname, $1) and datname like '%\\_scratch\\_%'", [mine]);
     expect(scratch.rowCount).toBe(0);
     const { overview } = await backupOverview();
     expect(overview.testRestore.failed).toBe(0);
