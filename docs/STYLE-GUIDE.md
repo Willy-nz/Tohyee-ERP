@@ -86,10 +86,21 @@
 ## Database changes
 
 - A new migration is a new file in `src/lib/db/migrations/tenant/`
-  (organisation databases) or `core/`, named `NNNN-what-it-does.ts`, added
-  to the end of the list in `tenant.ts` or `core.ts`, with its checksum in
-  `tests/fixtures/migration-checksums.json` (the test prints the line).
-  Never edit one that has been released.
+  (organisation databases) or `core/`, named `NNNN-what-it-does.ts`, with a
+  number higher than any on `main`. Then run
+  `npx tsx scripts/migration-lists.ts`: it adds the migration to
+  `tenant-new.ts` or `core-new.ts` and writes its checksum file in
+  `tests/fixtures/new-migration-checksums/`. Commit all three. Don't edit the
+  frozen lists in `tenant.ts`, `core.ts` and `migration-checksums.json`.
+- Never edit a migration that has been released. While yours is still on its
+  branch, delete its checksum file and run the script again after changing it.
+- If a merge clashes in `tenant-new.ts` or `core-new.ts`, take either side and
+  run the script again. It stops if two migrations have the same number:
+  renumber the one that isn't released (its file name, its `version` and its
+  checksum file), then run it again.
+- New migrations run in number order on a new database, but one with a lower
+  number that's released later runs last on a server that's already updated.
+  So a migration may only rely on ones that are already on `main`.
 - Keep the database enforcing the important rules (balance, append-only,
   non-negative stock), not only the app.
 

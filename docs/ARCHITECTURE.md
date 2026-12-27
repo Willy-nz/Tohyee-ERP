@@ -206,8 +206,9 @@ re-runs the whole sequence.
 
 - Migrations are TypeScript modules, one file each in
   `src/lib/db/migrations/core/` and `tenant/`, listed in run order by
-  `core.ts` and `tenant.ts`, so they ship inside the release bundle
- .
+  `core.ts` and `tenant.ts` (both frozen) and then, for newer ones, by
+  `core-new.ts` and `tenant-new.ts`, which `scripts/migration-lists.ts` makes
+  from the files. They ship inside the release bundle.
 - They run automatically on server start (`src/instrumentation.ts`) and with
   `npm run db:migrate`.
 - Each migration runs in its own transaction, under an advisory lock per
@@ -216,6 +217,7 @@ re-runs the whole sequence.
   database from being migrated.
 - Tenant migration numbers are unique across active branches; coordinate the
   next number with the other open branches before adding a tenant migration.
+  Two with the same number fail `tests/unit/migration-files.test.ts`.
 - The core database migrates first; if it fails, the server doesn't start.
 - Each organisation then migrates on its own. A failure marks that
   organisation `failed` and blocks it (not half-upgraded); others carry on.

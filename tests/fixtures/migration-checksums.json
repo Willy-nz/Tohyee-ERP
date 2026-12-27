@@ -1,5 +1,5 @@
 {
- "about": "The checksum of every migration (decision 1682). Once released, a migration listed here must never change. A new migration adds its line here; the migration test says what to add.",
+ "about": "The checksum of every migration up to core 0037 and tenant 0360 (decision 1682). These are released and must never change. This list is frozen: a new migration's checksum is its own file in new-migration-checksums, made by scripts/migration-lists.ts.",
  "core": {
   "0001": "0a657fe6bb28f8f9e98269f709043d3978131584a706551718c3301b267cf4d9",
   "0002": "799f63184094ef699ab2613f60143dc6e78d7414f33b31a499489e5ba3c0bdbb",
