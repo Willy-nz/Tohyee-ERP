@@ -101,7 +101,9 @@ were that date.
    `tests/integration/demo-farm.test.ts`, `tests/unit/demo-farm.test.ts`
    and this file.
 3. Take out the small hooks into the rest of Tohyee (search for `demo`):
-   - `src/lib/api/http.ts`, `src/lib/analytics/http.ts` and the members and
+   - `src/lib/organisations/demo-guard.ts` (delete it), and the lines that use
+     it below.
+   - `src/lib/api/http.ts`, `src/lib/crm/http.ts`, `src/lib/analytics/http.ts` and the members and
      handover routes under `src/app/api/organisations/[organisationId]/`:
      the `assertDemoAllows` lines.
    - `src/lib/document-emails/documents.ts` (`requireAccount`): the
