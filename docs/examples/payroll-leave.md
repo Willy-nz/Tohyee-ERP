@@ -1031,7 +1031,7 @@ under each.
    Asked: "Should Tohyee remind (or offer) a posting at each month end or
    on Period close?"
 
-## Leave and timesheets in pay runs (LTF1-LTF9; built by Claude 27 Dec 2026, following common practice, not yet reviewed)
+## Leave and timesheets in pay runs (LTF1-LTF10; built by Claude 27 Dec 2026, following common practice, not yet reviewed)
 
 These settle how leave, timesheets and pay lines fit together. Employment NZ's
 pages were read on 27 Dec 2026 through a summarising fetch tool, so check them.
@@ -1125,3 +1125,10 @@ Tested in `tests/integration/payroll-leave-timesheet-fixes.test.ts`,
   when hours aren't held. A 2,400.00 fortnight with Labour Day files **0**, not
   the holiday's 8.00 alone. An hourly employee's 72 hours and 8 of holiday file
   **80.00**.
+- **LTF10 A split week counts leave hours too** (following common practice, not
+  yet reviewed). Rua works 8 hours on Mon and Tue and takes 8 hours of annual
+  holidays on Wed, Thu and Fri: 480.00 + 720.00 = 1,200.00. Where the 12 months
+  start on the Wednesday, 24 of the 40 hours are inside them: **720.00**. The
+  other 16 are **480.00**. A paid public holiday counts the same way, as an
+  average day of the agreed week (40 ÷ 5 = 8) when hours vary. A part day
+  of leave counts the hours off, beside the hours worked.

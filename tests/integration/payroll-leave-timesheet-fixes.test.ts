@@ -1,11 +1,14 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
 import type { SessionUser } from "@/lib/auth/sessions";
 import type { OrgTx } from "@/lib/db/org-transaction";
+import { toFixedString } from "@/lib/money/decimal";
 import { createEmployee } from "@/lib/payroll/employees";
 import { createPayGroup } from "@/lib/payroll/groups";
 import { addDays } from "@/lib/payroll/leave/dates";
+import { earningsBetween } from "@/lib/payroll/leave/earnings";
+import { dayWeight, loadEmployeeFacts } from "@/lib/payroll/leave-facts";
 import { addUnpaidLeave, cancelLeaveBooking, createLeaveBooking, decidePublicHoliday } from "@/lib/payroll/leave-records";
-import { addLeaveSettings, updateOrganisationLeaveSettings } from "@/lib/payroll/leave-settings";
+import { addLeaveSettings, listLeaveSettings, updateOrganisationLeaveSettings } from "@/lib/payroll/leave-settings";
 import { createPayItem, listPayItems, type PayItem } from "@/lib/payroll/pay-items";
 import { approvePayRun, createPayRun, getPayRun, type PayRun, setPayRunEmployeeLines, updatePayRunLeave, voidPayRun } from "@/lib/payroll/pay-runs";
 import { makePayRunPaydayFilingFile, updatePaydayFilingSettings } from "@/lib/payroll/payday-filing-service";
@@ -15,8 +18,8 @@ import { createTestOrganisation, createTestUser, describeWithDatabase, inOrganis
 const ORG = "payroll-fixes-co";
 const FIVE_EIGHTS = ["8", "8", "8", "8", "8", "0", "0"];
 
-/** LTF1-LTF9 in docs/ACCOUNTING-EXAMPLES.md: leave, timesheets and pay lines together. Labour Day is Mon 26 Oct 2026. */
-describeWithDatabase("Leave and timesheets in pay runs (LTF1-LTF9)", () => {
+/** LTF1-LTF10 in docs/ACCOUNTING-EXAMPLES.md: leave, timesheets and pay lines together. Labour Day is Mon 26 Oct 2026. */
+describeWithDatabase("Leave and timesheets in pay runs (LTF1-LTF10)", () => {
   let server: TestServer;
   let jade: SessionUser;
   let items: Record<string, PayItem>;
@@ -396,6 +399,34 @@ describeWithDatabase("Leave and timesheets in pay runs (LTF1-LTF9)", () => {
     await expect(approve(run)).rejects.toThrow("so it would be $0.00");
     await as((tx) => cancelLeaveBooking(tx, booking.id));
     expect((await approve(await reload(run))).status).toBe("approved");
+  });
+
+  it("LTF10: a week of work and paid leave split by the 12 months counts the hours of both", async () => {
+    const window = async (who: Person, from: string, to: string) =>
+      as(async (tx) => {
+        const facts = await loadEmployeeFacts(tx, who.id, await listLeaveSettings(tx, who.id));
+        return toFixedString(earningsBetween(facts.periods, from, to, dayWeight(facts)).gross, 2);
+      });
+    for (const pattern of [varies(), undefined]) {
+      const who = await person(pattern ? "Rua" : "Sia", { start: "2026-10-12", pattern, adp: !!pattern });
+      await timesheet(who, "2026-10-12", FIVE_EIGHTS);
+      await approve(await draft(who, "2026-10-12"));
+      // Mon and Tue worked, Wed to Fri annual holidays: 480.00 + 720.00.
+      await timesheet(who, "2026-10-19", ["8", "8", "0", "0", "0", "0", "0"]);
+      const dayHours = { "2026-10-21": "8", "2026-10-22": "8", "2026-10-23": "8" };
+      await book(who, "annual", "2026-10-21", "2026-10-23", pattern ? { dayHours } : {});
+      expect(gross(await approve(await draft(who, "2026-10-19")))).toBe("1200.00");
+      expect(await window(who, "2026-10-21", "2026-10-25")).toBe("720.00");
+      expect(await window(who, "2026-10-19", "2026-10-20")).toBe("480.00");
+      expect(await window(who, "2026-10-22", "2026-10-23")).toBe("480.00");
+      // Labour Day off and paid, then two days worked.
+      await as((tx) => decidePublicHoliday(tx, { employeeId: who.id, holidayDate: "2026-10-26", otherwiseWorking: true }));
+      await timesheet(who, "2026-10-26", ["0", "8", "8", "0", "0", "0", "0"]);
+      const labour = gross(await approve(await draft(who, "2026-10-26")));
+      expect(labour).toBe("720.00");
+      expect(await window(who, "2026-10-26", "2026-10-26")).toBe("240.00");
+      expect(await window(who, "2026-10-27", "2026-11-01")).toBe("480.00");
+    }
   });
 
   it("LTF9: the payday file has 0 hours for a salary, leave or not, and an hourly employee's leave hours", async () => {

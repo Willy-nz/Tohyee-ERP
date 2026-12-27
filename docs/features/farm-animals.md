@@ -32,7 +32,7 @@ which area.
   history go with the animals, and tagged animals move onto the other
   farm's register. Cattle and deer get a reminder that Tohyee doesn't tell
   NAIT. The AI's tool is move_mob_to_farm.
-- **Treatments and withholding** (TRT1-TRT12, tenant migration 0234; common NZ practice, not yet reviewed): treat a mob from
+- **Treatments and withholding** (TRT1-TRT13, tenant migrations 0234 and 0362; common NZ practice, not yet reviewed): treat a mob from
   its card (product from Safety's chemical register or typed, dose,
   quantity, batch, who, the time given if known, and meat and milk withholding from the label; both count from the time given exactly, or from the end of the day without one, and a safe date with a time says the time). Each
   mob shows "safe for slaughter from" and "milk safe from", carried through

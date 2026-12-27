@@ -6,7 +6,7 @@ import type { OrgTx } from "@/lib/db/org-transaction";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import { requireFarmAccess, visibleFarmIds } from "@/lib/farming/access";
 import { animalsIn, animalsOut, taggedCount } from "@/lib/farming/animal-mobs";
-import { ANIMAL_SEXES, type AnimalSex, type AnimalStatus } from "@/lib/farming/animal-rules";
+import { ANIMAL_SEXES, type AnimalSex, type AnimalStatus, tagKey } from "@/lib/farming/animal-rules";
 import { type Gain, weightGain } from "@/lib/farming/mob-rules";
 import { addEvent, mobRow, setHead } from "@/lib/farming/mobs";
 import { requireFarming } from "@/lib/farming/paddocks";
@@ -322,6 +322,12 @@ export async function createAnimal(tx: OrgTx, input: Record<string, unknown>): P
   return animalRow(tx, id);
 }
 
+/** Keeps the tag or EID an animal had, so treatments recorded against it stay with the animal (TRT13). */
+async function keepPastTag(tx: OrgTx, animalId: string, what: "tag" | "eid", before: string | null, after: string | null) {
+  if (tagKey(before ?? "") === tagKey(after ?? "")) return;
+  await tx.query("insert into animal_past_tags (animal_id, what, value, changed_on, changed_by_email) values ($1, $2, $3, $4, $5)", [animalId, what, before, todayIsoDate(), tx.actor.email]);
+}
+
 /** Changes an animal's details (not its mob or status: those have their own steps). */
 export async function updateAnimal(tx: OrgTx, idInput: unknown, input: Record<string, unknown>): Promise<Animal> {
   const animal = await animalRow(tx, idInput, true);
@@ -335,6 +341,8 @@ export async function updateAnimal(tx: OrgTx, idInput: unknown, input: Record<st
   const dam = has("damId") || has("damText") ? await parent(tx, animal.farmId, animal.kind, input.damId, input.damText, "dam", animal.id) : { id: animal.dam?.id ?? null, text: animal.damText };
   const sire = has("sireId") || has("sireText") ? await parent(tx, animal.farmId, animal.kind, input.sireId, input.sireText, "sire", animal.id) : { id: animal.sire?.id ?? null, text: animal.sireText };
   if (animal.status === "on_farm" || animal.status === "missing") await tagFree(tx, animal.farmId, animal.kind, tag, eid, animal.id);
+  await keepPastTag(tx, animal.id, "tag", animal.tag, tag);
+  await keepPastTag(tx, animal.id, "eid", animal.eid, eid);
   await tx.query("update animals set tag = $2, eid = $3, sex = $4, breed = $5, birth_on = $6, dam_id = $7, dam_text = $8, sire_id = $9, sire_text = $10, note = $11 where id = $1", [
     animal.id,
     tag,

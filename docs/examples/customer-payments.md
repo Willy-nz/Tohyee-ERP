@@ -585,3 +585,7 @@ debit authority through GoCardless's page.
   built) is kept instead of asking twice. A payment that is for another
   authority, invoice or organisation is never recorded; one kept by mistake
   before says so on the invoice and waits for "Try again".
+  - 100.00 was recorded, but GoCardless collected 120.00. The invoice says so,
+    and still does when the payment goes from confirmed to paid out. Voiding
+    the 100.00 asks for **120.00** to be recorded; recording it clears the
+    notice.

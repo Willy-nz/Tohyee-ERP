@@ -1,6 +1,6 @@
 import { ValidationError } from "@/lib/errors";
 import { formatDate } from "@/lib/format";
-import { add, cmp, dec, type Decimal, isPositive, ZERO_DECIMAL } from "@/lib/money/decimal";
+import { add, cmp, dec, type Decimal, divide, isPositive, sub, toPlainString, ZERO_DECIMAL } from "@/lib/money/decimal";
 import type { EmployeeFacts, LeaveLine } from "@/lib/payroll/leave-facts";
 import { addDays, eachDay, laterOf } from "@/lib/payroll/leave/dates";
 import { openingDaysBetween } from "@/lib/payroll/leave/opening";
@@ -35,7 +35,7 @@ function lineDates(facts: EmployeeFacts, line: LeaveLine): Array<[string, string
       );
     }
     const hours = usualHoursOn(pattern, date);
-    if (isPositive(hours)) dates.push([date, null]);
+    if (isPositive(hours)) dates.push([date, toPlainString(hours)]);
   }
   return dates;
 }
@@ -43,6 +43,8 @@ function lineDates(facts: EmployeeFacts, line: LeaveLine): Array<[string, string
 export type LeaveDays = {
   /** Every date on paid leave or a paid public holiday, once, with its hours when known. */
   paid: Map<string, string | null>;
+  /** The hours of paid leave or public holiday on a date, beside any worked on it: a part day has only the hours off. */
+  hoursOff: Map<string, Decimal>;
   unpaid: Set<string>;
   /** Whether leave alone accounts for a date with no timesheet: nothing was worked on it. */
   explains: (date: string) => boolean;
@@ -50,16 +52,34 @@ export type LeaveDays = {
 
 export function leaveDays(facts: EmployeeFacts): LeaveDays {
   const paid = new Map<string, string | null>();
+  const hoursOff = new Map<string, Decimal>();
+  const off = (date: string, hours: string | null) => {
+    const usual = hours === null ? patternOn(facts, date) : null;
+    hoursOff.set(date, hours !== null ? dec(hours) : usual?.kind === "fixed" ? usualHoursOn(usual, date) : ZERO_DECIMAL);
+  };
   const booked = new Set<string>();
   for (const line of facts.lines) {
-    if (line.leaveType === "public_holiday" && line.holidayDate) paid.set(line.holidayDate, line.hours);
+    if (line.leaveType === "public_holiday" && line.holidayDate) {
+      paid.set(line.holidayDate, line.hours);
+      // With hours that vary, the holiday has none of its own: it counts as an average day of the agreed week (s 17).
+      const pattern = line.hours === null ? patternOn(facts, line.holidayDate) : null;
+      off(line.holidayDate, pattern?.kind === "varies" ? toPlainString(divide(dec(pattern.weekHours), dec(pattern.weekDays), 4)) : line.hours);
+    }
     if (!DAY_TYPES.includes(line.leaveType)) continue;
     // Part-days worked aren't days away.
     if (line.basis.partDayHoursWorked) {
-      if (line.from) paid.set(line.from, line.hours);
+      if (line.from) {
+        paid.set(line.from, line.hours);
+        // Without a part-day agreement the line keeps the whole day's hours, though only the hours off were paid.
+        const whole = line.unitHours ?? line.hours;
+        off(line.from, whole === null ? null : toPlainString(sub(dec(whole), dec(String(line.basis.partDayHoursWorked)))));
+      }
       continue;
     }
-    for (const [date, hours] of lineDates(facts, line)) paid.set(date, hours);
+    for (const [date, hours] of lineDates(facts, line)) {
+      paid.set(date, hours);
+      off(date, hours);
+    }
     if (line.bookedFrom && line.bookedTo) for (const date of eachDay(line.bookedFrom, line.bookedTo)) booked.add(date);
   }
   const unpaid = new Set<string>();
@@ -77,13 +97,12 @@ export function leaveDays(facts: EmployeeFacts): LeaveDays {
     }
     return isPositive(hours) && cmp(hours, weekHours(pattern)) >= 0;
   };
-  return { paid, unpaid, explains: (date) => unpaid.has(date) || booked.has(date) || wholeWeek(date) };
+  return { paid, hoursOff, unpaid, explains: (date) => unpaid.has(date) || booked.has(date) || wholeWeek(date) };
 }
 
 /** A date's leave hours for splitting a pay period's earnings, or null when leave doesn't explain the date. */
-export function leaveHoursOn(days: LeaveDays, date: string, known: boolean): Decimal | null {
-  if (!known && !days.explains(date)) return null;
-  return dec(days.paid.get(date) ?? "0");
+export function leaveHoursOn(days: LeaveDays, date: string): Decimal | null {
+  return days.explains(date) ? (days.hoursOff.get(date) ?? ZERO_DECIMAL) : null;
 }
 
 /**

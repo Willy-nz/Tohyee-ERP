@@ -104,7 +104,7 @@ Tested in `tests/integration/farm-mob-corrections.test.ts`.
   cows linking it is refused through the API (400, nothing changed); to the
   movement's own class it's accepted and no second movement is made.
 
-## Farming: treatments, withholding and product stock (TRT1-TRT12; built by Claude 5 Nov 2026, common NZ practice, not yet reviewed)
+## Farming: treatments, withholding and product stock (TRT1-TRT13; built by Claude 5 Nov 2026, common NZ practice, not yet reviewed)
 
 Records only: nothing posts. Withholding periods are what the person typed
 from the product's label; Tohyee never supplies one. Tested
@@ -179,6 +179,17 @@ in `tests/integration/farm-treatments.test.ts` and
   from Springers through Colostrum to Milkers, treated in Springers on 18
   Jul with 60 days: Milkers carries **17 Sep**. A chain of 25 farms is
   followed to its start. There is no limit that could cut it short.
+- **TRT13 A changed tag keeps its treatments** (added 28 Dec 2026; following
+  common practice, not yet reviewed; tested in
+  `tests/integration/farm-withholding.test.ts`). 104 is treated on 20 Dec
+  with 30 days, then retagged 105 on 22 Dec. Its page and its mob still say
+  **20 Jan 2027**, and so do they after another tag change, a changed or
+  removed EID or a farm move. A new 104 from 23 Dec doesn't get the
+  treatment, even one dated 20 Dec but recorded later; a treatment of "104"
+  on 24 Dec is the new one's. A tag put right after the treatment was
+  recorded still finds it. A tag no animal had is reported, never guessed.
+  Changes made before this come from the audit log, except the first change
+  to an animal that came in from a file, whose old tag wasn't logged.
 
 ## Farming: the medicine cabinet (MED1-MED10; built by Claude 21 Nov 2026 when the owner asked for a picture of the medicines on hand on each farm; following common practice, not yet reviewed)
 

@@ -2,9 +2,12 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import type { SessionUser } from "@/lib/auth/sessions";
 import { coreQuery } from "@/lib/db/transactions";
 import type { OrgTx } from "@/lib/db/org-transaction";
+import { todayIsoDate } from "@/lib/dates";
+import { migration as pastTags } from "@/lib/db/migrations/tenant/0362-animal-past-tags";
+import { addDays } from "@/lib/payroll/leave/dates";
 import { setMemberFarmAccess } from "@/lib/farming/access";
 import { getAnimal } from "@/lib/farming/animal-detail";
-import { createAnimal, moveAnimals, placeAnimal } from "@/lib/farming/animals";
+import { createAnimal, moveAnimals, placeAnimal, updateAnimal } from "@/lib/farming/animals";
 import { moveMobToFarm } from "@/lib/farming/mob-farm-move";
 import { createMob, getMob, listMobs, type Mob, mobAction } from "@/lib/farming/mobs";
 import { saveFarm, setFarmingEnabled } from "@/lib/farming/paddocks";
@@ -179,6 +182,77 @@ describeWithDatabase("withholding follows the animals", () => {
     expect(wrong.treatment.unmatchedTags).toEqual(["999"]);
     expect(wrong.message).toContain("No animal on this farm's register matches 999");
     expect((await w.as((tx) => listTreatments(tx, { farmId: w.home.id }))).find((entry) => entry.id === wrong.treatment.id)?.unmatchedTags).toEqual(["999"]);
+  });
+
+  it("TRT13 a changed tag or EID keeps the animal's treatments, and the old tag's next animal doesn't get them", async () => {
+    const w = await setup();
+    const milkers = await w.mob("Milkers", 50);
+    const dry = await w.mob("Dry", 50);
+    const cow = await w.cow("104", milkers.id);
+    const retag = (id: string, fields: Record<string, unknown>) => w.as((tx) => updateAnimal(tx, id, fields));
+    // Tag changes are dated the day they're made, so dates here are around today.
+    const day = (offset: number) => addDays(todayIsoDate(), offset);
+    await retag(cow.id, { eid: "982 000123" });
+    const byTag = await w.treat({ animals: "104", head: 1, treatedOn: day(-3), meatWithholdingDays: 30 });
+    const byEid = await w.treat({ animals: "982000123", head: 1, treatedOn: day(-2), product: "Drench", meatWithholdingDays: 5 });
+    const before = await w.held(milkers.id);
+    expect(before?.meatSafeOn).toBe(day(28));
+
+    await retag(cow.id, { tag: "105", eid: "982 000999" });
+    await retag(cow.id, { tag: "106", eid: null });
+    const unmatched = async () => (await w.as((tx) => listTreatments(tx, { farmId: w.home.id }))).filter((entry) => entry.unmatchedTags?.length).map((entry) => entry.animals);
+    const treated = async (id: string) => (await w.page(id)).treatments.map((entry) => entry.id).sort();
+    expect(await w.held(milkers.id)).toEqual(before);
+    expect(await treated(cow.id)).toEqual([byTag.treatment.id, byEid.treatment.id].sort());
+    expect(await unmatched()).toEqual([]);
+
+    // Another animal gets the old tag: earlier treatments stay with the first, even one recorded late; later ones are the new animal's.
+    const next = await w.cow("104", dry.id, day(0));
+    const swapped = await w.cow("300", dry.id);
+    await retag(swapped.id, { tag: "105" });
+    const late = await w.treat({ animals: "104", head: 1, treatedOn: day(-1), product: "Bolus", meatWithholdingDays: 2 });
+    const now = await w.treat({ animals: "104", head: 1, treatedOn: day(0), product: "Dip", meatWithholdingDays: 1 });
+    expect(await treated(cow.id)).toEqual([byTag.treatment.id, byEid.treatment.id, late.treatment.id].sort());
+    expect(await treated(next.id)).toEqual([now.treatment.id]);
+    expect(await treated(swapped.id)).toEqual([]);
+
+    // The warning goes with it to another farm, and a tag nobody had is still reported, not guessed.
+    await w.as((tx) => moveMobToFarm(tx, milkers.id, { toFarmId: w.runoff.id, onDate: day(0) }));
+    expect(await treated(cow.id)).toEqual([byTag.treatment.id, byEid.treatment.id, late.treatment.id].sort());
+    await retag(cow.id, { tag: "107" });
+    expect((await w.held(milkers.id))?.meatSafeOn).toBe(day(28));
+    await w.treat({ animals: "999", head: 1, treatedOn: day(0), meatWithholdingDays: 1 });
+    expect(await unmatched()).toEqual(["999"]);
+  });
+
+  it("TRT13 a tag put right after the treatment was recorded still finds it", async () => {
+    const w = await setup();
+    const milkers = await w.mob("Milkers", 50);
+    const cow = await w.cow("1044", milkers.id);
+    await w.treat({ animals: "104", head: 1, treatedOn: "2026-12-20", meatWithholdingDays: 30 });
+    expect(await w.held(milkers.id)).toBeNull();
+    await w.as((tx) => updateAnimal(tx, cow.id, { tag: "104" }));
+    expect((await w.held(milkers.id))?.meatSafeOn).toBe("2027-01-20");
+    await w.as((tx) => updateAnimal(tx, cow.id, { tag: "104A" }));
+    expect((await w.held(milkers.id))?.meatSafeOn).toBe("2027-01-20");
+  });
+
+  it("TRT13 changes made before past tags were kept come back from the audit log", async () => {
+    const w = await setup();
+    const cow = await w.cow("104", null);
+    await w.as((tx) => updateAnimal(tx, cow.id, { tag: "105", eid: "982 1" }));
+    await w.as((tx) => updateAnimal(tx, cow.id, { note: "Quiet" }));
+    await w.as((tx) => updateAnimal(tx, cow.id, { tag: "106" }));
+    const insert = /insert into animal_past_tags[\s\S]*?order by seen\.event_id;/.exec(pastTags.sql)![0];
+    const rows = await w.as(async (tx) => {
+      const kept = await tx.query("select what, value, changed_on::text from animal_past_tags order by what, animal_past_tags.id");
+      await tx.query(insert);
+      const all = await tx.query("select what, value, changed_on::text from animal_past_tags order by what, animal_past_tags.id");
+      return { kept: kept.rows, all: all.rows };
+    });
+    const of = (what: string) => (row: { what?: unknown }) => row.what === what;
+    expect(rows.kept.map((row) => [row.what, row.value])).toEqual([["eid", null], ["tag", "104"], ["tag", "105"]]);
+    for (const what of ["eid", "tag"]) expect(rows.all.filter(of(what)).slice(rows.kept.filter(of(what)).length)).toEqual(rows.kept.filter(of(what)));
   });
 
   it("TRT10 a blank withholding warns on the mob, a sale and a farm move, with the product and date", async () => {

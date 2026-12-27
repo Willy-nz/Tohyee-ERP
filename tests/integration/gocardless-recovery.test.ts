@@ -3,7 +3,7 @@ import type { SessionUser } from "@/lib/auth/sessions";
 import { createBankAccount } from "@/lib/bank/accounts";
 import { createContact } from "@/lib/contacts/service";
 import type { OrgTx } from "@/lib/db/org-transaction";
-import { listPayments, recordPayment } from "@/lib/invoices/payments";
+import { listPayments, recordPayment, voidPayment } from "@/lib/invoices/payments";
 import { approveInvoice, createInvoice } from "@/lib/invoices/service";
 import { getOrganisation } from "@/lib/organisations/registry";
 import { checkGoCardless, connectGoCardless, disconnectGoCardless, getGoCardlessStatus, getInvoiceDirectDebit, retryDirectDebit, setInvoiceDirectDebitSkip, updateGoCardlessSettings } from "@/lib/payments/gocardless";
@@ -209,6 +209,34 @@ describeWithDatabase("direct debit put right after something goes wrong (GC11-GC
     expect(await w.check("2026-10-30")).toMatchObject({ collected: 0, recorded: 1 });
     expect(gc.payments).toHaveLength(1);
     expect(await w.as((tx) => listPayments(tx, w.invoiceId))).toMatchObject([{ amount: "115.00" }]);
+  });
+
+  it("GC13: a different amount collected is said until it's put right, whatever the status does", async () => {
+    const w = await setup("MD1");
+    await w.check("2026-10-27");
+    gc.payments[0].status = "confirmed";
+    expect(await w.check("2026-10-30")).toMatchObject({ recorded: 1, error: null });
+    const notice = async () => (await w.directDebit()).collections[0].notice;
+    expect(await notice()).toBeNull();
+    // 115.00 was recorded; GoCardless now says 120.00, and in the same answer that it's paid out.
+    gc.payments[0].amount = 12000;
+    gc.payments[0].status = "paid_out";
+    const asked = "GoCardless collected 120.00, but 115.00 was recorded here. Correct the payment by hand.";
+    await w.check("2026-10-30");
+    expect(await notice()).toBe(asked);
+    await w.check("2026-10-30");
+    expect(await notice()).toBe(asked);
+    const [recorded] = await w.as((tx) => listPayments(tx, w.invoiceId));
+    await w.as((tx) => voidPayment(tx, w.invoiceId, recorded.id, { idempotencyKey: key("void"), voidDate: "2026-10-30" }));
+    await w.check("2026-10-30");
+    expect(await notice()).toContain("The 115.00 recorded here was voided, so record 120.00 by hand");
+    await w.as((tx) => recordPayment(tx, w.invoiceId, { idempotencyKey: key("right"), paymentDate: "2026-10-30", amount: "120.00", bankAccountCode: "1070" }));
+    await w.check("2026-10-30");
+    expect(await notice()).toBeNull();
+    // Reversed later: the payment recorded by hand is a person's to void.
+    gc.payments[0].status = "charged_back";
+    expect(await w.check("2026-10-30")).toMatchObject({ failed: 1, error: null });
+    expect((await w.directDebit()).collections[0]).toMatchObject({ status: "failed", notice: expect.stringContaining("void that too") });
   });
 
   it("GC13: another organisation's payment kept by mistake before is let go, never recorded or cancelled", async () => {

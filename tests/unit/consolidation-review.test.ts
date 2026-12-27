@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
 import { ConsolidationWorkpaper } from "@/components/consolidation-workpaper";
-import { approvalBlock } from "@/lib/consolidation/snapshots";
+import { approvalBlock, approvalWarning } from "@/lib/consolidation/snapshots";
 import type { ConsolidatedReport } from "@/lib/consolidation/types";
 import { pairSchedule, profitBridge } from "@/lib/consolidation/workpaper";
 
@@ -27,7 +27,9 @@ const report: ConsolidatedReport = {
 it("CO17 shows the local code, group code, rate and missing side even with no net profit impact", () => {
   const html = renderToStaticMarkup(createElement(ConsolidationWorkpaper, { report }));
   for (const text of ["6500", "6910", "Profit reconciliation", "1.7", "One side nets to zero"]) expect(html).toContain(text);
-  expect(approvalBlock(report)).toMatch(/differences/);
+  // A difference is the reviewer's to accept, never hidden and never a flat refusal.
+  expect(approvalBlock(report)).toBeNull();
+  expect(approvalWarning(report)).toMatch(/differences/);
 });
 
 it("refuses legacy, unbalanced and unexplained copies and permits a clean bridge", () => {
@@ -35,6 +37,10 @@ it("refuses legacy, unbalanced and unexplained copies and permits a clean bridge
   expect(approvalBlock({ ...report, kind: "balance_sheet", workpaper: { pairs: [] } })).toMatch(/balance/);
   const clean = { ...report, workpaper: { pairs: [], profit: profitBridge({ nz: "1.00" }, [], [], "1.00", "0.00") } };
   expect(approvalBlock(clean)).toBeNull();
-  expect(approvalBlock({ ...clean, notices: ["Stale map"] })).toMatch(/warnings/);
+  expect(approvalWarning(clean)).toBeNull();
+  expect(approvalBlock({ ...clean, notices: ["Stale map"] })).toBeNull();
+  expect(approvalWarning({ ...clean, notices: ["Stale map"] })).toMatch(/warnings/);
+  // Warnings never let through a copy that doesn't add up.
+  expect(approvalBlock({ ...report, notices: ["Stale map"], workpaper: { pairs, profit: profitBridge({ nz: "1.00" }, [], [], "1.01", "0.00") } })).toMatch(/profit bridge/);
   expect(approvalBlock({ ...report, workpaper: { pairs: [], profit: profitBridge({ nz: "1.00" }, [], [], "1.01", "0.00") } })).toMatch(/profit bridge/);
 });
