@@ -23,7 +23,8 @@ which area.
   the marked accounts are eliminated, never the rest of the line they add up
   on. Each report shows what each pair of members has with each other, with
   accounts, rates and differences, and how profit gets to the group's figure.
-  Another admin or owner can approve or return a saved copy, once. Next steps:
+  Another admin or owner can approve or return a saved copy, once; warnings
+  and differences have to be accepted, with a note. Next steps:
   [CONSOLIDATION-ROADMAP.md](../CONSOLIDATION-ROADMAP.md).
 - **Group workspace** (CO13-CO14, core migration 0015, tenant migration 0173), the first tab of a consolidation
   group: the members on a date, the consolidated revenue and net profit for

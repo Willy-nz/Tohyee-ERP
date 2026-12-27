@@ -70,16 +70,38 @@ export async function setRight(tx: OrgTx, organisationId: string, collection: Fo
     return false;
   }
   const actual = dollarsOf(payment.amount);
-  if (cmp(actual, dec(collection.amount)) === 0) return true;
+  if (cmp(actual, dec(collection.amount)) === 0) {
+    // Once recorded, only a difference leaves a notice, and there isn't one now.
+    if (collection.customer_payment_id !== null) await keepNotice(tx, collection, null);
+    return true;
+  }
   if (collection.customer_payment_id === null) {
     collection.amount = toFixedString(actual, 2);
     await tx.query("update gocardless_collections set amount = $2::numeric, updated_at = now() where id = $1", [collection.id, collection.amount]);
     return true;
   }
-  const notice = `GoCardless collected ${toFixedString(actual, 2)}, but ${toFixedString(dec(collection.amount), 2)} was recorded here. Correct the payment by hand.`;
-  if (collection.notice !== notice) await tx.query("update gocardless_collections set notice = $2, updated_at = now() where id = $1", [collection.id, notice]);
-  collection.notice = notice;
+  await keepNotice(tx, collection, await differenceNotice(tx, collection, toFixedString(actual, 2)));
   return true;
+}
+
+async function keepNotice(tx: OrgTx, collection: FollowedCollection, notice: string | null): Promise<void> {
+  if (collection.notice === notice) return;
+  await tx.query("update gocardless_collections set notice = $2, updated_at = now() where id = $1", [collection.id, notice]);
+  collection.notice = notice;
+}
+
+/** What's still to put right when GoCardless collected another amount: nothing once the recorded payment is voided and the real amount recorded. */
+async function differenceNotice(tx: OrgTx, collection: FollowedCollection, actual: string): Promise<string | null> {
+  const recorded = toFixedString(dec(collection.amount), 2);
+  const payments = await tx.query<{ voided: boolean; corrected: boolean }>(
+    `select p.status = 'voided' as voided,
+            exists (select 1 from customer_payments o where o.invoice_id = p.invoice_id and o.id <> p.id and o.status <> 'voided' and o.amount = $2::numeric) as corrected
+       from customer_payments p where p.id = $1`,
+    [collection.customer_payment_id, actual],
+  );
+  const payment = payments.rows[0];
+  if (!payment?.voided) return `GoCardless collected ${actual}, but ${recorded} was recorded here. Correct the payment by hand.`;
+  return payment.corrected ? null : `GoCardless collected ${actual}. The ${recorded} recorded here was voided, so record ${actual} by hand into the clearing account.`;
 }
 
 /** Brings one collection up to date with GoCardless's payment. `stopped`: someone cancelled it in GoCardless (GC11). */
@@ -102,7 +124,8 @@ export async function followPayment(
   }
   if (CONFIRMED.has(payment.status)) {
     let paymentId = collection.customer_payment_id;
-    let notice: string | null = null;
+    // GC13: a difference setRight found stays until it's put right, whatever GoCardless's status does.
+    let notice: string | null = paymentId ? collection.notice : null;
     if (!paymentId) {
       if (!clearingCode) {
         notice = "Collected, but no clearing account is chosen in Settings › Online payments, so the payment wasn't recorded.";
@@ -135,7 +158,8 @@ export async function followPayment(
   }
   if (FAILED.has(payment.status)) {
     // GC6: the payment recorded for it, if any, is voided; the invoice is due again.
-    if (collection.customer_payment_id) {
+    const byHand = collection.customer_payment_id !== null && (await tx.query("select 1 from customer_payments where id = $1 and status = 'voided'", [collection.customer_payment_id])).rowCount === 1;
+    if (collection.customer_payment_id && !byHand) {
       await voidPayment(tx, collection.invoice_id, collection.customer_payment_id, {
         source: "gocardless",
         idempotencyKey: `gocardless-void-${collection.provider_payment_id}-${collection.customer_payment_id}`,
@@ -144,8 +168,8 @@ export async function followPayment(
     }
     const reason = payment.status === "charged_back" ? "The customer's bank reversed it (a chargeback)." : payment.status === "customer_approval_denied" ? "The customer didn't approve it." : "GoCardless says it failed.";
     await tx.query(
-      "update gocardless_collections set status = 'failed', provider_status = $2, failure_reason = $3, customer_payment_id = null, updated_at = now() where id = $1",
-      [collection.id, payment.status, reason],
+      "update gocardless_collections set status = 'failed', provider_status = $2, failure_reason = $3, customer_payment_id = null, notice = $4, updated_at = now() where id = $1",
+      [collection.id, payment.status, reason, byHand ? "Its payment here was voided by hand. If another was recorded in its place, void that too." : null],
     );
     await writeAuditEvent(tx, { eventType: "gocardless.collection_failed", entityType: "sales_invoice", entityId: collection.invoice_id, details: { payment: collection.provider_payment_id, status: payment.status } });
     result.failed += 1;

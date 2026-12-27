@@ -7,6 +7,7 @@ import { createAdjustment, createGroup, listGroups, removeAdjustment, requireGro
 import { setIntercompany } from "@/lib/consolidation/intercompany";
 import { getChartMapping, setChartMapping } from "@/lib/consolidation/mapping";
 import { consolidatedBalanceSheet, consolidatedBudgetVsActual, consolidatedProfitAndLoss, consolidationRates } from "@/lib/consolidation/report";
+import { getReportSnapshot, reviewSnapshot, saveReportSnapshot } from "@/lib/consolidation/snapshots";
 import type { ConsolidatedReport } from "@/lib/consolidation/types";
 import { createContact } from "@/lib/contacts/service";
 import type { OrgTx } from "@/lib/db/org-transaction";
@@ -329,6 +330,17 @@ describeWithDatabase("consolidation (CO1-CO11, FX1)", () => {
     expect(different.sections[0].lines.at(-1)).toMatchObject({ name: "Intercompany differences (check these)", consolidated: "50.00" });
     expect(different.totals.map((line) => line.consolidated)).toEqual(["41500.00", "41500.00"]);
     expect(different.notices).toEqual([`Test ${w.ids.holdings} 1150 10,000.00 and Test ${w.ids.retail} 2150 9,950.00 don't agree (a difference of 50.00). Check them.`]);
+
+    // CO17: a saved copy with a difference is approved only when the reviewer accepts it, with a note.
+    const reviewer = await createTestUser("co-reviewer@example.com", { displayName: "Reviewer" });
+    for (const id of Object.values(w.ids)) await coreQuery("insert into organisation_members (organisation_id, user_id, role) values ($1, $2, 'admin')", [id, reviewer.id]);
+    const who = { id: reviewer.id, email: reviewer.email };
+    const saved = await saveReportSnapshot(w.user, made.id, { report: "balance_sheet", asAt: "2026-10-31" });
+    expect(await getReportSnapshot(who, made.id, saved.id)).toMatchObject({ canReview: true, approvalBlock: null, approvalWarning: expect.stringContaining("differences") });
+    const approve = { decision: "approved", note: "50.00 is a bank fee, fixed in November" };
+    await expect(reviewSnapshot(who, made.id, saved.id, approve)).rejects.toThrow(/tick that you accept them/);
+    await expect(reviewSnapshot(who, made.id, saved.id, { ...approve, note: " ", acceptWarnings: true })).rejects.toThrow(/note/i);
+    expect(await reviewSnapshot(who, made.id, saved.id, { ...approve, acceptWarnings: true })).toMatchObject({ review: approve, approvalWarning: expect.stringContaining("differences") });
   });
 
   it("CO15: three currencies; a code that's a different kind of account in another member isn't left out; rates and the budget's net profit", async () => {

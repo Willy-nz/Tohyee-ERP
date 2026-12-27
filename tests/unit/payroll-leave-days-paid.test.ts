@@ -39,4 +39,21 @@ describe("days worked or on paid leave", () => {
     const leave = facts(varies, { dates: { "2026-11-06": "8", "2026-11-09": "8" } }, { timesheetHours: new Map(), nilTimesheetDays: facts(varies, {}).timesheetDays });
     expect(earningsBetween(leave.periods, "2026-11-09", "2026-11-15", dayWeight(leave)).gross.units).toBe(dec("1200.0000000000").units);
   });
+
+  it("LTF10: in timesheet weeks a day weighs the hours worked and the hours off, a part day only once", () => {
+    const day = (line: Partial<LeaveLine>, worked: string, date = "2026-11-04") =>
+      dayWeight(facts(varies, { from: date, to: date, ...line }, { timesheetHours: new Map([[date, worked]]) }))(date)!.units;
+    const hours = (value: string) => dec(value).units;
+    const part = { leaveType: "sick" as const, basis: { partDayHoursWorked: "3" }, unitHours: "8" };
+    // 3 hours worked and 5 off, whether the line kept the hours off or, with no part-day agreement, the whole day's.
+    expect(day({ ...part, hours: "5" }, "3")).toBe(hours("8"));
+    expect(day({ ...part, hours: "8" }, "3")).toBe(hours("8"));
+    expect(day({ leaveType: "public_holiday", from: null, to: null, holidayDate: "2026-11-04", hours: "8" }, "0")).toBe(hours("8"));
+    // A holiday worked is on the timesheet already.
+    expect(day({ leaveType: "public_holiday_worked", from: null, to: null, holidayDate: "2026-11-04", hours: "8" }, "8")).toBe(hours("8"));
+    // An older line with no hours kept, for a usual week.
+    const usual = facts(mondayToFriday("8"), { hours: null });
+    expect(dayWeight(usual)("2026-11-09")!.units).toBe(hours("8"));
+    expect(dayWeight(usual)("2026-11-07")!.units).toBe(hours("0"));
+  });
 });

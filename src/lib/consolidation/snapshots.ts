@@ -37,15 +37,24 @@ export type ReportSnapshot = ReportSnapshotSummary & {
   body: ConsolidatedReport;
   review: Review | null;
   canReview: boolean;
+  /** Why it can't be approved at all. */
   approvalBlock: string | null;
+  /** What a reviewer has to accept, with their note, to approve it. */
+  approvalWarning: string | null;
 };
 
+/** A copy whose own figures don't hold together, or that can't show they do: never approved. */
 export function approvalBlock(body: ConsolidatedReport): string | null {
   if (!body.workpaper || (body.kind === "profit_and_loss" && !body.workpaper.profit)) return "Save a fresh copy with a workpaper before approval.";
-  if (body.notices.length || body.workpaper.pairs.some((pair) => pair.difference !== "0.00")) return "Resolve the report warnings and pair differences, then save a new copy.";
   if (body.workpaper.profit && body.workpaper.profit.unexplained !== "0.00") return "The profit bridge does not reconcile.";
   if (body.kind === "balance_sheet" && (!body.totals[0] || body.totals[0].consolidated !== body.totals[1]?.consolidated)) return "The balance sheet does not balance.";
   return null;
+}
+
+/** Warnings and intercompany differences, such as an exchange rate moving, are a reviewer's to accept (CO17). */
+export function approvalWarning(body: ConsolidatedReport): string | null {
+  if (!body.notices.length && !body.workpaper?.pairs.some((pair) => pair.difference !== "0.00")) return null;
+  return "This copy has warnings or intercompany differences. To approve it anyway, tick that you accept them and say why in the note.";
 }
 
 export type ReportSnapshotList = {
@@ -153,7 +162,7 @@ export async function getReportSnapshot(user: GroupUser, groupIdInput: unknown, 
   if (!row || !row.member_ids.every((member) => sees(roles, member))) throw new NotFoundError("Saved report not found.");
   const canReview = !!row.saved_by_user_id && row.saved_by_user_id !== user.id &&
     [...row.member_ids, ...group.members.map((member) => member.organisationId)].every((org) => roleAtLeast(roles.get(org) ?? "viewer", "admin"));
-  return { ...summary(row), body: row.body, review: row.review, canReview, approvalBlock: approvalBlock(row.body) };
+  return { ...summary(row), body: row.body, review: row.review, canReview, approvalBlock: approvalBlock(row.body), approvalWarning: approvalWarning(row.body) };
 }
 
 // One immutable decision per copy. A return requires a new snapshot, never
@@ -165,6 +174,7 @@ export async function reviewSnapshot(user: GroupUser, groupId: unknown, snapshot
   const decision = requireOneOf(input.decision, "decision", ["approved", "returned"] as const);
   const note = requireString(input.note, "Review note", { maxLength: 2000 });
   if (decision === "approved" && snapshot.approvalBlock) throw new ConflictError(snapshot.approvalBlock);
+  if (decision === "approved" && snapshot.approvalWarning && input.acceptWarnings !== true) throw new ConflictError(snapshot.approvalWarning);
   const saved = await withSteward(user, group, (tx) => tx.query(
     `insert into group_snapshot_reviews (snapshot_id, decision, note, reviewer_id, reviewer_email)
      select id, $3, $4, $5::uuid, $6 from group_report_snapshots

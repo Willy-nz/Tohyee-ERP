@@ -128,6 +128,7 @@ describeWithDatabase("ledger", () => {
     );
     expect(covered.rows.map((row) => [row.table_name, row.events])).toEqual(
       [
+        "animal_past_tags",
         "audit_events",
         "conversion_balance_lines",
         "conversion_balances",

@@ -473,14 +473,18 @@ export function assertEarningsKnown(facts: EmployeeFacts, from: string, windowEn
   }
 }
 
-/** How a day weighs when a pay period is only partly inside a window: timesheet hours in weeks with an approved timesheet, else usual hours. */
+/**
+ * How a day weighs when a pay period is only partly inside a window (HL4,
+ * LTF10): in weeks with an approved timesheet, the hours worked and the hours
+ * of paid leave or public holiday, as both are in the period's pay; else the
+ * usual hours.
+ */
 export function dayWeight(facts: EmployeeFacts): DayWeight {
   let away: ReturnType<typeof leaveDays> | null = null;
   return (date) => {
-    if (facts.nilTimesheetDays.has(date)) return leaveHoursOn((away ??= leaveDays(facts)), date, true);
-    if (facts.timesheetDays.has(date)) return dec(facts.timesheetHours.get(date) ?? "0");
+    if (facts.timesheetDays.has(date)) return add(dec(facts.timesheetHours.get(date) ?? "0"), (away ??= leaveDays(facts)).hoursOff.get(date) ?? ZERO_DECIMAL);
     const settings = settingsOn(facts, date) ?? facts.settings.at(-1) ?? null;
-    if (!settings || settings.pattern.kind !== "fixed") return leaveHoursOn((away ??= leaveDays(facts)), date, false);
+    if (!settings || settings.pattern.kind !== "fixed") return leaveHoursOn((away ??= leaveDays(facts)), date);
     return usualHoursOn(settings.pattern, date);
   };
 }

@@ -90,15 +90,16 @@ export function ConsolidationWorkpaper({ report }: { report: ConsolidatedReport 
 
 export function SnapshotDecision({ snapshot, groupId, reload }: { snapshot: ReportSnapshot; groupId: string; reload: () => void }) {
   const [note, setNote] = useState("");
+  const [accepted, setAccepted] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const review = snapshot.review;
-  if (review) return <p><strong>{review.decision === "approved" ? "Approved" : "Returned"}</strong> by {review.reviewer} · {formatDateTime(review.reviewedAt)} · {review.note}</p>;
+  if (review) return <p><strong>{review.decision === "returned" ? "Returned" : snapshot.approvalWarning ? "Approved with warnings accepted" : "Approved"}</strong> by {review.reviewer} · {formatDateTime(review.reviewedAt)} · {review.note}</p>;
   const save = async (decision: "approved" | "returned") => {
     setPending(true);
     setError("");
     try {
-      await api(`/api/consolidation/groups/${groupId}/snapshots/${snapshot.id}`, { method: "POST", body: { decision, note } });
+      await api(`/api/consolidation/groups/${groupId}/snapshots/${snapshot.id}`, { method: "POST", body: { decision, note, ...(decision === "approved" && snapshot.approvalWarning ? { acceptWarnings: accepted } : {}) } });
       reload();
     } catch (caught) {
       setError(errorMessage(caught));
@@ -108,13 +109,18 @@ export function SnapshotDecision({ snapshot, groupId, reload }: { snapshot: Repo
   return (
     <>
       {snapshot.body.notices.map((message, i) => <Notice key={i} tone="warning">{message}</Notice>)}
-      {snapshot.approvalBlock ? <Notice tone="warning">{snapshot.approvalBlock}</Notice> : null}
+      {snapshot.approvalBlock || snapshot.approvalWarning ? <Notice tone="warning">{snapshot.approvalBlock ?? snapshot.approvalWarning}</Notice> : null}
       {snapshot.canReview ? (
         <>
           <p>One final decision for this copy only. A returned report needs a new copy. This does not lock the period or post entries.</p>
           <Field label="Review note"><textarea maxLength={2000} value={note} onChange={(event) => setNote(event.target.value)} /></Field>
+          {snapshot.approvalWarning && !snapshot.approvalBlock ? (
+            <label>
+              <input type="checkbox" checked={accepted} onChange={(event) => setAccepted(event.target.checked)} /> I accept these warnings and differences, and my note says why
+            </label>
+          ) : null}
           <div className={ui.inlineForm}>
-            <Button disabled={pending || !note.trim() || !!snapshot.approvalBlock} onClick={() => save("approved")}>Approve copy</Button>
+            <Button disabled={pending || !note.trim() || !!snapshot.approvalBlock || (!!snapshot.approvalWarning && !accepted)} onClick={() => save("approved")}>Approve copy</Button>
             <Button variant="secondary" disabled={pending || !note.trim()} onClick={() => save("returned")}>Return for correction</Button>
           </div>
           {error ? <Notice tone="error">{error}</Notice> : null}

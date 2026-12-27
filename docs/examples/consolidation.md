@@ -355,8 +355,12 @@ Setup:
     1,500.00 of revenue plus 1,000.00 of cost is **8,040.00**.
   - **Reviewing a saved copy.** An admin or owner of every member, other
     than the person who saved it, approves or returns it once, with a note.
-    Approving is refused while the copy has notices or differences. It
-    covers that copy only: nothing is posted or locked.
+    A copy with warnings or differences (an exchange rate moving, say) is
+    approved only when the reviewer ticks that they accept them and says why
+    in the note; it then reads "Approved with warnings accepted" beside them.
+    A copy with no reconciliation, a balance sheet that doesn't balance or
+    profit that isn't explained can't be approved at all. Approval covers
+    that copy only: nothing is posted or locked.
 - **FX1** Holdings (NZD) turns on ECB rates. The ECB's rates for 5 Oct 2026
   are, per EUR, NZD 1.9000 and AUD 1.7000, so Holdings' list gets AUD
   **1.117647** on 5 Oct, from "European Central Bank". A rate the owner typed for
