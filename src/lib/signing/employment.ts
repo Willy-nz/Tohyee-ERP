@@ -1,6 +1,6 @@
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { ValidationError } from "@/lib/errors";
-import { requirePayrollAccess } from "@/lib/payroll/access";
+import { requirePayrollAccess } from "@/lib/organisations/payroll-access";
 import { getEmployee } from "@/lib/payroll/employees";
 import { createSigningRequest, listSigningRequests, type SendContext, type SendResult } from "@/lib/signing/service";
 import type { SigningRequestView } from "@/lib/signing/shared";

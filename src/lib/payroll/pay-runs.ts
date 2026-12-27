@@ -4,10 +4,7 @@ import type { OrgTx } from "@/lib/db/org-transaction";
 import { ConflictError,ValidationError } from "@/lib/errors";
 import { formatDate } from "@/lib/format";
 import { assertSameRequest,requestHash } from "@/lib/idempotency";
-import {
-dec,isPositive
-} from "@/lib/money/decimal";
-import { requirePayrollAccess } from "@/lib/payroll/access";
+import { requirePayrollAccess } from "@/lib/organisations/payroll-access";
 import type { PayFrequency } from "@/lib/payroll/groups";
 import {
 lineAmount,
@@ -126,7 +123,7 @@ export async function createPayRun(
       // before the period ends starts at 0 hours unless timesheets cover every day to their finish date.
       const leavesEarly = employee.finish_date !== null && employee.finish_date < periodEnd;
       const coverage = await timesheetCoverage(tx, employee.id, periodStart, leavesEarly ? employee.finish_date! : periodEnd);
-      const fromTimesheets = coverage.allDaysCovered && isPositive(dec(coverage.totalHours));
+      const fromTimesheets = coverage.allDaysKnown;
       const hours = fromTimesheets ? coverage.totalHours : leavesEarly ? "0.00" : ordinaryHoursForPeriod(rate.ordinaryHoursPerWeek!, frequency);
       drafts.push({
         employeeId: employee.id,
@@ -163,7 +160,7 @@ export async function createPayRun(
     throw new ConflictError("The pay run couldn't be saved. Try again with a new idempotency key.");
   }
   for (const draft of drafts) {
-    await tx.query("insert into payroll_pay_run_employees (pay_run_id, employee_id) values ($1, $2)", [runId, draft.employeeId]);
+    await tx.query("insert into payroll_pay_run_employees (pay_run_id, employee_id, earnings_entry) values ($1, $2, 'default')", [runId, draft.employeeId]);
     await tx.query(
       `insert into payroll_pay_run_lines (pay_run_id, employee_id, line_number, pay_item_id, quantity, rate, amount, description)
        values ($1, $2, 1, $3, $4, $5, $6, $7)`,
@@ -172,7 +169,7 @@ export async function createPayRun(
   }
   // Leave and the usual pay from the usual week, for employees whose leave Tohyee keeps (P8).
   const created = await findRun(tx, runId);
-  for (const draft of drafts) await updateEmployeeLeave(tx, toDraftRun(created), draft.employeeId, { initial: true });
+  for (const draft of drafts) await updateEmployeeLeave(tx, toDraftRun(created), draft.employeeId);
   const payRun = await getPayRun(tx, runId);
   await writeAuditEvent(tx, {
     eventType: "payroll_pay_run.created",

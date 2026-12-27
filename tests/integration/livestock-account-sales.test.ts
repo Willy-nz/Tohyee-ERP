@@ -8,7 +8,7 @@ import { getInvoice } from "@/lib/invoices/service";
 import { recordAccountSale, voidAccountSale } from "@/lib/livestock/account-sales";
 import { headCount, setOpenings, updateLivestockSettings } from "@/lib/livestock/movements";
 import { dec, sub, toFixedString } from "@/lib/money/decimal";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { calculateGstReturn } from "@/lib/reports/gst-return";
 import { createTestOrganisation, createTestUser, describeWithDatabase, inOrganisation, key, startTestServer, type TestServer } from "../helpers/test-server";
 

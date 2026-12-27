@@ -3,7 +3,7 @@ import type { OrgTx } from "@/lib/db/org-transaction";
 import { formatDate } from "@/lib/format";
 import { add, cmp, dec, type Decimal, neg, sub, sum, ZERO_DECIMAL } from "@/lib/money/decimal";
 import { requireAccounting } from "@/lib/organisations/accounting-switch";
-import { requirePayrollAccess } from "@/lib/payroll/access";
+import { requirePayrollAccess } from "@/lib/organisations/payroll-access";
 import { irdPaymentReference } from "@/lib/payroll/ird-payments";
 import { payRunReference } from "@/lib/payroll/pay-runs";
 import { money, parseReportDates, type ReportInput } from "@/lib/payroll/report-common";

@@ -1,0 +1,6 @@
+[
+  "src/lib/backups/recovery.ts -> private-mail",
+  "src/lib/backups/service.ts -> private-mail",
+  "src/lib/quotes/service.ts -> crm",
+  "src/lib/quotes/service.ts -> signing"
+]

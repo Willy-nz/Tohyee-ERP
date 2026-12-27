@@ -3,7 +3,7 @@ import { parseIsoDate } from "@/lib/dates";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { ConflictError,ForbiddenError,ValidationError } from "@/lib/errors";
 import { assertSameRequest,requestHash } from "@/lib/idempotency";
-import { controlAccountCode,type ControlAccount } from "@/lib/invoices/service";
+import { controlAccountCode, type ControlAccount } from "@/lib/accounts/control-accounts";
 import { getJournal,parseJournalBody,postJournalBody } from "@/lib/ledger/journals";
 import { assertPostingDateAllowed } from "@/lib/ledger/period-controls";
 import { accountingEnabled } from "@/lib/organisations/accounting-switch";
@@ -13,7 +13,7 @@ type Decimal,isPositive,
 isZero,sum,
 toFixedString,ZERO_DECIMAL
 } from "@/lib/money/decimal";
-import { requirePayrollAccess } from "@/lib/payroll/access";
+import { requirePayrollAccess } from "@/lib/organisations/payroll-access";
 import { allocationOn } from "@/lib/payroll/allocations";
 import {
 PAY_ITEM_KIND_ORDER_SQL
@@ -237,7 +237,9 @@ export async function approvePayRun(
 
   const debits = [...groups.values()].sort((a, b) => a.rank - b.rank || a.order - b.order);
   const totals = totalsOf(calculated);
-  const journalId = inBooks ? await postApprovalJournal() : null;
+  // Everyone on unpaid leave: a pay run of nothing has no journal to post (LTF1).
+  const posts = inBooks && (debits.length > 0 || [...deductions.values()].some((entry) => !isZero(entry.amount)));
+  const journalId = posts ? await postApprovalJournal() : null;
   async function postApprovalJournal(): Promise<string> {
   const kiwiSaverPayable = add(dec(totals.kiwiSaverEmployee), calculated.reduce((total, entry) => add(total, dec(entry.pay!.kiwiSaverEmployerNet)), ZERO_DECIMAL));
   const credits: Array<{ accountCode: string; amount: string; description: string }> = [];
@@ -389,7 +391,7 @@ export async function approvePayRun(
               approve_request_hash = $5, approved_by_user_id = $6, approved_by_email = $7, approved_at = now(), updated_at = now(),
               in_books = $8
         where id = $1`,
-      [run.id, journalId, source, idempotencyKey, hash, tx.actor.userId, tx.actor.email, inBooks],
+      [run.id, journalId, source, idempotencyKey, hash, tx.actor.userId, tx.actor.email, posts],
     );
   } catch (error) {
     if (isUniqueViolation(error)) throw new ConflictError("That idempotency key was already used for a different pay run approval. Use a new key.");
@@ -399,7 +401,7 @@ export async function approvePayRun(
     eventType: "payroll_pay_run.approved",
     entityType: "payroll_pay_run",
     entityId: run.id,
-    details: { reference, payDate: run.pay_date, journalId, employeeCount: calculated.length, ...(inBooks ? {} : { inBooks: false }) },
+    details: { reference, payDate: run.pay_date, journalId, employeeCount: calculated.length, ...(posts ? {} : { inBooks: false }) },
   });
   return { created: true, payRun: await getPayRun(tx, run.id) };
 }

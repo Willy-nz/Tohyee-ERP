@@ -1,4 +1,4 @@
-import { addMonthsToMonthStart } from "@/lib/analytics/date-ranges";
+import { addMonthsToMonthStart } from "@/lib/date-ranges";
 import { financialYearStart, monthEndOf } from "@/lib/financial-year";
 import { CUSTOM_REPORT_LIMITS, PERIOD_LENGTHS, type PeriodLength, periodColumns } from "@/lib/reports/custom-layout";
 import { columnHeading } from "@/lib/reports/report-dates";

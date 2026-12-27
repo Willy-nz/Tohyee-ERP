@@ -28,7 +28,7 @@ import type {
   TimeEntry,
   TimeReport,
 } from "@/lib/projects/service";
-import { codesForSide } from "@/lib/tax/available-on";
+import { codesForSide } from "@/lib/tax-available-on";
 import { useExportSettings } from "@/components/exports";
 import { contactSalesTaxCode } from "@/lib/tax/exports";
 import { useConfirm } from "@/components/confirm-dialog";

@@ -19,18 +19,19 @@ import {
   type AmountsMode,
   type CreditStatus,
 } from "@/lib/invoices/amounts";
-import { controlAccountCode, GST_ACCOUNT, parseDiscountPercent, RECEIVABLE_ACCOUNT, setBaseLineAmounts } from "@/lib/invoices/service";
+import { parseDiscountPercent, setBaseLineAmounts } from "@/lib/invoices/service";
+import { controlAccountCode, GST_ACCOUNT, RECEIVABLE_ACCOUNT } from "@/lib/accounts/control-accounts";
 import { getJournal, parseJournalBody, postJournalBody, sameForeign } from "@/lib/ledger/journals";
 import {
   assertForeignLinesSupported,
-  assertForeignSalesBasis,
   contactCurrency,
   convertDocumentLines,
   exchangeRateWithSource,
   keptRateSource,
   parseRateInput,
 } from "@/lib/fx/documents";
-import { type AvailableOn, sideRefusal } from "@/lib/tax/available-on";
+import { type AvailableOn, sideRefusal } from "@/lib/tax-available-on";
+import { assertForeignSalesBasis } from "@/lib/tax/foreign-sales-basis";
 import type { TaxCategory } from "@/lib/tax/categories";
 import { assertPostingDateAllowed } from "@/lib/ledger/period-controls";
 import { currencyMinorUnits } from "@/lib/money/currency";

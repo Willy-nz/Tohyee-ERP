@@ -29,6 +29,6 @@ describe("what People and roles says after inviting", () => {
     expect(emailed.tone).toBe("warning");
     expect(emailed.text).toMatch(/^hemi@example.com already has a login on this server, but nobody has confirmed the email address belongs to whoever uses it\. They haven't been added yet\. We've emailed them a link\./);
     const notEmailed = invitationMessage("invite", "hemi@example.com", "viewer", null, { emailed: false });
-    expect(notEmailed.text).toMatch(/We couldn't email them\. Ask a server admin to send them a setup link from Users\./);
+    expect(notEmailed.text).toMatch(/We couldn't email them\. Ask a server admin to check Email in Server settings, then press Resend under Waiting to join\./);
   });
 });

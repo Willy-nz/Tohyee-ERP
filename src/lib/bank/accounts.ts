@@ -38,6 +38,12 @@ export type SimpleFinFeedStatus = { active: true; lastSyncedAt: string | null; l
 
 /** A feed with no sync tried for this long has stopped: the server was off, or its sync job isn't running. */
 export const STALE_FEED_HOURS = 48;
+/**
+ * BK48: an Akahu account counts from the last time it was asked for or, when
+ * that's worse, two days after Akahu last heard from the bank: so 4 days
+ * without anything from the bank shows, but a weekend doesn't.
+ */
+export const AKAHU_LAST_HEARD_SQL = "least(s.last_synced_at, s.feed_refreshed_at + interval '2 days')";
 const staleSql = (column: string) => `(${column} is not null and ${column} < now() - make_interval(hours => ${STALE_FEED_HOURS}))`;
 
 export type BankAccount = {
@@ -131,7 +137,7 @@ const BANK_ACCOUNT_SELECT = `
          st.active as stripe_active, st.last_synced_at as stripe_synced_at, st.last_sync_status as stripe_status,
          pp.active as paypal_active, pp.last_synced_at as paypal_synced_at, pp.last_sync_status as paypal_status,
          wi.active as wise_active, wi.last_synced_at as wise_synced_at, wi.last_sync_status as wise_status,
-         coalesce(${staleSql("s.last_synced_at")}, false) as feed_stale, coalesce(${staleSql("sf.last_synced_at")}, false) as simplefin_stale,
+         coalesce(${staleSql(AKAHU_LAST_HEARD_SQL)}, false) as feed_stale, coalesce(${staleSql("sf.last_synced_at")}, false) as simplefin_stale,
          coalesce(${staleSql("st.last_synced_at")}, false) as stripe_stale, coalesce(${staleSql("pp.last_synced_at")}, false) as paypal_stale,
          coalesce(${staleSql("wi.last_synced_at")}, false) as wise_stale
     from accounts a

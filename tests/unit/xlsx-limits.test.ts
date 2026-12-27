@@ -1,6 +1,12 @@
 import { deflateRawSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
-import { readXlsxRows } from "@/lib/bank/formats/xlsx";
+import { parseBankAmount } from "@/lib/bank/formats/common";
+import { RowError } from "@/lib/spreadsheets/delimited";
+import { readCamt053 } from "@/lib/bank/formats/statements";
+import { parseDelimited } from "@/lib/spreadsheets/delimited";
+import { readXlsxRows } from "@/lib/spreadsheets/xlsx";
+import { readDbf, readShp } from "@/lib/farming/formats";
+import { htmlToText } from "@/lib/farming/mail-providers";
 
 /** A minimal .xlsx (just the parts Tohyee reads); the reader doesn't check CRCs. */
 function xlsx(sheets: Record<string, string | Buffer>): Buffer {
@@ -74,5 +80,80 @@ describe("reading .xlsx files safely", () => {
       "xl/worksheets/sheet2.xml": Buffer.from("not deflate data"),
     });
     expect(readXlsxRows(file)).toEqual([["Kept"]]);
+  });
+
+  it("reads or refuses sheets with missing closing tags quickly", () => {
+    const quickly = (parts: Record<string, string>) => {
+      const file = xlsx(parts);
+      const started = performance.now();
+      try {
+        readXlsxRows(file);
+      } catch (error) {
+        expect(error).toBeInstanceOf(RowError);
+      }
+      expect(performance.now() - started).toBeLessThan(1000);
+    };
+    const good = sheet(`<row r="1">${cell("A1", "Kept")}</row>`);
+    const many = 200_000;
+    quickly({ "xl/sharedStrings.xml": `<sst>${"<si>".repeat(many)}</sst>`, "xl/worksheets/sheet1.xml": good });
+    quickly({ "xl/sharedStrings.xml": `<sst><si>${"<t>".repeat(many)}</si></sst>`, "xl/worksheets/sheet1.xml": good });
+    quickly({ "xl/worksheets/sheet1.xml": sheet("<row>".repeat(many)) });
+    quickly({ "xl/worksheets/sheet1.xml": sheet(`<row>${"<c>".repeat(many)}</row>`) });
+    quickly({ "xl/worksheets/sheet1.xml": sheet(`<row><c>${"<v>".repeat(many)}</c></row>`) });
+    quickly({ "xl/worksheets/sheet1.xml": sheet(`<row>${"<c ".repeat(many)}`) });
+    quickly({ "xl/workbook.xml": "<sheet ".repeat(many), "xl/_rels/workbook.xml.rels": "<Relationship ".repeat(many), "xl/worksheets/sheet1.xml": good });
+  });
+
+  it("reads shared strings, formulas, true or false, links between parts and prefixed tags", () => {
+    const file = xlsx({
+      "xl/workbook.xml": '<x:workbook xmlns:x="m" xmlns:r="r"><x:sheets><x:sheet name="One" sheetId="1" r:id="rId7"/><x:sheet name="Two" r:id="rId1"/></x:sheets></x:workbook>',
+      "xl/_rels/workbook.xml.rels": '<Relationships><Relationship Target="worksheets/sheet1.xml" Id="rId1"/><Relationship Id="rId7" Target="/xl/worksheets/first.xml"/></Relationships>',
+      "xl/sharedStrings.xml": '<sst><si><t xml:space="preserve">Tom &amp; Co </t></si><si/><si><r><t>Two </t></r><r><rPr/><t>runs</t></r></si></sst>',
+      "xl/worksheets/first.xml":
+        '<x:worksheet xmlns:x="m"><x:sheetData><x:row r="1"><x:c r="A1" t="s"><x:v>0</x:v></x:c><x:c r="C1" t="s"><x:v>2</x:v></x:c></x:row><x:row r="2"/>' +
+        '<x:row r="3"><x:c r="A3"><x:f>A1&gt;2</x:f><x:v>86.250000000000014</x:v></x:c><x:c t="b"><x:v>1</x:v></x:c><x:c t="str"><x:f>x</x:f><x:v>a&lt;b</x:v></x:c><x:c r="E3" t="s"><x:v>1</x:v></x:c></x:row></x:sheetData></x:worksheet>',
+      "xl/worksheets/sheet1.xml": sheet(`<row r="1">${cell("A1", "Not this one")}</row>`),
+    });
+    expect(readXlsxRows(file)).toEqual([["Tom & Co ", "", "Two runs"], ["86.25", "TRUE", "a<b", "", ""]]);
+  });
+});
+
+describe("reading other files safely", () => {
+  const many = 200_000;
+  const quickly = <T>(run: () => T): T => {
+    const started = performance.now();
+    const result = run();
+    expect(performance.now() - started).toBeLessThan(1000);
+    return result;
+  };
+
+  it("reads a CAMT.053 file with missing closing tags quickly", () => {
+    for (const tag of ["<Ntry>", "<Bal>", "<Acct>", "<Ntry", "<", "<Amt "]) {
+      expect(quickly(() => readCamt053(`<BkToCstmrStmt>${tag.repeat(many)}`)).lines).toEqual([]);
+    }
+    expect(quickly(() => readCamt053(`<Ntry>${"<Ustrd>".repeat(many)}</Ntry>`)).lines).toEqual([]);
+  });
+
+  it("turns HTML into text quickly, and as before", () => {
+    for (const tag of ["<script", "<style>", "<", "<br ", "<script></style>"]) quickly(() => htmlToText(tag.repeat(many)));
+    expect(htmlToText("<style>p{}</style><p>Hi <b>there</b></p><SCRIPT>x</SCRIPT>1 &lt; 2<br/>end <> a < b")).toBe(" Hi there \n 1 < 2\nend <> a < b");
+  });
+
+  it("reads very long cells quickly", () => {
+    expect(() => quickly(() => parseBankAmount(`1${" ".repeat(many)}2`))).toThrow("isn't an amount");
+    expect(quickly(() => parseDelimited(`${" ".repeat(many)}x${'"'.repeat(many)},b`))[0]).toHaveLength(2);
+    expect(parseDelimited('a, "b ""c""",""\nd,"e\nf",g"h')).toEqual([["a", 'b "c"', ""], ["d", "e\nf", 'g"h']]);
+  });
+
+  it("refuses damaged shapefiles rather than reading them for ever", () => {
+    const shp = Buffer.alloc(120);
+    shp.writeInt32BE(9994, 0);
+    shp.writeInt32LE(5, 32);
+    shp.writeInt32BE(-4, 104);
+    expect(() => readShp(shp)).toThrow("damaged");
+    const dbf = Buffer.alloc(64);
+    dbf.writeUInt32LE(4_000_000_000, 4);
+    dbf.writeUInt16LE(33, 8);
+    expect(() => readDbf(dbf, "latin1")).toThrow("damaged");
   });
 });

@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { BANK_ACCOUNT_CODE, BANK_ACCOUNT_ID, accountFromArgs, namesAccount } from "@/lib/ai/account-ref";
 import { boundedLimit, CURSOR, limitInput, pageByOffset } from "@/lib/ai/limits";
-import { GST_EVIDENCE_FIELD } from "@/lib/ai/gst-evidence";
+import { GST_EVIDENCE_FIELD } from "@/lib/bank/gst-evidence";
 import { type AiTool, type JsonSchema, schema } from "@/lib/ai/tools";
 import { PROPOSAL_FILTERS } from "@/lib/bank/coding-proposal-words";
 import { getProposal, listProposals, MAX_PROPOSAL_ROWS, type Proposal, proposeBankCoding } from "@/lib/bank/coding-proposals";

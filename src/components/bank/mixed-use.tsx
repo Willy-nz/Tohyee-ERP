@@ -1,6 +1,7 @@
 "use client";
 
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { AmountInput } from "@/components/amount-input";
 import { takesBankTransactionLines } from "@/components/bank/common";
 import { AccountSelect, Money, useAccounts } from "@/components/books";
 import { ChoiceTiles } from "@/components/choice-tiles";
@@ -537,11 +538,10 @@ function ReviewForm({
           </>
         ) : null}
         <Field label={decision === "business" ? "Amount" : "Business part"}>
-          <input
-            inputMode="decimal"
+          <AmountInput
             value={business}
             readOnly={decision === "business"}
-            onChange={(event) => setBusiness(event.target.value.trim())}
+            onChange={(typed) => setBusiness(typed.trim())}
             aria-describedby={`${id}-of`}
             required
           />

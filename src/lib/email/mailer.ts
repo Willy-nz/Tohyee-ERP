@@ -1,4 +1,4 @@
-import { mailAddressFor } from "@/lib/ai/agent-mail";
+import { mailAddressFor } from "@/lib/email/agent-mail";
 import nodemailer from "nodemailer";
 import { type ServerAdminAuth, writeAdminAuditEvent } from "@/lib/audit";
 import { withCoreTransaction } from "@/lib/db/transactions";

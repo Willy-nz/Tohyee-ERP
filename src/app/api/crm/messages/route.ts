@@ -1,4 +1,5 @@
-import { json, route, searchParams, withCrm } from "@/lib/api/http";
+import { json, route, searchParams } from "@/lib/api/http";
+import { withCrm } from "@/lib/crm/http";
 import { listConversations } from "@/lib/social/service";
 
 /** Instagram and Facebook Page conversations, latest first (SM2): `search`, `platform`, `unlinked`, `before`. Whoever the organisation lets see messages (SM3). */

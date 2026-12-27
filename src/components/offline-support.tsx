@@ -7,10 +7,11 @@ import { forgetAccount, isInstalled, recordOnlineSignIn, registerServiceWorker, 
 import { answerOffline, refreshPacks, type RefreshProgress } from "@/lib/offline/packs";
 import { clearFarmTiles, keepFarmTiles, keepsPhotosByItself } from "@/lib/farming/imagery-device";
 import { keepsFarmsHere } from "@/lib/offline/this-device";
+import { offlinePromise, useOfflineRecording } from "@/components/offline-recorders";
 import { useModules } from "@/components/modules";
 import { importOldSafetyDrafts } from "@/components/offline-queue";
 import { PACK_REFRESH_MINUTES } from "@/lib/offline/pack-inventory";
-import { sessionCheck, type SessionCheck } from "@/lib/offline/account";
+import { sessionCheck, type SessionCheck } from "@/lib/auth/expected-account";
 import { holdSending, openQueue, sharedQueue, unsentForAccount } from "@/lib/offline/queue";
 import styles from "./offline-support.module.css";
 
@@ -164,6 +165,7 @@ export async function refreshFarmPacks(userId: string, organisationId: string, o
 
 export function OfflineSupport({ userId, organisationId }: { userId: string; organisationId: string | null }) {
   const online = useOnline();
+  const recording = useOfflineRecording();
   const changed = useAccountChanged();
   // Whether this organisation farms (null until known): one that doesn't gets no farm pages offline.
   const modules = useModules(organisationId);
@@ -316,17 +318,7 @@ export function OfflineSupport({ userId, organisationId }: { userId: string; org
   if (online) return null;
   return (
     <div className={styles.banner} role="status" data-print="hide">
-      {farming === false ? (
-        <>
-          <strong>You&apos;re offline.</strong> Tohyee needs a connection to open or save anything here. Check the internet connection, then try again.
-          {unsent ? ` ${unsent} record${unsent === 1 ? " is" : "s are"} waiting on this device to be sent.` : ""}
-        </>
-      ) : (
-        <>
-          <strong>You&apos;re offline.</strong> Farm pages and farm information kept on this device still open.
-          {unsent ? ` ${unsent} record${unsent === 1 ? " is" : "s are"} waiting on this device to be sent.` : " Anything you record waits on this device until Tohyee can be reached."}
-        </>
-      )}
+      <strong>You&apos;re offline.</strong> {offlinePromise(recording, unsent)}
     </div>
   );
 }

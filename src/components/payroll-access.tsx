@@ -8,7 +8,7 @@ import { useApiData } from "@/components/hooks";
 import { Badge, Button, Card, Empty, Notice, ui } from "@/components/ui";
 import { api, errorMessage } from "@/lib/client/api";
 import { formatDateTime } from "@/lib/format";
-import type { PayrollAccessPerson } from "@/lib/payroll/access";
+import type { PayrollAccessPerson } from "@/lib/organisations/payroll-access";
 
 /** Shown instead of payroll data to someone without payroll access (example PE10). */
 export const NO_PAYROLL_ACCESS =

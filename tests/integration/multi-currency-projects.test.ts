@@ -7,7 +7,7 @@ import { todayIsoDate } from "@/lib/dates";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { approveInvoice } from "@/lib/invoices/service";
 import { getJournal } from "@/lib/ledger/journals";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import {
   createProject,
   createTask,
@@ -313,7 +313,9 @@ describeWithDatabase("multi-currency projects and CRM", () => {
     const before = await journals();
     const extras = await project("Extras", acme.id);
     const extra = await task(extras.id, { name: "Extra", chargeType: "fixed", rate: "50.00" });
-    await run((tx) => updateOrganisationSettings(tx, { gstBasis: "payments" }));
+    // MC84: the change itself is refused while foreign invoices are open, so an organisation already on it is set up directly.
+    await expect(run((tx) => updateOrganisationSettings(tx, { gstBasis: "payments" }))).rejects.toThrow("Still open: invoice INV-0001, invoice INV-0002.");
+    await run((tx) => tx.query("update organisation_settings set gst_basis = 'payments' where id = true"));
     try {
       await expect(
         run((tx) => invoiceProject(tx, extras.id, { idempotencyKey: key("inv"), invoiceDate: "2026-07-25", dueDate: "2026-08-20", accountCode: "4000", taxCode: "ZERO", taskIds: [extra], exchangeRate: "1.6" })),

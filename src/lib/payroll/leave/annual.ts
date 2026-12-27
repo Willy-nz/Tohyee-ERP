@@ -20,6 +20,8 @@ export const EIGHT_PERCENT = "0.08";
 export type UnpaidLeave = {
   start: string;
   end: string;
+  /** Why (parental, sick, other...); decides how a public holiday inside it is treated (LTF1). */
+  reason?: string;
   /** Unpaid sick, bereavement or family violence leave, parental, volunteers or ACC leave: always counts (s 16(2)(a)). */
   statutory: boolean;
   /** A written agreement to count leave of more than a week (s 16(2)(b), s 16(3)). */
@@ -212,7 +214,8 @@ export type TerminationResult = {
  * entitlement at the greater of OWP and AWE (s 24), the public holidays
  * the untaken time would have covered (s 40(3)), and 8% of gross earnings
  * since the last entitlement with both of those added (s 25, s 26; decision
- * 17), less advance holiday pay. Each part rounded once, and a part
+ * 17), less advance holiday pay. Either way the 8% is also on the pay for
+ * untaken alternative holidays (LTF4). Each part rounded once, and a part
  * already rounded counts in the 8% at the amount paid.
  */
 export function terminationHolidayPay(input: TerminationInput): TerminationResult {
@@ -252,6 +255,9 @@ export function terminationHolidayPay(input: TerminationInput): TerminationResul
     });
     gross = add(gross, dec(amount));
   }
+  // Untaken alternative holidays are paid in the same final pay, so the 8% is on them too (LTF4; Employment NZ, final pay).
+  const alternatives = sum(input.alternativeHolidays.map((holiday) => dec(toFixedString(holiday.pay, 2))));
+  gross = add(gross, alternatives);
   const eight = mul(gross, dec(EIGHT_PERCENT));
   const net = sub(eight, input.advancePaid);
   let advanceExcess: string | null = null;
@@ -267,6 +273,7 @@ export function terminationHolidayPay(input: TerminationInput): TerminationResul
         section: input.entitled ? "s 25" : "s 23",
         grossEarnings: toFixedString(gross, 6),
         since: input.grossSinceDate,
+        ...(isPositive(alternatives) ? { alternativeHolidays: toFixedString(alternatives, 2) } : {}),
         eightPercent: toFixedString(eight, 6),
         advancePaid: toFixedString(input.advancePaid, 2),
       },

@@ -1,3 +1,4 @@
+import { controlAccountCode, GST_ACCOUNT, RECEIVABLE_ACCOUNT } from "@/lib/accounts/control-accounts";
 import { documentFilters, type DocumentFilters } from "@/lib/document-search";
 import { getGstRegistration, isRegisteredOn, registrationRefusal } from "@/lib/tax/registration";
 import { openingAmounts, openingLineDescription, type OpeningLine } from "@/lib/import/opening-gst";
@@ -13,6 +14,7 @@ import { planDocumentStock, planDocumentVoid } from "@/lib/inventory/stock";
 import { fillLinesFromItems, isBlank, LINE_ITEM_COLUMNS, LINE_ITEM_JOINS, lineForHash, lineItemFields, type LineItemFields, type LineItemRef, type LineItemRow, parseLineItem, resolveLineItems, type ResolvedLineItem } from "@/lib/items/lines";
 import { parseIsoDate } from "@/lib/dates";
 import type { OrgTx } from "@/lib/db/org-transaction";
+import { voidGstReason } from "@/lib/documents/opening-void";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { listSort } from "@/lib/lists/sort";
 import { assertSameRequest, requestHash } from "@/lib/idempotency";
@@ -26,14 +28,14 @@ import {
 import { getJournal, parseJournalBody, postJournalBody, sameForeign } from "@/lib/ledger/journals";
 import {
   assertForeignLinesSupported,
-  assertForeignSalesBasis,
   contactCurrency,
   convertDocumentLines,
   exchangeRateWithSource,
   keptRateSource,
   parseRateInput,
 } from "@/lib/fx/documents";
-import { type AvailableOn, sideRefusal } from "@/lib/tax/available-on";
+import { type AvailableOn, sideRefusal } from "@/lib/tax-available-on";
+import { assertForeignSalesBasis } from "@/lib/tax/foreign-sales-basis";
 import type { TaxCategory } from "@/lib/tax/categories";
 import { assertPostingDateAllowed } from "@/lib/ledger/period-controls";
 import { currencyMinorUnits } from "@/lib/money/currency";
@@ -1369,40 +1371,6 @@ export async function deleteInvoice(tx: OrgTx, invoiceIdInput: unknown): Promise
   });
 }
 
-export type ControlAccount = { systemKey: string; label: string; accountClass: string };
-
-export const RECEIVABLE_ACCOUNT: ControlAccount = { systemKey: "accounts_receivable", label: "accounts receivable", accountClass: "asset" };
-export const GST_ACCOUNT: ControlAccount = { systemKey: "gst", label: "GST", accountClass: "liability" };
-
-/**
- * A control account, found by its system key (see the default chart: 1100
- * for accounts receivable, 2000 for accounts payable and 2100 for GST).
- * `refused` says what can't be done without it.
- */
-export async function controlAccountCode(tx: OrgTx, control: ControlAccount, refused: string): Promise<string> {
-  const result = await tx.query<{ code: string; name: string; account_class: string; currency_code: string | null }>(
-    "select code, name, account_class, currency_code from accounts where system_key = $1",
-    [control.systemKey],
-  );
-  const row = result.rows[0];
-  if (!row) {
-    throw new ValidationError(
-      `No account is set up as ${control.label}, so ${refused}. A new organisation gets one in its starting chart of accounts.`,
-    );
-  }
-  if (row.account_class !== control.accountClass) {
-    throw new ValidationError(
-      `Account ${row.code} (${row.name}) is used for ${control.label}, so it has to be an ${control.accountClass} account.`,
-    );
-  }
-  if (row.currency_code !== null) {
-    throw new ValidationError(
-      `Account ${row.code} (${row.name}) is used for ${control.label}, so it has to be in the base currency, not ${row.currency_code}.`,
-    );
-  }
-  return row.code;
-}
-
 async function invoiceControlAccounts(tx: OrgTx): Promise<{ receivable: string; gst: string }> {
   const refused = "invoices can't be approved";
   return {
@@ -1612,13 +1580,13 @@ export async function approveInvoice(
 export async function voidInvoice(
   tx: OrgTx,
   invoiceIdInput: unknown,
-  command: { source?: unknown; idempotencyKey: unknown; voidDate: unknown },
+  command: { source?: unknown; idempotencyKey: unknown; voidDate: unknown; gstReason?: unknown },
 ): Promise<{ created: boolean; invoice: Invoice }> {
   const invoiceId = requireId(invoiceIdInput, "invoiceId");
   const source = optionalSource(command.source);
   const idempotencyKey = requireIdempotencyKey(command.idempotencyKey);
   const voidDate = parseIsoDate(command.voidDate, "voidDate");
-  const hash = requestHash("invoice_void", { invoiceId, voidDate });
+  const hash = requestHash("invoice_void", { invoiceId, voidDate, ...(command.gstReason == null ? {} : { gstReason: command.gstReason }) });
   const replay = async () => {
     const earlier = await findByKey(tx, "void", source, idempotencyKey);
     if (!earlier) {
@@ -1664,6 +1632,8 @@ export async function voidInvoice(
     throw new ValidationError(`The void date can't be before the invoice date (${current.invoiceDate}).`);
   }
 
+  const gstReason = voidGstReason("invoice", current, command.gstReason);
+
   const original = await getJournal(tx, current.approvalJournalId!);
   const voidStock = await planDocumentVoid(
     tx,
@@ -1701,9 +1671,9 @@ export async function voidInvoice(
       `update sales_invoices
           set status = 'voided', void_date = $2, void_journal_id = $3, void_command_source = $4,
               void_idempotency_key = $5, void_request_hash = $6, voided_by_user_id = $7, voided_by_email = $8,
-              voided_at = now(), updated_at = now()
+              voided_at = now(), updated_at = now(), void_gst_reason = $9
         where id = $1`,
-      [invoiceId, voidDate, posted.journal.id, source, idempotencyKey, hash, tx.actor.userId, tx.actor.email],
+      [invoiceId, voidDate, posted.journal.id, source, idempotencyKey, hash, tx.actor.userId, tx.actor.email, gstReason],
     );
   } catch (error) {
     if (isUniqueViolation(error)) {
@@ -1717,7 +1687,7 @@ export async function voidInvoice(
     eventType: "invoice.voided",
     entityType: "sales_invoice",
     entityId: invoiceId,
-    details: { invoiceNumber: current.invoiceNumber, voidDate, journalId: posted.journal.id },
+    details: { invoiceNumber: current.invoiceNumber, voidDate, journalId: posted.journal.id, ...(gstReason ? { gstReason } : {}) },
   });
   return { created: true, invoice: await getInvoice(tx, invoiceId) };
 }

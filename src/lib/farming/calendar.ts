@@ -2,8 +2,8 @@ import { createHash, randomBytes } from "node:crypto";
 import { forgetMemberFarmAccess, requireFarmAccess, visibleFarmIds } from "./access";
 import { farmWorkAllows } from "@/lib/auth/roles";
 import { writeAuditEvent } from "@/lib/audit";
-import { googleApp, microsoftApp } from "@/lib/crm/mail/service";
-import { exchangeCode, MAIL_PROVIDERS, type MailProvider, mailboxAddress, type ProviderApp, refreshAccess, authorisationUrl } from "@/lib/crm/mail/providers";
+import { googleApp, microsoftApp } from "@/lib/email/provider-apps";
+import { exchangeCode, MAIL_PROVIDERS, type MailProvider, mailboxAddress, type ProviderApp, refreshAccess, authorisationUrl } from "@/lib/email/oauth-providers";
 import { parseIsoDate } from "@/lib/dates";
 import { type Actor, assertOrganisationUsable, type OrgTx, withOrganisationTransaction } from "@/lib/db/org-transaction";
 import { ConflictError, ForbiddenError, NotFoundError, UnavailableError, ValidationError } from "@/lib/errors";
@@ -11,9 +11,10 @@ import { requireFarming } from "@/lib/farming/paddocks";
 import { type FarmMail, FARM_GOOGLE_SCOPES, FARM_MICROSOFT_SCOPES, fetchFarmMail, type FolderListing, listFolderMailIds, listMailFolders, type MailFolder } from "@/lib/farming/mail-providers";
 import { type CalendarItem, CALENDAR_KINDS, type ChosenFolder, type CalendarKind, calendarFeed, type FeedEvent, isRepeatDate, type Repeat, repeatDates, REPEATS, teamView } from "@/lib/farming/calendar-shared";
 import { type Arrangement, type FarmMailKind, nzDay, readEmail } from "@/lib/farming/mail-rules";
-import { RequestLimiter } from "@/lib/ai/limits";
+import { RequestLimiter } from "@/lib/net/request-limiter";
 import { coreQuery } from "@/lib/db/transactions";
 import { listOrganisationsForJobs } from "@/lib/organisations/admin";
+import { isCurrentMember } from "@/lib/organisations/current-member";
 import { getMembership, getOrganisation, type OrganisationRecord, parseOrganisationId } from "@/lib/organisations/registry";
 import { decryptSecret, encryptSecret, secretsAvailable } from "@/lib/secrets";
 import { optionalString, requireOneOf, requireString } from "@/lib/validation";
@@ -749,6 +750,8 @@ export async function checkFarmMailbox(organisation: OrganisationRecord, account
   const { account, folders, app } = await loadAccount(organisation, accountId, true);
   // A mailbox connected only from My mail isn't read for the farm calendar.
   if (folders.length === 0 || !account.farm_calendar) return { read: 0, items: 0 };
+  // FC15: nor one whose owner's access dates have ended or whose login is off. It carries on if they're let back in.
+  if (!(await isCurrentMember(organisation.id, account.user_id))) return { read: 0, items: 0 };
   try {
     const { token, refreshed } = await accessToken(account, app, now);
     // Gmail's labels once a check: which still exist, and their sublabels.

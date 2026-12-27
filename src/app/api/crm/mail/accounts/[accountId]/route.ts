@@ -1,5 +1,6 @@
 import { roleAtLeast } from "@/lib/auth/roles";
-import { json, readJson, route, searchParams, withCrm } from "@/lib/api/http";
+import { json, readJson, route, searchParams } from "@/lib/api/http";
+import { withCrm } from "@/lib/crm/http";
 import { disconnect, setVisibility } from "@/lib/crm/mail/service";
 
 type Context = { params: Promise<{ accountId: string }> };

@@ -9,7 +9,8 @@ import { add, cmp, dec, type Decimal, isNegative, isZero, mul, mulDiv, neg, pars
 import { optionalSource, optionalString, requireIdempotencyKey, requireOneOf, requireString } from "@/lib/validation";
 import { CHATHAM_KINDS, classesOf, classKey, className, findClass, KIND_NAMES, LIVESTOCK_KINDS, type LivestockKind, NSC_KIND_NAMES, NSC_RATE_KIND } from "./classes";
 import { carriedOpeningValue, type HighPricedAnimal, highPricedValueAt, listHighPriced } from "./high-priced";
-import { getLivestockSettings, requireLivestock, requireYearEnd, yearFacts, type YearFacts } from "./movements";
+import { requireLivestock, requireYearEnd, yearFacts, type YearFacts } from "./movements";
+import { getLivestockSettings } from "@/lib/reports/livestock-settings";
 
 /*
  * The livestock year-end valuation (examples LV4-LV12). Herd scheme: opening stock revalued to this

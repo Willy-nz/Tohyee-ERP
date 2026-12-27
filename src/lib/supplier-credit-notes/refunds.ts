@@ -6,7 +6,7 @@ import { parseIsoDate } from "@/lib/dates";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { assertSameRequest, requestHash } from "@/lib/idempotency";
-import { controlAccountCode } from "@/lib/invoices/service";
+import { controlAccountCode } from "@/lib/accounts/control-accounts";
 import { foreignRefund, foreignRefundFields, openBase, parseRateInput } from "@/lib/fx/documents";
 import { getJournal, parseJournalBody, postJournalBody, sameForeign } from "@/lib/ledger/journals";
 import { currencyMinorUnits } from "@/lib/money/currency";

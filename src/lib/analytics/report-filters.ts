@@ -1,5 +1,5 @@
 import { ValidationError } from "@/lib/errors";
-import { DATE_PRESETS, isDatePreset, presetRange, type DatePreset } from "@/lib/analytics/date-ranges";
+import { DATE_PRESETS, isDatePreset, presetRange, type DatePreset } from "@/lib/date-ranges";
 import type { ColumnInfo, Filter } from "@/lib/analytics/query";
 
 /**

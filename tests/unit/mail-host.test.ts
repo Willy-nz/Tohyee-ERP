@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assertPublicMailHost, checkMailHost, privateAddress, setMailHostResolverForTests } from "@/lib/analytics/mail-host";
+import { assertPublicMailHost, checkMailHost, privateAddress, setMailHostResolverForTests } from "@/lib/net/mail-host";
 
 describe("report mailbox hosts must be on the internet", () => {
   it("treats this server, its networks and cloud metadata as private", () => {

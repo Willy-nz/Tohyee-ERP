@@ -1,7 +1,7 @@
 import { route, searchParams, withPayrollAccess } from "@/lib/api/http";
 import { getLogo } from "@/lib/organisations/logo";
 import { getPayslip } from "@/lib/payroll/payslips";
-import { renderPayslipPdf } from "@/lib/pdf/payslip";
+import { renderPayslipPdf } from "@/lib/payroll/payslip-pdf";
 
 type Context = { params: Promise<{ payRunId: string; employeeId: string }> };
 

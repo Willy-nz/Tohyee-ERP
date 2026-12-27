@@ -1,4 +1,5 @@
-import { json, readJson, route, searchParams, withCrm } from "@/lib/api/http";
+import { json, readJson, route, searchParams } from "@/lib/api/http";
+import { withCrm } from "@/lib/crm/http";
 import { createSalesTeam, listSalesTeams } from "@/lib/crm/teams";
 
 /** The sales teams: anyone in the CRM can see who's in which. */

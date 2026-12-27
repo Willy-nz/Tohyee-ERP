@@ -13,6 +13,7 @@ import { formatDateTime } from "@/lib/format";
 import { invitationMessage, type InvitationOutcome } from "@/lib/organisations/invite-messages";
 import type { Handover } from "@/lib/organisations/handover";
 import type { Member } from "@/lib/organisations/members";
+import type { WaitingMember } from "@/lib/organisations/waiting-members";
 import { useConfirm } from "@/components/confirm-dialog";
 import { MemberCameraAccess } from "@/components/farm-security";
 import { MemberFarms } from "@/components/member-farms";
@@ -45,7 +46,7 @@ const ROLE_HELP: Record<Role, string> = {
 function Members({ organisationId }: { organisationId: string }) {
   const confirm = useConfirm();
   const { user, current, can } = useWorkspace();
-  const members = useApiData<{ members: Member[] }>(`/api/organisations/${organisationId}/members`);
+  const members = useApiData<{ members: Member[]; waiting: WaitingMember[] }>(`/api/organisations/${organisationId}/members`);
   const handover = useApiData<{ handover: Handover | null }>(can("admin") ? `/api/organisations/${organisationId}/handover` : null);
   const [status, setStatus] = useState<{ tone: "success" | "error" | "warning"; text: string } | null>(null);
   const [shownLink, setShownLink] = useState<{ email: string; url: string; expiresAt: string; localOnly: boolean } | null>(null);
@@ -131,10 +132,10 @@ function Members({ organisationId }: { organisationId: string }) {
     }
   }
 
-  async function resend(member: Member) {
+  async function resend(member: { userId: string; email: string }) {
     try {
-      const result = await api<{ invitation: InvitationOutcome }>(`/api/organisations/${organisationId}/members/${member.userId}/invitation`, { method: "POST" });
-      showInvitation("resend", member.email, null, result.invitation);
+      const result = await api<{ invitation: InvitationOutcome | null; waiting?: { emailed: boolean } }>(`/api/organisations/${organisationId}/members/${member.userId}/invitation`, { method: "POST" });
+      showInvitation("resend", member.email, null, result.invitation, result.waiting ?? null);
     } catch (caught) {
       setShownLink(null);
       setStatus({ tone: "error", text: errorMessage(caught) });
@@ -247,8 +248,63 @@ function Members({ organisationId }: { organisationId: string }) {
           </Card>
         </div>
       ) : null}
+      {members.data?.waiting.length ? (
+        <Card title="Waiting to join" description="They already have a login on this server and need to confirm the email address is theirs. They join as soon as they do.">
+          <div className={ui.tableWrap}>
+            <table className={`${ui.table} ${ui.stackOnPhone}`}>
+              <thead>
+                <tr>
+                  <th>Email</th>
+                  <th>Role</th>
+                  <th>Invitation</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {members.data.waiting.map((person) => {
+                  const locked = person.role === "owner" && !isOwner;
+                  return (
+                    <tr key={person.userId}>
+                      <td data-label="Email" style={{ overflowWrap: "anywhere" }}>{person.email}</td>
+                      <td data-label="Role">{ROLE_LABELS[person.role]}</td>
+                      <td data-label="Invitation">
+                        {person.emailedAt ? `Emailed ${formatDateTime(person.emailedAt)}` : <Badge tone="amber">Email not sent</Badge>}
+                        <div className={ui.muted}>Waits until {formatDateTime(person.expiresAt)}</div>
+                      </td>
+                      <td className={ui.num}>
+                        <span style={{ display: "inline-flex", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
+                          <Button variant="secondary" size="small" disabled={locked} onClick={() => void resend(person)} aria-label={`Resend invitation to ${person.email}`}>
+                            Resend
+                          </Button>
+                          <Button
+                            variant="danger"
+                            size="small"
+                            disabled={locked}
+                            aria-label={`Cancel invitation to ${person.email}`}
+                            onClick={async () => {
+                              if (await confirm(`Cancel the invitation to ${person.email}? They won't join this organisation. Their login isn't changed.`)) {
+                                void run(
+                                  () => api(`/api/organisations/${organisationId}/members/${person.userId}/invitation`, { method: "DELETE" }),
+                                  `Cancelled the invitation to ${person.email}.`,
+                                );
+                              }
+                            }}
+                          >
+                            Cancel
+                          </Button>
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      ) : null}
       <Card
         title="People with access"
+        description="Owners control this organisation. To hand it over, make someone else an owner, then change your own role. Running the server (server admin) is separate and is set in Users."
         actions={
           <Field label="Show">
             <select value={filter} onChange={(event) => setFilter(event.target.value as AccessFilter)}>
@@ -292,7 +348,13 @@ function Members({ organisationId }: { organisationId: string }) {
                       {!member.isActive ? <Badge tone="red">{member.agentOf ? "Turned off" : "Login disabled"}</Badge> : null}
                       {member.agentOf ? <div className={ui.muted}>Works for {member.agentOf.displayName}. It can&apos;t sign in, and never does more than their role allows.</div> : null}
                       {member.invited && member.invitationSentAt ? (
-                        <div className={ui.muted}>Sent {formatDateTime(member.invitationSentAt)}</div>
+                        <div className={ui.muted}>
+                          {!member.invitationLink
+                            ? `Sent ${formatDateTime(member.invitationSentAt)}. The link was used or has expired: press Resend.`
+                            : member.invitationLink.emailed
+                              ? `Emailed ${formatDateTime(member.invitationSentAt)}. The link lasts until ${formatDateTime(member.invitationLink.expiresAt)}.`
+                              : `Not emailed. The link you were shown lasts until ${formatDateTime(member.invitationLink.expiresAt)}; Resend makes a new one.`}
+                        </div>
                       ) : null}
                       <div>
                         <Link href={`/operations/members/activity?user=${member.userId}`} aria-label={`What ${member.displayName} did`}>

@@ -8,7 +8,7 @@ import { listBudgets, setBudgetAmounts } from "@/lib/budgets/service";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { coreQuery } from "@/lib/db/transactions";
 import { postJournal } from "@/lib/ledger/journals";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import {
   addAdjustment,
   addPayment,
@@ -16,10 +16,10 @@ import {
   getIncomeTaxSettings,
   getIncomeTaxYear,
   removePayment,
-  saveIncomeTaxYear,
   setAccountTreatment,
   updateIncomeTaxSettings,
 } from "@/lib/tax/income/service";
+import { saveIncomeTaxYear } from "@/lib/tax/income/year-save";
 import { apiRequest, createTestOrganisation, createTestUser, describeWithDatabase, inOrganisation, key, sessionCookieFor, startTestServer, type TestServer } from "../helpers/test-server";
 
 const noContext = undefined as unknown;
@@ -66,13 +66,13 @@ describeWithDatabase("income tax: taxable income, provisional and end-of-year ta
   });
 
   it("ITX2 treatments suit the account, and 7040 starts as not taxable", async () => {
-    await expect(as(async (tx) => setAccountTreatment(tx, { accountId: await accountId("6903"), treatment: "not_taxable" }))).rejects.toThrow("expense account");
-    await expect(as(async (tx) => setAccountTreatment(tx, { accountId: await accountId("4000"), treatment: "not_deductible" }))).rejects.toThrow("income account");
-    await expect(as(async (tx) => setAccountTreatment(tx, { accountId: await accountId("1000"), treatment: "full" }))).rejects.toThrow("isn't an income or expense account");
-    await expect(as(async (tx) => setAccountTreatment(tx, { accountId: await accountId("6904"), treatment: "business_use", businessUsePercent: "100" }))).rejects.toThrow("under 100");
-    await as(async (tx) => setAccountTreatment(tx, { accountId: await accountId("6902"), treatment: "entertainment_50" }));
-    await as(async (tx) => setAccountTreatment(tx, { accountId: await accountId("6903"), treatment: "not_deductible" }));
-    const vehicle = await as(async (tx) => setAccountTreatment(tx, { accountId: await accountId("6904"), treatment: "business_use", businessUsePercent: "80" }));
+    await expect(as(async (tx) => setAccountTreatment(tx, { incomeYear: 2026, accountId: await accountId("6903"), treatment: "not_taxable" }))).rejects.toThrow("expense account");
+    await expect(as(async (tx) => setAccountTreatment(tx, { incomeYear: 2026, accountId: await accountId("4000"), treatment: "not_deductible" }))).rejects.toThrow("income account");
+    await expect(as(async (tx) => setAccountTreatment(tx, { incomeYear: 2026, accountId: await accountId("1000"), treatment: "full" }))).rejects.toThrow("isn't an income or expense account");
+    await expect(as(async (tx) => setAccountTreatment(tx, { incomeYear: 2026, accountId: await accountId("6904"), treatment: "business_use", businessUsePercent: "100" }))).rejects.toThrow("under 100");
+    await as(async (tx) => setAccountTreatment(tx, { incomeYear: 2026, accountId: await accountId("6902"), treatment: "entertainment_50" }));
+    await as(async (tx) => setAccountTreatment(tx, { incomeYear: 2026, accountId: await accountId("6903"), treatment: "not_deductible" }));
+    const vehicle = await as(async (tx) => setAccountTreatment(tx, { incomeYear: 2026, accountId: await accountId("6904"), treatment: "business_use", businessUsePercent: "80" }));
     expect(vehicle).toMatchObject({ treatment: "business_use", businessUsePercent: "80", isSet: true });
     const cookie = await sessionCookieFor(owner);
     const response = await treatmentsRoute.GET(apiRequest(`/api/income-tax/treatments?organisationId=${encodeURIComponent(org)}`, { cookie }), noContext);

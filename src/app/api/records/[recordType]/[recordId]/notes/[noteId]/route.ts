@@ -1,4 +1,5 @@
-import { json, readJson, route, withRecord } from "@/lib/api/http";
+import { json, readJson, route } from "@/lib/api/http";
+import { withRecord } from "@/lib/crm/http";
 import { deleteNote, editNote } from "@/lib/records/extras";
 
 type Context = { params: Promise<{ recordType: string; recordId: string; noteId: string }> };

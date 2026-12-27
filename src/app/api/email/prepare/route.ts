@@ -1,5 +1,5 @@
 import { json, route, searchParams, withOrganisation } from "@/lib/api/http";
-import { prepareDocumentEmail } from "@/lib/email/documents";
+import { prepareDocumentEmail } from "@/lib/document-emails/documents";
 import { statementFromParams } from "@/lib/email/params";
 import { linkBeforeSending } from "@/lib/payments/links";
 

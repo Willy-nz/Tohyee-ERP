@@ -1,7 +1,7 @@
 import { writeAuditEvent } from "@/lib/audit";
 import { getOpportunity, updateOpportunity } from "@/lib/crm/service";
 import { listStages, salesProcessOf } from "@/lib/crm/stages";
-import { crmEnabled } from "@/lib/crm/switch";
+import { crmEnabled } from "@/lib/organisations/crm-switch";
 import type { OrgTx } from "@/lib/db/org-transaction";
 
 /**

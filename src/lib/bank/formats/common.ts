@@ -1,3 +1,4 @@
+import { RowError } from "@/lib/spreadsheets/delimited";
 import { dec, isZero, significantScale, toFixedString } from "@/lib/money/decimal";
 
 /**
@@ -39,7 +40,7 @@ export const STATEMENT_FORMAT_LABELS: Readonly<Record<StatementFormat | "akahu" 
 
 export type DateOrder = "dmy" | "mdy" | "ymd";
 
-export class RowError extends Error {}
+const MAX_AMOUNT_LENGTH = 200;
 
 const MONTHS: Record<string, number> = {
   jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, sept: 9, oct: 10, nov: 11, dec: 12,
@@ -106,6 +107,8 @@ export function parseBankDate(input: string, order: DateOrder = "dmy"): string |
 export function parseBankAmount(input: string, options: { decimalComma?: boolean } = {}): string | null {
   let text = input.trim();
   if (!text) return null;
+  // No bank writes an amount this long, and the patterns below are for short text.
+  if (text.length > MAX_AMOUNT_LENGTH) throw new RowError(`"${text.slice(0, 40)}…" isn't an amount.`);
   let negative = false;
   if (/^\(.*\)$/.test(text)) {
     negative = true;
@@ -159,17 +162,6 @@ export function describe(parts: Array<string | null | undefined>, fallback = "Tr
     }
   }
   return cleanText(words.join(" "), 500) ?? fallback;
-}
-
-/** Decodes a file as UTF-8, falling back to Windows-1252 (common for bank exports). */
-export function decodeText(bytes: Uint8Array): string {
-  let text: string;
-  try {
-    text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-  } catch {
-    text = new TextDecoder("windows-1252").decode(bytes);
-  }
-  return text.replace(/^﻿/, "");
 }
 
 export function makeLine(fields: {

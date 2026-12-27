@@ -1,4 +1,5 @@
-import { json, route, searchParams, withCrm } from "@/lib/api/http";
+import { json, route, searchParams } from "@/lib/api/http";
+import { withCrm } from "@/lib/crm/http";
 import { teamForecast } from "@/lib/crm/forecast-teams";
 
 /**

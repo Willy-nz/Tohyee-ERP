@@ -3,7 +3,7 @@ import { ValidationError } from "@/lib/errors";
 import {
 dec,toFixedString
 } from "@/lib/money/decimal";
-import { requirePayrollAccess } from "@/lib/payroll/access";
+import { requirePayrollAccess } from "@/lib/organisations/payroll-access";
 import { PayRun,PayRunSummary,PayRunTimesheets } from "@/lib/payroll/pay-runs/types";
 import { calculateRun,coverageFor,notesFor,rateForPeriod,toLine,toPayRunTimesheets,totalsOf,trimRate } from "@/lib/payroll/pay-runs/calculation";
 import { RUN_COLUMNS,RUN_FROM,RunRow,approverMustDiffer,findRun,toSummary } from "@/lib/payroll/pay-runs/rows";

@@ -1,6 +1,6 @@
 import { requireAuth } from "@/lib/api/http";
 import { requireOrganisationRole } from "@/lib/auth/guard";
-import { assertDemoAllows } from "@/lib/demo/guard";
+import { assertDemoAllows } from "@/lib/organisations/demo-guard";
 import type { Role } from "@/lib/auth/roles";
 import type { Actor } from "@/lib/db/org-transaction";
 import type { OrganisationRecord } from "@/lib/organisations/registry";

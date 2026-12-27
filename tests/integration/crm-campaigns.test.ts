@@ -10,7 +10,7 @@ import { convertLead, createIntakeLead, createLead, getLead, importLeads } from 
 import { createOpportunity, createPerson, getOpportunity, updateOpportunity } from "@/lib/crm/service";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { coreQuery } from "@/lib/db/transactions";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { encryptSecret } from "@/lib/secrets";
 import {
   apiRequest,

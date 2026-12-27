@@ -14,7 +14,11 @@
  *   this page has it), Saved on this device (kept, not ready to send, such
  *   as a run still being recorded), Waiting to send, Synced (the server
  *   said it was recorded), Needs attention (the server refused it, with
- *   its reason; never sent again by itself).
+ *   its reason, and never sent again by itself; or it has failed several
+ *   times and may or may not have been saved, so it's tried again hourly).
+ * - One item that fails doesn't hold up the rest: small records go before
+ *   photos, and only later records about the same thing wait for it
+ *   (queue-order.ts).
  * - The latest stored copy is read before each send, and only the item
  *   being sent changes. Once a send has been tried an item isn't changed in
  *   place (its first send may have arrived): a change is a new item.
@@ -38,8 +42,11 @@
  * it's sent. Browser-safe; tests use fake-indexeddb.
  */
 
-import { expectedAccountHeaders, isAccountChanged } from "./account";
+import { expectedAccountHeaders, isAccountChanged } from "@/lib/auth/expected-account";
 import { isQuotaError, openOfflineDb, request } from "./idb";
+import { blockedBy, FAILURES_IN_A_ROW, hasFiles, needsAttention, nextToSend, NO_ANSWERS_IN_A_ROW, sendTimeoutMs, withoutLetGo } from "./queue-order";
+
+export { blockedBy };
 
 export type QueueScope = { server: string; userId: string; organisationId: string };
 
@@ -67,6 +74,9 @@ export const QUEUE_STATUS_HELP: Record<ShownStatus, string> = {
   synced: "Tohyee has it.",
   attention: "Tohyee refused it. Check the reason, then fix it or let it go.",
 };
+
+/** The same for an item that keeps failing: Tohyee never said no, and a lost answer looks the same as a failure. */
+export const STUCK_HELP = "It keeps failing, so Tohyee may or may not have it. It's tried again every hour, and never recorded twice.";
 
 /** A value in the request body taken from an earlier item's result, once that's synced. */
 export type QueueRef = {
@@ -113,6 +123,11 @@ export type QueueItem = {
   createdAt: string;
   updatedAt: string;
   syncedAt: string | null;
+  /** Sends that failed on this item (a server error, no answer in time), when, and whether it has failed enough to need a person. Absent on items kept by an earlier version. */
+  failures?: number;
+  firstFailedAt?: string | null;
+  lastFailedAt?: string | null;
+  stuck?: boolean;
   /** Small facts for the screen that made it (the machine checked, a walk's paddock); never sent. */
   meta: Record<string, unknown>;
 };
@@ -144,7 +159,12 @@ export type NewQueueItem = {
  */
 export const SERVER_ONLY_KINDS = new Set(["safety.release", "safety.action.check", "safety.action.close", "safety.action.reopen", "permission.change"]);
 
-export type SendResult = { outcome: "done"; result: unknown } | { outcome: "refused"; message: string } | { outcome: "unreachable"; signIn?: boolean; accountChanged?: boolean };
+export type SendResult =
+  | { outcome: "done"; result: unknown }
+  | { outcome: "refused"; message: string }
+  /** This item failed, and may or may not have been saved: a server error, or (`noAnswer`) nothing back in time. Others are still tried. */
+  | { outcome: "failed"; message: string; noAnswer?: boolean }
+  | { outcome: "unreachable"; signIn?: boolean; accountChanged?: boolean };
 
 /** A failed send's outcome from its HTTP status: 4xx (bar sign-in, timeouts and limits) is a refusal; anything else is tried again. */
 export function sendOutcome(status: number | null, message: string): SendResult {
@@ -161,30 +181,42 @@ export type Sender = (item: QueueItem, body: Record<string, unknown>) => Promise
  * browser is now signed in as someone else, Tohyee refuses it and it stays
  * waiting for its own account.
  */
-export function fetchSender(fetcher: typeof fetch = fetch): Sender {
+export function fetchSender(fetcher: typeof fetch = fetch, timeoutMs: (bodyLength: number) => number = sendTimeoutMs): Sender {
   return async (item, body) => {
-    let response: Response;
+    const text = JSON.stringify(body);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs(text.length));
+    const tooSlow: SendResult = { outcome: "failed", noAnswer: true, message: "Tohyee didn't answer in time." };
     try {
-      response = await fetcher(item.request.path, {
-        method: item.request.method,
-        headers: { "content-type": "application/json", ...expectedAccountHeaders(item.userId) },
-        body: JSON.stringify(body),
-        cache: "no-store",
-        credentials: "same-origin",
-      });
-    } catch {
-      return { outcome: "unreachable" };
+      let response: Response;
+      try {
+        response = await fetcher(item.request.path, {
+          method: item.request.method,
+          headers: { "content-type": "application/json", ...expectedAccountHeaders(item.userId) },
+          body: text,
+          cache: "no-store",
+          credentials: "same-origin",
+          signal: controller.signal,
+        });
+      } catch {
+        return controller.signal.aborted ? tooSlow : { outcome: "unreachable" };
+      }
+      let payload: unknown = null;
+      try {
+        payload = await response.json();
+      } catch {
+        if (controller.signal.aborted) return tooSlow;
+        payload = null;
+      }
+      if (response.ok) return { outcome: "done", result: payload };
+      if (isAccountChanged(response.status, payload)) return { outcome: "unreachable", accountChanged: true };
+      const said = payload && typeof payload === "object" && "error" in payload && typeof (payload as { error: unknown }).error === "string" ? (payload as { error: string }).error : null;
+      // Tohyee's own server errors say what's wrong as JSON. One without it is from something in front of Tohyee, which may be down.
+      if (response.status >= 500) return { outcome: "failed", message: said ?? `There was no proper answer from Tohyee (${response.status}).`, ...(said === null ? { noAnswer: true } : {}) };
+      return sendOutcome(response.status, said ?? `Tohyee refused it (${response.status}).`);
+    } finally {
+      clearTimeout(timer);
     }
-    let payload: unknown = null;
-    try {
-      payload = await response.json();
-    } catch {
-      payload = null;
-    }
-    if (response.ok) return { outcome: "done", result: payload };
-    if (isAccountChanged(response.status, payload)) return { outcome: "unreachable", accountChanged: true };
-    const message = payload && typeof payload === "object" && "error" in payload && typeof (payload as { error: unknown }).error === "string" ? (payload as { error: string }).error : `Tohyee refused it (${response.status}).`;
-    return sendOutcome(response.status, message);
   };
 }
 
@@ -220,16 +252,6 @@ function setPath(target: Record<string, unknown>, path: string[], value: unknown
   });
 }
 
-/** Why an item can't be sent yet: an earlier item it uses isn't synced. Null when it can go. */
-export function blockedBy(item: QueueItem, all: QueueItem[]): QueueItem | "missing" | null {
-  for (const ref of item.request.refs ?? []) {
-    const source = all.find((entry) => entry.operationId === ref.from);
-    if (!source) return "missing";
-    if (source.status !== "synced") return source;
-  }
-  return null;
-}
-
 /** The body as sent: refs filled in from earlier results, organisationId and operationId added. Files are added by the queue. */
 export function bodyToSend(item: QueueItem, all: QueueItem[]): Record<string, unknown> {
   const body: Record<string, unknown> = structuredClone(item.request.body);
@@ -256,7 +278,7 @@ async function blobToBase64(blob: Blob): Promise<string> {
 
 type BlobRecord = { key: string; operationId: string; name: string; blob: Blob };
 
-export type SyncReport = { sent: number; refused: number; stoppedBecause: "done" | "unreachable" | "sign_in" | "account_changed" | "held" | "busy" };
+export type SyncReport = { sent: number; refused: number; /** Items that failed and will be tried again; left out when none did. */ failed?: number; stoppedBecause: "done" | "unreachable" | "sign_in" | "account_changed" | "held" | "busy" };
 
 export type OfflineQueue = {
   readonly scope: QueueScope;
@@ -276,9 +298,11 @@ export type OfflineQueue = {
   /** Keeps or replaces a file for an item before its first send. (Tractor mode keeps its track fix by fix in its own store and hands over a finished job:.) */
   putBlob(operationId: string, name: string, blob: Blob): Promise<boolean>;
   blob(operationId: string, name: string): Promise<Blob | null>;
-  /** Lets go of an item that needs attention or is synced. Never one still waiting. */
+  /** Lets go of an item that needs attention or is synced. Never one still waiting. A record that used a photo let go goes without it. */
   dismiss(operationId: string): Promise<void>;
-  /** Sends what's waiting, oldest first, stopping at the first that can't reach Tohyee. */
+  /** Tries an item that kept failing again now, with its same operation id. */
+  retry(operationId: string): Promise<void>;
+  /** Sends what's waiting: small records before photos, oldest first, past items that fail, stopping when Tohyee can't be reached. */
   sync(sender?: Sender): Promise<SyncReport>;
   /** Re-reads the device's copy (another tab changed it). */
   reload(): Promise<void>;
@@ -416,29 +440,47 @@ export async function openQueue(scope: QueueScope, options: QueueOptions = {}): 
     await flush();
     const report: SyncReport = { sent: 0, refused: 0, stoppedBecause: "done" };
     const tried = new Set<string>();
+    const failed: string[] = [];
+    let failuresInARow = 0;
+    let noAnswersInARow = 0;
     for (;;) {
       if (!(options.maySend ?? sendingAllowed)()) {
         report.stoppedBecause = "held";
         break;
       }
       const all = await readAll();
-      const next = all.find((item) => item.status === "waiting" && !tried.has(item.operationId) && blockedBy(item, all) === null);
+      const next = nextToSend(all, tried, now());
       if (!next) break;
       // Never another account's or organisation's item, whatever is signed in.
       if (next.scope !== key || next.userId !== scope.userId || next.organisationId !== scope.organisationId) break;
       tried.add(next.operationId);
       const attempt: QueueItem = { ...next, attempts: next.attempts + 1, updatedAt: now() };
       await put(attempt);
-      const result = await sendOne(attempt, all, sender);
+      let result = await sendOne(attempt, all, sender);
       if (result.outcome === "unreachable") {
-        report.stoppedBecause = result.accountChanged ? "account_changed" : result.signIn ? "sign_in" : "unreachable";
+        if (result.accountChanged || result.signIn || !hasFiles(next)) {
+          report.stoppedBecause = result.accountChanged ? "account_changed" : result.signIn ? "sign_in" : "unreachable";
+          break;
+        }
+        // It may be this photo the connection can't carry, so one more item is tried before giving up.
+        result = { outcome: "failed", noAnswer: true, message: "The connection dropped while it was being sent." };
+      }
+      // Only this item changes, from its latest stored copy. Let go while it was being sent: it stays let go.
+      const current = await latest(next.operationId);
+      if (result.outcome === "failed") {
+        failed.push(next.operationId);
+        if (current) await put({ ...current, failures: (current.failures ?? 0) + 1, firstFailedAt: current.firstFailedAt ?? now(), lastFailedAt: now(), error: result.message, updatedAt: now() });
+        failuresInARow += 1;
+        noAnswersInARow = result.noAnswer ? noAnswersInARow + 1 : 0;
+        if (failuresInARow < FAILURES_IN_A_ROW && noAnswersInARow < NO_ANSWERS_IN_A_ROW) continue;
+        report.stoppedBecause = "unreachable";
         break;
       }
-      // Only this item changes, from its latest stored copy.
-      const current = (await latest(next.operationId)) ?? attempt;
+      failuresInARow = 0;
+      noAnswersInARow = 0;
       if (result.outcome === "done") {
         report.sent += 1;
-        await put({ ...current, status: "synced", error: null, result: result.result ?? null, syncedAt: now(), updatedAt: now() });
+        if (current) await put({ ...current, status: "synced", error: null, stuck: false, result: result.result ?? null, syncedAt: now(), updatedAt: now() });
         // Its files are on the server now.
         try {
           await db.write(["blobs"], (tx) => tx.objectStore("blobs").delete(IDBKeyRange.bound(`${next.operationId}/`, `${next.operationId}/￿`)));
@@ -447,7 +489,16 @@ export async function openQueue(scope: QueueScope, options: QueueOptions = {}): 
         }
       } else {
         report.refused += 1;
-        await put({ ...current, status: "attention", error: result.message, updatedAt: now() });
+        if (current) await put({ ...current, status: "attention", stuck: false, error: result.message, updatedAt: now() });
+      }
+    }
+    if (failed.length) {
+      report.failed = failed.length;
+      if (report.stoppedBecause === "done" && noAnswersInARow > 0) report.stoppedBecause = "unreachable";
+      // Put to a person once it's clearly this item, not Tohyee being down.
+      for (const operationId of failed) {
+        const current = await latest(operationId);
+        if (current?.status === "waiting" && needsAttention(current, report.sent + report.refused > 0, now())) await put({ ...current, status: "attention", stuck: true, updatedAt: now() });
       }
     }
     await reload();
@@ -531,13 +582,23 @@ export async function openQueue(scope: QueueScope, options: QueueOptions = {}): 
       const current = await latest(operationId);
       if (!current || current.scope !== key) return;
       if (current.status !== "attention" && current.status !== "synced") throw new Error("It hasn't been sent yet, so it can't be let go.");
+      // A record that used this one's file goes without it; one that can't is put to the person too. Neither waits for ever unseen.
+      const users = current.status === "synced" ? [] : (await readAll()).filter((item) => (item.status === "waiting" || item.status === "saved") && item.request.refs?.some((ref) => ref.from === operationId));
+      const changed = users.map((item) => ({ ...(withoutLetGo(item, operationId) ?? { ...item, status: "attention" as const, error: `It needs "${current.label}", which was let go, so it can't be sent.` }), updatedAt: now() }));
       unstored.delete(operationId);
       await db.write(["queue", "blobs"], (tx) => {
         tx.objectStore("queue").delete(operationId);
         tx.objectStore("blobs").delete(IDBKeyRange.bound(`${operationId}/`, `${operationId}/￿`));
       });
+      for (const item of changed) await put(item);
       channel?.postMessage({ scope: key });
       await reload();
+    },
+    async retry(operationId) {
+      const current = await latest(operationId);
+      if (!current || current.scope !== key || current.status !== "attention" || !current.stuck) return;
+      // The count starts again, so it gets its several tries.
+      await put({ ...current, status: "waiting", stuck: false, failures: 0, firstFailedAt: null, lastFailedAt: null, updatedAt: now() });
     },
     async sync(sender = fetchSender()) {
       const locks = options.locks === undefined ? (typeof navigator !== "undefined" ? navigator.locks : null) : options.locks;

@@ -34,7 +34,7 @@ import {
 } from "@/lib/fixed-assets/service";
 import { correctJournal, getJournal, getJournalDetails, postJournal } from "@/lib/ledger/journals";
 import { updatePeriodControls } from "@/lib/ledger/period-controls";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { accountTransactions } from "@/lib/reports/account-transactions";
 import { createTrackingValue, getTrackingSetup } from "@/lib/tracking/service";
 import {

@@ -1,4 +1,5 @@
-import { json, readJson, route, searchParams, withCrm } from "@/lib/api/http";
+import { json, readJson, route, searchParams } from "@/lib/api/http";
+import { withCrm } from "@/lib/crm/http";
 import { ForbiddenError } from "@/lib/errors";
 import { enrol, listEnrolments } from "@/lib/crm/sequences";
 

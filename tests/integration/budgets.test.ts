@@ -21,7 +21,7 @@ import {
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { coreQuery } from "@/lib/db/transactions";
 import { postJournal } from "@/lib/ledger/journals";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { budgetVsActual, type BudgetVsActual } from "@/lib/reports/budget-vs-actual";
 import { createCustomReport, getCustomReport, publishCustomReport, updateCustomReport } from "@/lib/reports/custom";
 import type { CustomReportFigures } from "@/lib/reports/custom-layout";

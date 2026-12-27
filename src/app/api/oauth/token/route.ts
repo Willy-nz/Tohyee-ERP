@@ -1,8 +1,8 @@
-import { RequestLimiter } from "@/lib/ai/limits";
+import { limitKeyFor } from "@/lib/auth/rate-limit";
+import { RequestLimiter } from "@/lib/net/request-limiter";
 import { FormProblem, oauthErrorResponse, oauthJson, readOAuthForm } from "@/lib/ai/oauth/http";
 import { exchangeCode, OAuthError, refreshTokens } from "@/lib/ai/oauth/tokens";
 import { route } from "@/lib/api/http";
-import { sessionMetaFrom } from "@/lib/auth/sessions";
 
 /**
  * The OAuth token endpoint for AI apps: swaps a
@@ -14,7 +14,7 @@ import { sessionMetaFrom } from "@/lib/auth/sessions";
 const failures = new RequestLimiter(30);
 
 export const POST = route(async (request) => {
-  const address = sessionMetaFrom(request).ipAddress;
+  const address = limitKeyFor(request);
   if (address && failures.spent(address)) return oauthErrorResponse("invalid_request", "Too many failed requests from this address. Wait a minute.", 429);
   try {
     const form = await readOAuthForm(request);

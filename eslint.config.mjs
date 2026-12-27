@@ -9,7 +9,6 @@ const FARM_FOLDERS = ["farming", "livestock", "effluent", "spreading", "virtual-
 // Files outside the farm side that already reach into it. The list only gets shorter:
 // take a file off when it no longer needs the farm side; don't add one.
 const FARM_CROSSINGS = [
-  "src/lib/ai-workspace/notebook.ts",
   "src/lib/ai/dairy-assessment-tools.ts",
   "src/lib/ai/dairy-visit-tools.ts",
   "src/lib/ai/farm-map-tools.ts",
@@ -41,9 +40,6 @@ const FARM_CROSSINGS = [
   "src/lib/private-mail/providers.ts",
   "src/lib/private-mail/store.ts",
   "src/lib/private-mail/sync.ts",
-  "src/lib/records/extras.ts",
-  "src/lib/reports/accountant-pack.ts",
-  "src/lib/reports/financial-statements.ts",
   "src/lib/signing/inductions.ts",
 ];
 

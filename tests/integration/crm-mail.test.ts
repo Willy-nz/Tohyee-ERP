@@ -1,25 +1,16 @@
 import { afterAll, afterEach, beforeAll, expect, it } from "vitest";
+import * as memberRoute from "@/app/api/organisations/[organisationId]/members/[userId]/route";
 import * as settingsRoute from "@/app/api/crm/mail/settings/route";
 import type { SessionUser } from "@/lib/auth/sessions";
 import { createContact } from "@/lib/contacts/service";
-import { setMailFetchForTests } from "@/lib/crm/mail/providers";
-import {
-  claimState,
-  disconnect,
-  fetchConnection,
-  getMailSettings,
-  listAccounts,
-  saveConnection,
-  saveMailSettings,
-  setVisibility,
-  startConnect,
-  syncAccount,
-  syncedFor,
-} from "@/lib/crm/mail/service";
+import { setMailFetchForTests } from "@/lib/email/oauth-providers";
+import { claimState, disconnect, fetchConnection, getMailSettings, listAccounts, saveConnection, saveMailSettings, setVisibility, startConnect, syncedFor } from "@/lib/crm/mail/service";
+import { reportMailboxToken } from "@/lib/email/mailbox-token";
+import { syncAccount, syncAllMail, syncFrom } from "@/lib/crm/mail/sync";
 import { companyTimeline, createPerson } from "@/lib/crm/service";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { coreQuery } from "@/lib/db/transactions";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { getOrganisation } from "@/lib/organisations/registry";
 import {
   apiRequest,
@@ -28,6 +19,7 @@ import {
   describeWithDatabase,
   inOrganisation,
   key,
+  params,
   sessionCookieFor,
   startTestServer,
   type TestServer,
@@ -36,7 +28,7 @@ import {
 const noContext = undefined as unknown;
 const ORIGIN = "https://tohyee.example.nz";
 
-type Mail = { id: string; from: string; to: string; subject: string; snippet: string; at: string };
+type Mail = { id: string; from: string; to: string; subject: string; snippet: string; at: string; sentAt?: string };
 type Meeting = { id: string; title: string; start: string; end: string; attendees: string[] };
 
 /** A pretend Google and Microsoft: token, profile, messages and calendar endpoints. */
@@ -80,7 +72,8 @@ function fakeProviders(state: { mail: Mail[]; meetings: Meeting[]; fail?: boolea
           bodyPreview: m.snippet,
           from: address(m.from),
           toRecipients: [address(m.to)],
-          sentDateTime: m.at,
+          sentDateTime: m.sentAt ?? m.at,
+          receivedDateTime: m.at,
         })),
       });
     }
@@ -298,5 +291,97 @@ describeWithDatabase("CRM email and calendar sync", () => {
     const left = await w.as((tx) => tx.query("select 1 from crm_messages union all select 1 from crm_participant_links"));
     expect(left.rowCount).toBe(0);
     expect((await w.as((tx) => companyTimeline(tx, w.vets.id))).some((e) => e.kind === "email")).toBe(false);
+  });
+
+  const tokens = (w: Awaited<ReturnType<typeof connected>>) =>
+    w.as((tx) => tx.query<{ status: string; r: string | null; a: string | null }>("select status, refresh_token_ciphertext as r, access_token_ciphertext as a from crm_connected_accounts"));
+
+  it("MAIL11: when its owner leaves, a mailbox stops being read and its tokens are deleted", async () => {
+    const w = await connected();
+    w.state.mail = threeEmails.slice(0, 1);
+    await syncAccount(w.record, w.account.id, now);
+    // Ben's the one who connected it, from here on.
+    await w.as((tx) => tx.query("update crm_connected_accounts set user_id = $1", [colleague.id]));
+    w.state.mail = [...threeEmails];
+    // Their access dates end, or their login is turned off: nothing new is read, and nothing is lost.
+    const away = async () => {
+      await expect(syncAccount(w.record, w.account.id, now)).rejects.toThrow("can't use this organisation now");
+      const [account] = await w.as((tx) => listAccounts(tx));
+      expect([account.status, account.failures, account.messages]).toEqual(["active", 0, 1]);
+      expect(account.lastError).toContain("isn't being read");
+      await expect(reportMailboxToken(w.record, { userId: colleague.id, email: colleague.email }, w.account.id)).rejects.toThrow("Connect another mailbox");
+    };
+    await coreQuery("update organisation_members set access_ends_at = now() - interval '1 hour' where organisation_id = $1 and user_id = $2", [w.org, colleague.id]);
+    await away();
+    await coreQuery("update organisation_members set access_ends_at = null where organisation_id = $1 and user_id = $2", [w.org, colleague.id]);
+    await coreQuery("update users set is_active = false where id = $1", [colleague.id]);
+    try {
+      await away();
+    } finally {
+      await coreQuery("update users set is_active = true where id = $1", [colleague.id]);
+    }
+    const removed = await memberRoute.DELETE(
+      apiRequest(`/api/organisations/${w.org}/members/${colleague.id}`, { method: "DELETE", cookie: await sessionCookieFor(owner) }),
+      params({ organisationId: w.org, userId: colleague.id }),
+    );
+    expect(removed.status).toBe(200);
+    expect((await tokens(w)).rows).toEqual([{ status: "disconnected", r: null, a: null }]);
+    await syncAllMail();
+    await expect(syncAccount(w.record, w.account.id, now)).rejects.toThrow("disconnected");
+    await expect(reportMailboxToken(w.record, { userId: colleague.id, email: colleague.email }, w.account.id)).rejects.toThrow("Connect another mailbox");
+    const kept = await w.as((tx) => tx.query<{ external_id: string }>("select external_id from crm_messages"));
+    expect(kept.rows.map((row) => row.external_id)).toEqual(["m1"]);
+    // Whoever looks after that mailbox now can connect it.
+    const app = { clientId: "google-client", clientSecret: "secret" };
+    const again = await fetchConnection("google", app, "code-2", ORIGIN);
+    expect(await w.as((tx) => saveConnection(tx, "google", again))).toMatchObject({ id: w.account.id, status: "active", isMine: true });
+    expect((await syncAccount(w.record, w.account.id, now)).messages).toBe(1);
+  });
+
+  it("MAIL11: someone who left before is disconnected on the next sync", async () => {
+    const w = await connected();
+    await w.as((tx) => tx.query("update crm_connected_accounts set user_id = $1", [colleague.id]));
+    await coreQuery("delete from organisation_members where organisation_id = $1 and user_id = $2", [w.org, colleague.id]);
+    await syncAllMail();
+    expect((await tokens(w)).rows).toEqual([{ status: "disconnected", r: null, a: null }]);
+  });
+
+  it("MAIL12: how far a mailbox is read goes by when emails arrived, never later than now", async () => {
+    const w = await connected("microsoft");
+    const until = async () => (await w.as((tx) => tx.query<{ at: Date }>("select messages_synced_until as at from crm_connected_accounts"))).rows.map((row) => new Date(row.at).toISOString())[0];
+    w.state.mail = [{ ...threeEmails[0], sentAt: "2038-01-01T00:00:00Z" }];
+    await syncAccount(w.record, w.account.id, now);
+    expect(await until()).toBe("2026-09-20T01:00:00.000Z");
+    expect((await w.as((tx) => syncedFor(tx, { personId: w.aroha.id }))).emails[0].sentAt).toBe("2026-09-20T01:00:00.000Z");
+    // Even a mail service's own clock being wrong can't move it past now.
+    w.state.mail = [{ ...threeEmails[1], at: "2038-01-01T00:00:00Z" }];
+    await syncAccount(w.record, w.account.id, now);
+    expect(await until()).toBe(now.toISOString());
+    // A marker already in the future goes back to when emails were last kept.
+    await w.as((tx) => tx.query("update crm_connected_accounts set messages_synced_until = '2038-01-01'"));
+    w.state.mail = [{ ...threeEmails[2], id: "m5", from: "aroha@manukavets.nz" }];
+    expect((await syncAccount(w.record, w.account.id, now)).messages).toBe(1);
+    expect(await until()).toBe("2026-09-22T01:00:00.000Z");
+    expect(syncFrom("2038-01-01T00:00:00Z", "2026-06-01T01:00:00Z", now).toISOString()).toBe("2026-06-01T00:00:00.000Z");
+    expect(syncFrom("2026-09-22T01:00:00Z", null, now).toISOString()).toBe("2026-09-22T00:00:00.000Z");
+  });
+
+  it("MAIL12: a long backlog is read oldest first, and carried on next time", async () => {
+    const w = await connected();
+    const start = Date.parse("2026-09-01T00:00:00Z");
+    const all: Mail[] = Array.from({ length: 2100 }, (_, index) => ({ ...threeEmails[2], id: `n${index}`, at: new Date(start + index * 600_000).toISOString() }));
+    all[0].from = "aroha@manukavets.nz";
+    all[2099].from = "aroha@manukavets.nz";
+    const provider = fakeProviders(w.state);
+    setMailFetchForTests(async (input) => {
+      // Gmail lists newest first, only what arrived since the time asked for.
+      const since = Number(/after:(\d+)/.exec(new URL(input).searchParams.get("q") ?? "")?.[1] ?? 0) * 1000;
+      if (since) return new Response(JSON.stringify({ messages: all.filter((mail) => Date.parse(mail.at) >= since).reverse().map(({ id }) => ({ id })) }));
+      return provider(input);
+    });
+    w.state.mail = all;
+    expect((await syncAccount(w.record, w.account.id, now)).messages).toBe(1);
+    expect((await syncAccount(w.record, w.account.id, now)).messages).toBe(1);
+    expect((await w.as((tx) => tx.query("select 1 from crm_messages"))).rowCount).toBe(2);
   });
 });

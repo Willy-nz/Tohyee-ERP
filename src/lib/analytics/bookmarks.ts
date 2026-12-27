@@ -1,5 +1,5 @@
 import { ValidationError } from "@/lib/errors";
-import { isDatePreset, type DatePreset } from "@/lib/analytics/date-ranges";
+import { isDatePreset, type DatePreset } from "@/lib/date-ranges";
 import { parseRanges, type SlicerRange } from "@/lib/analytics/slicers";
 
 /**

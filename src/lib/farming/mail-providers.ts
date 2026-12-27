@@ -1,5 +1,8 @@
-import { type MailProvider, parseAddressList, type Participant, ProviderError, providerFetch } from "@/lib/crm/mail/providers";import { UnavailableError } from "@/lib/errors";
+import { parseAddressList, type Participant } from "@/lib/crm/mail/providers";
+import { type MailProvider, ProviderError, providerFetch } from "@/lib/email/oauth-providers";
+import { UnavailableError } from "@/lib/errors";
 import { type SenderCheck, senderCheck } from "@/lib/email/sender-check";
+import { replaceTags, withoutScripts } from "@/lib/xml/scan";
 
 /*
  * Reading a farm mailbox (FC1, FC9): Gmail's API or
@@ -41,13 +44,15 @@ export async function getJson<T>(url: string, token: string, headers: Record<str
   return (text ? JSON.parse(text) : null) as T;
 }
 
+/** Asks Microsoft Graph for ids that stay the same when an email is moved (PM31). Folder ids are always like that. */
+export const GRAPH_FIXED_IDS = 'IdType="ImmutableId"';
+
 /** Text from HTML: tags dropped, line breaks kept, common entities decoded. */
 export function htmlToText(html: string): string {
-  return html
-    .replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ")
+  const lines = withoutScripts(html)
     .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/<\/(p|div|li|tr|h[1-6])>/gi, "\n")
-    .replace(/<[^>]+>/g, " ")
+    .replace(/<\/(p|div|li|tr|h[1-6])>/gi, "\n");
+  return replaceTags(lines, " ")
     .replace(/&nbsp;/gi, " ")
     .replace(/&lt;/gi, "<")
     .replace(/&gt;/gi, ">")
@@ -220,7 +225,7 @@ export async function listFolderMailIds(
   after: Date,
   max: number,
   labels: MailFolder[] | null = null,
-  options: { includeSpamTrash?: boolean; graphPageSize?: number; gmailExclude?: string } = {},
+  options: { includeSpamTrash?: boolean; graphPageSize?: number; gmailExclude?: string; fixedIds?: boolean } = {},
 ): Promise<FolderListing> {
   const ids: string[] = [];
   let complete = true;
@@ -259,7 +264,7 @@ export async function listFolderMailIds(
     let next: string | undefined = `https://graph.microsoft.com/v1.0/me/mailFolders/${encodeURIComponent(folderId)}/messages?${params}`;
     try {
       while (next && ids.length - before < max) {
-        const page: { value?: Array<{ id: string }>; "@odata.nextLink"?: string } = await getJson(next, token);
+        const page: { value?: Array<{ id: string }>; "@odata.nextLink"?: string } = await getJson(next, token, options.fixedIds ? { Prefer: GRAPH_FIXED_IDS } : {});
         for (const message of page?.value ?? []) if (!ids.includes(message.id)) ids.push(message.id);
         next = page?.["@odata.nextLink"];
       }

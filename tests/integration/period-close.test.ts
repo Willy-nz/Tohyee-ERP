@@ -16,11 +16,12 @@ import { createFixedAsset, createFixedAssetType } from "@/lib/fixed-assets/servi
 import { runDepreciation } from "@/lib/fixed-assets/runs";
 import { approveInvoice, createInvoice } from "@/lib/invoices/service";
 import { createItem } from "@/lib/items/service";
-import { postFxRevaluation } from "@/lib/ledger/fx-revaluation";
+import { postFxRevaluation } from "@/lib/period-close/fx-revaluation";
 import { postJournal } from "@/lib/ledger/journals";
-import { closePeriod, listPeriods, type PeriodCheck, periodChecklist, reopenPeriod } from "@/lib/ledger/period-close";
+import { closePeriod, listPeriods, type PeriodCheck, periodChecklist, reopenPeriod } from "@/lib/period-close/period-close";
 import { getPeriodControls } from "@/lib/ledger/period-controls";
-import { getOrganisationSettings, updateOrganisationSettings } from "@/lib/organisations/settings";
+import { getOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { getHomeSummary } from "@/lib/reports/home";
 import { balanceSheet, profitAndLoss, trialBalance } from "@/lib/reports/financial";
 import { accountTransactions } from "@/lib/reports/account-transactions";

@@ -8,7 +8,7 @@ import { postMovement } from "@/lib/inventory/movements";
 import { approveInvoice, createInvoice, getInvoice, voidInvoice } from "@/lib/invoices/service";
 import { addItemUnit, createItem, type Item } from "@/lib/items/service";
 import { getJournal, postJournal } from "@/lib/ledger/journals";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { inventoryValuation, trialBalance } from "@/lib/reports/financial";
 import { approveSupplierCreditNote, createSupplierCreditNote } from "@/lib/supplier-credit-notes/service";
 import { dec, sub, toFixedString } from "@/lib/money/decimal";

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { combineFreshness, dataThroughSql, failedReasonText, loadKeyOf, MAX_FAILED_REASON } from "@/lib/analytics/freshness";
-import { freshnessText } from "@/components/analytics/report-freshness";
+import { formatDateTime } from "@/lib/format";
+import { freshnessSummary, freshnessText } from "@/components/analytics/report-freshness";
 
 /** Report freshness. */
 
@@ -56,5 +57,15 @@ describe("report freshness", () => {
     expect(failed).not.toMatch(/ refreshed /);
     expect(freshnessText({ ...base, running: true })).toMatch(/^Sales is refreshing now; showing the data loaded /);
     expect(freshnessText({ ...base, refreshedAt: null, failedAt: at("2026-10-19T09:00:00Z"), dataThrough: null })).toMatch(/no data has loaded yet/);
+  });
+
+  it("sums the sources up in one line, by the oldest that is up to date", () => {
+    const base = { name: "Books and CRM", tables: [], refreshedAt: "2026-12-22T15:04:00.000Z", failedAt: null, running: false, dataThrough: null };
+    const earlier = { ...base, name: "Shopify", refreshedAt: "2026-12-21T15:04:00.000Z" };
+    const failed = { ...base, name: "Google Analytics", refreshedAt: "2026-12-16T10:38:00.000Z", failedAt: "2026-12-22T10:45:00.000Z" };
+    expect(freshnessSummary([base, earlier])).toEqual({ refreshed: `Refreshed ${formatDateTime(earlier.refreshedAt)}`, outOfDate: "" });
+    expect(freshnessSummary([base, failed])).toEqual({ refreshed: `Refreshed ${formatDateTime(base.refreshedAt)}`, outOfDate: "1 out of date" });
+    expect(freshnessSummary([failed, failed])).toEqual({ refreshed: "", outOfDate: "2 out of date" });
+    expect(freshnessSummary([{ ...failed, running: true }])).toEqual({ refreshed: "Refreshing now", outOfDate: "" });
   });
 });

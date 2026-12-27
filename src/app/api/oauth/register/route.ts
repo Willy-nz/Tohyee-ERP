@@ -1,9 +1,9 @@
-import { RequestLimiter } from "@/lib/ai/limits";
+import { limitKeyFor } from "@/lib/auth/rate-limit";
+import { RequestLimiter } from "@/lib/net/request-limiter";
 import { ClientProblem, registerClient } from "@/lib/ai/oauth/clients";
 import { oauthAddresses } from "@/lib/ai/oauth/config";
 import { oauthErrorResponse, oauthJson } from "@/lib/ai/oauth/http";
 import { readLimitedBytes, route } from "@/lib/api/http";
-import { sessionMetaFrom } from "@/lib/auth/sessions";
 
 /**
  * RFC 7591 dynamic client registration for AI apps.
@@ -15,7 +15,7 @@ const limiter = new RequestLimiter(10);
 
 export const POST = route(async (request) => {
   if (!(await oauthAddresses())) return oauthErrorResponse("invalid_request", "Remote access is off, so AI apps can't sign in to this Tohyee.", 404);
-  const address = sessionMetaFrom(request).ipAddress;
+  const address = limitKeyFor(request);
   if (address && !limiter.take(address)) return oauthErrorResponse("invalid_request", "Too many registrations from this address. Wait a minute.", 429);
   let metadata: unknown;
   try {

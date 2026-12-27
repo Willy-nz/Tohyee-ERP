@@ -2,15 +2,15 @@ import { ACCOUNTING_ON_SQL } from "@/lib/organisations/accounting-switch";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { assertPublicMailHost } from "@/lib/analytics/mail-host";
-import { imapReportMessages, listImapFolders, listReportFolders, reportMessages } from "@/lib/analytics/report-email-providers";
+import { assertPublicMailHost } from "@/lib/net/mail-host";
+import { imapReportMessages, listImapFolders, listReportFolders, reportMessages } from "@/lib/email/report-email-providers";
 import { writeAuditEvent } from "@/lib/audit";
 import { FEED_ACTOR } from "@/lib/bank/akahu/sync";
 import { bankFilesFolderStatus, organisationBankFilesFolder, resolveSubfolder } from "@/lib/bank/file-folders";
 import { MAX_STATEMENT_FILE_BYTES } from "@/lib/bank/formats";
 import { type FeedImportResult, importStatementFromFeed } from "@/lib/bank/imports";
-import { reportMailboxToken } from "@/lib/crm/mail/service";
-import { requireCrm } from "@/lib/crm/switch";
+import { reportMailboxToken } from "@/lib/email/mailbox-token";
+import { requireCrm } from "@/lib/organisations/crm-switch";
 import { type Actor, type OrgTx, withOrganisationTransaction } from "@/lib/db/org-transaction";
 import { coreQuery } from "@/lib/db/transactions";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
@@ -65,6 +65,10 @@ export type BankFileFeed = {
   lastError: string | null;
   lastFilesRead: number | null;
   lastLinesAdded: number | null;
+  /** Files the last check found but didn't get to; it reads them next time (BF12). */
+  lastFilesLeft: number;
+  /** Rows with an amount but no date in the last files read (BF13). */
+  lastRowsSkipped: number;
   createdByEmail: string | null;
 };
 
@@ -96,6 +100,8 @@ type FeedRow = {
   last_error: string | null;
   last_files_read: number | null;
   last_lines_added: number | null;
+  last_files_left: number;
+  last_rows_skipped: number;
   lease_until: string | null;
   created_by_email: string | null;
 };
@@ -104,7 +110,7 @@ const SELECT = `
   select f.id::text, f.account_id::text, f.kind, f.subfolder, f.mail_kind, f.mail_account_id::text,
          c.email as mail_account_email, f.imap_host, f.imap_username, f.imap_password_ciphertext,
          f.mail_folder_id, f.mail_folder_name, f.owner_user_id::text, f.sync_every_hours,
-         f.last_check_at, f.last_status, f.last_error, f.last_files_read, f.last_lines_added, f.lease_until, f.created_by_email
+         f.last_check_at, f.last_status, f.last_error, f.last_files_read, f.last_lines_added, f.last_files_left, f.last_rows_skipped, f.lease_until, f.created_by_email
     from bank_file_feeds f
     left join crm_connected_accounts c on c.id = f.mail_account_id`;
 
@@ -129,6 +135,8 @@ function toFeed(row: FeedRow, userId: string | null): BankFileFeed {
     lastError: row.last_error,
     lastFilesRead: row.last_files_read,
     lastLinesAdded: row.last_lines_added,
+    lastFilesLeft: row.last_files_left,
+    lastRowsSkipped: row.last_rows_skipped,
     createdByEmail: row.created_by_email,
   };
 }
@@ -340,7 +348,7 @@ export async function feedMailFolders(organisation: OrganisationRecord, actor: A
   }
 }
 
-type Item = { key: string; name: string; read: () => Promise<Buffer>; size: number };
+type Item = { key: string; name: string; read: () => Promise<Buffer>; size: number; identity?: string };
 
 /** A file or attachment's verdict, or "seen" when this place already gave the account the same contents. */
 async function takeItem(
@@ -348,7 +356,7 @@ async function takeItem(
   actor: Actor,
   row: FeedRow,
   item: Item,
-): Promise<{ result: "imported" | "no_new" | "failed" | "seen"; linesAdded: number }> {
+): Promise<{ result: "imported" | "no_new" | "failed" | "seen"; linesAdded: number; rowsSkipped: number }> {
   const location = locationOf(row);
   let bytes: Buffer | null = null;
   let tooLarge = item.size > MAX_STATEMENT_FILE_BYTES;
@@ -360,12 +368,12 @@ async function takeItem(
   const hash = createHash("sha256").update(tooLarge ? `too-large:${item.size}` : bytes!).digest("hex");
   return withOrganisationTransaction(organisation, actor, async (tx) => {
     const seen = await tx.query(
-      "select 1 from bank_file_feed_seen where account_id = $1 and location = $2 and item_key = $3 and content_hash = $4",
-      [row.account_id, location, item.key, hash],
+      "update bank_file_feed_seen set file_identity = $5 where account_id = $1 and location = $2 and item_key = $3 and content_hash = $4",
+      [row.account_id, location, item.key, hash, item.identity ?? null],
     );
-    if (seen.rowCount) return { result: "seen" as const, linesAdded: 0 };
+    if (seen.rowCount) return { result: "seen" as const, linesAdded: 0, rowsSkipped: 0 };
     const outcome = tooLarge
-      ? { result: "failed" as const, reason: "The file is larger than 10 MB. Split it into smaller date ranges.", linesAdded: 0, importId: null }
+      ? { result: "failed" as const, reason: "The file is larger than 10 MB. Split it into smaller date ranges.", rowsSkipped: 0, linesAdded: 0, importId: null }
       : await importOrFail(tx, () =>
           importStatementFromFeed(tx, row.account_id, {
             fileName: item.name,
@@ -375,11 +383,11 @@ async function takeItem(
           }),
         );
     await tx.query(
-      `insert into bank_file_feed_seen (account_id, location, item_key, content_hash, result, reason, import_id, lines_added)
-       values ($1, $2, $3, $4, $5, $6, $7, $8)`,
-      [row.account_id, location, item.key, hash, outcome.result, outcome.reason?.slice(0, MAX_ERROR) ?? null, outcome.importId, outcome.linesAdded],
+      `insert into bank_file_feed_seen (account_id, location, item_key, content_hash, result, reason, import_id, lines_added, file_identity)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+      [row.account_id, location, item.key, hash, outcome.result, outcome.reason?.slice(0, MAX_ERROR) ?? null, outcome.importId, outcome.linesAdded, item.identity ?? null],
     );
-    return { result: outcome.result, linesAdded: outcome.linesAdded };
+    return { result: outcome.result, linesAdded: outcome.linesAdded, rowsSkipped: outcome.rowsSkipped };
   });
 }
 
@@ -400,7 +408,7 @@ async function importOrFail(tx: OrgTx, work: () => Promise<ImportOutcome>): Prom
     await tx.query("rollback to savepoint bank_file_feed_item");
     await tx.query("release savepoint bank_file_feed_item");
     const detail = error instanceof Error ? error.message : String(error);
-    return { result: "failed", reason: `Tohyee couldn't import this file (${detail}). The other files are still read.`, linesAdded: 0, importId: null };
+    return { result: "failed", reason: `Tohyee couldn't import this file (${detail}). The other files are still read.`, rowsSkipped: 0, linesAdded: 0, importId: null };
   }
 }
 
@@ -411,13 +419,13 @@ function folderItems(folder: string): Item[] {
     .map((entry) => {
       const full = path.join(folder, entry.name);
       const stat = fs.statSync(full);
-      return { name: entry.name, full, size: stat.size, modified: stat.mtimeMs };
+      return { name: entry.name, full, size: stat.size, modified: stat.mtimeMs, identity: `${stat.size}:${stat.mtimeMs}:${stat.ctimeMs}` };
     })
     .sort((left, right) => left.modified - right.modified || left.name.localeCompare(right.name))
-    .map((file) => ({ key: file.name, name: file.name, size: file.size, read: async () => fs.promises.readFile(file.full) }));
+    .map((file) => ({ key: file.name, name: file.name, size: file.size, identity: file.identity, read: async () => fs.promises.readFile(file.full) }));
 }
 
-export type FeedCheck = { feedId: string; status: "ok" | "failed"; filesRead: number; linesAdded: number; error: string | null };
+export type FeedCheck = { feedId: string; status: "ok" | "failed"; filesRead: number; linesAdded: number; filesLeft: number; rowsSkipped: number; error: string | null };
 
 /**
  * Checks one feed now (Check now, or the schedule): reads every file or
@@ -440,13 +448,17 @@ export async function checkFileFeed(organisation: OrganisationRecord, actor: Act
       : actor;
   let filesRead = 0;
   let linesAdded = 0;
+  let filesLeft = 0;
+  let rowsSkipped = 0;
   let error: string | null = null;
   try {
     const take = async (item: Item) => {
       const outcome = await takeItem(organisation, readAs, row, item);
-      if (outcome.result === "seen") return;
+      if (outcome.result === "seen") return false;
       filesRead += 1;
       linesAdded += outcome.linesAdded;
+      rowsSkipped += outcome.rowsSkipped;
+      return true;
     };
     if (row.kind === "folder") {
       const root = await organisationBankFilesFolder(organisation.id);
@@ -459,9 +471,27 @@ export async function checkFileFeed(organisation: OrganisationRecord, actor: Act
       } catch {
         throw new ConflictError(`Tohyee can't read the folder "${row.subfolder}".`);
       }
-      for (const item of items.slice(0, MAX_FEED_FILES_PER_CHECK)) await take(item);
+      // BF12: files already read are passed over first, so they never use up the check.
+      const known = new Set(
+        (
+          await withOrganisationTransaction(organisation, readAs, (tx) =>
+            tx.query<{ key: string }>("select item_key || '/' || file_identity as key from bank_file_feed_seen where account_id = $1 and location = $2 and file_identity is not null", [
+              row.account_id,
+              locationOf(row),
+            ]),
+          )
+        ).rows.map((entry) => entry.key),
+      );
+      const waiting = items.filter((item) => !known.has(`${item.key}/${item.identity}`));
+      for (const [index, item] of waiting.entries()) {
+        if (filesRead >= MAX_FEED_FILES_PER_CHECK) {
+          filesLeft = waiting.length - index;
+          break;
+        }
+        await take(item);
+      }
     } else {
-      await checkMailbox(organisation, readAs, row, take);
+      filesLeft = await checkMailbox(organisation, readAs, row, take);
     }
   } catch (caught) {
     error = caught instanceof Error ? caught.message.slice(0, MAX_ERROR) : "The check failed.";
@@ -470,12 +500,12 @@ export async function checkFileFeed(organisation: OrganisationRecord, actor: Act
   await withOrganisationTransaction(organisation, actor, async (tx) => {
     await tx.query(
       `update bank_file_feeds set last_check_at = now(), last_status = $2, last_error = $3, last_files_read = $4, last_lines_added = $5,
-              lease_until = null
+              last_files_left = $6, last_rows_skipped = case when $4 > 0 then $7 else last_rows_skipped end, lease_until = null
         where id = $1`,
-      [row.id, status, error, filesRead, linesAdded],
+      [row.id, status, error, filesRead, linesAdded, filesLeft, rowsSkipped],
     );
   });
-  return { feedId: row.id, status, filesRead, linesAdded, error };
+  return { feedId: row.id, status, filesRead, linesAdded, filesLeft, rowsSkipped, error };
 }
 
 async function ownerEmail(userId: string): Promise<string | null> {
@@ -483,8 +513,8 @@ async function ownerEmail(userId: string): Promise<string | null> {
   return found.rows[0]?.email ?? null;
 }
 
-/** Reads a mailbox feed's folder: every message not yet done, each statement attachment as an item (BF7). */
-async function checkMailbox(organisation: OrganisationRecord, actor: Actor, row: FeedRow, take: (item: Item) => Promise<void>): Promise<void> {
+/** Reads a mailbox feed's folder: every message not yet done, each statement attachment as an item (BF7). Gives how many files it knows are left (BF12). */
+async function checkMailbox(organisation: OrganisationRecord, actor: Actor, row: FeedRow, take: (item: Item) => Promise<boolean>): Promise<number> {
   const location = locationOf(row);
   const done = new Set(
     (
@@ -508,6 +538,7 @@ async function checkMailbox(organisation: OrganisationRecord, actor: Actor, row:
       { host: row.imap_host!, port: 993, username: row.imap_username!, password: decryptSecret(row.imap_password_ciphertext!) },
       row.mail_folder_id!,
       skip,
+      (name) => STATEMENT_FILE.test(name),
     );
   }
   let files = 0;
@@ -515,15 +546,15 @@ async function checkMailbox(organisation: OrganisationRecord, actor: Actor, row:
     if (done.has(message.id)) continue;
     // Statement lines only come from mail whose sender the mail service vouched for; anything else is held for a person.
     const held = message.senderCheck === "pass" ? null : heldReason(message.senderCheck ?? "unknown", message.from ?? null);
-    for (const attachment of message.attachments) {
-      if (!STATEMENT_FILE.test(attachment.name)) continue;
-      if (files >= MAX_FEED_FILES_PER_CHECK) return;
-      files += 1;
+    const wanted = message.attachments.filter((attachment) => STATEMENT_FILE.test(attachment.name));
+    for (const [index, attachment] of wanted.entries()) {
+      if (files >= MAX_FEED_FILES_PER_CHECK) return wanted.length - index;
       if (held) {
+        files += 1;
         await holdAttachment(organisation, actor, row, `${message.id}/${attachment.name}`, held);
         continue;
       }
-      await take({ key: `${message.id}/${attachment.name}`, name: attachment.name, size: attachment.size, read: attachment.read });
+      if (await take({ key: `${message.id}/${attachment.name}`, name: attachment.name, size: attachment.size, read: attachment.read })) files += 1;
     }
     // The message is done: it isn't read again, even if it had no statement files.
     await withOrganisationTransaction(organisation, actor, (tx) =>
@@ -535,6 +566,7 @@ async function checkMailbox(organisation: OrganisationRecord, actor: Actor, row:
     );
     done.add(message.id);
   }
+  return 0;
 }
 
 /** Why a statement file from this email wasn't read, in words for the feed's last-check details. */

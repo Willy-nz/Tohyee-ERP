@@ -1,4 +1,5 @@
-import { json, readJson, route, searchParams, withCrm } from "@/lib/api/http";
+import { json, readJson, route, searchParams } from "@/lib/api/http";
+import { withCrm } from "@/lib/crm/http";
 import { campaignTotals, createCampaign, listCampaigns } from "@/lib/crm/campaigns";
 
 /** Campaigns and how many leads and deals each brought in; a sales rep's counts are their own. */

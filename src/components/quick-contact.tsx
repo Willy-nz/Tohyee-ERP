@@ -5,9 +5,6 @@ import { Button, Field, Notice, ui } from "@/components/ui";
 import { api, errorMessage, newIdempotencyKey } from "@/lib/client/api";
 import type { Contact } from "@/lib/contacts/service";
 
-/** The value of the "New supplier…" / "New customer…" choice in a contact list. */
-export const NEW_CONTACT = "__new__";
-
 /**
  * Adds a customer or supplier without leaving the invoice or bill, by typing a new name there (2 Oct 2026). Just the name, email and GST number;
  * the rest can be filled in later under Contacts.
@@ -15,15 +12,18 @@ export const NEW_CONTACT = "__new__";
 export function QuickContact({
   organisationId,
   kind,
+  initialName = "",
   onCreated,
   onCancel,
 }: {
   organisationId: string;
   kind: "customer" | "supplier";
+  /** What was typed in the picker. */
+  initialName?: string;
   onCreated: (contact: Contact) => void;
   onCancel: () => void;
 }) {
-  const [name, setName] = useState("");
+  const [name, setName] = useState(initialName);
   const [email, setEmail] = useState("");
   const [gstNumber, setGstNumber] = useState("");
   const [key] = useState(() => newIdempotencyKey("contact"));

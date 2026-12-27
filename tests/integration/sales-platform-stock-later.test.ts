@@ -4,7 +4,7 @@ import { approveBill, createBill } from "@/lib/bills/service";
 import { createContact } from "@/lib/contacts/service";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { updateItem } from "@/lib/items/service";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { getOrganisation } from "@/lib/organisations/registry";
 import { connectStore, listSyncLog, syncConnection, updateConnectionSettings } from "@/lib/sales-platforms/service";
 import { stockStuck } from "@/lib/sales-platforms/stock-stuck";

@@ -10,7 +10,7 @@ import { createLead } from "@/lib/crm/leads";
 import { createActivity, createOpportunity, createPerson, createTask, getOpportunity, listPeople } from "@/lib/crm/service";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { coreQuery } from "@/lib/db/transactions";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { createProject } from "@/lib/projects/service";
 import {
   apiRequest,

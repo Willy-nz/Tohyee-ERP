@@ -3,7 +3,7 @@ import path from "node:path";
 import vm from "node:vm";
 import { IDBFactory, IDBKeyRange } from "fake-indexeddb";
 import { describe, expect, it } from "vitest";
-import { sessionCheck } from "@/lib/offline/account";
+import { sessionCheck } from "@/lib/auth/expected-account";
 import { OFFLINE_SCREENS, screensMissing } from "@/lib/offline/screens";
 
 /*
@@ -22,7 +22,8 @@ const code = (file: string) => fs.readFileSync(path.join(import.meta.dirname, ".
 
 type Answer = { status: number; body?: unknown } | "offline";
 
-function pretendBrowser() {
+/** `speed` runs the worker's own waits (and a slow Tohyee) that many times faster. */
+function pretendBrowser(speed = 1) {
   let nowMs = Date.parse("2026-10-01T00:00:00.000Z");
   const RealDate = Date;
   class FakeDate extends RealDate {
@@ -69,6 +70,8 @@ function pretendBrowser() {
     },
   };
   let online = true;
+  let slowMs = 0;
+  const soon = (work: () => void, ms = 0) => setTimeout(work, ms / speed);
   let session: Answer = { status: 401, body: { error: "Please sign in." } };
   const fetched: string[] = [];
   const fetchFake = async (input: unknown) => {
@@ -81,6 +84,8 @@ function pretendBrowser() {
     }
     if (where.startsWith("/_next/static/")) return new Response("/* built */", { headers: { "content-type": "application/javascript" } });
     const page = where.split("?")[0];
+    if (slowMs) await new Promise<void>((resolve) => soon(resolve, slowMs));
+    if (!online) throw new TypeError("Failed to fetch");
     return new Response(`<!doctype html><html><body data-page="${page}"><script src="/_next/static/chunks${page.replace(/\//g, "-")}.js"></script></body></html>`, { status: 200, headers: { "content-type": "text/html; charset=utf-8" } });
   };
   const listeners = new Map<string, (event: unknown) => void>();
@@ -96,7 +101,7 @@ function pretendBrowser() {
     Response,
     URL,
     Date: FakeDate,
-    setTimeout,
+    setTimeout: soon,
     clearTimeout,
     console,
   };
@@ -128,6 +133,7 @@ function pretendBrowser() {
     navigate,
     status: () => message<Status>({ type: "status" }),
     setOnline: (value: boolean) => (online = value),
+    setSlow: (ms: number) => (slowMs = ms),
     setSession: (value: Answer) => (session = value),
     advance: (ms: number) => (nowMs += ms),
     now: () => new RealDate(nowMs).toISOString(),
@@ -212,6 +218,54 @@ describe("an organisation that doesn't farm gets no farm pages offline", () => {
     await browser.message({ type: "context", userId: "user-a", organisationId: "farm-org", farming: true, online: true });
     browser.setOnline(false);
     expect((await browser.navigate("/operations/farm")).status).toBe(200);
+  });
+});
+
+describe("a slow page isn't called offline", () => {
+  const signedInBrowser = async () => {
+    const browser = pretendBrowser(100);
+    browser.setSession(signedIn("user-a"));
+    await browser.message({ type: "context", userId: "user-a", organisationId: "org-1", online: true });
+    return browser;
+  };
+
+  it("waits past 8 seconds for a page with no saved copy", async () => {
+    const browser = await signedInBrowser();
+    browser.setSlow(10_000);
+    const opened = await browser.navigate("/operations/invoices");
+    expect(opened.status).toBe(200);
+    expect(opened.html).toContain('data-page="/operations/invoices"');
+  });
+
+  it("then says Tohyee is taking a while, with a way to try again, and never offline", async () => {
+    const browser = await signedInBrowser();
+    browser.setSlow(45_000);
+    for (const path of ["/operations/invoices", "/operations"]) {
+      const opened = await browser.navigate(path);
+      expect(opened.status, path).toBe(504);
+      expect(opened.html, path).toContain("<h1>Tohyee is taking a while</h1>");
+      expect(opened.html, path).toContain("Try again");
+      expect(opened.html, path).not.toMatch(/offline|internet/i);
+    }
+  });
+
+  it("opens a farm page's saved copy after 8 seconds, but not a locked one", async () => {
+    const browser = await signedInBrowser();
+    browser.setSlow(20_000);
+    expect((await browser.navigate("/operations/farm/log")).html).toContain('data-page="/operations/farm/log"');
+    browser.advance(15 * DAY);
+    const opened = await browser.navigate("/operations/farm/log");
+    // Tohyee itself answers in the end, rather than "sign in to open the offline copies".
+    expect(opened.status).toBe(200);
+  });
+
+  it("still says offline when the connection drops while it waits", async () => {
+    const browser = await signedInBrowser();
+    browser.setSlow(12_000);
+    const opening = browser.navigate("/operations/invoices");
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    browser.setOnline(false);
+    expect((await opening).html).toContain("<h1>You&#39;re offline</h1>");
   });
 });
 

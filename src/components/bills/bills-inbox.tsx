@@ -8,12 +8,12 @@ import { useConfirm } from "@/components/confirm-dialog";
 import { useApiData } from "@/components/hooks";
 import { Badge, Button, Card, Empty, Field, Notice, ui } from "@/components/ui";
 import { useWorkspace } from "@/components/workspace";
-import type { MailFolder } from "@/lib/analytics/report-email-providers";
+import type { MailFolder } from "@/lib/email/report-email-providers";
 import type { InboxItem } from "@/lib/bills/inbox";
 import type { InboxMailbox, InboxMailCheck } from "@/lib/bills/inbox-mailbox";
 import { api, ApiError, errorMessage, newIdempotencyKey } from "@/lib/client/api";
 import { formatDateTime, personName } from "@/lib/format";
-import { formatFileSize, MAX_ATTACHMENT_BYTES } from "@/lib/records/file-types";
+import { formatFileSize, MAX_ATTACHMENT_BYTES } from "@/lib/file-types";
 
 /**
  * The bills inbox (BI1-BI7): supplier bills and receipts waiting to be

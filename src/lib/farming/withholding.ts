@@ -1,77 +1,131 @@
 import type { OrgTx } from "@/lib/db/org-transaction";
-import { laterDate, meatSafeOn, milkSafeFrom, type Withholding } from "@/lib/farming/treatment-rules";
 import { addDays } from "@/lib/farming/farm-words";
+import { looseTreatments, mobsSince, treatedAnimals, treatmentFacts, type TreatmentFacts, treatmentsOfAnimals, withholdingOf } from "@/lib/farming/treated-animals";
+import { combineWithholding, gapsOn, gapsText, type Withholding, withholdingDatesText } from "@/lib/farming/treatment-rules";
 
 /*
- * Withholding worked out from what was recorded (TRT1-TRT4). Only queries: no checks of who's asking (callers have done
- * that for the farm).
+ * Withholding worked out from what was recorded (TRT1-TRT4, TRT9-TRT12).
+ * Only queries: no checks of who's asking (callers have done that for the
+ * farm).
  */
-
-export type MobWithholding = Withholding & { treatmentIds: string[] };
-
-/** Events that bring animals into a mob from another mob: a split, a merge, tags moved, or a move from another farm. */
-const JOINS_IN = ["split_in", "merged_in", "animals_in", "farm_in"];
 
 /**
- * Each mob's withholding: its own treatments, and those of mobs its
- * animals came from by a split or merge after the treatment (TRT3), so
- * stock split off a treated mob, or merged into another, carries the
- * withholding with it. Stock moved from another farm in the organisation
- * (OPF10) brings that farm's treatments too: the walk follows "farm_in"
- * to the mob it came from, on whichever farm.
+ * Events that bring animals into a mob from another mob: a split, a merge,
+ * tags moved, a move from another farm, or a sale or death in one mob
+ * reversed into another. A reversal that takes animals out isn't one.
  */
-export async function mobWithholdings(tx: OrgTx, farmId: string): Promise<Map<string, MobWithholding>> {
-  // Where each mob's animals came from: split from (the parent), merged in (the other mob), on a date.
-  // Farms that stock came from are read too, and farms their stock came from (at most 20 rounds).
-  const joins: Array<{ mob_id: string; farm_id: string; from_mob_id: string; on_date: string }> = [];
-  const farms = new Set([farmId]);
-  let pending = [farmId];
-  for (let round = 0; pending.length && round < 20; round += 1) {
-    const rows = await tx.query<{ mob_id: string; farm_id: string; from_mob_id: string; from_farm_id: string; on_date: string }>(
-      `select e.mob_id::text, e.farm_id::text, e.other_mob_id::text as from_mob_id, o.farm_id::text as from_farm_id, e.event_date::text as on_date
-         from mob_events e join mobs o on o.id = e.other_mob_id
-        where e.farm_id = any($1::bigint[]) and e.event_type = any($2::text[])`,
-      [pending, JOINS_IN],
-    );
-    joins.push(...rows.rows);
-    pending = [...new Set(rows.rows.map((row) => row.from_farm_id).filter((id) => !farms.has(id)))];
-    for (const id of pending) farms.add(id);
-  }
-  const treatments = await tx.query<{ id: string; farm_id: string; mob_id: string; treated_on: string; given_time: string | null; meat: number | null; milk: number | null }>(
-    `select t.id::text, t.farm_id::text, t.mob_id::text, t.treated_on::text, to_char(t.given_time, 'HH24:MI') as given_time, t.meat_withholding_days as meat, t.milk_withholding_hours as milk
-       from animal_treatments t where t.farm_id = any($1::bigint[]) and t.status = 'active' and t.mob_id is not null
-        and (t.meat_withholding_days is not null or t.milk_withholding_hours is not null)`,
-    [[...farms]],
+const JOINED = `(e.event_type in ('split_in', 'merged_in', 'animals_in', 'farm_in') or (e.event_type = 'reversed' and e.head_change > 0))
+        and e.other_mob_id is not null and e.other_mob_id <> e.mob_id`;
+
+type Join = { mobId: string; fromMobId: string; onDate: string };
+
+/**
+ * Each mob's withholding: its own treatments, those of mobs its animals
+ * came from given before they joined (TRT3), on whichever farm (OPF10), and
+ * those given by tag to animals that have been in it (TRT9). Mobs with
+ * nothing recorded are left out.
+ *
+ * Every mob stock could have come from is found, however long the chain or
+ * many the moves: there's no limit that could cut the search short and give
+ * a date that's too early.
+ */
+export async function mobWithholdings(tx: OrgTx, mobIds: readonly string[]): Promise<Map<string, Withholding>> {
+  const result = new Map<string, Withholding>();
+  if (!mobIds.length) return result;
+  // Each mob is found once ("union" drops repeats), so this ends when there are no new ones.
+  const reached = await tx.query<{ id: string; farm_id: string; kind: string }>(
+    `with recursive reached (mob_id) as (
+       select unnest($1::bigint[])
+       union
+       select e.other_mob_id from reached r join mob_events e on e.mob_id = r.mob_id where ${JOINED}
+     )
+     select m.id::text, m.farm_id::text, m.kind from reached r join mobs m on m.id = r.mob_id`,
+    [mobIds],
   );
-  const result = new Map<string, MobWithholding>();
-  if (!treatments.rows.length) return result;
-  const byMob = new Map<string, typeof treatments.rows>();
-  for (const row of treatments.rows) byMob.set(row.mob_id, [...(byMob.get(row.mob_id) ?? []), row]);
-  const add = (mobId: string, row: (typeof treatments.rows)[number]) => {
-    const current = result.get(mobId) ?? { meatSafeOn: null, milkSafeFrom: null, treatmentIds: [] };
-    if (current.treatmentIds.includes(row.id)) return;
-    result.set(mobId, {
-      meatSafeOn: laterDate(current.meatSafeOn, meatSafeOn(row.treated_on, row.meat)),
-      milkSafeFrom: laterDate(current.milkSafeFrom, milkSafeFrom(row.treated_on, row.milk, row.given_time)),
-      treatmentIds: [...current.treatmentIds, row.id],
-    });
-  };
-  // Only this farm's mobs are answered for.
-  const mobs = new Set([...treatments.rows.filter((row) => row.farm_id === farmId).map((row) => row.mob_id), ...joins.filter((row) => row.farm_id === farmId).map((row) => row.mob_id)]);
-  for (const mobId of mobs) {
-    // Walk back through splits, merges and farm moves (at most 200 steps), keeping treatments given before the animals joined.
-    const queue: Array<{ mob: string; before: string }> = [{ mob: mobId, before: "9999-12-31" }];
-    const seen = new Set<string>();
-    for (let step = 0; queue.length && step < 200; step += 1) {
-      const { mob, before } = queue.shift()!;
-      const key = `${mob}|${before}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      for (const row of byMob.get(mob) ?? []) if (row.treated_on <= before) add(mobId, row);
-      for (const join of joins) if (join.mob_id === mob && join.on_date <= before) queue.push({ mob: join.from_mob_id, before: join.on_date });
-    }
+  const reachedIds = reached.rows.map((row) => row.id);
+  const kinds = new Map(reached.rows.map((row) => [row.id, row.kind]));
+  const treatments = await treatmentFacts(tx, "(t.mob_id = any($1::bigint[]) or (t.animals is not null and t.farm_id = any($2::bigint[])))", [reachedIds, [...new Set(reached.rows.map((row) => row.farm_id))]]);
+  if (!treatments.length) return result;
+
+  // Each mob's treatments, and the day from which its animals had had each.
+  const given = new Map<string, Array<{ treatment: TreatmentFacts; at: string }>>();
+  const put = (mobId: string, treatment: TreatmentFacts, at: string) => given.set(mobId, [...(given.get(mobId) ?? []), { treatment, at }]);
+  const named = await treatedAnimals(tx, treatments);
+  for (const treatment of treatments) {
+    if (treatment.mobId) put(treatment.mobId, treatment, treatment.treatedOn);
+    for (const animal of named.get(treatment.id)?.animals ?? []) for (const { mobId, at } of mobsSince(animal, treatment.treatedOn)) put(mobId, treatment, at);
+  }
+
+  const joins = await tx.query<Join>(
+    `select distinct e.mob_id::text as "mobId", e.other_mob_id::text as "fromMobId", e.event_date::text as "onDate" from mob_events e where e.mob_id = any($1::bigint[]) and ${JOINED}`,
+    [reachedIds],
+  );
+  const sources = new Map<string, Map<string, string[]>>();
+  for (const { mobId, fromMobId, onDate } of joins.rows) {
+    const from = sources.get(mobId) ?? new Map<string, string[]>();
+    from.set(fromMobId, [...(from.get(fromMobId) ?? []), onDate]);
+    sources.set(mobId, from);
+  }
+
+  for (const mobId of new Set(mobIds)) {
+    const found = new Map<string, TreatmentFacts>();
+    for (const [from, before] of latestDates(mobId, sources)) for (const { treatment, at } of given.get(from) ?? []) if (at <= before) found.set(treatment.id, treatment);
+    const kind = kinds.get(mobId) ?? null;
+    const withholding = [...found.values()].reduce<Withholding | null>((all, treatment) => combineWithholding(all, withholdingOf(treatment, kind)), null);
+    if (withholding) result.set(mobId, withholding);
   }
   return result;
+}
+
+/**
+ * Every mob this one's animals could have come from, with the latest day any
+ * of them could still have been there: treatments up to that day came with
+ * them. The mob with the latest day is always settled next, and going back
+ * a step never gives a later one, so each mob is settled once.
+ */
+export function latestDates(mobId: string, sources: ReadonlyMap<string, ReadonlyMap<string, readonly string[]>>): Map<string, string> {
+  const settled = new Map<string, string>();
+  const waiting = new Map([[mobId, "9999-12-31"]]);
+  while (waiting.size) {
+    let mob = "";
+    let before = "";
+    for (const [id, date] of waiting) if (date > before) [mob, before] = [id, date];
+    waiting.delete(mob);
+    settled.set(mob, before);
+    for (const [from, dates] of sources.get(mob) ?? []) {
+      if (settled.has(from)) continue;
+      let latest = waiting.get(from) ?? "";
+      for (const date of dates) if (date <= before && date > latest) latest = date;
+      if (latest) waiting.set(from, latest);
+    }
+  }
+  return settled;
+}
+
+/**
+ * The withholding on stock leaving a mob: the mob's, and that of each tagged
+ * animal named as going, wherever it was treated.
+ */
+export async function leavingWithholding(tx: OrgTx, mob: { withholding: Withholding | null }, animalIds: readonly string[]): Promise<Withholding | null> {
+  let all = mob.withholding;
+  for (const { withholding } of (await treatmentsOfAnimals(tx, animalIds)).values()) all = combineWithholding(all, withholding);
+  return all;
+}
+
+/**
+ * Treatments by tag on this farm that show on no mob, still in force or with
+ * no withholding entered: one of the animals leaving could be the one
+ * treated. Null when there are none.
+ */
+export async function looseTreatmentWarning(tx: OrgTx, farmId: string, onDate: string): Promise<string | null> {
+  const texts = (await looseTreatments(tx, farmId)).flatMap((loose) => {
+    const dates = withholdingDatesText(loose.withholding, onDate);
+    const gaps = gapsOn(loose.withholding, onDate);
+    if (loose.treatedOn > onDate || (!dates && !gaps.length)) return [];
+    return [`${loose.unmatchedTags.length ? loose.unmatchedTags.join(", ") : loose.animals} (${[gaps.length ? `${gapsText(gaps)} not entered` : `${loose.product} on ${loose.treatedOn}`, dates].filter(Boolean).join("; ")})`];
+  });
+  if (!texts.length) return null;
+  return `Treatments by tag that aren't on any mob: ${texts.slice(0, 3).join(", ")}${texts.length > 3 ? ` and ${texts.length - 3} more` : ""}. Check none of these animals is one of them.`;
 }
 
 export type PaddockWithheld = { paddockId: string; until: string; product: string | null; jobId: string };

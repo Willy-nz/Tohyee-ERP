@@ -4,7 +4,7 @@ import type { OrgTx } from "@/lib/db/org-transaction";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { assertSameRequest, requestHash } from "@/lib/idempotency";
 import { cmp, dec, parseDecimalInput, toPlainString } from "@/lib/money/decimal";
-import { requirePayrollAccess } from "@/lib/payroll/access";
+import { requirePayrollAccess } from "@/lib/organisations/payroll-access";
 import { markEmployeeDetailsChanged } from "@/lib/payroll/draft-changes";
 import { keyedSecretHash } from "@/lib/secrets";
 import { optionalString, requireIdempotencyKey, requireOneOf } from "@/lib/validation";

@@ -11,7 +11,7 @@ import { listOrganisationsForJobs } from "@/lib/organisations/admin";
 import { getOrganisation, type OrganisationRecord } from "@/lib/organisations/registry";
 import { loadPackData, renderPack } from "@/lib/safety/pack";
 import { HASH_LIMITS, WEEKLY_COPY_KEPT } from "@/lib/safety/shared";
-import { assertNotDemoForEmail } from "@/lib/demo/guard";
+import { assertNotDemoForEmail } from "@/lib/organisations/demo-guard";
 
 /*
  * The weekly copy off the farm (such as a weekly PDF emailed off the farm").

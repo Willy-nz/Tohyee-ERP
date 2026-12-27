@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeAll, expect, it } from "vitest";
 import type { SessionUser } from "@/lib/auth/sessions";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { approveInvoice, createInvoice } from "@/lib/invoices/service";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { getOrganisation } from "@/lib/organisations/registry";
 import { applyWhenSentToInvoiced } from "@/lib/sales-platforms/apply-when-sent";
 import { problemReason } from "@/lib/sales-platforms/diagnostics";

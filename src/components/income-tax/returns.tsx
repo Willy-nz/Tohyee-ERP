@@ -226,6 +226,22 @@ export function IcaCard({ organisationId, ica, onSaved }: { organisationId: stri
           {ica.debitBalance.onTimeBy.date !== ica.debitBalance.dueDate ? ` (on time by ${formatDate(ica.debitBalance.onTimeBy.date)})` : ""}.
         </Notice>
       ) : null}
+      {ica.leftOut ? (
+        <details>
+          <summary>
+            Left out: {ica.leftOut.rows.length} {ica.leftOut.rows.length === 1 ? "entry" : "entries"} (<Money value={ica.leftOut.total} />) before the opening balance of <Money value={ica.leftOut.openingAmount} /> on{" "}
+            {formatDate(ica.leftOut.openingDate)}, which replaces them
+          </summary>
+          <ul>
+            {ica.leftOut.rows.map((row, index) => (
+              <li key={`${row.id ?? "payment"}-${index}`}>
+                {formatDate(row.date)} · {row.label}
+                {row.description ? ` · ${row.description}` : ""}: <Money value={row.amount} />
+              </li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
       <div className={ui.tableWrap}>
       <table className={ui.reportTable}>
         <tbody>
@@ -324,7 +340,7 @@ export function IcaCard({ organisationId, ica, onSaved }: { organisationId: stri
             <input inputMode="decimal" value={form.dividendAmount} onChange={(event) => setForm((current) => ({ ...current, dividendAmount: event.target.value }))} required />
           </Field>
         ) : null}
-        <Field label={form.kind === "dividend_paid" ? "Credits attached" : form.kind === "opening" ? "Balance (debit negative)" : "Amount"} hint={form.kind === "dividend_paid" ? "Blank for the most allowed: 28/72 of the dividend." : undefined}>
+        <Field label={form.kind === "dividend_paid" ? "Credits attached" : form.kind === "opening" ? "Balance (debit negative)" : "Amount"} hint={form.kind === "dividend_paid" ? "Blank for the most allowed: 28/72 of the dividend." : form.kind === "opening" ? "The balance at the start of that day. It replaces every entry before it." : undefined}>
           <input inputMode="decimal" value={form.amount} onChange={(event) => setForm((current) => ({ ...current, amount: event.target.value }))} required={form.kind !== "dividend_paid"} />
         </Field>
         <Field label="Note">

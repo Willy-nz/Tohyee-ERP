@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import type { SessionUser } from "@/lib/auth/sessions";
-import { setMailFetchForTests } from "@/lib/crm/mail/providers";
+import { setMailFetchForTests } from "@/lib/email/oauth-providers";
 import { saveMailSettings } from "@/lib/crm/mail/service";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { coreQuery } from "@/lib/db/transactions";
@@ -77,7 +77,7 @@ describeWithDatabase("private mail copy", () => {
   let outsider: SessionUser;
   let organisations = 0;
   let gmail: Mail[] = [];
-  let outlook: { folders: Array<{ id: string; displayName: string; parentFolderId: string | null }>; mail: Array<Mail & { folder: string }> } = { folders: [], mail: [] };
+  let outlook: { folders: Array<{ id: string; displayName: string; parentFolderId: string | null }>; mail: Array<Mail & { folder: string; movingId?: string }>; fixedIds?: boolean } = { folders: [], mail: [] };
   let fetched: string[] = [];
   let failOnce = new Set<string>();
   let writes: string[] = [];
@@ -113,7 +113,7 @@ describeWithDatabase("private mail copy", () => {
     if (url.host === "login.microsoftonline.com") return reply({ access_token: "ms-access", refresh_token: "ms-refresh", expires_in: 3600 });
     // Read-only: anything but a GET to the mailbox is recorded, and must never happen.
     if ((init?.method ?? "GET").toUpperCase() !== "GET") writes.push(`${init?.method} ${url.pathname}`);
-    if (url.host === "graph.microsoft.com") return graph(url);
+    if (url.host === "graph.microsoft.com") return graph(url, new Headers(init?.headers).get("prefer") ?? "");
     if (url.pathname.endsWith("/users/me/profile")) return reply({ emailAddress: "Jade@KowhaiDairies.example" });
     if (url.pathname.endsWith("/users/me/labels")) return reply({ labels: LABELS });
     if (url.pathname.endsWith("/users/me/messages")) {
@@ -169,7 +169,10 @@ describeWithDatabase("private mail copy", () => {
     });
   };
 
-  const graph = (url: URL): Response => {
+  const graph = (url: URL, prefer: string): Response => {
+    // An Outlook email has an id that changes when it's moved (movingId) and, when asked for, one that doesn't.
+    const idOf = (mail: { id: string; movingId?: string }) => (outlook.fixedIds !== false && prefer.includes('IdType="ImmutableId"') ? mail.id : (mail.movingId ?? mail.id));
+    const byId = (id: string) => outlook.mail.find((entry) => entry.id === id || entry.movingId === id);
     const path = decodeURIComponent(url.pathname.replace("/v1.0", ""));
     if (path === "/me") return reply({ mail: "Jade@KowhaiDairies.example", userPrincipalName: "jade@kowhaidairies.example" });
     if (path === "/me/mailFolders/deleteditems") return reply({ id: "deleted" });
@@ -181,11 +184,11 @@ describeWithDatabase("private mail copy", () => {
     if (messages) {
       if (!outlook.folders.some((folder) => folder.id === messages[1])) return missing();
       const after = Date.parse(/receivedDateTime ge (\S+)/.exec(url.searchParams.get("$filter") ?? "")?.[1] ?? "1970-01-01T00:00:00Z");
-      return reply({ value: outlook.mail.filter((mail) => mail.folder === messages[1] && Date.parse(mail.at) >= after).sort((a, b) => b.at.localeCompare(a.at)).map((mail) => ({ id: mail.id })) });
+      return reply({ value: outlook.mail.filter((mail) => mail.folder === messages[1] && Date.parse(mail.at) >= after).sort((a, b) => b.at.localeCompare(a.at)).map((mail) => ({ id: idOf(mail) })) });
     }
     const files = /^\/me\/messages\/([^/]+)\/attachments$/.exec(path);
     if (files) {
-      const mail = outlook.mail.find((entry) => entry.id === files[1]);
+      const mail = byId(files[1]);
       return reply({
         value: (mail?.attachments ?? []).map((file) => ({
           id: file.id,
@@ -199,17 +202,18 @@ describeWithDatabase("private mail copy", () => {
     }
     const file = /^\/me\/messages\/([^/]+)\/attachments\/([^/]+)$/.exec(path);
     if (file) {
-      const found = outlook.mail.find((entry) => entry.id === file[1])?.attachments?.find((entry) => entry.id === file[2]);
+      const found = byId(file[1])?.attachments?.find((entry) => entry.id === file[2]);
       return found ? reply({ contentBytes: Buffer.from(found.content ?? "").toString("base64") }) : missing();
     }
     const one = /^\/me\/messages\/([^/]+)$/.exec(path);
-    const mail = one ? outlook.mail.find((entry) => entry.id === one[1]) : undefined;
+    const mail = one ? byId(one[1]) : undefined;
     if (!mail) return missing();
-    if (url.searchParams.get("$select") === "id,parentFolderId") return reply({ id: mail.id, parentFolderId: mail.folder });
+    if (url.searchParams.get("$select") === "id,parentFolderId") return reply({ id: idOf(mail), parentFolderId: mail.folder });
+    if (url.searchParams.get("$select") === "id") return reply({ id: idOf(mail) });
     fetched.push(mail.id);
     const [, name, address] = /^(.*) <(.*)>$/.exec(mail.from) ?? [null, null, mail.from];
     return reply({
-      id: mail.id,
+      id: idOf(mail),
       conversationId: mail.threadId,
       subject: mail.subject,
       from: { emailAddress: { address, name } },
@@ -373,7 +377,7 @@ describeWithDatabase("private mail copy", () => {
     expect(files.rows[0].count).toBe(0);
     // The plain columns: ids, dates, sizes, counts and tokens, nothing readable.
     const columns = await w.as(jade, (tx) => tx.query<{ column_name: string; data_type: string }>("select column_name, data_type from information_schema.columns where table_name = 'private_mail_messages' order by ordinal_position"));
-    expect(columns.rows.filter((row) => row.data_type === "text").map((row) => row.column_name)).toEqual(["external_id", "thread_key"]);
+    expect(columns.rows.filter((row) => row.data_type === "text").map((row) => row.column_name)).toEqual(["external_id", "thread_key", "provider_id"]);
     // Audit events: what happened, never the mailbox, a folder, a subject or a count.
     const audit = await w.as(jade, (tx) => tx.query<{ event_type: string; details: unknown }>("select event_type, details from audit_events where event_type like 'private_mail.%' or event_type like 'farming.mailbox%' order by audit_events.id"));
     expect(audit.rows.map((row) => row.event_type)).toEqual(["farming.mailbox_connected", "private_mail.copy_started", "farming.mailbox_folders_chosen"]);
@@ -618,6 +622,53 @@ describeWithDatabase("private mail copy", () => {
     expect(await syncPrivateCopy(w.organisation, mailbox.copy!.id, new Date("2026-10-19T09:30:00Z"))).toEqual({ copied: 0, removed: 1, deletedInMailbox: 1 });
     const left = (await w.as(jade, async (tx) => searchMyMail(tx, await owner(tx), {}))).hits;
     expect(left.map((hit) => [hit.subject, hit.deletedInMailbox])).toEqual([["Results", true]]);
+    expect(writes).toEqual([]);
+  }, 120_000);
+
+  it("PM31 Outlook emails moved after they were copied under a changing id aren't doubled, lost or called deleted", async () => {
+    const w = await setup();
+    outlook.folders = [
+      { id: "farm", displayName: "Farm", parentFolderId: null },
+      { id: "lic", displayName: "LIC", parentFolderId: null },
+      { id: "board", displayName: "Board papers", parentFolderId: null },
+      { id: "deleted", displayName: "Deleted Items", parentFolderId: null },
+    ];
+    const mail = (n: number) => ({ id: `fixed-${n}`, movingId: `moving-${n}`, threadId: `c${n}`, at: `2026-10-15T0${n}:00:00Z`, from: lab, subject: `Results ${n}`, text: `Results ${n}.`, labels: [], folder: "farm", attachments: [{ id: `file-${n}`, name: `R${n}.pdf`, type: "application/pdf", content: `%PDF results ${n}` }] });
+    outlook.mail = [mail(1), mail(2), mail(3)];
+    // Copied as it was before: under the ids that change.
+    outlook.fixedIds = false;
+    const mailbox = await connect(w, "2026-10-19T09:00:00Z", { provider: "microsoft", folders: [{ id: "farm" }, { id: "lic" }] });
+    const sync = (at: string) => syncPrivateCopy(w.organisation, mailbox.copy!.id, new Date(at));
+    expect(await sync("2026-10-19T09:15:00Z")).toMatchObject({ copied: 3 });
+    await w.as(jade, (tx) => tx.query("update private_mail_messages set provider_id = null"));
+    const hits = async () => (await w.as(jade, async (tx) => searchMyMail(tx, await owner(tx), {}))).hits;
+    const first = await hits();
+
+    // 2 is moved to another ticked folder and 3 to one that isn't ticked, both before fixed ids are asked for.
+    outlook.fixedIds = true;
+    Object.assign(outlook.mail[1], { folder: "lic", movingId: "moving-2b" });
+    Object.assign(outlook.mail[2], { folder: "board", movingId: "moving-3b" });
+    expect(await sync("2026-10-19T09:30:00Z")).toEqual({ copied: 0, removed: 0 });
+    expect(await sync("2026-10-19T09:45:00Z")).toEqual({ copied: 0, removed: 0 });
+    expect(await hits()).toEqual(first);
+    const ids = (await w.as(jade, (tx) => tx.query<{ e: string; p: string | null }>("select external_id as e, provider_id as p from private_mail_messages order by sent_at"))).rows;
+    expect(ids).toEqual([{ e: "moving-1", p: "fixed-1" }, { e: "moving-2", p: "fixed-2" }, { e: "moving-3", p: null }]);
+    // Every copy, and its attachment, still opens.
+    for (const hit of first) {
+      const thread = await w.as(jade, async (tx) => readMyThread(tx, await owner(tx), hit.id));
+      expect(thread.messages[0].text).toBe(`${hit.subject}.`);
+      const file = await attachmentRoute.GET(apiRequest(`/api/my-mail/attachments/${thread.messages[0].attachments[0].id}?organisationId=${w.org}`, { cookie: await sessionCookieFor(jade) }), params({ attachmentId: thread.messages[0].attachments[0].id }));
+      expect(await file.text()).toBe(`%PDF ${hit.subject!.toLowerCase()}`);
+    }
+
+    // From now on a move out is seen as one, whatever happens to the changing id.
+    Object.assign(outlook.mail[0], { folder: "board", movingId: "moving-1c" });
+    expect(await sync("2026-10-19T10:00:00Z")).toEqual({ copied: 0, removed: 1 });
+    // Gone from the mailbox altogether: marked deleted once a second sync says so too.
+    outlook.mail = outlook.mail.filter((entry) => entry.id !== "fixed-2");
+    expect(await sync("2026-10-19T10:15:00Z")).toEqual({ copied: 0, removed: 0 });
+    expect(await sync("2026-10-19T10:30:00Z")).toEqual({ copied: 0, removed: 0, deletedInMailbox: 1 });
+    expect((await hits()).map((hit) => [hit.subject, hit.deletedInMailbox])).toEqual([["Results 3", false], ["Results 2", true]]);
     expect(writes).toEqual([]);
   }, 120_000);
 

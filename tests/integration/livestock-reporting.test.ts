@@ -4,7 +4,7 @@ import type { OrgTx } from "@/lib/db/org-transaction";
 import { getJournal, postJournal } from "@/lib/ledger/journals";
 import { recordCounts, recordMovement, setClassReporting, setOpenings, updateLivestockSettings } from "@/lib/livestock/movements";
 import { approveValuation, previewValuation, recordElection, replaceValuation } from "@/lib/livestock/valuation";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { draftNotes } from "@/lib/reports/financial-statements";
 import { createTestOrganisation, createTestUser, describeWithDatabase, inOrganisation, key, startTestServer, type TestServer } from "../helpers/test-server";
 

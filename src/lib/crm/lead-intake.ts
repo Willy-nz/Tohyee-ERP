@@ -1,11 +1,12 @@
 import { createHash, randomBytes } from "node:crypto";
-import { RequestLimiter } from "@/lib/ai/limits";
-import { assertPublicMailHost } from "@/lib/analytics/mail-host";
-import { imapReportMessages, reportMessages } from "@/lib/analytics/report-email-providers";
+import { RequestLimiter } from "@/lib/net/request-limiter";
+import { assertPublicMailHost } from "@/lib/net/mail-host";
+import { imapReportMessages, reportMessages } from "@/lib/email/report-email-providers";
 import { writeAuditEvent } from "@/lib/audit";
 import { createIntakeLead, optionalCampaign } from "@/lib/crm/leads";
-import { reportMailboxToken } from "@/lib/crm/mail/service";
-import { crmEnabled, requireCrm } from "@/lib/crm/switch";
+import { addressGroup } from "@/lib/net/address-group";
+import { reportMailboxToken } from "@/lib/email/mailbox-token";
+import { crmEnabled, requireCrm } from "@/lib/organisations/crm-switch";
 import { type Actor, assertOrganisationUsable, type OrgTx, withOrganisationTransaction } from "@/lib/db/org-transaction";
 import { coreQuery } from "@/lib/db/transactions";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
@@ -204,7 +205,7 @@ export async function receiveFormLead(
   if (!form) return { status: "refused" };
   // A robot that filled in the hidden field is told it worked, and nothing is kept.
   if ((fields[FORM_TRAP_FIELD] ?? "").trim() !== "") return { status: "ok", thankYouUrl: form.thank_you_url };
-  if (address && !perAddress.take(`${organisationId}:${address}`)) return { status: "limited" };
+  if (address && !perAddress.take(`${organisationId}:${addressGroup(address)}`)) return { status: "limited" };
   if (!perForm.take(`${organisationId}:${form.id}`)) return { status: "limited" };
 
   let firstName = first(fields, ["first_name", "firstname", "firstName", "first"]);

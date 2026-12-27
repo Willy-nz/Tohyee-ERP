@@ -16,10 +16,10 @@ export const GET = route<Context>(async (request, context) => {
   return json(result);
 });
 
-/** POST: the signed-in person starts sharing their location with this farm for `hours` (1-12, default 4). */
+/** POST: the signed-in person starts sharing their location with this farm for `hours` (1-12, default 4), having read the notice (`noticeVersion`). */
 export const POST = route<Context>(async (request, context) => {
   const { farmId } = await context.params;
   const body = await readJson(request);
-  const sharing = await withFarmWork(request, body.organisationId, "read", (tx) => startSharing(tx, { farmId, hours: body.hours }));
+  const sharing = await withFarmWork(request, body.organisationId, "read", (tx) => startSharing(tx, { farmId, hours: body.hours, noticeVersion: body.noticeVersion }));
   return json({ sharing }, { status: 201 });
 });

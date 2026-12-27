@@ -21,7 +21,7 @@ import {
   splitPaddock,
   updatePaddock,
 } from "@/lib/farming/paddocks";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { apiRequest, createTestOrganisation, createTestUser, describeWithDatabase, inOrganisation, params, sessionCookieFor, startTestServer, type TestServer } from "../helpers/test-server";
 
 const box = (west: number, south = -46.2, width = 0.0065, height = 0.004) => ({

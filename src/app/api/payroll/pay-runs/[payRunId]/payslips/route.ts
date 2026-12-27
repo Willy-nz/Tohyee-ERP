@@ -1,5 +1,5 @@
 import { json, readJson, route, searchParams, withPayrollAccess } from "@/lib/api/http";
-import { kickEmailOutbox } from "@/lib/email/outbox";
+import { kickEmailOutbox } from "@/lib/document-emails/outbox";
 import { listPayslips, queuePayslipEmails } from "@/lib/payroll/payslips";
 
 type Context = { params: Promise<{ payRunId: string }> };

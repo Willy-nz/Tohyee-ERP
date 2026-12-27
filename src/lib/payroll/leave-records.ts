@@ -6,11 +6,11 @@ import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { formatDate } from "@/lib/format";
 import { assertSameRequest, requestHash } from "@/lib/idempotency";
 import { add, cmp, dec, divide, isPositive, mul, parseDecimalInput, sum, toFixedString, toPlainString } from "@/lib/money/decimal";
-import { requirePayrollAccess } from "@/lib/payroll/access";
+import { requirePayrollAccess } from "@/lib/organisations/payroll-access";
 import { type AnniversaryRule, anniversaryMoveDays, checkCashUp, earnedTowardsNext } from "@/lib/payroll/leave/annual";
 import { addDays, addMonths, daysInclusive, eachDay } from "@/lib/payroll/leave/dates";
 import { observedHolidays } from "@/lib/payroll/leave/public-holidays";
-import type { AnniversaryRegion } from "@/lib/payroll/leave/public-holiday-dates";
+import type { AnniversaryRegion } from "@/lib/public-holiday-dates";
 import { leaveHours, signOfLeave, subtractLeave, unitsOf } from "@/lib/payroll/leave/quantity";
 import { EMPLOYMENT_LEAVE_ACT_STARTS, LEAVE_TYPES, type LeaveType, NOT_SUPPORTED } from "@/lib/payroll/leave/rules";
 import { BEREAVEMENT_DAYS, BEREAVEMENT_KINDS, type BereavementKind } from "@/lib/payroll/leave/sick";
@@ -28,7 +28,7 @@ import {
 } from "@/lib/payroll/leave-facts";
 import { updateDraftsCovering } from "@/lib/payroll/leave-pay-runs";
 import { leaveSettingsOn, type LeaveSettings } from "@/lib/payroll/leave-settings";
-import { checkAttachment } from "@/lib/records/file-types";
+import { checkAttachment } from "@/lib/file-types";
 import { optionalString, requireBoolean, requireIdempotencyKey, requireOneOf } from "@/lib/validation";
 
 /**

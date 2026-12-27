@@ -6,6 +6,8 @@ import { useApiData } from "@/components/hooks";
 import { Button,Card,Field,Notice,ui } from "@/components/ui";
 import { api,errorMessage } from "@/lib/client/api";
 import { formatMoney,personName } from "@/lib/format";
+import { provenText,type ProvenBasis } from "@/lib/tax/income/dividend-list";
+import { IMPUTATION_BASES,IMPUTATION_BASIS_LABELS } from "@/lib/tax/income/dividend-credits";
 import { incomeYearLabel,type TaxpayerType } from "@/lib/tax/income/rules";
 import type { IncomeTaxReport,IncomeTaxYear } from "@/lib/tax/income/service";
 import { Status } from "@/components/income-tax/shared";
@@ -28,7 +30,7 @@ export function YearFigures({ organisationId, incomeYear, type, years, endMonth,
       </Field>
       {report && report.supported ? (
         <>
-          <YearForm key={`${year}-${report.typed.version}`} organisationId={organisationId} typed={report.typed} type={type} lastYearExcess={report.lastYearExcessImputation} onSaved={() => { loaded.reload(); onSaved(); }} />
+          <YearForm key={`${year}-${report.typed.version}`} organisationId={organisationId} typed={report.typed} listed={report.dividends.length > 0} proven={report.provenCredits} type={type} lastYearExcess={report.lastYearExcessImputation} onSaved={() => { loaded.reload(); onSaved(); }} />
           <Payments key={`p-${year}`} organisationId={organisationId} incomeYear={year} payments={report.payments} total={report.paidTotal} instalmentCount={report.provisional.kind === "schedule" ? report.provisional.instalments.length : 3} onSaved={() => { loaded.reload(); onSaved(); }} />
         </>
       ) : loaded.error ? (
@@ -40,13 +42,20 @@ export function YearFigures({ organisationId, incomeYear, type, years, endMonth,
   );
 }
 
-function YearForm({ organisationId, typed, type, lastYearExcess, onSaved }: { organisationId: string; typed: IncomeTaxYear; type: TaxpayerType; lastYearExcess: string | null; onSaved: () => void }) {
+/** Whether an amount is typed and isn't nil. */
+function isSome(value: string): boolean {
+  return /[1-9]/.test(value);
+}
+
+function YearForm({ organisationId, typed, listed, proven, type, lastYearExcess, onSaved }: { organisationId: string; typed: IncomeTaxYear; listed: boolean; proven: ProvenBasis | null; type: TaxpayerType; lastYearExcess: string | null; onSaved: () => void }) {
   const [form, setForm] = useState({
     assessedRit: typed.assessedRit ?? "",
     returnFiledOn: typed.returnFiledOn ?? "",
     lossesBroughtForward: typed.lossesBroughtForward,
     taxCredits: typed.taxCredits,
     imputationCredits: typed.imputationCredits,
+    imputationBasis: typed.imputationBasis ?? "",
+    rwtNotInIncome: typed.rwtNotInIncome ?? "",
     overseasTaxPaid: typed.overseasTaxPaid,
     imputationBroughtForward: typed.imputationBroughtForward,
     otherIncome: typed.otherIncome,
@@ -76,12 +85,31 @@ function YearForm({ organisationId, typed, type, lastYearExcess, onSaved }: { or
         <Field label="Losses brought forward">
           <input inputMode="decimal" value={form.lossesBroughtForward} onChange={(event) => set("lossesBroughtForward")(event.target.value)} />
         </Field>
-        <Field label="Tax credits" hint="PAYE, RWT and other credits that are refunded if more than the tax. Not imputation credits or overseas tax.">
+        <Field label="Tax credits" hint={`PAYE, RWT and other credits that are refunded if more than the tax. Not imputation credits or overseas tax${listed ? ", or RWT on the dividends listed" : ""}.`}>
           <input inputMode="decimal" value={form.taxCredits} onChange={(event) => set("taxCredits")(event.target.value)} />
         </Field>
-        <Field label="Imputation credits received" hint="On dividends received. They can bring the tax to nil but aren't refunded.">
+        {listed ? null : (
+        <Field label="Imputation credits received" hint="Allowable credits on this year's dividends (the limit for each dividend isn't checked). They can bring the tax to nil but aren't refunded.">
           <input inputMode="decimal" value={form.imputationCredits} onChange={(event) => set("imputationCredits")(event.target.value)} />
         </Field>
+        )}
+        {!listed && isSome(form.imputationCredits) ? (
+          <Field label="Does income already include these credits?" hint={proven ? provenText(proven, formatMoney(typed.imputationCredits)) : "A dividend is taxable with its credits. Or list the dividends under Tax calculation."}>
+            <select value={form.imputationBasis} onChange={(event) => set("imputationBasis")(event.target.value)}>
+              <option value="">{proven ? "Worked out from the books" : "Not answered"}</option>
+              {IMPUTATION_BASES.map((basis) => (
+                <option key={basis} value={basis}>
+                  {IMPUTATION_BASIS_LABELS[basis]}
+                </option>
+              ))}
+            </select>
+          </Field>
+        ) : null}
+        {isSome(form.taxCredits) ? (
+          <Field label="RWT not yet in income" hint="The part of the tax credits taken off interest or dividends recorded after tax. It's added to income. 0.00 if there's none.">
+            <input inputMode="decimal" placeholder="Not answered" value={form.rwtNotInIncome} onChange={(event) => set("rwtNotInIncome")(event.target.value)} />
+          </Field>
+        ) : null}
         <Field label="Overseas tax paid" hint="Tax paid overseas on overseas income. It can bring the tax to nil but isn't refunded.">
           <input inputMode="decimal" value={form.overseasTaxPaid} onChange={(event) => set("overseasTaxPaid")(event.target.value)} />
         </Field>

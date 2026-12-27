@@ -7,7 +7,7 @@ import { getOrganisationSettings } from "@/lib/organisations/settings";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import { addDays } from "@/lib/financial-year";
 import { add, dec, type Decimal, divide, mul, parseDecimalInput, sub, toFixedString, ZERO_DECIMAL } from "@/lib/money/decimal";
-import { hasPayrollAccess, requirePayrollAccess } from "@/lib/payroll/access";
+import { hasPayrollAccess, requirePayrollAccess } from "@/lib/organisations/payroll-access";
 import { timesheetFirstDay } from "@/lib/payroll/pay-items";
 import { payRateOn } from "@/lib/payroll/pay-rates";
 import { isoWeekday, WEEKDAY_NAMES, weekStartOf } from "@/lib/payroll/timesheet-split";

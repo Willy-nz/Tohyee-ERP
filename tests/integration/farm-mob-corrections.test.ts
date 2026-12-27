@@ -9,7 +9,7 @@ import { createMob, getMob, mobAction } from "@/lib/farming/mobs";
 import { addPaddock, saveFarm, setFarmingEnabled } from "@/lib/farming/paddocks";
 import { approveInvoice, createInvoice } from "@/lib/invoices/service";
 import { headCount, listMovements, recordMovement, setOpenings, updateLivestockSettings, voidMovement } from "@/lib/livestock/movements";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { apiRequest, createTestOrganisation, createTestUser, describeWithDatabase, inOrganisation, key, params, sessionCookieFor, startTestServer, type TestServer } from "../helpers/test-server";
 
 /**

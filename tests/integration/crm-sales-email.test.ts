@@ -5,13 +5,13 @@ import type { SessionUser } from "@/lib/auth/sessions";
 import { createContact } from "@/lib/contacts/service";
 import { crmScope } from "@/lib/crm/access";
 import { createLead } from "@/lib/crm/leads";
-import { setMailFetchForTests } from "@/lib/crm/mail/providers";
+import { setMailFetchForTests } from "@/lib/email/oauth-providers";
 import { claimConnectState, fetchConnection, listAccounts, saveConnection, saveMailSettings, startConnect } from "@/lib/crm/mail/service";
 import { createEmailTemplate, draftSalesEmail, fillMergeFields, setEmailOptOut } from "@/lib/crm/sales-email";
 import { createOpportunity, createPerson, listActivities } from "@/lib/crm/service";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { coreQuery } from "@/lib/db/transactions";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import {
   apiRequest,
   createTestOrganisation,

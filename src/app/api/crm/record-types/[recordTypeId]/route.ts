@@ -1,5 +1,6 @@
-import { json, readJson, route, withCrm } from "@/lib/api/http";
-import { updateRecordType } from "@/lib/crm/record-types/service";
+import { json, readJson, route } from "@/lib/api/http";
+import { withCrm } from "@/lib/crm/http";
+import { updateRecordType } from "@/lib/record-types/service";
 
 type Context = { params: Promise<{ recordTypeId: string }> };
 

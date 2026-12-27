@@ -14,7 +14,7 @@ import type { OrgTx } from "@/lib/db/org-transaction";
 import { applyOverpayment, refundOverpayment } from "@/lib/invoices/overpayments";
 import { recordPayment, voidPayment } from "@/lib/invoices/payments";
 import { approveInvoice, createInvoice, type Invoice, voidInvoice } from "@/lib/invoices/service";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { calculateGstReturn, fileGstReturn, getGstReturn } from "@/lib/reports/gst-return";
 import { applySupplierCreditNote } from "@/lib/supplier-credit-notes/applications";
 import {

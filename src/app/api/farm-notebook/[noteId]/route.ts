@@ -1,5 +1,5 @@
 import { json, readJson, route, searchParams, withOrganisation } from "@/lib/api/http";
-import { archiveNotebookEntry, updateNotebookEntry } from "@/lib/ai-workspace/notebook";
+import { archiveNotebookEntry, updateNotebookEntry } from "@/lib/farming/notebook";
 
 type Context = { params: Promise<{ noteId: string }> };
 

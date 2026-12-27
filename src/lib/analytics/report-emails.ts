@@ -6,20 +6,20 @@ import { organisationSourceFolder } from "@/lib/analytics/folders";
 import { requireAnalytics } from "@/lib/analytics/sources";
 import {
   extractReportAttachment,
-  MAX_ATTACHMENT_BYTES,
   MAX_CHECK_BYTES,
   reportFileKey,
   reportXlsxExpansionBytes,
   saveReportFile,
 } from "@/lib/analytics/report-email-files";
-import { imapReportMessages, listImapFolders, listReportFolders, reportMessages, type ImapCredentials } from "@/lib/analytics/report-email-providers";
-import { reportMailboxToken } from "@/lib/crm/mail/service";
-import { requireCrm } from "@/lib/crm/switch";
+import { MAX_ATTACHMENT_BYTES } from "@/lib/email/attachment-limit";
+import { imapReportMessages, listImapFolders, listReportFolders, reportMessages, type ImapCredentials } from "@/lib/email/report-email-providers";
+import { reportMailboxToken } from "@/lib/email/mailbox-token";
+import { requireCrm } from "@/lib/organisations/crm-switch";
 import { type Actor, type OrgTx, withOrganisationTransaction } from "@/lib/db/org-transaction";
 import { coreQuery } from "@/lib/db/transactions";
 import { ConflictError, ForbiddenError, NotFoundError, UnavailableError, ValidationError } from "@/lib/errors";
 import { localParts } from "@/lib/backups/service";
-import { assertPublicMailHost } from "@/lib/analytics/mail-host";
+import { assertPublicMailHost } from "@/lib/net/mail-host";
 import { getOrganisation, memberAccessCurrentSql, type OrganisationRecord } from "@/lib/organisations/registry";
 import { decryptSecret, encryptSecret } from "@/lib/secrets";
 
@@ -63,6 +63,8 @@ export function reportEmailCheckDue(now: Date, lastCheckAt: Date | null, checkTi
   return !(last.date === today.date && last.time >= checkTime);
 }
 const SAFE_CHECK_ERROR = "Some report files could not be saved. Check the mailbox connection, the organisation's source folder, and that attachments are safe data files within the size limits.";
+const NEEDS_RECONNECTING = "The mailbox these reports came from is disconnected. Connect one on CRM › Email and calendar, then choose it here.";
+const SET_UP_BY_SOMEONE_GONE = "The person who set this up can't use this organisation as an owner or admin now, so it isn't being read. Set it up again as yourself.";
 const publicMailbox = (row: MailboxRow, userId: string | null): ReportMailbox => ({
   id: row.id, kind: row.kind, accountId: row.account_id, email: row.email,
   host: row.host, port: row.port, username: row.username, folderId: row.folder_id,
@@ -254,7 +256,10 @@ export async function checkReportMailbox(
     await requireAnalytics(tx);
     const mailbox = await mailboxRow(tx, mailboxId, true);
     requireOwnMailbox(tx, mailbox);
-    if (mailbox.kind === "crm") await ownAccount(tx, mailbox.account_id);
+    if (mailbox.kind === "crm") {
+      if (!mailbox.account_id) throw new ConflictError(NEEDS_RECONNECTING);
+      await ownAccount(tx, mailbox.account_id);
+    }
     if (mailbox.lease_until && new Date(mailbox.lease_until).getTime() > Date.now()) throw new ConflictError("This mailbox is already being checked.");
     if (trigger === "schedule" && !reportEmailCheckDue(dueAt, mailbox.last_check_at ? new Date(mailbox.last_check_at) : null)) {
       throw new ConflictError("This mailbox is not due for another scheduled check yet.");
@@ -412,6 +417,21 @@ export async function checkReportMailbox(
     return publicCheck(completed.rows[0]);
   });
 }
+/**
+ * A check that couldn't start, kept with its reason so it shows with the
+ * others: once a night. The mailbox stays due, so it's read as soon as it can be.
+ */
+async function recordStopped(organisation: OrganisationRecord, scheduler: Actor, mailboxId: string, reason: string): Promise<ReportEmailCheck | null> {
+  return withOrganisationTransaction(organisation, scheduler, async (tx) => {
+    const check = await tx.query<CheckRow>(
+      `insert into analytics_report_email_checks (mailbox_id, trigger, requested_by_email, finished_at, status, error)
+       select $1::bigint, 'schedule', $2::text, now(), 'failed', $3::text
+        where not exists (select 1 from analytics_report_email_checks where mailbox_id = $1::bigint and error = $3::text and started_at > now() - interval '20 hours')
+       returning *, id::text, mailbox_id::text`,
+      [mailboxId, scheduler.email, reason]);
+    return check.rows[0] ? publicCheck(check.rows[0]) : null;
+  });
+}
 export async function runDueReportEmailChecks(now = new Date()): Promise<ReportEmailCheck[]> {
   // Only the main server runs jobs (BKS6, BKS17).
   if ((await serverRole()) !== "main") return [];
@@ -426,9 +446,11 @@ export async function runDueReportEmailChecks(now = new Date()): Promise<ReportE
       const due = await withOrganisationTransaction(organisation, scheduler, async (tx) => {
         const enabled = await tx.query<{ analytics_enabled: boolean }>("select analytics_enabled from organisation_settings where id=true");
         if (!enabled.rows[0]?.analytics_enabled) return [];
-        const mailboxes = await tx.query<{ id: string; owner_user_id: string; created_by_email: string; last_check_at: Date | null }>(
-          `select id::text, owner_user_id, created_by_email, last_check_at from analytics_report_mailboxes
-           where lease_until is null or lease_until <= now() order by analytics_report_mailboxes.id`);
+        const mailboxes = await tx.query<{ id: string; owner_user_id: string; created_by_email: string; last_check_at: Date | null; reconnect: boolean }>(
+          `select m.id::text, m.owner_user_id, m.created_by_email, m.last_check_at,
+                  (m.kind = 'crm' and (a.id is null or a.status <> 'active' or a.user_id <> m.owner_user_id::text)) as reconnect
+             from analytics_report_mailboxes m left join crm_connected_accounts a on a.id = m.account_id
+           where m.lease_until is null or m.lease_until <= now() order by m.id`);
         return mailboxes.rows.filter((mailbox) => reportEmailCheckDue(now, mailbox.last_check_at ? new Date(mailbox.last_check_at) : null));
       });
       for (const mailbox of due) {
@@ -436,8 +458,12 @@ export async function runDueReportEmailChecks(now = new Date()): Promise<ReportE
           `select 1 from organisation_members m join users u on u.id=m.user_id
            where m.organisation_id=$1 and m.user_id=$2 and m.role in ('owner','admin') and u.is_active and ${memberAccessCurrentSql("m")}`,
           [organisationId, mailbox.owner_user_id]);
-        if (!membership.rowCount) continue;
         try {
+          if (!membership.rowCount || mailbox.reconnect) {
+            const stopped = await recordStopped(organisation, scheduler, mailbox.id, membership.rowCount ? NEEDS_RECONNECTING : SET_UP_BY_SOMEONE_GONE);
+            if (stopped) made.push(stopped);
+            continue;
+          }
           made.push(await checkReportMailbox(organisation, { userId: mailbox.owner_user_id, email: mailbox.created_by_email }, mailbox.id, "schedule", now));
         } catch { /* One unavailable mailbox must not stop other checks. */ }
       }

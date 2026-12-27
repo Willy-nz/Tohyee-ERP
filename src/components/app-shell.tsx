@@ -652,7 +652,7 @@ function PhoneMenu({ app, modules, menus, chatUnread, onSignOut }: { app: AppKey
                 Update Tohyee
               </Link>
             ) : null}
-            <ThemeSwitch />
+            <div><ThemeSwitch /></div>
             <button type="button" className={styles.linkButton} onClick={onSignOut}>
               Sign out
             </button>

@@ -1,4 +1,5 @@
-import { json, readJson, route, searchParams, withCrm } from "@/lib/api/http";
+import { json, readJson, route, searchParams } from "@/lib/api/http";
+import { withCrm } from "@/lib/crm/http";
 import { linkConversation, readConversation } from "@/lib/social/service";
 
 type Context = { params: Promise<{ conversationId: string }> };

@@ -1,10 +1,11 @@
+import { leaveLiabilityAccountIds, settingsRow } from "@/lib/organisations/payroll-settings-row";
 import { accountingEnabled } from "@/lib/organisations/accounting-switch";
 import { writeAuditEvent } from "@/lib/audit";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { assertSameRequest, requestHash } from "@/lib/idempotency";
 import { cmp, dec, parseDecimalInput, toFixedString, toPlainString, ZERO_DECIMAL } from "@/lib/money/decimal";
-import { requirePayrollAccess } from "@/lib/payroll/access";
+import { requirePayrollAccess } from "@/lib/organisations/payroll-access";
 import { type IrdPaymentFrequency, parseIrdPaymentFrequency } from "@/lib/payroll/ird-due-dates";
 import { NOT_SUPPORTED } from "@/lib/payroll/rates";
 import { parseStandardWeek } from "@/lib/payroll/report-figures";
@@ -512,31 +513,6 @@ export type PayrollSettings = {
   standardWeek: string;
 };
 
-type SettingsRow = {
-  payroll_approver_must_differ: boolean;
-  payroll_ird_payment_frequency: IrdPaymentFrequency;
-  payroll_leave_expense_account_id: string | null;
-  payroll_leave_liability_account_id: string | null;
-  leave_expense_code: string | null;
-  leave_liability_code: string | null;
-  payroll_timesheet_first_day: number;
-  payroll_standard_week: string;
-};
-
-async function settingsRow(tx: OrgTx): Promise<SettingsRow | undefined> {
-  const result = await tx.query<SettingsRow>(
-    `select s.payroll_approver_must_differ, s.payroll_ird_payment_frequency,
-            s.payroll_leave_expense_account_id::text, s.payroll_leave_liability_account_id::text,
-            e.code as leave_expense_code, l.code as leave_liability_code,
-            s.payroll_timesheet_first_day, s.payroll_standard_week::text
-       from organisation_settings s
-       left join accounts e on e.id = s.payroll_leave_expense_account_id
-       left join accounts l on l.id = s.payroll_leave_liability_account_id
-      where s.id = true`,
-  );
-  return result.rows[0];
-}
-
 async function readPayrollSettings(tx: OrgTx): Promise<PayrollSettings> {
   const row = await settingsRow(tx);
   return {
@@ -558,12 +534,6 @@ export async function timesheetFirstDay(tx: OrgTx): Promise<number> {
 export async function getPayrollSettings(tx: OrgTx): Promise<PayrollSettings> {
   await requirePayrollAccess(tx);
   return readPayrollSettings(tx);
-}
-
-/** The leave liability accounts' ids, or null where not set. */
-export async function leaveLiabilityAccountIds(tx: OrgTx): Promise<{ expenseAccountId: string | null; liabilityAccountId: string | null }> {
-  const row = await settingsRow(tx);
-  return { expenseAccountId: row?.payroll_leave_expense_account_id ?? null, liabilityAccountId: row?.payroll_leave_liability_account_id ?? null };
 }
 
 /**

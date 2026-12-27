@@ -1,4 +1,4 @@
-import { assertAiGstTreatment } from "@/lib/ai/gst-evidence";
+import { assertAiGstTreatment } from "@/lib/bank/gst-evidence";
 import { getStatementLine, type StatementLine } from "@/lib/bank/accounts";
 import { reviewWork } from "@/lib/bank/mixed-use";
 import { lineErrorText } from "@/lib/bank/bulk";

@@ -12,8 +12,8 @@ import * as foldersRoute from "@/app/api/organisations/[organisationId]/analytic
 import { checkReportMailbox, runDueReportEmailChecks } from "@/lib/analytics/report-emails";
 import { coreQuery } from "@/lib/db/transactions";
 import { getOrganisation } from "@/lib/organisations/registry";
-import { setMailFetchForTests } from "@/lib/crm/mail/providers";
-import { setMailHostResolverForTests } from "@/lib/analytics/mail-host";
+import { setMailFetchForTests } from "@/lib/email/oauth-providers";
+import { setMailHostResolverForTests } from "@/lib/net/mail-host";
 import { decryptSecret, encryptSecret } from "@/lib/secrets";
 import { apiRequest, createTestOrganisation, createTestUser, describeWithDatabase, inOrganisation, params, sessionCookieFor, startTestServer, type TestServer } from "../helpers/test-server";
 
@@ -47,8 +47,8 @@ function storedCsvZip(name: string, bytes: Buffer): Buffer {
   end.writeUInt32LE(header.length + filename.length + bytes.length, 16);
   return Buffer.concat([header, filename, bytes, entry, filename, end]);
 }
-vi.mock("@/lib/crm/mail/service", async (original) => ({ ...await original<object>(), reportMailboxToken: mocks.token }));
-vi.mock("@/lib/analytics/report-email-providers", () => ({
+vi.mock("@/lib/email/mailbox-token", async (original) => ({ ...await original<object>(), reportMailboxToken: mocks.token }));
+vi.mock("@/lib/email/report-email-providers", () => ({
   listReportFolders: vi.fn(async () => [{ id: "reports", name: "Reports" }]),
   listImapFolders: vi.fn(async () => [{ id: "INBOX", name: "Inbox" }]),
   reportMessages: async function* () { yield* mocks.messages; },
@@ -220,15 +220,24 @@ describeWithDatabase("report emails", () => {
     try { expect(await runDueReportEmailChecks()).toEqual([]); }
     finally { await coreQuery("update users set is_active=true where id=$1", [actor.userId]); }
   });
-  it("does not schedule checks once the mailbox owner's access has ended", async () => {
+  it("doesn't read a mailbox once its owner's access has ended, and says why once", async () => {
     mocks.messages = [];
     await inOrganisation(orgId, actor, (tx) => tx.query("update analytics_report_mailboxes set last_check_at=now()-interval '2 days',lease_id=null,lease_until=null where id=$1", [mailboxId]));
     // A time the nightly check is due (as in the scheduling test above).
     const due = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000);
     due.setUTCHours(18, 0, 0, 0);
     await coreQuery("update organisation_members set access_ends_at=now()-interval '1 hour' where organisation_id=$1 and user_id=$2", [orgId, actor.userId]);
-    try { expect(await runDueReportEmailChecks(due)).toEqual([]); }
+    mocks.token.mockClear();
+    try {
+      expect(await runDueReportEmailChecks(due)).toMatchObject([{ mailboxId, status: "failed", filesSaved: 0, error: expect.stringContaining("Set it up again as yourself") }]);
+      expect(await runDueReportEmailChecks(due)).toEqual([]);
+      expect(mocks.token).not.toHaveBeenCalled();
+    }
     finally { await coreQuery("update organisation_members set access_ends_at=null where organisation_id=$1 and user_id=$2", [orgId, actor.userId]); }
+    // A mailbox that needs connecting again says so too.
+    await inOrganisation(orgId, actor, (tx) => tx.query("update crm_connected_accounts set status='disconnected',refresh_token_ciphertext=null,access_token_ciphertext=null where id=$1", [accountId]));
+    expect(await runDueReportEmailChecks(due)).toMatchObject([{ mailboxId, status: "failed", error: expect.stringContaining("disconnected") }]);
+    await inOrganisation(orgId, actor, (tx) => tx.query("update crm_connected_accounts set status='active',refresh_token_ciphertext=$2 where id=$1", [accountId, encryptSecret("refresh-before")]));
     // With access current again, the same check runs.
     expect(await runDueReportEmailChecks(due)).toMatchObject([{ mailboxId, status: "ok" }]);
   });
@@ -257,7 +266,7 @@ describeWithDatabase("report emails", () => {
     expect(stored.rows[0].error).toMatch(/^An Excel attachment couldn't be saved: This file is password-protected/);
   });
   it("refreshes an expired CRM token outside transactions and then reuses the fresh token", async () => {
-    const actual = await vi.importActual<typeof import("@/lib/crm/mail/service")>("@/lib/crm/mail/service");
+    const actual = await vi.importActual<typeof import("@/lib/email/mailbox-token")>("@/lib/email/mailbox-token");
     const organisation = (await getOrganisation(orgId))!;
     await inOrganisation(orgId, actor, async (tx) => {
       await tx.query("update crm_mail_settings set google_client_id='report-test-client',google_client_secret_ciphertext=$1", [encryptSecret("report-client-secret")]);

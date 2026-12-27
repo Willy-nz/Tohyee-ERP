@@ -5,20 +5,22 @@ import { type FormEvent, useState } from "react";
 import { takesBankTransactionLines } from "@/components/bank/common";
 import { AccountSelect } from "@/components/books";
 import { formatRate } from "@/components/invoices/invoice-editor";
+import { AmountInput } from "@/components/amount-input";
+import { ContactPicker } from "@/components/contact-picker";
+import { useUnsavedForm } from "@/components/use-unsaved-form";
 import { TrackingSelects } from "@/components/tracking";
 import { Button, Field, Notice, ui } from "@/components/ui";
 import type { Account } from "@/lib/accounts/service";
 import type { StatementLine } from "@/lib/bank/accounts";
 import type { BulkResult } from "@/lib/bank/bulk";
 import { api, errorMessage, newIdempotencyKey } from "@/lib/client/api";
-import type { Contact } from "@/lib/contacts/service";
 import { formatDate, formatMoney } from "@/lib/format";
 import type { TaxCode } from "@/lib/tax/codes";
-import { isAvailableOn, type TaxSide } from "@/lib/tax/available-on";
+import { isAvailableOn, type TaxSide } from "@/lib/tax-available-on";
 import type { TrackingSetup, TrackingTags } from "@/lib/tracking/service";
 
 /** A line's own values; blank means "as for all". `taxCode` "none" is no GST. */
-type Own = { contactId: string; accountCode: string; taxCode: string; description: string; tracking: TrackingTags };
+type Own = { contactId: string; contactName?: string; accountCode: string; taxCode: string; description: string; tracking: TrackingTags };
 const BLANK: Own = { contactId: "", accountCode: "", taxCode: "", description: "", tracking: {} };
 const NO_GST = "none";
 
@@ -37,7 +39,7 @@ export function CashCodingForm({
   organisationId: string;
   accountId: string;
   lines: StatementLine[];
-  lookups: { accounts: Account[]; contacts: Contact[]; taxCodes: TaxCode[]; tracking: TrackingSetup; baseCurrency: string };
+  lookups: { accounts: Account[]; taxCodes: TaxCode[]; tracking: TrackingSetup; baseCurrency: string };
   onDone: (reconciledIds: string[]) => void;
 }) {
   // Foreign-currency lines (FXB2-FXB4): converted at a rate; only zero-rated, exempt or no-GST codes.
@@ -50,8 +52,8 @@ export function CashCodingForm({
   const activeTaxCodes = usable.filter((taxCode) => sides.every((side) => isAvailableOn(taxCode.availableOn, side)));
   const codesFor = (line: StatementLine) => usable.filter((taxCode) => isAvailableOn(taxCode.availableOn, sideOf(line)));
   const [exchangeRate, setExchangeRate] = useState("");
-  const contacts = lookups.contacts.filter((contact) => !contact.isArchived);
-  const [contactId, setContactId] = useState("");
+  const [contact, setContact] = useState<{ id: string; name: string } | null>(null);
+  const contactId = contact?.id ?? "";
   const [accountCode, setAccountCode] = useState("");
   const [taxCode, setTaxCode] = useState(() =>
     foreign ? "" : ((activeTaxCodes.find((code) => code.category === "standard") ?? activeTaxCodes[0])?.code ?? ""),
@@ -67,6 +69,7 @@ export function CashCodingForm({
   const moneyIn = lines.filter((line) => !line.amount.startsWith("-")).length;
   const ownFor = (lineId: string) => own[lineId] ?? BLANK;
   const setOwnFor = (lineId: string, patch: Partial<Own>) => setOwn((current) => ({ ...current, [lineId]: { ...(current[lineId] ?? BLANK), ...patch } }));
+  useUnsavedForm({ contactId, accountCode, taxCode, description, tracking, own });
   const missingAccount = !accountCode && lines.some((line) => !ownFor(line.id).accountCode);
 
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -129,14 +132,7 @@ export function CashCodingForm({
           <h4 className={ui.cardTitle}>For all ticked lines</h4>
           <div className={ui.grid3}>
             <Field label="Contact" hint="Blank: the contact named like each line's payee.">
-              <select value={contactId} onChange={(event) => setContactId(event.target.value)}>
-                <option value="">Each line&apos;s payee</option>
-                {contacts.map((contact) => (
-                  <option key={contact.id} value={contact.id}>
-                    {contact.name}
-                  </option>
-                ))}
-              </select>
+              <ContactPicker organisationId={organisationId} value={contactId} chosenName={contact?.name} onChange={setContact} placeholder="Each line's payee" />
             </Field>
             <Field label="Account">
               <AccountSelect accounts={lookups.accounts} filter={takesBankTransactionLines} value={accountCode} onChange={setAccountCode} />
@@ -160,12 +156,12 @@ export function CashCodingForm({
               label={`Exchange rate (${lookups.baseCurrency} per 1 ${lines[0].currencyCode})`}
               hint="Blank: each line's rate shown (the last one used on or before its date). A line with no rate shown needs one typed here."
             >
-              <input inputMode="decimal" value={exchangeRate} onChange={(event) => setExchangeRate(event.target.value)} />
+              <AmountInput negative={false} value={exchangeRate} onChange={setExchangeRate} />
             </Field>
           ) : null}
           <TrackingSelects setup={lookups.tracking} labelPrefix="All lines" value={tracking} onChange={setTracking} />
           <div className={ui.tableWrap}>
-            <table className={ui.table}>
+            <table className={`${ui.table} ${ui.stackOnPhone}`}>
               <thead>
                 <tr>
                   <th>Line</th>
@@ -185,17 +181,17 @@ export function CashCodingForm({
                         {formatDate(line.date)} · {line.description}
                         <div className={ui.muted}>{formatMoney(line.amount)}</div>
                       </td>
-                      <td>
-                        <select aria-label={`${label} contact`} value={mine.contactId} onChange={(event) => setOwnFor(line.id, { contactId: event.target.value })}>
-                          <option value="">{contactId ? "As for all" : `Payee: ${line.payee ?? line.description}`}</option>
-                          {contacts.map((contact) => (
-                            <option key={contact.id} value={contact.id}>
-                              {contact.name}
-                            </option>
-                          ))}
-                        </select>
+                      <td data-label="Contact">
+                        <ContactPicker
+                          organisationId={organisationId}
+                          aria-label={`${label} contact`}
+                          value={mine.contactId}
+                          chosenName={mine.contactName}
+                          onChange={(next) => setOwnFor(line.id, { contactId: next?.id ?? "", contactName: next?.name })}
+                          placeholder={contactId ? "As for all" : `Payee: ${line.payee ?? line.description}`}
+                        />
                       </td>
-                      <td>
+                      <td data-label="Account">
                         <AccountSelect
                           ariaLabel={`${label} account`}
                           accounts={lookups.accounts}
@@ -211,7 +207,7 @@ export function CashCodingForm({
                           onChange={(tags) => setOwnFor(line.id, { tracking: tags })}
                         />
                       </td>
-                      <td>
+                      <td data-label="GST">
                         <select aria-label={`${label} GST`} value={mine.taxCode} onChange={(event) => setOwnFor(line.id, { taxCode: event.target.value })}>
                           <option value="">As for all</option>
                           <option value={NO_GST}>No GST</option>
@@ -222,7 +218,7 @@ export function CashCodingForm({
                           ))}
                         </select>
                       </td>
-                      <td>
+                      <td data-label="Description">
                         <input
                           aria-label={`${label} description`}
                           placeholder="As for all"

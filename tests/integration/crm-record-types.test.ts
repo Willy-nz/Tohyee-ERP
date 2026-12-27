@@ -19,8 +19,8 @@ import {
   updateOpportunity,
   updatePerson,
 } from "@/lib/crm/service";
-import { customKey, layoutFields, type PageLayout, type RecordType } from "@/lib/crm/record-types/layout";
-import { createRecordType, listRecordTypes, updateRecordType } from "@/lib/crm/record-types/service";
+import { customKey, layoutFields, type PageLayout, type RecordType } from "@/lib/record-types/layout";
+import { createRecordType, listRecordTypes, updateRecordType } from "@/lib/record-types/service";
 import { createCustomField, createCustomFieldSection } from "@/lib/custom-fields/service";
 import { todayIsoDate } from "@/lib/dates";
 import { applyMigrations } from "@/lib/db/migrations/runner";
@@ -28,7 +28,7 @@ import { tenantMigrations } from "@/lib/db/migrations/tenant";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { coreQuery } from "@/lib/db/transactions";
 import { getInvoice } from "@/lib/invoices/service";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import {
   apiRequest,
   createTestOrganisation,

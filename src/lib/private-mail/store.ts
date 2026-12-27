@@ -133,6 +133,13 @@ export async function myMail(tx: OrgTx, owner: MailOwner): Promise<MyMail> {
   return { mailboxes, detached };
 }
 
+/** How many of the owner's own copies stopped after failed syncs, for their top bar only (CON1). */
+export async function stoppedCopies(tx: OrgTx, owner: MailOwner): Promise<number> {
+  owner.check(tx);
+  const found = await tx.query<{ count: number }>("select count(*)::int as count from private_mail_copies where owner_user_id = $1 and copying and paused and account_id is not null", [owner.userId]);
+  return found.rows[0].count;
+}
+
 /** The owner's own connection, or "not found". */
 export async function ownAccount(tx: OrgTx, owner: MailOwner, idInput: unknown): Promise<string> {
   owner.check(tx);

@@ -12,7 +12,7 @@ import type { OrgTx } from "@/lib/db/org-transaction";
 import { approveInvoice, createInvoice } from "@/lib/invoices/service";
 import { recordPayment } from "@/lib/invoices/payments";
 import { postJournal } from "@/lib/ledger/journals";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { getStatementNotes } from "@/lib/reports/financial-statements";
 import { performanceReportPdf } from "@/lib/reports/performance-report-pdf";
 import {

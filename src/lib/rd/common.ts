@@ -3,7 +3,8 @@ import type { OrgTx } from "@/lib/db/org-transaction";
 import { ValidationError } from "@/lib/errors";
 import { currencyMinorUnits } from "@/lib/money/currency";
 import { DEFAULT_FINANCIAL_YEAR_END_MONTH } from "@/lib/financial-year";
-import { daysBetween, enteredAfterText, incomeYearLabel, isEnteredLate } from "@/lib/rd/amounts";
+import { daysBetween, enteredAfterText, isEnteredLate } from "@/lib/rd/amounts";
+import { incomeYearLabel } from "@/lib/tax/income-years";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

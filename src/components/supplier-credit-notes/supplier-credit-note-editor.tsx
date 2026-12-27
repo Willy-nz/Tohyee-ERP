@@ -1,5 +1,6 @@
 "use client";
 
+import { AmountInput } from "@/components/amount-input";
 import { DateInput } from "@/components/date-input";
 import { onlyNoGstCodes, useDocumentTaxCodes } from "@/components/document-tax-codes";
 import { defaultsCheckers, withContactDefaults } from "@/lib/contacts/line-defaults";
@@ -14,9 +15,10 @@ import { ExchangeRateField, useLastRate } from "@/components/fx";
 import { CustomFieldInputs, startingValues, useCustomFields } from "@/components/custom-fields";
 import { TrackingSelects, useTracking } from "@/components/tracking";
 import { formatRate } from "@/components/invoices/invoice-editor";
+import { useUnsavedForm } from "@/components/use-unsaved-form";
 import { Button, Field, Notice, Stat, ui } from "@/components/ui";
 import type { Account } from "@/lib/accounts/service";
-import { billLineAccountProblem } from "@/lib/bills/accounts";
+import { billLineAccountProblem } from "@/lib/accounts/bill-line-accounts";
 import { api, errorMessage, newIdempotencyKey } from "@/lib/client/api";
 import type { Contact } from "@/lib/contacts/service";
 import { formatMoney, todayInBrowser } from "@/lib/format";
@@ -25,7 +27,7 @@ import { currencyMinorUnits } from "@/lib/money/currency";
 import { isDecimalString } from "@/lib/money/decimal";
 import type { SupplierCreditNote } from "@/lib/supplier-credit-notes/service";
 import type { TaxCode } from "@/lib/tax/codes";
-import { codesForSide, unavailableNote } from "@/lib/tax/available-on";
+import { codesForSide, unavailableNote } from "@/lib/tax-available-on";
 import { retaxLines, usualWithContact } from "@/lib/tax/exports";
 import { contactPurchaseTaxCode } from "@/lib/tax/purchase-defaults";
 import { type CustomFieldSetup, type CustomValues, copyableValuesFor } from "@/lib/custom-fields/values";
@@ -204,6 +206,8 @@ function SupplierCreditNoteForm({
     setLines((current) => current.map((line) => (line.key === key ? { ...line, ...patch } : line)));
   }
 
+  const form = useUnsavedForm({ contactId, creditNoteDate, supplierCreditNoteNumber, reference, amountsMode, customFields, lines, typedRate });
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
@@ -357,22 +361,20 @@ function SupplierCreditNoteForm({
                   />
                 </td>
                 <td>
-                  <input
+                  <AmountInput negative={false}
                     aria-label={`Line ${index + 1} quantity`}
-                    inputMode="decimal"
                     className={ui.num}
                     value={line.quantity}
-                    onChange={(event) => update(line.key, { quantity: event.target.value })}
+                    onChange={(typed) => update(line.key, { quantity: typed })}
                     required
                   />
                 </td>
                 <td>
-                  <input
+                  <AmountInput negative={false}
                     aria-label={`Line ${index + 1} unit price`}
-                    inputMode="decimal"
                     className={ui.num}
                     value={line.unitPrice}
-                    onChange={(event) => update(line.key, { unitPrice: event.target.value })}
+                    onChange={(typed) => update(line.key, { unitPrice: typed })}
                     required
                   />
                 </td>
@@ -458,7 +460,7 @@ function SupplierCreditNoteForm({
         <Button type="submit" disabled={busy}>
           {busy ? "Saving…" : "Save draft"}
         </Button>
-        <Button variant="secondary" onClick={onCancel}>
+        <Button variant="secondary" onClick={() => void form.discard(onCancel)}>
           Cancel
         </Button>
         <span className={ui.muted}>A draft posts nothing. Approve it to post it to the ledger.</span>

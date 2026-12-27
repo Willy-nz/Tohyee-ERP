@@ -10,7 +10,7 @@ export const ANIMAL_STATUSES = ["on_farm", "sold", "dead", "missing"] as const;
 export type AnimalStatus = (typeof ANIMAL_STATUSES)[number];
 export const STATUS_LABELS: Record<AnimalStatus, string> = { on_farm: "On farm", sold: "Sold", dead: "Dead", missing: "Missing" };
 
-export const HOW_IN_LABELS: Record<string, string> = { tagged: "Tagged into", moved: "Moved into", split: "Split into", merged: "Merged into" };
+export const HOW_IN_LABELS: Record<string, string> = { tagged: "Tagged into", moved: "Moved into", split: "Split into", merged: "Merged into", returned: "Back in" };
 export const HOW_OUT_LABELS: Record<string, string> = { moved: "moved out", split: "split out", merged: "merged out", sold: "sold", died: "died", corrected: "taken out (a correction)" };
 
 /** Tags compared as people type them: case and spaces don't matter ("YB 123" is "yb123"). */

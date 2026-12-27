@@ -12,10 +12,10 @@ import { approveCreditNote, createCreditNote } from "@/lib/credit-notes/service"
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { recordPayment, voidPayment } from "@/lib/invoices/payments";
 import { approveInvoice, createInvoice, getInvoice } from "@/lib/invoices/service";
-import { periodChecklist } from "@/lib/ledger/period-close";
-import { type FxRevaluationRun, postFxRevaluation, voidFxRevaluation } from "@/lib/ledger/fx-revaluation";
+import { periodChecklist } from "@/lib/period-close/period-close";
+import { type FxRevaluationRun, postFxRevaluation, voidFxRevaluation } from "@/lib/period-close/fx-revaluation";
 import { getJournal, postJournal } from "@/lib/ledger/journals";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { recordPaymentBatch } from "@/lib/payments/batches";
 import { agedPayables } from "@/lib/reports/aged-payables";
 import { agedReceivables } from "@/lib/reports/aged-receivables";
@@ -382,7 +382,9 @@ describeWithDatabase("multi-currency invoices and bills", () => {
       }),
     ).rejects.toThrow(/only takes foreign amounts from invoices, bills, credit notes, their payments and revaluations/);
     // Sales that count for GST when paid (the payments basis).
-    await as(owner, (tx) => updateOrganisationSettings(tx, { gstBasis: "payments" }));
+    // MC84: the change itself is refused while a foreign invoice is open, so an organisation already on it is set up directly.
+    await expect(as(owner, (tx) => updateOrganisationSettings(tx, { gstBasis: "payments" }))).rejects.toThrow("Still open: invoice INV-0005.");
+    await as(owner, (tx) => tx.query("update organisation_settings set gst_basis = 'payments' where id = true"));
     await expect(
       run((tx) =>
         createInvoice(tx, { idempotencyKey: key("inv"), contactId: acme.id, invoiceDate: "2026-07-30", dueDate: "2026-08-20", amountsMode: "exclusive", lines: [line("X", "1.00")], exchangeRate: "1.6" }, { foreignCurrency: true }),

@@ -1,4 +1,5 @@
-import { json, readJson, route, withCrm } from "@/lib/api/http";
+import { json, readJson, route } from "@/lib/api/http";
+import { withCrm } from "@/lib/crm/http";
 import { requireMessages, syncSocialMessages } from "@/lib/social/service";
 
 /** Check now: subscribes the Page to message webhooks if it isn't, and reads conversations that changed (SM4, SM6). Owners and admins. */

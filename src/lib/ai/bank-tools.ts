@@ -30,7 +30,7 @@ import type { OrgRunner, OrgTx } from "@/lib/db/org-transaction";
 import { ConflictError, ValidationError } from "@/lib/errors";
 import { dec, sub, toFixedString } from "@/lib/money/decimal";
 import { requireArray, requireId, requireIdempotencyKey } from "@/lib/validation";
-import { GST_EVIDENCE_FIELD } from "@/lib/ai/gst-evidence";
+import { GST_EVIDENCE_FIELD } from "@/lib/bank/gst-evidence";
 
 /**
  * Bank reconciliation for a connected AI (examples AIB1-AIB8). The read tools are for any key; the rest need a Full access
@@ -804,9 +804,11 @@ export const BANK_WRITE_TOOLS: readonly AiTool[] = [
     ),
     async run(tx, args, context) {
       if (args.previewHash == null || args.previewHash === "") {
+        const { hash, ...plan } = await planRecode(tx, { bankTransactionIds: args.bankTransactionIds, change: args.change });
         return {
           preview: true,
-          ...(await planRecode(tx, { bankTransactionIds: args.bankTransactionIds, change: args.change })),
+          ...plan,
+          previewHash: hash,
           next: "Check this is what the person asked for. To go ahead, call recode_bank_transactions again with the same bankTransactionIds and change, this previewHash and a new idempotencyKey.",
         };
       }

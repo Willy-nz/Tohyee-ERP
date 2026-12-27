@@ -7,6 +7,7 @@ import { googleSignInAvailable } from "@/lib/auth/google-sign-in";
 import { passkeySignInOffer, requestFromHeaders } from "@/lib/auth/passkeys";
 import { getPageSessionState } from "@/lib/auth/page-session";
 import { needsSetup } from "@/lib/auth/service";
+import { emailedTwoStepResetAllowed } from "@/lib/auth/two-step";
 import { emailConfigured } from "@/lib/email/mailer";
 import { sourceCodeUrl } from "@/lib/source-code";
 import packageJson from "../../../package.json";
@@ -31,7 +32,9 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
         next={next}
         initialStage={state.stage}
         initialEmail={state.user.email}
-        emailResetAvailable={state.stage === "verify" && (await emailConfigured()) && (await configuredOrigin()) !== null}
+        emailResetAvailable={
+          state.stage === "verify" && (await emailConfigured()) && (await configuredOrigin()) !== null && (await emailedTwoStepResetAllowed(state.user.id))
+        }
       />
     );
   }

@@ -1,6 +1,6 @@
 import { json, readJson, route, withOrganisation } from "@/lib/api/http";
 import { publicOrigin } from "@/lib/auth/origin";
-import { kickEmailOutbox } from "@/lib/email/outbox";
+import { kickEmailOutbox } from "@/lib/document-emails/outbox";
 import { ConflictError } from "@/lib/errors";
 import { approveApprovalStep } from "@/lib/approvals/service";
 

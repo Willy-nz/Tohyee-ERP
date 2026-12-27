@@ -76,7 +76,7 @@ async function check(tx: OrgTx, kind: ReviewKind, today: string) {
               (select count(*)::int from bills where status='draft') as bills`);
     return { count: row.invoices + row.bills, summary: `${row.invoices} draft invoices and ${row.bills} draft bills.` };
   }
-  const { periodChecklist } = await import("@/lib/ledger/period-close");
+  const { periodChecklist } = await import("@/lib/period-close/period-close");
   const result = await periodChecklist(tx, { periodEnd: addDays(monthStartOf(today), -1) });
   const warnings = result.checks.filter(item => item.status === "warning").map(item => item.title);
   return { count: result.warnings, summary: result.label + " · " + (warnings.join(", ") || "No checklist warnings.") };

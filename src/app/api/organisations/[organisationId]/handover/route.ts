@@ -1,6 +1,6 @@
 import { json, requireAuth, route } from "@/lib/api/http";
 import { requireOrganisationRole } from "@/lib/auth/guard";
-import { assertDemoAllows } from "@/lib/demo/guard";
+import { assertDemoAllows } from "@/lib/organisations/demo-guard";
 import { cancelHandover, waitingHandover } from "@/lib/organisations/handover";
 import { parseOrganisationId } from "@/lib/organisations/registry";
 

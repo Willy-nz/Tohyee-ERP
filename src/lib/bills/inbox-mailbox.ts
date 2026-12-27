@@ -1,16 +1,16 @@
 import { ACCOUNTING_ON_SQL } from "@/lib/organisations/accounting-switch";
 import { createHash } from "node:crypto";
-import { assertPublicMailHost } from "@/lib/analytics/mail-host";
-import { imapReportMessages, reportMessages } from "@/lib/analytics/report-email-providers";
+import { assertPublicMailHost } from "@/lib/net/mail-host";
+import { imapReportMessages, reportMessages } from "@/lib/email/report-email-providers";
 import { writeAuditEvent } from "@/lib/audit";
 import { FEED_ACTOR } from "@/lib/bank/akahu/sync";
 import { addInboxItem, isInboxFileName } from "@/lib/bills/inbox";
-import { reportMailboxToken } from "@/lib/crm/mail/service";
-import { requireCrm } from "@/lib/crm/switch";
+import { reportMailboxToken } from "@/lib/email/mailbox-token";
+import { requireCrm } from "@/lib/organisations/crm-switch";
 import { type Actor, type OrgTx, withOrganisationTransaction } from "@/lib/db/org-transaction";
 import { coreQuery } from "@/lib/db/transactions";
 import { ConflictError, ForbiddenError, HttpError, NotFoundError, ValidationError } from "@/lib/errors";
-import { MAX_ATTACHMENT_BYTES } from "@/lib/records/file-types";
+import { MAX_ATTACHMENT_BYTES } from "@/lib/file-types";
 import { listOrganisationsForJobs } from "@/lib/organisations/admin";
 import type { OrganisationRecord } from "@/lib/organisations/registry";
 import { decryptSecret, encryptSecret, secretsAvailable } from "@/lib/secrets";
@@ -249,6 +249,7 @@ export async function checkInboxMailbox(organisation: OrganisationRecord, actor:
         { host: row.imap_host!, port: 993, username: row.imap_username!, password: decryptSecret(row.imap_password_ciphertext!) },
         row.mail_folder_id,
         skip,
+        isInboxFileName,
       );
     }
     let files = 0;

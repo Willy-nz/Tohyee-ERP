@@ -106,6 +106,11 @@ describe("Sign in with Google: where people are sent back", () => {
     expect(safeNextPath("/\\evil.example")).toBe("/operations");
     expect(safeNextPath("/operations?x=https://evil.example")).toBe("/operations");
     expect(safeNextPath(undefined)).toBe("/operations");
+    // An emailed link that confirms an address: that page with its code, and nothing after it.
+    const confirm = `/login/confirm-email/${"a".repeat(43)}`;
+    expect(safeNextPath(confirm)).toBe(confirm);
+    expect(safeNextPath(`${confirm}/../../evil`)).toBe("/operations");
+    expect(safeNextPath("/login/confirm-email/short")).toBe("/operations");
   });
 
   it("only shows fixed messages for known codes", () => {

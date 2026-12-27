@@ -16,6 +16,7 @@ import {
   useSalesEditorData,
 } from "@/components/invoices/invoice-editor";
 import { customerDefault, SalespersonField } from "@/components/salespeople";
+import { useUnsavedForm } from "@/components/use-unsaved-form";
 import { Badge, Button, Field, Notice, ui } from "@/components/ui";
 import { api, errorMessage, newIdempotencyKey } from "@/lib/client/api";
 import { todayInBrowser } from "@/lib/format";
@@ -93,6 +94,8 @@ function QuoteForm({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const customerOptions = data.customers.filter((contact) => contact.isCustomer && !contact.isArchived);
+
+  const form = useUnsavedForm({ contactId, quoteDate, expiryDate, reference, terms, amountsMode, salespersonId, customFields, lines });
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -202,7 +205,7 @@ function QuoteForm({
         <Button type="submit" disabled={busy}>
           {busy ? "Saving…" : "Save draft"}
         </Button>
-        <Button variant="secondary" onClick={onCancel}>
+        <Button variant="secondary" onClick={() => void form.discard(onCancel)}>
           Cancel
         </Button>
         <span className={ui.muted}>Quotes post nothing. Finalise it to give it a number, then accept it to make the invoice.</span>

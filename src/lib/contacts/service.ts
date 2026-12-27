@@ -18,8 +18,8 @@ import {
 import { contactUses, type CustomField, type CustomFieldUse, type CustomValues, customValuesKey, defaultValues, isSwitchedOn } from "@/lib/custom-fields/values";
 import type { CustomFieldContext } from "@/lib/custom-fields/service";
 import type { Role } from "@/lib/auth/roles";
-import { standardFieldApplies } from "@/lib/crm/record-types/layout";
-import { checkAgainstLayout, chooseRecordType, getRecordType, type LayoutValues } from "@/lib/crm/record-types/service";
+import { standardFieldApplies } from "@/lib/record-types/layout";
+import { checkAgainstLayout, chooseRecordType, getRecordType, type LayoutValues } from "@/lib/record-types/service";
 import { listMembers } from "@/lib/organisations/members";
 import {
   CUSTOMER_DETAIL_FIELDS,
@@ -32,7 +32,7 @@ import {
   resolveSupplierPaymentTerm,
 } from "@/lib/customers/service";
 import { findCountry, HOME_COUNTRY } from "@/lib/contacts/countries";
-import { type AvailableOn, isAvailableOn, onlyWords } from "@/lib/tax/available-on";
+import { type AvailableOn, isAvailableOn, onlyWords } from "@/lib/tax-available-on";
 import { parseCurrencyCode } from "@/lib/money/currency";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { resolveDefaultSalesperson } from "@/lib/salespeople/service";
@@ -139,7 +139,7 @@ type ContactDetails = Pick<Contact, "name" | "isCustomer" | "isSupplier" | "emai
 
 const DETAIL_FIELDS = ["name", "isCustomer", "isSupplier", "email", "phone", "postalAddress", "gstNumber"] as const;
 
-type ContactRow = {
+export type ContactRow = {
   id: string;
   request_hash: string;
   name: string;
@@ -187,13 +187,13 @@ const PRIMARY_PERSON = `(select p.id from crm_people p where p.contact_id = cont
   (select nullif(concat_ws(' ', p.first_name, p.last_name), '') from crm_people p where p.contact_id = contacts.id and p.is_primary) as primary_person_name,
   (select p.email from crm_people p where p.contact_id = contacts.id and p.is_primary) as primary_person_email`;
 
-const COLUMNS = `${OWN_COLUMNS}, ${PRIMARY_PERSON},
+export const COLUMNS = `${OWN_COLUMNS}, ${PRIMARY_PERSON},
   (select t.code from tax_codes t where t.id = contacts.default_sales_tax_code_id) as default_sales_tax_code,
   (select t.code from tax_codes t where t.id = contacts.default_purchase_tax_code_id) as default_purchase_tax_code,
   (select r.name from crm_record_types r where r.id = contacts.record_type_id) as record_type_name,
   ${CONTACT_DEFAULT_COLUMNS}`;
 
-function toContact(row: ContactRow): Contact {
+export function toContact(row: ContactRow): Contact {
   return {
     id: row.id,
     name: row.name,

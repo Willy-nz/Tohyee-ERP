@@ -1,5 +1,6 @@
 import { add, dec, type Decimal, isNegative, isPositive, neg, sub, truncate, ZERO_DECIMAL } from "@/lib/money/decimal";
-import { money, nextYearStandard, type Workpaper } from "@/lib/tax/income/rules";
+import { money, nextYearStandard } from "@/lib/tax/income/rules";
+import { type Workpaper } from "@/lib/tax/income/workpaper";
 
 /*
  * The IR4 company return's income and tax calculation boxes (examples ITX50-ITX53), from IRD's IR4 form for 2026 (March 2026
@@ -9,10 +10,11 @@ import { money, nextYearStandard, type Workpaper } from "@/lib/tax/income/rules"
  * zero, and the notes say which those are.
  */
 
-export const IR4_BOXES = ["20B", "23", "24B", "25", "26A", "26B", "27", "29", "30A", "30B", "30C", "30D", "30E", "30F", "30G", "30H", "30I", "30IA", "30J", "30K", "30L"] as const;
+export const IR4_BOXES = ["19H", "20B", "23", "24B", "25", "26A", "26B", "27", "29", "30A", "30B", "30C", "30D", "30E", "30F", "30G", "30H", "30I", "30IA", "30J", "30K", "30L"] as const;
 export type Ir4Box = (typeof IR4_BOXES)[number];
 
 export const IR4_BOX_LABELS: Record<Ir4Box, string> = {
+  "19H": "Net residential income (boxes 19A to 19I are below)",
   "20B": "Net profit or loss from business or other rental",
   "23": "Total income before donations",
   "24B": "Donations made",
@@ -59,8 +61,9 @@ const atLeastZero = (value: Decimal) => (isNegative(value) ? ZERO_DECIMAL : valu
  */
 export function ir4Return(input: { incomeYear: number; workpaper: Workpaper; paidTowardsYear: Decimal }): Ir4Return {
   const paper = input.workpaper;
-  const box20B = dec(paper.beforeLosses);
-  const box23 = box20B;
+  const box23 = dec(paper.beforeLosses);
+  const box19H = dec(paper.residentialNet ?? "0");
+  const box20B = sub(box23, box19H);
   const box24B = ZERO_DECIMAL;
   const box25 = sub(box23, box24B);
   const box26A = dec(paper.lossesBroughtForward);
@@ -84,6 +87,7 @@ export function ir4Return(input: { incomeYear: number; workpaper: Workpaper; pai
   const signedL = sub(signedJ, box30K);
   const outcome = isNegative(signedL) ? "refund" : "tax_to_pay";
   const boxes: Record<Ir4Box, string> = {
+    "19H": money(box19H),
     "20B": money(box20B),
     "23": money(box23),
     "24B": money(box24B),
@@ -113,7 +117,7 @@ export function ir4Return(input: { incomeYear: number; workpaper: Workpaper; pai
     outcome,
     nextYear: standard ? { incomeYear: input.incomeYear + 1, ...standard } : null,
     notes: [
-      "Box 20B holds all the books' income after tax adjustments. Interest, dividends, overseas income, residential rental and property sales belong in boxes 13 to 21 instead; moving them there doesn't change box 23.",
+      "Box 20B holds the rest of the books' income after tax adjustments. Interest, dividends, overseas income and property sales belong in boxes 13 to 21 instead; moving them there doesn't change box 23. A close company's residential rental belongs in 19: add it under Tax calculation, so its losses are ring-fenced. Imputation credits and RWT added to income are in 20B: they go with the dividends or interest they came on.",
       "Box 30I is the tax credits typed for the year (RWT and other credits, box 17A); 30C the overseas tax paid (box 18A) and 30G the imputation credits received (box 14), as typed. Imputation credits more than 30F become a loss to carry forward (the excess ÷ 0.28, IR4 guide), shown on the workpaper.",
       "Tohyee has nothing for donations (24B: the IR4 guide caps them at box 23, and nil when 23 is a loss), group loss offsets and subvention payments (28, 28A), the foreign investor tax credit (30E) or RLWT (30IA), so they're 0.00.",
       "Box 27 is 25 less 26B, as the IR4 guide says. Tohyee doesn't check the shareholder continuity or business continuity tests (26C).",

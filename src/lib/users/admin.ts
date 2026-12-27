@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { revokeUserAiKeys } from "@/lib/ai/tokens";
+import { revokeUserAiKeys } from "@/lib/auth/user-keys";
 import { type AdminActor, writeAdminAuditEvent } from "@/lib/audit";
 import { endPasskeys } from "@/lib/auth/passkey-end";
 import { normaliseEmail, parseDisplayName } from "@/lib/auth/service";
@@ -189,6 +189,7 @@ export async function updateUser(
               is_server_admin = coalesce($4, is_server_admin),
               password_hash = coalesce($5, password_hash),
               google_only = case when $5::text is null then google_only else false end,
+              password_reset_by_email_at = case when $5::text is null then password_reset_by_email_at else null end,
               password_changed_at = case when $5::text is null then password_changed_at else now() end,
               failed_login_count = case when $5::text is null then failed_login_count else 0 end,
               locked_until = case when $5::text is null then locked_until else null end,

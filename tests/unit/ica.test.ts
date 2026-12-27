@@ -53,6 +53,34 @@ describe("imputation credit account (ITX25-ITX28, from IR274, not yet reviewed)"
     expect(icaLedger([move("2025-04-01", "opening", "5000"), move("2026-01-10", "refund", "-500")], 2027).opening).toBe("4500.00");
   });
 
+  it("ITX70 a typed opening balance replaces everything before its date", () => {
+    const entries = [
+      move("2024-08-28", "tax_paid", "6000"),
+      move("2025-01-15", "tax_paid", "6000"),
+      move("2025-04-01", "opening", "5000", null, "9"),
+      // The same day as the opening balance: it's the balance at the start of the day, so this still counts.
+      move("2025-04-01", "tax_paid", "100", null, "2"),
+      move("2025-08-28", "tax_paid", "7000"),
+    ];
+    const year = icaLedger(entries, 2026);
+    expect([year.opening, year.ir4["41"], year.ir4["42A"], year.closing]).toEqual(["0.00", "5000.00", "7100.00", "12100.00"]);
+    expect(year.rows.map((row) => [row.kind, row.balance])).toEqual([["opening", "5000.00"], ["tax_paid", "5100.00"], ["tax_paid", "12100.00"]]);
+    expect(year.leftOut).toMatchObject({ openingDate: "2025-04-01", openingAmount: "5000.00", total: "12000.00", rows: [{ date: "2024-08-28", amount: "6000.00" }, { date: "2025-01-15", amount: "6000.00" }] });
+    // The next year opens with 12,100.00, not 24,100.00.
+    const next = icaLedger(entries, 2027);
+    expect([next.opening, next.ir4["41"], next.closing]).toEqual(["12100.00", "12100.00", "12100.00"]);
+    // The year before the opening balance keeps its own movements.
+    const before = icaLedger(entries, 2025);
+    expect([before.opening, before.rows.length, before.closing, before.leftOut]).toEqual(["0.00", 2, "12000.00", null]);
+  });
+
+  it("ITX70 an opening balance typed partway through a year leaves out that year's earlier movements", () => {
+    const entries = [move("2025-06-01", "dividend_paid", "-2800", "7200"), move("2025-10-01", "opening", "0"), move("2026-02-07", "tax_paid", "2000")];
+    const year = icaLedger(entries, 2026);
+    expect([year.ir4["41"], year.ir4["43B"], year.closing, year.debitBalance]).toEqual(["0.00", "0.00", "2000.00", null]);
+    expect(year.leftOut?.rows.map((row) => row.date)).toEqual(["2025-06-01"]);
+  });
+
   it("ITX28 a debit balance at 31 March: further income tax and 10% penalty due 20 June", () => {
     const ica = icaLedger([move("2025-04-01", "opening", "9500"), move("2026-03-01", "dividend_paid", "-14000", "36000")], 2026);
     expect(ica.closing).toBe("-4500.00");

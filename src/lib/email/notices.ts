@@ -1,4 +1,4 @@
-import { mailAddressFor } from "@/lib/ai/agent-mail";
+import { mailAddressFor } from "@/lib/email/agent-mail";
 import { type Actor, withOrganisationTransaction } from "@/lib/db/org-transaction";
 import { explainOpenError, openSender, saveSenderTokens, type Sender } from "@/lib/email/sender";
 import { readSendingAccount, type SendingAccount } from "@/lib/email/settings";

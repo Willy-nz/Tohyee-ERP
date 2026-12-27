@@ -1,7 +1,7 @@
 import "fake-indexeddb/auto";
 import { IDBFactory } from "fake-indexeddb";
 import { afterEach, describe, expect, it } from "vitest";
-import { ACCOUNT_CHANGED_CODE, EXPECTED_ACCOUNT_HEADER } from "@/lib/offline/account";
+import { ACCOUNT_CHANGED_CODE, EXPECTED_ACCOUNT_HEADER } from "@/lib/auth/expected-account";
 import { recordOnlineSignIn } from "@/lib/offline/device";
 import { fetchPackFetcher, readiness, refreshPacks } from "@/lib/offline/packs";
 import { fetchSender, heldForOtherAccounts, holdSending, openQueue } from "@/lib/offline/queue";

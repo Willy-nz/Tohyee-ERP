@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { dec, sum, toFixedString } from "@/lib/money/decimal";
-import { splitByPercentages } from "@/lib/payroll/allocation-split";
+import { splitByPercentages } from "@/lib/money/allocation-split";
 import {
   coveredHoursOnly,
   isMonday,

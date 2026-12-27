@@ -25,11 +25,13 @@ describe("readJson's size limit", () => {
     expect(MAX_JSON_BYTES).toBe(2 * 1024 * 1024);
   });
 
-  it("refuses a declared length over the limit before reading, and allows a larger limit when asked", async () => {
+  it("refuses a declared length over the limit before reading, and has the person signed in before a larger one", async () => {
     const declared = new Request("http://tohyee.test/api/x", { method: "POST", body: "{}", headers: { "content-length": String(MAX_JSON_BYTES + 1) } });
     await expect(readJson(declared)).rejects.toMatchObject({ status: 413 });
     const chunk = "x".repeat(256 * 1024);
-    const body = await readJson(streamed(['{"a":"', ...Array.from({ length: 12 }, () => chunk), '"}']), { maxBytes: 4 * 1024 * 1024 });
-    expect((body.a as string).length).toBe(12 * 256 * 1024);
+    // Reading one for someone who is signed in: tests/integration/large-request-bodies.test.ts.
+    const large = streamed(['{"a":"', ...Array.from({ length: 12 }, () => chunk), '"}']);
+    await expect(readJson(large, { maxBytes: 4 * 1024 * 1024 })).rejects.toMatchObject({ status: 401 });
+    expect(large.bodyUsed).toBe(false);
   });
 });

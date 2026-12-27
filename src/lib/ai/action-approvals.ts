@@ -1,5 +1,6 @@
 import { writeAuditEvent } from "@/lib/audit";
 import { type Role, roleAtLeast } from "@/lib/auth/roles";
+import { type ActionLine, askedLines, recordLines } from "@/lib/ai/action-words";
 import { isDestructiveTool } from "@/lib/ai/tool-names";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
@@ -70,6 +71,9 @@ export type AiActionRequest = {
   title: string;
   /** What the AI was shown before it asked: the record it acts on. */
   preview: unknown;
+  /** The arguments it runs with, and that record, in words for the person deciding. */
+  asked: ActionLine[];
+  record: ActionLine[];
   via: string;
   requestedByEmail: string;
   status: AiActionStatus;
@@ -111,6 +115,8 @@ function toRequest(row: Row): AiActionRequest {
     toolName: row.tool_name,
     title: row.title,
     preview: row.preview,
+    asked: askedLines(row.arguments),
+    record: recordLines(row.preview),
     via: row.via,
     requestedByEmail: row.requested_by_email,
     status: row.status,
@@ -172,6 +178,10 @@ export async function requestAiAction(
   const hash = actionHash(input);
   const existing = await existingRequest(tx, hash);
   if (existing) return answerFor(existing);
+  // Nobody can approve what they can't see.
+  if (recordLines(input.preview).length === 0) {
+    throw new ConflictError(`Tohyee can't show a person what this acts on (${input.title}), so it can't wait for approval. Nothing was changed: a person can do it in Tohyee.`);
+  }
   const inserted = await tx.query<Row>(
     `insert into ai_action_requests (tool_name, title, arguments, preview, request_hash, token_id, source, via, requested_by_user_id, requested_by_email)
      values ($1, $2, $3::jsonb, $4::jsonb, $5, $6, $7, $8, $9, $10) returning ${COLUMNS}`,

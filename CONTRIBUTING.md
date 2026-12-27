@@ -11,7 +11,7 @@ Zealand, with farm records, a CRM and analytics. Any of these helps:
 - **Ask for something.** Talk it over in [Ideas](https://github.com/Willy-nz/Tohyee-ERP/discussions/categories/ideas), or open an [idea](https://github.com/Willy-nz/Tohyee-ERP/issues/new?template=idea.yml) when it's clear.
   Say what you're trying to get done, not only the button you want.
 - **Check a worked example.** Every accounting rule is written out with
-  numbers in [docs/ACCOUNTING-EXAMPLES.md](docs/ACCOUNTING-EXAMPLES.md).
+  numbers, one file per area: [docs/ACCOUNTING-EXAMPLES.md](docs/ACCOUNTING-EXAMPLES.md) is the index.
   Ones marked "following common practice, not yet reviewed" haven't been
   checked by an accountant yet. If you're one, say whether an example
   matches New Zealand law and practice in
@@ -24,8 +24,11 @@ Zealand, with farm records, a CRM and analytics. Any of these helps:
 1. Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and
    [docs/STYLE-GUIDE.md](docs/STYLE-GUIDE.md). Coding agents also read
    [.github/copilot-instructions.md](.github/copilot-instructions.md).
-2. Accounting behaviour needs a worked example in
-   `docs/ACCOUNTING-EXAMPLES.md` and a test before it's built.
+2. Accounting behaviour needs a worked example in its area's file in
+   `docs/examples/` and a test before it's built. Add what's built to its
+   area's file in `docs/features/`. The index pages
+   ([examples](docs/ACCOUNTING-EXAMPLES.md), [features](docs/FEATURES.md))
+   say which file has which area.
 3. Money and quantities use `src/lib/money/decimal.ts`, never floats.
 4. One PostgreSQL database per organisation: don't change that.
 5. Write in plain words, in Tohyee's own way. Don't copy other products'

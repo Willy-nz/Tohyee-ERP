@@ -99,6 +99,13 @@ It finds a note in the backups folder saying the main has moved, and
   presses **This is the main server after all**, and the other server is
   stopped. Never run two mains.
 
+The note carries a code made with the main's recovery key, so nobody else
+who can write to the folder can stop the main server. A note without a
+right code is ignored: server admins are emailed, and the Backup server
+page says so. Update both servers before relying on this: a backup server
+older than this can't write the code, so after switching over with one,
+keep the old main off by hand.
+
 If the note couldn't be written at the switch-over (the folder wasn't
 reachable), the Switch over screen says so: keep the old main off until
 it's been dealt with by hand.

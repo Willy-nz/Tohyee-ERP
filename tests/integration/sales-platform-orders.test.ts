@@ -25,7 +25,7 @@ import { getInvoice } from "@/lib/invoices/service";
 import { updatePeriodControls } from "@/lib/ledger/period-controls";
 import { dec, toFixedString } from "@/lib/money/decimal";
 import { getOrganisation } from "@/lib/organisations/registry";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { getSalesOrder } from "@/lib/sales-orders/service";
 import { connectStore, listConnections, listSyncLog, syncConnection, updateConnectionSettings } from "@/lib/sales-platforms/service";
 import { stockStuck } from "@/lib/sales-platforms/stock-stuck";

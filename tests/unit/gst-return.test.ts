@@ -1,21 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-  basisChangeAdjustment,
-  calculateGstBoxes,
-  changedGstBoxes,
-  countsWhenSettled,
-  gstInOutstanding,
-  settlementShares,
-  gstPeriodEnd,
-  parseGstAdjustments,
-  parseGstPeriod,
-  describeGstPeriodSetting,
-  gstPeriodAfter,
-  gstPeriodContaining,
-  gstPeriodSetting,
-  suggestedGstPeriod,
-  gstPeriodFitsSetting,
-} from "@/lib/reports/gst-boxes";
+import { basisChangeAdjustment, calculateGstBoxes, changedGstBoxes, countsWhenSettled, gstInOutstanding, settlementShares, gstPeriodEnd, parseGstAdjustments, parseGstPeriod, describeGstPeriodSetting, gstPeriodAfter, gstPeriodContaining, suggestedGstPeriod, gstPeriodFitsSetting } from "@/lib/reports/gst-boxes";
+import { gstPeriodSetting } from "@/lib/gst-period";
 
 const noAdjustments = { adjustments: [] };
 

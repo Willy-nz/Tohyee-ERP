@@ -8,7 +8,7 @@ import type { OrgTx } from "@/lib/db/org-transaction";
 import { coreQuery } from "@/lib/db/transactions";
 import { approveInvoice, createInvoice, getInvoice, updateInvoice, voidInvoice } from "@/lib/invoices/service";
 import { getJournal } from "@/lib/ledger/journals";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { profitAndLoss } from "@/lib/reports/financial";
 import { type SalesBySalesperson, salesBySalesperson } from "@/lib/reports/sales-by-salesperson";
 import { createSalesperson, updateSalesperson } from "@/lib/salespeople/service";

@@ -11,7 +11,7 @@ import type { TaxAsset } from "@/lib/tax/income/assets";
 import { TAX_DEPRECIATION_METHOD_LABELS,TAX_DEPRECIATION_METHODS,type TaxDepreciationMethod } from "@/lib/tax/income/depreciation";
 import { Status,negated } from "@/components/income-tax/shared";
 
-function TaxDetailsForm({ organisationId, asset, onSaved }: { organisationId: string; asset: TaxAsset; onSaved: () => void }) {
+function TaxDetailsForm({ organisationId, incomeYear, asset, onSaved }: { organisationId: string; incomeYear: number; asset: TaxAsset; onSaved: () => void }) {
   const details = asset.details;
   const [form, setForm] = useState({
     method: (details?.method ?? (asset.bookMethod === "none" ? "not_depreciable" : asset.bookMethod)) as TaxDepreciationMethod,
@@ -32,7 +32,7 @@ function TaxDetailsForm({ organisationId, asset, onSaved }: { organisationId: st
     try {
       await api(`/api/income-tax/assets/${asset.assetId}`, {
         method: "PUT",
-        body: { organisationId, ...form, rate: depreciating ? form.rate : null, investmentBoost: depreciating && form.investmentBoost, version: details?.version ?? 0 },
+        body: { organisationId, ...form, rate: depreciating ? form.rate : null, investmentBoost: depreciating && form.investmentBoost, incomeYear, version: details?.version ?? 0 },
       });
       setStatus(null);
       onSaved();
@@ -60,7 +60,7 @@ function TaxDetailsForm({ organisationId, asset, onSaved }: { organisationId: st
         <Field label="Tax cost" hint="Excluding GST when registered.">
           <input inputMode="decimal" value={form.taxCost} onChange={(event) => set("taxCost", event.target.value)} />
         </Field>
-        <Field label="Business use %">
+        <Field label="Business use %" hint={details ? `A change applies from the ${incomeYear} income year on. Earlier years keep theirs.` : undefined}>
           <input inputMode="decimal" value={form.businessUsePercent} onChange={(event) => set("businessUsePercent", event.target.value)} />
         </Field>
         <Field label="First available for use">
@@ -167,8 +167,9 @@ export function TaxAssets({ organisationId, assets, incomeYear, onSaved }: { org
                       <tr>
                         <td colSpan={8}>
                           <TaxDetailsForm
-                            key={`${asset.assetId}-${asset.details?.version ?? 0}`}
+                            key={`${incomeYear}-${asset.assetId}-${asset.details?.version ?? 0}`}
                             organisationId={organisationId}
+                            incomeYear={incomeYear}
                             asset={asset}
                             onSaved={() => {
                               setEditing(null);

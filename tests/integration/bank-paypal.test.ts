@@ -283,4 +283,25 @@ describeWithDatabase("PayPal as a bank feed (PP1-PP10)", () => {
     expect(await syncPayPal(await organisation(), actorOf(bookkeeper), LATER)).toMatchObject({ status: "ok", added: 0 });
     expect(await lines()).toHaveLength(before);
   });
+
+  it("PP11: an eCheck that clears after weeks still comes in, even from before the 30 days read back", async () => {
+    const early = tx("7PA", "T0006", "2026-10-10T10:00:00+1300", "80.00", { status: "P" });
+    const newer = tx("7PB", "T0006", "2026-12-01T10:00:00+1300", "25.00");
+    const pendingIds = async () => (await as(owner, (t) => t.query<{ id: string }>("select transaction_id as id from paypal_pending_transactions"))).rows.map((row) => row.id);
+    paypal.transactions = [early];
+    await syncPayPal(await organisation(), actorOf(bookkeeper), new Date("2026-10-12T00:00:00Z"));
+    expect(await pendingIds()).toEqual(["7PA"]);
+    paypal.transactions = [early, newer];
+    expect(await syncPayPal(await organisation(), actorOf(bookkeeper), new Date("2026-12-02T00:00:00Z"))).toMatchObject({ added: 1 });
+    // It clears; the newest line is 1 Dec, so 30 days back is 1 Nov.
+    paypal.transactions = [tx("7PA", "T0006", "2026-10-10T10:00:00+1300", "80.00"), newer];
+    paypal.requests.length = 0;
+    expect(await syncPayPal(await organisation(), actorOf(bookkeeper), new Date("2026-12-20T00:00:00Z"))).toMatchObject({ added: 1 });
+    expect(await line("paypal:7PA")).toMatchObject({ date: "2026-10-10", amount: "80.00" });
+    expect(await pendingIds()).toEqual([]);
+    // Finished with, the next sync reads only the 30 days back again.
+    paypal.requests.length = 0;
+    await syncPayPal(await organisation(), actorOf(bookkeeper), new Date("2026-12-20T00:00:00Z"));
+    expect(paypal.requests.find((url) => url.pathname === "/v1/reporting/transactions")!.searchParams.get("start_date")).toBe("2026-10-31T00:00:00Z");
+  });
 });

@@ -168,7 +168,7 @@ function CreditNoteView({ organisationId, creditNoteId }: { organisationId: stri
   const trackingSetup = useTracking(organisationId);
   const customSetup = useCustomFields(organisationId);
   const { can, current } = useWorkspace();
-  const details = useApiData<{ creditNote: CreditNote }>(`/api/credit-notes/${encodeURIComponent(creditNoteId)}`, {
+  const details = useApiData<{ creditNote: CreditNote; linkWarning: string | null }>(`/api/credit-notes/${encodeURIComponent(creditNoteId)}`, {
     organisationId,
   });
   // Approving, voiding, applying and refunding return the updated credit note, which is shown straight away.
@@ -198,6 +198,7 @@ function CreditNoteView({ organisationId, creditNoteId }: { organisationId: stri
   return (
     <>
       {message ? <Notice tone="success">{message}</Notice> : null}
+      {details.data.linkWarning && !updated ? <Notice tone="warning">{details.data.linkWarning}</Notice> : null}
       <Card
         title={creditNote.creditNoteNumber ?? `Draft #${creditNote.id}`}
         description={`To ${creditNote.contactName} · ${AMOUNTS_MODE_LABELS[creditNote.amountsMode]} · ${creditNote.currencyCode}`}

@@ -1,6 +1,6 @@
 import { boundedLimit, CURSOR, limitInput, pageByPosition } from "@/lib/ai/limits";
 import { type AiTool, DATE, type JsonSchema, schema, ToolFileAnswer } from "@/lib/ai/tools";
-import { addNotebookEntry, listNotebook, NOTEBOOK_CATEGORIES, updateNotebookEntry } from "@/lib/ai-workspace/notebook";
+import { addNotebookEntry, listNotebook, NOTEBOOK_CATEGORIES, updateNotebookEntry } from "@/lib/farming/notebook";
 import { aiFilePicture, aiFileText, listAiFiles, READ_CHUNK } from "@/lib/ai-workspace/files";
 import { addDatasetRows, AGGREGATES, COLUMN_TYPES, GRAINS, listDatasets, OPERATORS, queryDataset, saveDataset } from "@/lib/ai-workspace/datasets";
 import { getAiDashboard, listAiDashboards } from "@/lib/ai-workspace/dashboards";
@@ -29,7 +29,7 @@ import { financialYearEnd } from "@/lib/financial-year";
 import { headCount, listMovements, MOVEMENT_TYPES, requireLivestock } from "@/lib/livestock/movements";
 import { listLivestockSuggestions, suggestLivestockMovements } from "@/lib/livestock/suggestions";
 import { listElections, listValuations } from "@/lib/livestock/valuation";
-import { hasPayrollAccess, PAYROLL_MINIMUM_ROLE } from "@/lib/payroll/access";
+import { hasPayrollAccess, PAYROLL_MINIMUM_ROLE } from "@/lib/organisations/payroll-access";
 import { listEmployees } from "@/lib/payroll/employees";
 
 /*
@@ -426,7 +426,7 @@ export const FARM_READ_TOOLS: AiTool[] = [
     name: "list_mobs",
     title: "List mobs",
     description:
-      "The farm's mobs (one IRD livestock class each): head, class, paddock they're in now, last average weight and gain, stock units, and withholding safe dates from treatments (as entered from product labels). With stockingRate true, also stock units and head per hectare by paddock and for the farm. Read only.",
+      "The farm's mobs (one IRD livestock class each): head, class, paddock they're in now, last average weight and gain, stock units, and withholding safe dates from treatments (as entered from product labels). A safe date is safe all that day; one with a time is safe from that local time. withholding.notEntered lists treatments whose withholding was left blank: whether the stock is safe isn't known, so say which product and date and never treat it as nil. With stockingRate true, also stock units and head per hectare by paddock and for the farm. Read only.",
     level: "read",
     inputSchema: schema({ farmId: FARM_ID, includeClosed: { type: "boolean", description: "Closed mobs too (all sold or merged)." }, stockingRate: { type: "boolean" }, limit: limitInput(100, 500), cursor: CURSOR }),
     run: async (tx, args) => {
@@ -452,7 +452,7 @@ export const FARM_READ_TOOLS: AiTool[] = [
     name: "get_animal",
     title: "One animal's records",
     description:
-      "One animal's page: details, the mobs it was in and when, every weight with gain per day, its body condition scores (with the farm's scale and any NZ targets), treatments given by its tag or to its whole mob while it was in it, the mob's mating, AI and scanning while it was in it, and moves. Scores from AI suggestions are only there once a person accepted them. Read only.",
+      "One animal's page: details, the mobs it was in and when, every weight with gain per day, its body condition scores (with the farm's scale and any NZ targets), treatments given by its tag or to its whole mob while it was in it (on any farm it has lived on; treatmentsElsewhere counts those on farms the person can't open), its withholding from all of them, the mob's mating, AI and scanning while it was in it, and moves. Scores from AI suggestions are only there once a person accepted them. Read only.",
     level: "read",
     inputSchema: schema({ animalId: { type: "string", description: "From list_animals." } }, ["animalId"]),
     run: async (tx, args) => {
@@ -473,7 +473,7 @@ export const FARM_READ_TOOLS: AiTool[] = [
     name: "list_animal_treatments",
     title: "List animal treatments",
     description:
-      "The treatment register: drenches, vaccines and other treatments by date, mob or animals, product, dose, batch, who gave it, and meat and milk withholding as entered from the label with the safe dates worked out from them. Tohyee never supplies a withholding period.",
+      "The treatment register: drenches, vaccines and other treatments by date, mob or animals, product, dose, batch, who gave it, and meat and milk withholding as entered from the label with the safe dates worked out from them. A safe date is safe all that day; one with a time is safe from that local time. A null withholding wasn't entered: it's not known, never nil. unmatchedTags are tags that match no animal on the farm that day. Tohyee never supplies a withholding period.",
     level: "read",
     inputSchema: schema({ farmId: FARM_ID, mobId: { type: "string", description: "One mob, from list_mobs." }, from: DATE, to: DATE, limit: limitInput(100, 1000), cursor: CURSOR }),
     run: async (tx, args) => {

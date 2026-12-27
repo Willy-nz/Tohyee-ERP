@@ -6,12 +6,12 @@ import type { OrgTx } from "@/lib/db/org-transaction";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { formatMoney } from "@/lib/format";
 import { assertSameRequest, requestHash } from "@/lib/idempotency";
-import { controlAccountCode } from "@/lib/invoices/service";
+import { controlAccountCode } from "@/lib/accounts/control-accounts";
 import { getJournal, parseJournalBody, postJournalBody } from "@/lib/ledger/journals";
 import { assertPostingDateAllowed } from "@/lib/ledger/period-controls";
 import { add, cmp, dec, isZero, parseDecimalInput, sub, toFixedString, toPlainString, ZERO_DECIMAL } from "@/lib/money/decimal";
 import { requireAccounting } from "@/lib/organisations/accounting-switch";
-import { requirePayrollAccess } from "@/lib/payroll/access";
+import { requirePayrollAccess } from "@/lib/organisations/payroll-access";
 import { payRunReference, WAGES_ACCOUNT } from "@/lib/payroll/pay-runs";
 import { optionalSource, requireIdempotencyKey } from "@/lib/validation";
 

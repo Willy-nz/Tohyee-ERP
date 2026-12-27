@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import { updateAccount } from "@/lib/accounts/service";
 import type { Actor } from "@/lib/db/org-transaction";
 import { postMovement } from "@/lib/inventory/movements";
-import { postFxRevaluation } from "@/lib/ledger/fx-revaluation";
+import { postFxRevaluation } from "@/lib/period-close/fx-revaluation";
 import { correctJournal, getJournal, postJournal } from "@/lib/ledger/journals";
 import { inventoryValuation, trialBalance } from "@/lib/reports/financial";
 import {

@@ -6,7 +6,8 @@ import path from "node:path";
 import { deflateRawSync } from "node:zlib";
 import ExcelJS from "exceljs";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { extractReportAttachment, MAX_ATTACHMENT_BYTES, MAX_CHECK_BYTES, ReportCheckBudgetError, reportFileKey, saveReportFile } from "@/lib/analytics/report-email-files";
+import { extractReportAttachment, MAX_CHECK_BYTES, ReportCheckBudgetError, reportFileKey, saveReportFile } from "@/lib/analytics/report-email-files";
+import { MAX_ATTACHMENT_BYTES } from "@/lib/email/attachment-limit";
 
 const roots: string[] = [];
 async function root() {

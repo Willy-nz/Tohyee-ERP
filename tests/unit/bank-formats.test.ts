@@ -2,7 +2,8 @@ import { deflateRawSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { parseBankAmount, parseBankDate } from "@/lib/bank/formats/common";
 import { readStatementFile } from "@/lib/bank/formats";
-import { parseDelimited, readTable } from "@/lib/bank/formats/table";
+import { readTable } from "@/lib/bank/formats/table";
+import { parseDelimited } from "@/lib/spreadsheets/delimited";
 
 /** The three BK1 transactions, as every format should read them. */
 const BK1 = [
@@ -146,6 +147,16 @@ describe("bank statement files (examples BK1-BK3)", () => {
     expect(file.lines.map((line) => [line.date, line.amount, line.description, line.balance])).toEqual([
       ["2026-05-20", "1115.00", "KORU LTD, INV-0001", "2000.00"],
       ["2026-05-21", "-46.00", "Z ENERGY", "1954.00"],
+    ]);
+    expect(file.skipped).toEqual([]);
+    // BF13: an amount with no date isn't dropped quietly; only a cell that says it's a total or a balance makes a summary row.
+    const undated = readStatementFile("x.csv", Buffer.from("Date,Amount,Description\n21/05/2026,-1.00,CAFE\n,-46.00,Z ENERGY\n,-20.00,Total Tools\nPending,-3.50,PARKING\nTotal debits,-70.50,\n,1954.00,Closing balance\n,0.00,NOTHING\nDate,Amount,Description\n"));
+    expect(undated.errors).toEqual([]);
+    expect(undated.lines).toHaveLength(1);
+    expect(undated.skipped).toEqual([
+      { row: 3, amount: "-46.00", text: "Z ENERGY" },
+      { row: 4, amount: "-20.00", text: "Total Tools" },
+      { row: 5, amount: "-3.50", text: "Pending PARKING" },
     ]);
     // A credit card export showing purchases as positive: flip the amounts.
     const card = readTable(parseDelimited("Date,Amount,Description\n21/05/2026,86.25,CAFE\n"), {

@@ -1,4 +1,4 @@
-import { addNotebookEntry } from "@/lib/ai-workspace/notebook";
+import { addNotebookEntry } from "@/lib/farming/notebook";
 import { approveBill, createBill } from "@/lib/bills/service";
 import { addDistribution, addHolding, addMovement } from "@/lib/farming/coop-shares";
 import { addCalendarItem } from "@/lib/farming/calendar";

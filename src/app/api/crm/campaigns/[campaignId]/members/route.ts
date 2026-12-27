@@ -1,4 +1,5 @@
-import { json, readJson, route, withCrm } from "@/lib/api/http";
+import { json, readJson, route } from "@/lib/api/http";
+import { withCrm } from "@/lib/crm/http";
 import { addMembers } from "@/lib/crm/campaigns";
 
 type Context = { params: Promise<{ campaignId: string }> };

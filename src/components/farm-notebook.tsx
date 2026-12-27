@@ -6,7 +6,7 @@ import { InfoTip } from "@/components/info-tip";
 import { useApiData } from "@/components/hooks";
 import { Badge, Button, Card, Empty, Field, Notice, ui } from "@/components/ui";
 import { useWorkspace } from "@/components/workspace";
-import { NOTEBOOK_CATEGORIES, NOTEBOOK_CATEGORY_LABELS, type NotebookCategory, type NotebookEntry } from "@/lib/ai-workspace/notebook-labels";
+import { NOTEBOOK_CATEGORIES, NOTEBOOK_CATEGORY_LABELS, type NotebookCategory, type NotebookEntry } from "@/lib/farming/notebook-labels";
 import { api, errorMessage } from "@/lib/client/api";
 import { formatDate } from "@/lib/format";
 

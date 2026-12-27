@@ -1,0 +1,9 @@
+.problem {
+  display: block;
+  margin-top: 4px;
+  color: var(--danger-text);
+  font-size: var(--text-sm);
+  font-weight: 400;
+  white-space: normal;
+  text-align: left;
+}

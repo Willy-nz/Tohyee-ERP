@@ -143,7 +143,9 @@ a recovery design first; it isn't built.
 - **Deleted in Gmail or Outlook**: the copy is an archive, so an email
   deleted in the mailbox (or put in its Trash or Deleted Items) stays,
   marked "deleted in the mailbox". An email moved to a folder that isn't
-  ticked, or in a folder that's unticked, is removed from the copy.
+  ticked, or in a folder that's unticked, is removed from the copy. An
+  Outlook email copied before fixed ids were kept, and moved since, stays
+  in the copy unmarked, because Outlook can't say where it went (PM31).
 - **Delete imported history**: every copied email, attachment and search
   digest is deleted at once. PostgreSQL reclaims the space in time
   (vacuum).

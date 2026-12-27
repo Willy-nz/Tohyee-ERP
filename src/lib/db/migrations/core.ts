@@ -1,4 +1,5 @@
 import type { Migration } from "@/lib/db/migrations/types";
+import { newCoreMigrations } from "@/lib/db/migrations/core-new";
 import { migration as m0001 } from "@/lib/db/migrations/core/0001-core-baseline";
 import { migration as m0002 } from "@/lib/db/migrations/core/0002-two-step-sign-in-and-server-settings";
 import { migration as m0003 } from "@/lib/db/migrations/core/0003-backup-runs";
@@ -33,6 +34,8 @@ import { migration as m0031 } from "@/lib/db/migrations/core/0031-email-confirma
 import { migration as m0032 } from "@/lib/db/migrations/core/0032-ai-connection-groups";
 import { migration as m0034 } from "@/lib/db/migrations/core/0034-ai-emergency-stop";
 import { migration as m0035 } from "@/lib/db/migrations/core/0035-phone-photo-keys";
+import { migration as m0036 } from "@/lib/db/migrations/core/0036-account-recovery";
+import { migration as m0037 } from "@/lib/db/migrations/core/0037-calendar-screen-keys";
 import { migration as m0033 } from "@/lib/db/migrations/core/0033-agent-accounts";
 
 /**
@@ -45,9 +48,10 @@ import { migration as m0033 } from "@/lib/db/migrations/core/0033-agent-accounts
  */
 /**
  * Each migration is its own file in ./core/ (decision 1682). This list is
- * the order they run in, which isn't always number order: branches merged at
- * different times. Add a new migration as a new file, then add it to the end
- * of this list. Never edit a released one: tests/unit/migration-files.test.ts
+ * frozen: it's the order they run in, which isn't always number order, as
+ * branches merged at different times. Don't add to it. A new migration is a
+ * new file, then `npx tsx scripts/migration-lists.ts`, which puts it in
+ * core-new.ts. Never edit a released one: tests/unit/migration-files.test.ts
  * checks each against the checksum it was released with.
  */
 export const coreMigrations: readonly Migration[] = [
@@ -86,4 +90,7 @@ export const coreMigrations: readonly Migration[] = [
   m0033,
   m0034,
   m0035,
+  m0036,
+  m0037,
+  ...newCoreMigrations,
 ];

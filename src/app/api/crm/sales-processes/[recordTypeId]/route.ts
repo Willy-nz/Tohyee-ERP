@@ -1,4 +1,5 @@
-import { json, readJson, route, withCrm } from "@/lib/api/http";
+import { json, readJson, route } from "@/lib/api/http";
+import { withCrm } from "@/lib/crm/http";
 import { setSalesProcess } from "@/lib/crm/stages";
 
 type Context = { params: Promise<{ recordTypeId: string }> };

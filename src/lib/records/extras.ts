@@ -1,11 +1,11 @@
 import { createHash } from "node:crypto";
-import { requireRecordAccess } from "@/lib/farming/access";
+import { requireRecordAccess } from "@/lib/people/farm-scope";
 import { writeAuditEvent } from "@/lib/audit";
 import { isSalesRole, type Role, roleAtLeast } from "@/lib/auth/roles";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import { assertSameRequest, requestHash } from "@/lib/idempotency";
-import { checkAttachment, formatFileSize, MAX_ATTACHMENTS_PER_RECORD } from "@/lib/records/file-types";
+import { checkAttachment, formatFileSize, MAX_ATTACHMENTS_PER_RECORD } from "@/lib/file-types";
 import {
   type RecordAttachment,
   type RecordExtras,

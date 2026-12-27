@@ -1,4 +1,3 @@
-import { taxWorkingDaysAfter } from "@/lib/payroll/tax-working-days";
 import { parseIsoDate } from "@/lib/dates";
 import { ValidationError } from "@/lib/errors";
 import { add, dec, type Decimal, isNegative, significantScale, toFixedString, ZERO_DECIMAL } from "@/lib/money/decimal";
@@ -187,17 +186,6 @@ export function parseContactEmail(input: unknown): string {
     throw new ValidationError("Enter the payroll contact's email address, like payroll@example.co.nz.");
   }
   return email;
-}
-
-// Due date
-
-/**
- * When the EI is due: "within 2 working days after payday" for the online
- * group (Tax Administration Act 1994 s 23E(2)(b)), working days as the
- * Income Tax Act's s YA 1 defines them (replacing's weekends-only count; docs/sources/working-day-tax.md).
- */
-export function paydayFilingDueDate(payDateInput: string): string {
-  return taxWorkingDaysAfter(parseIsoDate(payDateInput, "Pay date"), 2);
 }
 
 // The file

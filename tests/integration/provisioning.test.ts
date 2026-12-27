@@ -1,7 +1,8 @@
 import pg from "pg";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { databaseNameOf, getDatabaseUrl, withDatabaseName } from "@/lib/db/connection";
-import { migrateAllOrganisations, migrateCoreDatabase } from "@/lib/db/migrations";
+import { migrateCoreDatabase } from "@/lib/db/migrations";
+import { migrateAllOrganisations } from "@/lib/organisations/migrate";
 import { applyMigrations } from "@/lib/db/migrations/runner";
 import { tenantMigrations } from "@/lib/db/migrations/tenant";
 import { getAdminPool } from "@/lib/db/pools";
@@ -9,7 +10,7 @@ import { quoteSqlIdentifier } from "@/lib/db/sql";
 import { createOrganisation, databaseNameFor } from "@/lib/organisations/admin";
 import { provisionOrganisation } from "@/lib/organisations/provisioning";
 import { getOrganisation } from "@/lib/organisations/registry";
-import { NZ_DEFAULT_TAX_CODES } from "@/lib/tax/default-codes";
+import { NZ_DEFAULT_TAX_CODES } from "@/lib/organisations/default-tax-codes";
 import {
   createTestOrganisation,
   createTestUser,

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { setMailHostResolverForTests } from "@/lib/analytics/mail-host";
+import { setMailHostResolverForTests } from "@/lib/net/mail-host";
 import { readLimitedBytes } from "@/lib/net/limited-body";
 import { localHostName } from "@/lib/net/local-names";
 import { publicFetch, publicLookup } from "@/lib/net/public-fetch";

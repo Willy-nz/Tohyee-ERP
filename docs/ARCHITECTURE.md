@@ -119,6 +119,7 @@ tohyee_org_glenmore     one database per organisation (organisation "glenmore")
 ├─ stripe_links           a Stripe balance currency linked to a bank account: start date and last sync
 ├─ paypal_connections     the organisation's PayPal REST app (secret encrypted, cleared on disconnect), balances and last sync
 ├─ paypal_links           a PayPal balance currency linked to a bank account: start date and last sync
+├─ paypal_pending_transactions  payments seen while pending, read back to until they finish (PP11)
 ├─ wise_connections       the organisation's Wise business profile and personal token (encrypted, cleared on disconnect), balances and last sync
 ├─ wise_links             a Wise currency balance linked to a bank account: balance id, start date and last sync
 ├─ bank_reconciliations, bank_reconciliation_items   which journal lines each statement line is
@@ -205,8 +206,9 @@ re-runs the whole sequence.
 
 - Migrations are TypeScript modules, one file each in
   `src/lib/db/migrations/core/` and `tenant/`, listed in run order by
-  `core.ts` and `tenant.ts`, so they ship inside the release bundle
- .
+  `core.ts` and `tenant.ts` (both frozen) and then, for newer ones, by
+  `core-new.ts` and `tenant-new.ts`, which `scripts/migration-lists.ts` makes
+  from the files. They ship inside the release bundle.
 - They run automatically on server start (`src/instrumentation.ts`) and with
   `npm run db:migrate`.
 - Each migration runs in its own transaction, under an advisory lock per
@@ -215,6 +217,7 @@ re-runs the whole sequence.
   database from being migrated.
 - Tenant migration numbers are unique across active branches; coordinate the
   next number with the other open branches before adding a tenant migration.
+  Two with the same number fail `tests/unit/migration-files.test.ts`.
 - The core database migrates first; if it fails, the server doesn't start.
 - Each organisation then migrates on its own. A failure marks that
   organisation `failed` and blocks it (not half-upgraded); others carry on.
@@ -469,7 +472,7 @@ in `audit_events` with who did it. The first owner has it from the start, the
 last current member who has it and can use it (bookkeeper or higher)
 can't lose it, and someone removed from the
 organisation and added again starts without it. Every payroll service calls
-`requirePayrollAccess(tx)` (`src/lib/payroll/access.ts`) first, and payroll
+`requirePayrollAccess(tx)` (`src/lib/organisations/payroll-access.ts`) first, and payroll
 routes use `withPayrollAccess()` (`src/lib/api/http.ts`: bookkeeper and
 payroll access); pay runs and payroll reports do. Audit
 details for payroll never include IRD numbers, bank accounts or pay amounts.
@@ -529,7 +532,7 @@ account's format and number are in `bank_account_settings` (admins set them,
 Settings › Bank files). Payslips (`payslips.ts`) are built from the approved
 pay run's snapshot with the year to date summed from approved runs in the tax
 year (`payslip-figures.ts`); `payslip-layout.ts` (browser-safe) lays out
-the rows both the page and the PDF (`src/lib/pdf/payslip.ts`) show. Payslip
+the rows both the page and the PDF (`src/lib/payroll/payslip-pdf.ts`) show. Payslip
 emails are `document_emails` rows of kind `payslip` (pay run and employee,
 no contact): the text is fixed and has no figures, and the outbox writes the
 PDF when it sends, loading the payslip as the person who asked, so it needs
@@ -646,7 +649,7 @@ hours, AWE over 12 calendar months, AWE since the start for holidays in
 advance, the four-week OWP, ADP); `annual.ts` (anniversaries moved by
 unpaid leave, holiday pay, cash-up limits, holiday pay on finishing);
 `sick.ts` (sick and family violence balances with carry-over, the hours
-test, part days); `public-holiday-dates.ts` (Employment NZ's dates as data)
+test, part days); `src/lib/public-holiday-dates.ts` (Employment NZ's dates as data)
 and `public-holidays.ts` (s 45/s 45A moves per employee, the otherwise
 working day suggestion, s 50, the s 40(3) walk). The database side:
 `leave-settings.ts` (dated usual week and settings, the organisation's
@@ -1073,7 +1076,7 @@ Enforced by the app (and covered by tests):
   is recalculated, so retries still work after a period is locked.
 - Period close (YE1-YE4, PC1-PC12): the lock date in
   `accounting_period_controls` is the last day closed. Closing a month runs
-  its checklist (`src/lib/ledger/period-close.ts`, worked out from the books,
+  its checklist (`src/lib/period-close/period-close.ts`, worked out from the books,
   posting nothing) and moves the lock to the month end; reopening moves it
   to the day before the month, reopening every later month (ERP software's
   rule). Both take the controls row lock and write an audit event (with the
@@ -1117,7 +1120,7 @@ Enforced by the app (and covered by tests):
   starting chart), so it can't be archived either. Bill lines go to active,
   base-currency accounts of type expense or direct costs, or to asset
   accounts other than bank and accounts receivable; the accounts payable and
-  GST accounts are refused (`src/lib/bills/accounts.ts`, which the editor also
+  GST accounts are refused (`src/lib/accounts/bill-line-accounts.ts`, which the editor also
   uses to filter its account list). Bill amounts are worked out with the same
   code as sales invoices.
 - Supplier payments debit the accounts payable account above and credit an
@@ -1201,7 +1204,7 @@ Enforced by the app (and covered by tests):
   files folder is a server setting (`bank_file_folders` in the core
   `server_settings`, `src/lib/bank/file-folders.ts`); subfolders are
   resolved through real paths and must stay inside it. Mailbox feeds reuse
-  the report-email readers (`src/lib/analytics/report-email-providers.ts`).
+  the report-email readers (`src/lib/email/report-email-providers.ts`).
 - SimpleFIN feeds (`src/lib/bank/simplefin/`) work like
   Akahu's: a sync reads what to fetch and takes a 10-minute lease in one
   short transaction, calls the Bridge (one request per 90 days, all accounts
@@ -1221,7 +1224,7 @@ Enforced by the app (and covered by tests):
 - The bills inbox (`src/lib/bills/inbox.ts`, `inbox-mailbox.ts`) keeps files in `bill_inbox_items`; making a bill calls
   `createBill`, then `addAttachment` and marks the item, in one
   transaction. Mailboxes are read with the same helpers as automatic
-  statement files (`src/lib/analytics/report-email-providers.ts`, which now
+  statement files (`src/lib/email/report-email-providers.ts`, which now
   also returns each message's sender and subject), a lease per mailbox, each
   attachment in its own transaction and each message remembered in
   `bill_inbox_mail_seen`. MCP tool answers can now carry a file
@@ -1381,8 +1384,8 @@ Enforced by the app (and covered by tests):
   and refuses a type of another kind); `contacts.owner_user_id` is the
   company's owner (a member, checked like other CRM owners). The pure
   layout rules (standard fields per kind, locked and system fields,
-  normalising a layout) are in `src/lib/crm/record-types/layout.ts`; the
-  service (`src/lib/crm/record-types/service.ts`) checks a save against
+  normalising a layout) are in `src/lib/record-types/layout.ts`; the
+  service (`src/lib/record-types/service.ts`) checks a save against
   the record's type: required fields must be filled in (server-side, on
   every save of that record, stage moves included, only while the CRM is
   on) and read-only ones are refused (403) for anyone below admin. A new
@@ -1708,7 +1711,7 @@ installable; `public/sw.js` (rules in `public/sw-rules.js`, tested in
 
 - Built files (`/_next/static/`), icons and the manifest: cache first, in
   `tohyee-static-v1`.
-- The farm pages and `/get-tohyee`: network first (8 seconds), and a copy
+- The farm pages and `/get-tohyee`: network first (8 seconds, then the saved copy if there is one), and a copy
   kept in `tohyee-pages-<hash of server and account>`; with no connection
   the copy, only within 14 days of the last online sign-in. Every other
   page: network only, with a page saying it needs a connection.
@@ -1763,7 +1766,7 @@ restarts or a second server process never make a date twice. An error is
 kept on the template and that date is tried again next run. No network
 calls.
 
-The email job (`src/lib/email/outbox.ts`, started from
+The email job (`src/lib/document-emails/outbox.ts`, started from
 `src/instrumentation.ts`; `TOHYEE_EMAIL_OUTBOX=off` stops it) sends the
 documents people ask to email, from each organisation's own account
 (`organisation_email_settings`): an SMTP account (password encrypted with
@@ -1793,7 +1796,7 @@ An organisation's SMTP server is checked when it's saved and again before
 each connection (`checkSmtpServer` in `settings.ts`), since
 organisation admins aren't server admins: the port must be 25, 465, 587 or
 2525, and the name is resolved with the IMAP mailboxes' check
-(`analytics/mail-host.ts`) so every address must be on the internet, not
+(`net/mail-host.ts`) so every address must be on the internet, not
 loopback, private or link-local; the connection then goes to an address that
 was checked (TLS still checks the certificate against the name), so a name
 re-pointed in between can't slip through. A server admin can turn on "Allow
@@ -2016,7 +2019,7 @@ run time.
   after 10 minutes (`TOHYEE_ANALYTICS_DATABASE_SECONDS`).
 - **Sales roles**: `sales_rep` and `sales_manager` rank below
   `report_viewer`, so every route guarded by rank refuses them. The CRM's
-  routes use `withCrm` (`src/lib/api/http.ts`), which admits them, and pass a
+  routes use `withCrm` (`src/lib/crm/http.ts`), which admits them, and pass a
   `CrmScope` (`src/lib/crm/access.ts`: whose deals and tasks they see) to the
   CRM services, which filter lists and treat anything outside it as not
   found. Notes and files on a company use `withRecord`; `/api/contacts` and
@@ -2083,7 +2086,7 @@ run time.
   `TOHYEE_REPORT_EMAIL_SCHEDULER=off`). Saved messages are skipped before
   they're downloaded; a message that can't be read is noted and the check
   carries on, and one that keeps failing is tried three times in all. IMAP
-  hosts must resolve to public addresses (`src/lib/analytics/mail-host.ts`),
+  hosts must resolve to public addresses (`src/lib/net/mail-host.ts`),
   checked on save and before each connection. Data files
   go into `email/<mailbox id>/` inside the server-admin-chosen source folder;
   the existing loader discovers them there. CSV, TSV and TXT, and `.xlsx`

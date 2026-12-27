@@ -9,7 +9,8 @@ import { ReportExport } from "@/components/reports/report-export";
 import { Card, Field, Notice, ui } from "@/components/ui";
 import { formatDate, todayInBrowser } from "@/lib/format";
 import type { GstAuditBox, GstAuditEntry, GstAuditReport } from "@/lib/reports/gst-audit";
-import { GST_BOX_KEYS, GST_BOX_LABELS, GST_RETURN_PERIOD_MONTHS, gstBoxNumber, gstPeriodEnd } from "@/lib/reports/gst-boxes";
+import { GST_BOX_KEYS, GST_BOX_LABELS, gstBoxNumber, gstPeriodEnd } from "@/lib/reports/gst-boxes";
+import { GST_RETURN_PERIOD_MONTHS } from "@/lib/gst-period";
 import type { FiledGstReturnSummary } from "@/lib/reports/gst-return";
 import { GST_BASIS_LABELS } from "@/lib/tax/categories";
 

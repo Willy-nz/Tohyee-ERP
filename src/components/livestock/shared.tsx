@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useApiData } from "@/components/hooks";
 import { Card,Field,ui } from "@/components/ui";
 import { formatDate,todayInBrowser } from "@/lib/format";
-import type { LivestockSettings,MovementType } from "@/lib/livestock/movements";
+import type { MovementType } from "@/lib/livestock/movements";
+import type { LivestockSettings } from "@/lib/reports/livestock-settings";
 
 /*
  * Accounting › Livestock (examples LV1-LV12): movements and head

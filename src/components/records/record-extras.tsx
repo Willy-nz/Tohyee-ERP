@@ -6,7 +6,7 @@ import photoStyles from "./job-photos.module.css";
 import { Button, Card, Empty, Field, Notice, ui } from "@/components/ui";
 import { api, ApiError, errorMessage, newIdempotencyKey } from "@/lib/client/api";
 import { formatDateTime, personName } from "@/lib/format";
-import { ALLOWED_EXTENSIONS, fileTypeLabel, formatFileSize, MAX_ATTACHMENT_BYTES } from "@/lib/records/file-types";
+import { ALLOWED_EXTENSIONS, fileTypeLabel, formatFileSize, MAX_ATTACHMENT_BYTES } from "@/lib/file-types";
 import { RECORD_TYPE_SLUGS, type RecordExtras, type RecordNote, type RecordType } from "@/lib/records/types";
 import { useConfirm } from "@/components/confirm-dialog";
 

@@ -1,9 +1,10 @@
+import { limitKeyFor } from "@/lib/auth/rate-limit";
 import { coreQuery } from "@/lib/db/transactions";
 import { noteDeniedAiAction } from "@/lib/ai/connection-tripwire";
 import { aiEmergencyStatus, withAiDispatch } from "@/lib/ai/emergency-stop";
 import { NextResponse } from "next/server";
 import { MAX_JSON_BYTES, readLimitedBytes, route } from "@/lib/api/http";
-import { MCP_FAILED_KEYS_PER_MINUTE, MCP_REQUESTS_PER_MINUTE, RequestLimiter } from "@/lib/ai/limits";
+import { MCP_FAILED_KEYS_PER_MINUTE, MCP_REQUESTS_PER_MINUTE, RequestLimiter } from "@/lib/net/request-limiter";
 import { handleMcpMessage, JSON_RPC, type JsonRpcResponse, protocolHeaderAccepted, rpcError } from "@/lib/ai/mcp-protocol";
 import { ActiveOrganisations, multiOrganisationServer } from "@/lib/ai/mcp-organisations";
 import { mcpServerFor } from "@/lib/ai/mcp-server";
@@ -16,7 +17,7 @@ import { loadToolModules, type ToolModules } from "@/lib/ai/tool-modules";
 import { noteAiUseFrom } from "@/lib/ai/key-addresses";
 import { aiActor, authenticateAiToken, type AiTokenIdentity } from "@/lib/ai/tokens";
 import { withOrganisationTransaction } from "@/lib/db/org-transaction";
-import { keyCanReadMail } from "@/lib/private-mail/ai";
+import { keyCanReadMail } from "@/lib/ai/private-mail-keys";
 import { sessionMetaFrom } from "@/lib/auth/sessions";
 import { accessRefusalForAiToken } from "@/lib/organisations/access";
 import { ForbiddenError, PayloadTooLargeError } from "@/lib/errors";
@@ -113,7 +114,8 @@ async function modulesFor(identity: AiTokenIdentity): Promise<ToolModules | null
 
 export const POST = route(async (request) => {
   const address = sessionMetaFrom(request).ipAddress;
-  if (address && failedKeys.spent(address)) return tooManyFailures();
+  const source = limitKeyFor(request);
+  if (source && failedKeys.spent(source)) return tooManyFailures();
   const token = bearerToken(request.headers.get("authorization"));
   if (token && (await aiEmergencyStatus()).stopped) return reply(rpcError(null, JSON_RPC.UNAUTHORIZED, "AI is stopped on this Tohyee server."), 403);
   const identities = await identify(token);
@@ -122,7 +124,7 @@ export const POST = route(async (request) => {
     // A real key whose person's access dates have passed: say so, plainly.
     const ended = token ? await accessRefusalForAiToken(token) : null;
     if (ended) return reply(rpcError(null, JSON_RPC.UNAUTHORIZED, ended.message), 403);
-    if (token && address && !failedKeys.take(address)) return tooManyFailures();
+    if (token && source && !failedKeys.take(source)) return tooManyFailures();
     return unauthorized(token !== null);
   }
 

@@ -1,14 +1,17 @@
 import { json, readJson, route, searchParams, withOrganisation } from "@/lib/api/http";
+import { creditNoteInvoiceNumbers, creditNoteLinkWarning } from "@/lib/printed-documents/print";
 import { deleteCreditNote, getCreditNote, updateCreditNote } from "@/lib/credit-notes/service";
 
 type Context = { params: Promise<{ creditNoteId: string }> };
 
 export const GET = route<Context>(async (request, context) => {
   const { creditNoteId } = await context.params;
-  const creditNote = await withOrganisation(request, searchParams(request).get("organisationId"), "viewer", (tx) =>
-    getCreditNote(tx, creditNoteId),
-  );
-  return json({ creditNote });
+  const result = await withOrganisation(request, searchParams(request).get("organisationId"), "viewer", async (tx) => {
+    const creditNote = await getCreditNote(tx, creditNoteId);
+    // PD9: a warning when nothing says which invoices it corrects.
+    return { creditNote, linkWarning: creditNoteLinkWarning(creditNote, await creditNoteInvoiceNumbers(tx, creditNote.id)) };
+  });
+  return json(result);
 });
 
 /** Edits a draft. Fields left out keep their values; `lines` replaces every line. */

@@ -7,7 +7,8 @@ import { createOpportunity, makeInvoiceFromOpportunity, makeSalesOrderFromOpport
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { listTopBarNotices } from "@/lib/notices/top-bar";
 import { getOrganisation } from "@/lib/organisations/registry";
-import { getOrganisationSettings, updateOrganisationSettings } from "@/lib/organisations/settings";
+import { getOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { runOrganisationRepeatingInvoices } from "@/lib/repeating/scheduler";
 import { createRepeatingInvoice, getRepeatingInvoice } from "@/lib/repeating/service";
 import {

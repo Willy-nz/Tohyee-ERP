@@ -1,4 +1,5 @@
-import { RequestLimiter } from "@/lib/ai/limits";
+import { limitKeyFor } from "@/lib/auth/rate-limit";
+import { RequestLimiter } from "@/lib/net/request-limiter";
 import { oauthAddresses } from "@/lib/ai/oauth/config";
 import { bearerToken, wwwAuthenticate } from "@/lib/ai/oauth/format";
 import { authenticateOfficeToken, type OfficeIdentity } from "@/lib/ai/oauth/tokens";
@@ -6,7 +7,6 @@ import { errorResponse, json, route } from "@/lib/api/http";
 import { type AuthContext, requireOrganisationRole } from "@/lib/auth/guard";
 import { assertRemoteAllowed } from "@/lib/auth/remote";
 import type { Role } from "@/lib/auth/roles";
-import { sessionMetaFrom } from "@/lib/auth/sessions";
 import { type OrgTx, withOrganisationTransaction } from "@/lib/db/org-transaction";
 import { HttpError, UnauthorizedError } from "@/lib/errors";
 import type { Membership } from "@/lib/organisations/registry";
@@ -32,7 +32,7 @@ const requests = new RequestLimiter(240);
 /** Who the request's token acts as, or an Unauthorized error. Throttled per address for wrong tokens and per sign-in for requests. */
 export async function officeIdentity(request: Request): Promise<OfficeIdentity> {
   await assertRemoteAllowed(request.headers);
-  const address = sessionMetaFrom(request).ipAddress;
+  const address = limitKeyFor(request);
   if (address && failures.spent(address)) throw new HttpError(429, "too_many_requests", "Too many failed sign-ins from this address. Wait a minute.");
   const token = bearerToken(request.headers.get("authorization"));
   const identity = token ? await authenticateOfficeToken(token) : null;

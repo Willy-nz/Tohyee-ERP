@@ -17,7 +17,7 @@ import { getBackupServerSettings, pairAsBackupServer, unpairBackupServer } from 
 import { OFFER_AFTER_MINUTES, practiseSwitchOver, setMainAddress } from "@/lib/backup-server/practice";
 import { KEEP_REMOVED_DAYS, refreshCopies } from "@/lib/backup-server/refresh";
 import { mainAfterAll, makeMainServer } from "@/lib/backup-server/switch";
-import { revokeUserAiKeys } from "@/lib/ai/tokens";
+import { revokeUserAiKeys } from "@/lib/auth/user-keys";
 import { endPasskeys } from "@/lib/auth/passkey-end";
 import { hashPassword, validateNewPassword } from "@/lib/auth/password";
 import { normaliseEmail, parseDisplayName } from "@/lib/auth/service";
@@ -350,7 +350,7 @@ async function setPasswordCommand(args: string[]) {
   const done = await withCoreTransaction(async (client) => {
     const updated = await client.query<{ id: string }>(
       `update users
-          set password_hash = $2, google_only = false, password_changed_at = now(), failed_login_count = 0,
+          set password_hash = $2, google_only = false, password_reset_by_email_at = null, password_changed_at = now(), failed_login_count = 0,
               locked_until = null, is_active = true, updated_at = now()
         where email = $1
         returning id`,

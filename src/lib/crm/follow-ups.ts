@@ -5,7 +5,7 @@ import { refreshCampaignMembers } from "@/lib/crm/campaigns";
 import { noticeReplies } from "@/lib/crm/replies";
 import { advanceSequences } from "@/lib/crm/sequences";
 import { listStages } from "@/lib/crm/stages";
-import { crmEnabled, requireCrm } from "@/lib/crm/switch";
+import { crmEnabled, requireCrm } from "@/lib/organisations/crm-switch";
 import { isoDateAt, todayIsoDate } from "@/lib/dates";
 import { type Actor, type OrgTx, withOrganisationTransaction } from "@/lib/db/org-transaction";
 import { NotFoundError, ValidationError } from "@/lib/errors";

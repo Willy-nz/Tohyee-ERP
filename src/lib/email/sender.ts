@@ -1,4 +1,4 @@
-import type { Tokens } from "@/lib/crm/mail/providers";
+import type { Tokens } from "@/lib/email/oauth-providers";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { explainGmailError, googleAccessToken, saveGoogleRefreshedTokens, sendViaGmail } from "@/lib/email/google";
 import { explainGraphError, microsoftAccessToken, saveRefreshedTokens, sendViaGraph } from "@/lib/email/microsoft";

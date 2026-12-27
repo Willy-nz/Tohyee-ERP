@@ -1,5 +1,5 @@
 import { isIP } from "node:net";
-import { privateAddress } from "@/lib/analytics/mail-host";
+import { privateAddress } from "@/lib/net/mail-host";
 
 /** Names that only mean something on a local network: one word ("farm-pc"), or a local-only or reserved ending (.test is never on the internet). */
 const LOCAL_SUFFIXES = [".localhost", ".local", ".lan", ".home", ".home.arpa", ".internal", ".localdomain", ".test"];

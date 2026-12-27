@@ -16,7 +16,7 @@ import { listPayments, recordPayment, voidPayment } from "@/lib/invoices/payment
 import { approveInvoice, createInvoice, getInvoice, type Invoice, voidInvoice } from "@/lib/invoices/service";
 import { getJournal } from "@/lib/ledger/journals";
 import { updatePeriodControls } from "@/lib/ledger/period-controls";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { recordPaymentBatch, voidPaymentBatch } from "@/lib/payments/batches";
 import { calculateGstReturn } from "@/lib/reports/gst-return";
 import {

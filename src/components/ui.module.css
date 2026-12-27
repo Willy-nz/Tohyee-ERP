@@ -1284,6 +1284,7 @@
 
 .confirmDialog {
   width: min(460px, calc(100vw - 32px));
+  margin: auto;
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
   padding: 0;

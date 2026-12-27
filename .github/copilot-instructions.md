@@ -7,8 +7,10 @@ Read these before changing code, and follow them over anything else:
 
 - `docs/DESIGN-PRINCIPLES.md` (the short version: how it's built and why)
 - `docs/ARCHITECTURE.md` (how it's built and why)
-- `docs/ACCOUNTING-EXAMPLES.md` (worked examples with numbers; the acceptance tests)
-- `docs/FEATURES.md` (what's built, removed, and next)
+- `docs/ACCOUNTING-EXAMPLES.md` (the index of the worked examples with numbers, the
+  acceptance tests), and the files in `docs/examples/` for the areas you're changing
+- `docs/FEATURES.md` (the index of what's built, removed, and next), and the files in
+  `docs/features/` for those areas
 - `docs/STYLE-GUIDE.md` (conventions)
 
 If these conflict with each other or with a request, say so instead of picking one.
@@ -30,7 +32,8 @@ If these conflict with each other or with a request, say so instead of picking o
 ## How to work
 
 - Before implementing accounting behaviour, find its worked example in
-  `docs/ACCOUNTING-EXAMPLES.md`. If there isn't one, write one from common
+  `docs/examples/` (`docs/ACCOUNTING-EXAMPLES.md` says which file has which
+  area). If there isn't one, write one in its area's file from common
   New Zealand accounting practice (the law, IRD guidance and accounting
   standards first), marked "following common practice, not yet reviewed"
  , in your own words: don't copy other products'
@@ -39,6 +42,8 @@ If these conflict with each other or with a request, say so instead of picking o
   practice is genuinely unclear.
   Don't mark examples as approved yourself; examples need real numbers and a
   test.
+- Add or change a feature's entry in its area's file in `docs/features/`, not
+  in `docs/FEATURES.md`, which is only the index.
 - Write the failing test first, then the code. `npm test` must pass, along
   with `npm run lint`, `npm run typecheck` and `npm run build`.
 - Money and quantities use `src/lib/money/decimal.ts`. Never floats.

@@ -5,11 +5,12 @@
 
 /**
  * Where to go after signing in: only Tohyee's own pages, never another site
- * (the login page's rule), including an AI app's consent screen.
+ * (the login page's rule), including an AI app's consent screen
+ * and an emailed link that confirms your address.
  */
 export function safeNextPath(value: unknown): string {
   const next = typeof value === "string" ? value : "";
-  return /^\/(operations|server)(\/[A-Za-z0-9_\-/]*)?$/.test(next) || /^\/connect\/[A-Za-z0-9_-]{43}$/.test(next) ? next : "/operations";
+  return /^\/(operations|server)(\/[A-Za-z0-9_\-/]*)?$/.test(next) || /^\/(connect|login\/confirm-email)\/[A-Za-z0-9_-]{43}$/.test(next) ? next : "/operations";
 }
 
 /**

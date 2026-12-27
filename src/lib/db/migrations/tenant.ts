@@ -1,4 +1,5 @@
 import type { Migration } from "@/lib/db/migrations/types";
+import { newTenantMigrations } from "@/lib/db/migrations/tenant-new";
 import { migration as m0001 } from "@/lib/db/migrations/tenant/0001-tenant-baseline";
 import { migration as m0002 } from "@/lib/db/migrations/tenant/0002-contacts";
 import { migration as m0003 } from "@/lib/db/migrations/tenant/0003-sales-invoices";
@@ -312,11 +313,26 @@ import { migration as m0339 } from "@/lib/db/migrations/tenant/0339-google-ads-d
 import { migration as m0340 } from "@/lib/db/migrations/tenant/0340-organisation-brand";
 import { migration as m0341 } from "@/lib/db/migrations/tenant/0341-accounting-reviews";
 import { migration as m0342 } from "@/lib/db/migrations/tenant/0342-workshop-back-when-sent";
-import { migration as m0344 } from "@/lib/db/migrations/tenant/0344-group-snapshot-reviews";
 import { migration as m0343 } from "@/lib/db/migrations/tenant/0343-retry-orders-paid-in-another-currency";
+import { migration as m0344 } from "@/lib/db/migrations/tenant/0344-books-check";
+import { migration as m0345 } from "@/lib/db/migrations/tenant/0345-shared-calendar";
 import { migration as m0315 } from "@/lib/db/migrations/tenant/0315-tax-decisions";
 import { migration as m0314 } from "@/lib/db/migrations/tenant/0314-sales-platform-cancelled-fulfilments";
 import { migration as m0310 } from "@/lib/db/migrations/tenant/0310-sales-platform-fixes";
+import { migration as m0346 } from "@/lib/db/migrations/tenant/0346-location-notice-ai";
+import { migration as m0347 } from "@/lib/db/migrations/tenant/0347-mob-classes-and-returned-animals";
+import { migration as m0348 } from "@/lib/db/migrations/tenant/0348-pay-run-earnings-entry";
+import { migration as m0350 } from "@/lib/db/migrations/tenant/0350-read-missed-mail-and-refunds-again";
+import { migration as m0351 } from "@/lib/db/migrations/tenant/0351-gocardless-creditor-and-cancellations";
+import { migration as m0352 } from "@/lib/db/migrations/tenant/0352-feed-health-and-outlook-ids";
+import { migration as m0353 } from "@/lib/db/migrations/tenant/0353-gst-gaps";
+import { migration as m0354 } from "@/lib/db/migrations/tenant/0354-opening-voids-and-second-hand-goods";
+import { migration as m0355 } from "@/lib/db/migrations/tenant/0355-dividend-credits-in-income";
+import { migration as m0356 } from "@/lib/db/migrations/tenant/0356-income-tax-settings-by-year";
+import { migration as m0357 } from "@/lib/db/migrations/tenant/0357-income-tax-filed-copies";
+import { migration as m0358 } from "@/lib/db/migrations/tenant/0358-mailboxes-of-people-who-leave";
+import { migration as m0359 } from "@/lib/db/migrations/tenant/0359-residential-rentals";
+import { migration as m0360 } from "@/lib/db/migrations/tenant/0360-dividends-received";
 
 /**
  * Migrations applied to every organisation's own database. Each organisation
@@ -377,9 +393,10 @@ import { migration as m0310 } from "@/lib/db/migrations/tenant/0310-sales-platfo
  */
 /**
  * Each migration is its own file in ./tenant/ (decision 1682). This list is
- * the order they run in, which isn't always number order: branches merged at
- * different times. Add a new migration as a new file, then add it to the end
- * of this list. Never edit a released one: tests/unit/migration-files.test.ts
+ * frozen: it's the order they run in, which isn't always number order, as
+ * branches merged at different times. Don't add to it. A new migration is a
+ * new file, then `npx tsx scripts/migration-lists.ts`, which puts it in
+ * tenant-new.ts. Never edit a released one: tests/unit/migration-files.test.ts
  * checks each against the checksum it was released with.
  */
 export const tenantMigrations: readonly Migration[] = [
@@ -701,4 +718,20 @@ export const tenantMigrations: readonly Migration[] = [
   m0342,
   m0343,
   m0344,
+  m0345,
+  m0346,
+  m0347,
+  m0348,
+  m0350,
+  m0351,
+  m0352,
+  m0353,
+  m0354,
+  m0355,
+  m0356,
+  m0357,
+  m0358,
+  m0359,
+  m0360,
+  ...newTenantMigrations,
 ];

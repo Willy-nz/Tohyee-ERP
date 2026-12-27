@@ -1,5 +1,6 @@
 import { assertSameOrigin } from "@/lib/auth/guard";
-import { json, readJson, route, withCrm } from "@/lib/api/http";
+import { json, readJson, route } from "@/lib/api/http";
+import { withCrm } from "@/lib/crm/http";
 import { requestOrigin } from "@/lib/crm/mail/origin";
 import { startConnect } from "@/lib/crm/mail/service";
 

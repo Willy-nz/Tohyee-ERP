@@ -7,7 +7,7 @@ import type { AccountClass, AccountType } from "@/lib/accounts/types";
 import { writeAuditEvent } from "@/lib/audit";
 import { assertInventoryLines, planDocumentStock, planDocumentVoid, stockLinesAtBase } from "@/lib/inventory/stock";
 import { fillLinesFromItems, isBlank, LINE_ITEM_COLUMNS, LINE_ITEM_JOINS, lineForHash, lineItemFields, type LineItemFields, type LineItemRef, type LineItemRow, parseLineItem, resolveLineItems, type ResolvedLineItem } from "@/lib/items/lines";
-import { billLineAccountProblem } from "@/lib/bills/accounts";
+import { billLineAccountProblem } from "@/lib/accounts/bill-line-accounts";
 import { PAYABLE_ACCOUNT } from "@/lib/bills/service";
 import { parseIsoDate } from "@/lib/dates";
 import type { OrgTx } from "@/lib/db/org-transaction";
@@ -20,10 +20,11 @@ import {
   type AmountsMode,
   type CreditStatus,
 } from "@/lib/invoices/amounts";
-import { controlAccountCode, GST_ACCOUNT, setBaseLineAmounts } from "@/lib/invoices/service";
+import { setBaseLineAmounts } from "@/lib/invoices/service";
+import { controlAccountCode, GST_ACCOUNT } from "@/lib/accounts/control-accounts";
 import { getJournal, parseJournalBody, postJournalBody, sameForeign } from "@/lib/ledger/journals";
 import { assertForeignLinesSupported, contactCurrency, convertDocumentLines, exchangeRateWithSource, keptRateSource, parseRateInput } from "@/lib/fx/documents";
-import { type AvailableOn, sideRefusal } from "@/lib/tax/available-on";
+import { type AvailableOn, sideRefusal } from "@/lib/tax-available-on";
 import type { TaxCategory } from "@/lib/tax/categories";
 import { assertPostingDateAllowed } from "@/lib/ledger/period-controls";
 import { currencyMinorUnits } from "@/lib/money/currency";
@@ -57,7 +58,7 @@ import { removeRecordExtras } from "@/lib/records/extras";
  * edited and deleted and posts nothing. Approving posts its journal,
  * Dr accounts payable / Cr each line's account and GST; after that it can't
  * change, only be voided, which posts the exact reversal. Lines follow the
- * bill account rules (`@/lib/bills/accounts`) and the invoice maths
+ * bill account rules (`@/lib/accounts/bill-line-accounts`) and the invoice maths
  * (`@/lib/invoices/amounts`). Like a bill, a supplier credit note is known by
  * the supplier's own number; Tohyee doesn't number it. Approved credit is
  * applied to bills in `@/lib/supplier-credit-notes/applications` and refunds

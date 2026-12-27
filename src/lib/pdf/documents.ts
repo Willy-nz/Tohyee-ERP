@@ -1,4 +1,4 @@
-import type { PrintedDocument } from "@/lib/documents/print";
+import type { PrintedDocument } from "@/lib/printed-documents/print";
 import { formatRate, formatUnitPrice } from "@/lib/documents/format";
 import type { PrintKind } from "@/lib/documents/tax-invoice";
 import { formatDate, formatGstNumber, formatMoney, formatQuantity } from "@/lib/format";
@@ -116,6 +116,7 @@ export async function renderDocumentPdf(doc: PrintedDocument, options: { logo?: 
   if (doc.dueDate) rows.push(["Due date", formatDate(doc.dueDate)]);
   if (doc.deliveryDate) rows.push(["Delivery date", formatDate(doc.deliveryDate)]);
   if (doc.expiryDate) rows.push(["Expires", formatDate(doc.expiryDate)]);
+  if (doc.invoiceNumbers.length > 0) rows.push([doc.invoiceNumbers.length === 1 ? "For invoice" : "For invoices", doc.invoiceNumbers.join(", ")]);
   if (doc.reference) rows.push(["Reference", doc.reference]);
   if (doc.organisation.gstNumber) rows.push(["GST number", formatGstNumber(doc.organisation.gstNumber)]);
   await sideBySide(

@@ -1,3 +1,4 @@
+import { mobClassSql } from "@/lib/farming/mob-classes";
 import { writeAuditEvent } from "@/lib/audit";
 import { roleAtLeast } from "@/lib/auth/roles";
 import { parseBankDate } from "@/lib/bank/formats/common";
@@ -10,7 +11,7 @@ import { MOB_EVENT_LABELS, type MobEventType, mobName, paddockLabel } from "@/li
 import { requireFarming } from "@/lib/farming/paddocks";
 import { BREEDING_LABELS, type BreedingType, inCalfPercent, scanningPercent } from "@/lib/farming/planning-rules";
 import { fileRows, importSource } from "@/lib/farming/soil";
-import { meatSafeOn, milkBasisText, milkSafeFrom, safeText } from "@/lib/farming/treatment-rules";
+import { meatSafeOn, milkBasisText, milkSafeFrom, missingWithholding, safeText } from "@/lib/farming/treatment-rules";
 import { className } from "@/lib/livestock/classes";
 import { asRecord, optionalId, requireArray, requireString } from "@/lib/validation";
 
@@ -96,8 +97,8 @@ export async function farmTimeline(tx: OrgTx, input: { farmId: unknown; mobId?: 
       movement: boolean;
       note: string | null;
     }>(
-      `select e.id::text, e.mob_id::text, m.name, m.kind, m.class_code, e.event_type, e.event_date::text, e.head_change, e.head_after,
-              e.from_paddock_id::text, e.to_paddock_id::text, e.to_class_code, e.from_class_code, o.name as other_name, o.kind as other_kind, o.class_code as other_class, ofarm.name as other_farm,
+      `select e.id::text, e.mob_id::text, m.name, m.kind, ${mobClassSql("m")} as class_code, e.event_type, e.event_date::text, e.head_change, e.head_after,
+              e.from_paddock_id::text, e.to_paddock_id::text, e.to_class_code, e.from_class_code, o.name as other_name, o.kind as other_kind, ${mobClassSql("o")} as other_class, ofarm.name as other_farm,
               e.average_kg::text, e.amount::text, e.livestock_movement_id is not null as movement, e.note
          from mob_events e join mobs m on m.id = e.mob_id left join mobs o on o.id = e.other_mob_id left join farms ofarm on ofarm.id = o.farm_id
         where e.farm_id = $1 and e.event_date between $2 and $3
@@ -155,7 +156,7 @@ export async function farmTimeline(tx: OrgTx, input: { farmId: unknown; mobId?: 
 
   if (kinds.includes("treatment")) {
     const rows = await tx.query<{ id: string; mob_id: string | null; name: string | null; kind: string | null; class_code: string | null; animals: string | null; head: number; treated_on: string; given_time: string | null; product: string; dose: string; meat: number | null; milk: number | null; paddock_id: string | null }>(
-      `select t.id::text, t.mob_id::text, m.name, m.kind, m.class_code, t.animals, t.head, t.treated_on::text, to_char(t.given_time, 'HH24:MI') as given_time, t.product, t.dose,
+      `select t.id::text, t.mob_id::text, m.name, m.kind, ${mobClassSql("m")} as class_code, t.animals, t.head, t.treated_on::text, to_char(t.given_time, 'HH24:MI') as given_time, t.product, t.dose,
               t.meat_withholding_days as meat, t.milk_withholding_hours as milk,
               (select g.paddock_id::text from grazings g where g.mob_id = t.mob_id and g.status = 'active' and g.in_on <= t.treated_on and (g.out_on is null or g.out_on >= t.treated_on) order by g.in_on desc limit 1) as paddock_id
          from animal_treatments t left join mobs m on m.id = t.mob_id
@@ -166,15 +167,16 @@ export async function farmTimeline(tx: OrgTx, input: { farmId: unknown; mobId?: 
     for (const row of rows.rows) {
       if (paddockId && row.paddock_id !== paddockId) continue;
       const name = row.mob_id ? mobName({ name: row.name, kind: row.kind ?? "", classCode: row.class_code ?? "" }) : null;
-      const meat = meatSafeOn(row.treated_on, row.meat);
+      const meat = meatSafeOn(row.treated_on, row.meat, row.given_time);
       const milk = milkSafeFrom(row.treated_on, row.milk, row.given_time);
+      const missing = missingWithholding(row.kind, row.meat, row.milk);
       items.push({
         key: `t${row.id}`,
         date: row.treated_on,
         kind: "treatment",
         what: "treatment",
         title: `${name ?? row.animals}: treated with ${row.product}`,
-        detail: [`${row.head} head, ${row.dose}`, meat ? `safe for slaughter from ${meat}` : null, milk ? `milk safe from ${safeText(milk)} (${milkBasisText(row.given_time)})` : null].filter(Boolean).join(" · "),
+        detail: [`${row.head} head, ${row.dose}`, meat ? `safe for slaughter from ${safeText(meat)}` : null, milk ? `milk safe from ${safeText(milk)}` : null, meat || milk ? `counted ${milkBasisText(row.given_time)}` : null, missing ? `${missing === "both" ? "withholding" : `${missing} withholding`} not entered` : null].filter(Boolean).join(" · "),
         mobId: row.mob_id,
         mobName: name,
         paddockIds: row.paddock_id ? [row.paddock_id] : [],
@@ -186,7 +188,7 @@ export async function farmTimeline(tx: OrgTx, input: { farmId: unknown; mobId?: 
 
   if (kinds.includes("breeding") && !paddockId) {
     const rows = await tx.query<{ id: string; mob_id: string; name: string | null; kind: string; class_code: string; record_type: BreedingType; on_date: string; head: number; sire: string | null; singles: number | null; twins: number | null; triplets: number | null; in_calf: number | null }>(
-      `select b.id::text, b.mob_id::text, m.name, m.kind, m.class_code, b.record_type, b.on_date::text, b.head, b.sire, b.singles, b.twins, b.triplets, b.in_calf
+      `select b.id::text, b.mob_id::text, m.name, m.kind, ${mobClassSql("m")} as class_code, b.record_type, b.on_date::text, b.head, b.sire, b.singles, b.twins, b.triplets, b.in_calf
          from mob_breeding b join mobs m on m.id = b.mob_id
         where b.farm_id = $1 and b.status = 'active' and b.on_date between $2 and $3 and ($5::bigint is null or b.mob_id = $5)
         order by b.on_date desc, b.id desc limit $4`,

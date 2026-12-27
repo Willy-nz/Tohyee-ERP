@@ -1,19 +1,23 @@
 import { writeAuditEvent } from "@/lib/audit";
-import { ENTITY_TYPE_LABELS, type EntityType, incomeTaxTaxpayerFor } from "@/lib/organisations/entity";
-import { beneficiaryYears } from "@/lib/tax/income/beneficiaries";
-import { type Ir6Figures, ir6Figures, TRUST_CLASSES, type TrustClass, trusteeAfterCredits } from "@/lib/tax/income/trust-return";
-import { TRUST_KINDS, type TrustKind } from "@/lib/tax/income/trusts";
+import { type Ir6Figures, ir6Figures, trusteeAfterCredits } from "@/lib/tax/income/trust-return";
 import { parseIsoDate, todayIsoDate } from "@/lib/dates";
 import type { OrgTx } from "@/lib/db/org-transaction";
-import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
-import { addDays, monthEndOf, monthStartOf } from "@/lib/financial-year";
+import { NotFoundError, ValidationError } from "@/lib/errors";
 import { assertSameRequest, requestHash } from "@/lib/idempotency";
 import { add, cmp, dec, type Decimal, isPositive, isZero, parseDecimalInput, sub, ZERO_DECIMAL } from "@/lib/money/decimal";
-import { accountTotals, financialYearEndMonth, naturalAmount } from "@/lib/reports/financial";
-import { assetAdjustments, listTaxAssets, type TaxAsset } from "@/lib/tax/income/assets";
+import { financialYearEndMonth } from "@/lib/reports/financial";
+import { type TaxAsset } from "@/lib/tax/income/assets";
 import { buildIca, type Ica } from "@/lib/tax/income/ica";
+import { ALLOWABLE_CREDITS_NOTE, IMPUTATION_UNANSWERED_WARNING, RWT_UNANSWERED_NOTE } from "@/lib/tax/income/dividend-credits";
 import { type LeaveAddBack, leaveAddBackNotes } from "@/lib/tax/income/leave-add-back";
 import { loadLeaveAddBack } from "@/lib/tax/income/leave-add-back-load";
+import { coverageLabel, coverageOf, type YearCoverage } from "@/lib/tax/income/coverage";
+import { DIVIDEND_LIMIT_CHECK, DIVIDEND_LIMIT_NOTE, DIVIDEND_RWT_NOTE, provenText, type ProvenBasis } from "@/lib/tax/income/dividend-list";
+import type { Dividend } from "@/lib/tax/income/dividends";
+import type { RentalYear } from "@/lib/tax/income/rental-year";
+import type { RentalProperty } from "@/lib/tax/income/rentals";
+import { yearWorkpaper } from "@/lib/tax/income/year-workpaper";
+import { type FiledCopy, listFiledCopies } from "@/lib/tax/income/filed-copies";
 import { ir3Return, type Ir3Return } from "@/lib/tax/income/ir3";
 import { ir4Return, type Ir4Return } from "@/lib/tax/income/ir4";
 import { buildIr10, type Ir10 } from "@/lib/tax/income/ir10";
@@ -23,9 +27,7 @@ import { AIM_NOTE, provisionalForYear } from "@/lib/tax/income/provisional-build
 import type { ProvisionalOptionSetting } from "@/lib/tax/income/provisional-option-store";
 import { optionRequirements, type ProvisionalOption } from "@/lib/tax/income/provisional-options";
 import {
-  EXPENSE_TREATMENTS,
   endOfYearTaxDue,
-  INCOME_TREATMENTS,
   INTEREST_THRESHOLD,
   incomeYearDates,
   incomeYearLabel,
@@ -37,24 +39,26 @@ import {
   type OnTimeBy,
   onTimeBy,
   type ProvisionalSchedule,
+  type RitFigure,
   cappedAllocations,
   effectiveDate,
   type Payment,
   standardSchedule,
   taxRatesNote,
-  TAXPAYER_TYPES,
-  TAXPAYER_TYPE_LABELS,
   type TaxpayerType,
-  TREATMENT_LABELS,
-  TREATMENTS,
   type Treatment,
-  type Workpaper,
-  workpaper,
-  type WorkpaperAccount,
-  accountAdjustment,
   FIRST_SUPPORTED_INCOME_YEAR,
 } from "@/lib/tax/income/rules";
-import { optionalBoolean, optionalString, requireBoolean, requireId, requireIdempotencyKey, requireOneOf, requireString } from "@/lib/validation";
+import { accountAdjustment, type Workpaper } from "@/lib/tax/income/workpaper";
+import { listAdjustments, type TaxAdjustment } from "@/lib/tax/income/adjustments";
+import { getIncomeTaxSettings, type IncomeTaxSettings } from "@/lib/tax/income/settings";
+import { emptyYear, getIncomeTaxYear, type IncomeTaxYear, requireIncomeYear } from "@/lib/tax/income/years";
+import { optionalString, requireId, requireIdempotencyKey } from "@/lib/validation";
+
+export { type AccountTreatment, listAccountTreatments, setAccountTreatment } from "@/lib/tax/income/treatments";
+export { addAdjustment, listAdjustments, removeAdjustment, type TaxAdjustment } from "@/lib/tax/income/adjustments";
+export { getIncomeTaxSettings, type IncomeTaxSettings, updateIncomeTaxSettings } from "@/lib/tax/income/settings";
+export { getIncomeTaxYear, type IncomeTaxYear, requireIncomeYear } from "@/lib/tax/income/years";
 
 /*
  * Income tax, stage 1 (examples ITX1-ITX10): the taxable income
@@ -63,331 +67,8 @@ import { optionalBoolean, optionalString, requireBoolean, requireId, requireIdem
  * only (the API checks). Nothing here posts, files or pays.
  */
 
-export type IncomeTaxSettings = {
-  taxpayerType: TaxpayerType | null;
-  agentExtension: boolean;
-  version: number;
-  updatedByEmail: string | null;
-  updatedAt: string;
-  /** Settings › Business structure (ENT3): when set, the taxpayer follows it. */
-  entityType: EntityType | null;
-  /** Why Tohyee doesn't work out this entity's income tax, for a partnership, look-through company or society. */
-  unsupported: string | null;
-  /** A trust's kind and an estate's date of death (TRU1, TRU5). */
-  trustKind: TrustKind;
-  dateOfDeath: string | null;
-  /** Complying, foreign or non-complying (TRU20). */
-  trustClass: TrustClass;
-};
-
-type SettingsRow = {
-  taxpayer_type: TaxpayerType | null;
-  agent_extension: boolean;
-  version: number;
-  updated_by_email: string | null;
-  updated_at: string;
-  entity_type: EntityType | null;
-  trust_kind: TrustKind;
-  date_of_death: string | null;
-  trust_class: TrustClass;
-};
-
-function toSettings(row: SettingsRow): IncomeTaxSettings {
-  const follows = row.entity_type ? incomeTaxTaxpayerFor(row.entity_type) : null;
-  return {
-    taxpayerType: row.taxpayer_type,
-    agentExtension: row.agent_extension,
-    version: row.version,
-    updatedByEmail: row.updated_by_email,
-    updatedAt: new Date(row.updated_at).toISOString(),
-    entityType: row.entity_type,
-    unsupported: follows && "unsupported" in follows ? follows.unsupported : null,
-    trustKind: row.trust_kind,
-    dateOfDeath: row.date_of_death,
-    trustClass: row.trust_class,
-  };
-}
-
-const SETTINGS_COLUMNS =
-  "taxpayer_type, agent_extension, version, updated_by_email, updated_at, (select entity_type from organisation_settings where id = true) as entity_type, trust_kind, to_char(date_of_death, 'YYYY-MM-DD') as date_of_death, trust_class";
-
-export async function getIncomeTaxSettings(tx: OrgTx): Promise<IncomeTaxSettings> {
-  const result = await tx.query<SettingsRow>(`select ${SETTINGS_COLUMNS} from income_tax_settings where id`);
-  return toSettings(result.rows[0]);
-}
-
-function requireVersion(input: unknown): number {
-  const value = typeof input === "string" ? Number(input) : input;
-  if (typeof value !== "number" || !Number.isInteger(value) || value < 1) throw new ValidationError("version must be the version you loaded.");
-  return value;
-}
-
-/** Company or individual, and whether a tax agent's extension of time applies (ITX1, ITX10). */
-export async function updateIncomeTaxSettings(
-  tx: OrgTx,
-  input: { taxpayerType: unknown; agentExtension: unknown; version: unknown; trustKind?: unknown; dateOfDeath?: unknown; trustClass?: unknown },
-): Promise<IncomeTaxSettings> {
-  const taxpayerType = requireOneOf(input.taxpayerType, "taxpayerType", TAXPAYER_TYPES);
-  const agentExtension = requireBoolean(input.agentExtension, "agentExtension");
-  const version = requireVersion(input.version);
-  const before = await getIncomeTaxSettings(tx);
-  // TRU1, TRU5: a trust's kind, and an estate's date of death.
-  const trustKind = taxpayerType === "trust" && input.trustKind !== undefined ? requireOneOf(input.trustKind, "trustKind", TRUST_KINDS) : taxpayerType === "trust" ? before.trustKind : "family";
-  const dateOfDeath =
-    trustKind === "deceased_estate" ? (input.dateOfDeath === undefined ? before.dateOfDeath : input.dateOfDeath === null || input.dateOfDeath === "" ? null : parseIsoDate(input.dateOfDeath, "dateOfDeath")) : null;
-  // TRU20: complying, foreign or non-complying.
-  const trustClass = taxpayerType === "trust" && input.trustClass !== undefined ? requireOneOf(input.trustClass, "trustClass", TRUST_CLASSES) : taxpayerType === "trust" ? before.trustClass : "complying";
-  // ENT3: with a business structure set, the taxpayer follows it.
-  if (before.entityType) {
-    const follows = incomeTaxTaxpayerFor(before.entityType);
-    if ("unsupported" in follows) throw new ValidationError(follows.unsupported);
-    if (follows.taxpayerType !== taxpayerType) {
-      throw new ValidationError(`Settings › Business structure says this is a ${ENTITY_TYPE_LABELS[before.entityType].toLowerCase()}, so the taxpayer is ${TAXPAYER_TYPE_LABELS[follows.taxpayerType].toLowerCase()}. Change it there.`);
-    }
-  }
-  const updated = await tx.query<SettingsRow>(
-    `update income_tax_settings set taxpayer_type = $1, agent_extension = $2, trust_kind = $5, date_of_death = $6, trust_class = $7, version = version + 1, updated_by_email = $3, updated_at = now()
-      where id and version = $4
-      returning ${SETTINGS_COLUMNS}`,
-    [taxpayerType, agentExtension, tx.actor.email, version, trustKind, dateOfDeath, trustClass],
-  );
-  if (!updated.rows[0]) throw new ConflictError("Someone else changed the income tax settings. Reload and try again.");
-  await writeAuditEvent(tx, {
-    eventType: "income_tax.settings_updated",
-    entityType: "income_tax_settings",
-    entityId: "settings",
-    details: {
-      from: { taxpayerType: before.taxpayerType, agentExtension: before.agentExtension, trustKind: before.trustKind, dateOfDeath: before.dateOfDeath, trustClass: before.trustClass },
-      to: { taxpayerType, agentExtension, trustKind, dateOfDeath, trustClass },
-    },
-  });
-  return toSettings(updated.rows[0]);
-}
-
-// --- Account treatments --------------------------------------------------------
-
-export type AccountTreatment = {
-  accountId: string;
-  code: string;
-  name: string;
-  side: "income" | "expense";
-  isActive: boolean;
-  treatment: Treatment;
-  businessUsePercent: string | null;
-  /** Set on this account, rather than the default. */
-  isSet: boolean;
-};
-
-type TreatmentRow = {
-  id: string;
-  code: string;
-  name: string;
-  account_class: "revenue" | "expense";
-  system_key: string | null;
-  is_active: boolean;
-  treatment: Treatment | null;
-  business_use_percent: string | null;
-};
-
-function toTreatment(row: TreatmentRow): AccountTreatment {
-  // The capital gains on disposal account starts as not taxable (ITX2).
-  const fallback: Treatment = row.system_key === "fixed_asset_capital_gain" ? "not_taxable" : "full";
-  return {
-    accountId: row.id,
-    code: row.code,
-    name: row.name,
-    side: row.account_class === "revenue" ? "income" : "expense",
-    isActive: row.is_active,
-    treatment: row.treatment ?? fallback,
-    businessUsePercent: row.business_use_percent,
-    isSet: row.treatment !== null,
-  };
-}
-
-export async function listAccountTreatments(tx: OrgTx): Promise<AccountTreatment[]> {
-  const result = await tx.query<TreatmentRow>(
-    `select a.id::text, a.code, a.name, a.account_class, a.system_key, a.is_active, t.treatment, t.business_use_percent::text
-       from accounts a left join account_tax_treatments t on t.account_id = a.id
-      where a.account_class in ('revenue', 'expense')
-      order by a.code, a.id`,
-  );
-  return result.rows.map(toTreatment);
-}
-
-/** Sets how an income or expense account counts for income tax (ITX2). */
-export async function setAccountTreatment(tx: OrgTx, input: { accountId: unknown; treatment: unknown; businessUsePercent?: unknown }): Promise<AccountTreatment> {
-  const accountId = requireId(input.accountId, "accountId");
-  const treatment = requireOneOf(input.treatment, "treatment", TREATMENTS);
-  const found = await tx.query<TreatmentRow>(
-    `select a.id::text, a.code, a.name, a.account_class, a.system_key, a.is_active, t.treatment, t.business_use_percent::text
-       from accounts a left join account_tax_treatments t on t.account_id = a.id where a.id = $1 for update of a`,
-    [accountId],
-  );
-  const row = found.rows[0];
-  if (!row) throw new NotFoundError("Account not found.");
-  if (row.account_class !== "revenue" && row.account_class !== "expense") throw new ValidationError(`${row.code} ${row.name} isn't an income or expense account, so it has no income tax treatment.`);
-  const side = row.account_class === "revenue" ? "income" : "expense";
-  const allowed = side === "income" ? INCOME_TREATMENTS : EXPENSE_TREATMENTS;
-  if (!allowed.includes(treatment)) {
-    throw new ValidationError(`${row.code} ${row.name} is an ${side} account: choose ${allowed.map((entry) => TREATMENT_LABELS[entry]).join(", ")}.`);
-  }
-  let percent: string | null = null;
-  if (treatment === "business_use") {
-    percent = parseDecimalInput(input.businessUsePercent, "businessUsePercent", { maxScale: 2, allowZero: true });
-    if (cmp(dec(percent), dec("100")) >= 0) throw new ValidationError("businessUsePercent must be under 100 (100% business use counts in full).");
-  }
-  const before = toTreatment(row);
-  await tx.query(
-    `insert into account_tax_treatments (account_id, treatment, business_use_percent, updated_by_email) values ($1, $2, $3::numeric, $4)
-     on conflict (account_id) do update set treatment = excluded.treatment, business_use_percent = excluded.business_use_percent,
-       updated_by_email = excluded.updated_by_email, updated_at = now()`,
-    [accountId, treatment, percent, tx.actor.email],
-  );
-  await writeAuditEvent(tx, {
-    eventType: "income_tax.treatment_set",
-    entityType: "account",
-    entityId: accountId,
-    details: { code: row.code, from: { treatment: before.treatment, businessUsePercent: before.businessUsePercent }, to: { treatment, businessUsePercent: percent } },
-  });
-  return { ...before, treatment, businessUsePercent: percent, isSet: true };
-}
-
-// --- Typed IRD figures ---------------------------------------------------------
-
-export type IncomeTaxYear = {
-  incomeYear: number;
-  assessedRit: string | null;
-  returnFiledOn: string | null;
-  lossesBroughtForward: string;
-  /** RWT, PAYE and other refundable credits (IR4 box 17A, IR3 box 21A). */
-  taxCredits: string;
-  /** Imputation credits on dividends received (IR4 and IR3 box 14). */
-  imputationCredits: string;
-  /** Overseas tax paid (IR4 box 18A, IR3 box 17A). */
-  overseasTaxPaid: string;
-  /** An individual's excess imputation credits brought forward, from IRD's letter (IR3 box 34). */
-  imputationBroughtForward: string;
-  otherIncome: string;
-  /** IR10 box 1: more than one line of business. */
-  multipleActivity: boolean;
-  /** 0 until something's typed for the year. */
-  version: number;
-  updatedByEmail: string | null;
-  updatedAt: string | null;
-};
-
-type YearRow = {
-  income_year: number;
-  assessed_rit: string | null;
-  return_filed_on: string | null;
-  losses_brought_forward: string;
-  tax_credits: string;
-  imputation_credits: string;
-  overseas_tax_paid: string;
-  imputation_brought_forward: string;
-  other_income: string;
-  multiple_activity: boolean;
-  version: number;
-  updated_by_email: string | null;
-  updated_at: string;
-};
-
-const YEAR_COLUMNS = "income_year, assessed_rit::text, return_filed_on::text, losses_brought_forward::text, tax_credits::text, imputation_credits::text, overseas_tax_paid::text, imputation_brought_forward::text, other_income::text, multiple_activity, version, updated_by_email, updated_at";
-
-function toYear(row: YearRow): IncomeTaxYear {
-  return {
-    incomeYear: row.income_year,
-    assessedRit: row.assessed_rit,
-    returnFiledOn: row.return_filed_on,
-    lossesBroughtForward: row.losses_brought_forward,
-    taxCredits: row.tax_credits,
-    imputationCredits: row.imputation_credits,
-    overseasTaxPaid: row.overseas_tax_paid,
-    imputationBroughtForward: row.imputation_brought_forward,
-    otherIncome: row.other_income,
-    multipleActivity: row.multiple_activity,
-    version: row.version,
-    updatedByEmail: row.updated_by_email,
-    updatedAt: new Date(row.updated_at).toISOString(),
-  };
-}
-
-function emptyYear(incomeYear: number): IncomeTaxYear {
-  return { incomeYear, assessedRit: null, returnFiledOn: null, lossesBroughtForward: "0.00", taxCredits: "0.00", imputationCredits: "0.00", overseasTaxPaid: "0.00", imputationBroughtForward: "0.00", otherIncome: "0.00", multipleActivity: false, version: 0, updatedByEmail: null, updatedAt: null };
-}
-
-export function requireIncomeYear(input: unknown): number {
-  const value = typeof input === "string" && /^\d{4}$/.test(input.trim()) ? Number(input) : input;
-  if (typeof value !== "number" || !Number.isInteger(value) || !isSupportedIncomeYear(value)) {
-    throw new ValidationError(`incomeYear must be a year from ${FIRST_SUPPORTED_INCOME_YEAR} (the 2026 income year is 1 April 2025 to 31 March 2026).`);
-  }
-  return value;
-}
-
-export async function getIncomeTaxYear(tx: OrgTx, incomeYear: number): Promise<IncomeTaxYear> {
-  const result = await tx.query<YearRow>(`select ${YEAR_COLUMNS} from income_tax_years where income_year = $1`, [incomeYear]);
-  return result.rows[0] ? toYear(result.rows[0]) : emptyYear(incomeYear);
-}
-
-function amountOrZero(input: unknown, field: string, allowNegative = false): string {
-  if (input == null || input === "") return "0";
-  return parseDecimalInput(input, field, { maxScale: 2, allowZero: true, allowNegative });
-}
-
-/** Saves what IRD has for an income year, typed in (ITX3-ITX6). */
-export async function saveIncomeTaxYear(
-  tx: OrgTx,
-  input: { incomeYear: unknown; assessedRit?: unknown; returnFiledOn?: unknown; lossesBroughtForward?: unknown; taxCredits?: unknown; imputationCredits?: unknown; overseasTaxPaid?: unknown; imputationBroughtForward?: unknown; otherIncome?: unknown; multipleActivity?: unknown; version: unknown },
-): Promise<IncomeTaxYear> {
-  const incomeYear = requireIncomeYear(input.incomeYear);
-  const version = typeof input.version === "number" && input.version === 0 ? 0 : requireVersion(input.version);
-  const assessedRit = input.assessedRit == null || input.assessedRit === "" ? null : parseDecimalInput(input.assessedRit, "assessedRit", { maxScale: 2, allowZero: true });
-  const returnFiledOn = input.returnFiledOn == null || input.returnFiledOn === "" ? null : parseIsoDate(input.returnFiledOn, "returnFiledOn");
-  if ((assessedRit === null) !== (returnFiledOn === null)) {
-    throw new ValidationError("Type both IRD's assessed RIT and the date the return was filed, or neither.");
-  }
-  const yearEnd = incomeYearDates(incomeYear, await financialYearEndMonth(tx)).end;
-  if (returnFiledOn !== null && returnFiledOn <= yearEnd) throw new ValidationError(`The ${incomeYear} return can't be filed before the income year ends on ${shortDate(yearEnd)}.`);
-  const losses = amountOrZero(input.lossesBroughtForward, "lossesBroughtForward");
-  const credits = amountOrZero(input.taxCredits, "taxCredits");
-  const otherIncome = amountOrZero(input.otherIncome, "otherIncome", true);
-  const multipleActivity = optionalBoolean(input.multipleActivity, "multipleActivity") ?? false;
-  const before = await getIncomeTaxYear(tx, incomeYear);
-  // Left out (undefined), these two keep what's saved, so callers from before they existed don't wipe them.
-  const imputation = input.imputationCredits === undefined ? before.imputationCredits : amountOrZero(input.imputationCredits, "imputationCredits");
-  const overseas = input.overseasTaxPaid === undefined ? before.overseasTaxPaid : amountOrZero(input.overseasTaxPaid, "overseasTaxPaid");
-  const broughtForward = input.imputationBroughtForward === undefined ? before.imputationBroughtForward : amountOrZero(input.imputationBroughtForward, "imputationBroughtForward");
-  if (!isZero(dec(broughtForward))) {
-    const type = await tx.query<{ taxpayer_type: string | null }>("select taxpayer_type from income_tax_settings where id");
-    if (type.rows[0]?.taxpayer_type === "company") throw new ValidationError("A company doesn't bring excess imputation credits forward: they become a loss to carry forward instead.");
-  }
-  if (before.version !== version) throw new ConflictError(`Someone else changed the ${incomeYear} figures. Reload and try again.`);
-  const saved = await tx.query<YearRow>(
-    `insert into income_tax_years (income_year, assessed_rit, return_filed_on, losses_brought_forward, tax_credits, other_income, multiple_activity, updated_by_email, imputation_credits, overseas_tax_paid, imputation_brought_forward)
-     values ($1, $2::numeric, $3::date, $4::numeric, $5::numeric, $6::numeric, $8, $7, $9::numeric, $10::numeric, $11::numeric)
-     on conflict (income_year) do update set assessed_rit = excluded.assessed_rit, return_filed_on = excluded.return_filed_on,
-       losses_brought_forward = excluded.losses_brought_forward, tax_credits = excluded.tax_credits, other_income = excluded.other_income,
-       imputation_credits = excluded.imputation_credits, overseas_tax_paid = excluded.overseas_tax_paid, imputation_brought_forward = excluded.imputation_brought_forward,
-       multiple_activity = excluded.multiple_activity, version = income_tax_years.version + 1, updated_by_email = excluded.updated_by_email, updated_at = now()
-     returning ${YEAR_COLUMNS}`,
-    [incomeYear, assessedRit, returnFiledOn, losses, credits, otherIncome, tx.actor.email, multipleActivity, imputation, overseas, broughtForward],
-  );
-  const after = toYear(saved.rows[0]);
-  await writeAuditEvent(tx, {
-    eventType: "income_tax.year_saved",
-    entityType: "income_tax_year",
-    entityId: String(incomeYear),
-    details: {
-      from: { assessedRit: before.assessedRit, returnFiledOn: before.returnFiledOn, lossesBroughtForward: before.lossesBroughtForward, taxCredits: before.taxCredits, imputationCredits: before.imputationCredits, overseasTaxPaid: before.overseasTaxPaid, imputationBroughtForward: before.imputationBroughtForward, otherIncome: before.otherIncome, multipleActivity: before.multipleActivity },
-      to: { assessedRit: after.assessedRit, returnFiledOn: after.returnFiledOn, lossesBroughtForward: after.lossesBroughtForward, taxCredits: after.taxCredits, imputationCredits: after.imputationCredits, overseasTaxPaid: after.overseasTaxPaid, imputationBroughtForward: after.imputationBroughtForward, otherIncome: after.otherIncome, multipleActivity: after.multipleActivity },
-    },
-  });
-  return after;
-}
-
 // --- Typed adjustments and payments -----------------------------------------
 
-export type TaxAdjustment = { id: string; incomeYear: number; description: string; amount: string; createdByEmail: string | null; createdAt: string };
 export type TaxPayment = {
   id: string;
   incomeYear: number;
@@ -409,10 +90,8 @@ export type TaxPayment = {
   awaiting: string;
 };
 
-type AdjustmentRow = { id: string; request_hash: string; income_year: number; description: string; amount: string; created_by_email: string | null; created_at: string };
 type PaymentRow = { id: string; request_hash: string; income_year: number; paid_on: string; ird_effective_on: string | null; amount: string; note: string | null; created_by_email: string | null; created_at: string };
 
-const toAdjustment = (row: AdjustmentRow): TaxAdjustment => ({ id: row.id, incomeYear: row.income_year, description: row.description, amount: row.amount, createdByEmail: row.created_by_email, createdAt: new Date(row.created_at).toISOString() });
 const toPayment = (row: PaymentRow, reversed = false, allocations: TaxAllocation[] = []): TaxPayment => {
   const current = allocations.filter((entry) => entry.paymentId === row.id && !entry.replaced);
   const counted = current.filter((entry) => entry.status !== "forecast").reduce((total, entry) => add(total, dec(entry.amount)), ZERO_DECIMAL);
@@ -432,13 +111,7 @@ const toPayment = (row: PaymentRow, reversed = false, allocations: TaxAllocation
   };
 };
 
-const ADJUSTMENT_COLUMNS = "id::text, request_hash, income_year, description, amount::text, created_by_email, created_at";
 const PAYMENT_COLUMNS = "id::text, request_hash, income_year, paid_on::text, ird_effective_on::text, amount::text, note, created_by_email, created_at";
-
-export async function listAdjustments(tx: OrgTx, incomeYear: number): Promise<TaxAdjustment[]> {
-  const result = await tx.query<AdjustmentRow>(`select ${ADJUSTMENT_COLUMNS} from income_tax_adjustments where income_year = $1 order by income_tax_adjustments.id`, [incomeYear]);
-  return result.rows.map(toAdjustment);
-}
 
 export async function listPayments(tx: OrgTx, incomeYear: number): Promise<TaxPayment[]> {
   const result = await tx.query<PaymentRow & { reversed: boolean }>(
@@ -460,36 +133,6 @@ export function ruleItem(payment: TaxPayment): Payment {
     reversed: payment.reversed,
     allocations: payment.allocations.map((entry) => ({ appliesTo: appliesToNumber(entry.appliesTo), amount: dec(entry.amount), status: entry.status })),
   };
-}
-
-/** A typed adjustment to taxable income: positive adds, negative takes off (ITX3). */
-export async function addAdjustment(tx: OrgTx, input: { idempotencyKey: unknown; incomeYear: unknown; description: unknown; amount: unknown }): Promise<{ created: boolean; adjustment: TaxAdjustment }> {
-  const idempotencyKey = requireIdempotencyKey(input.idempotencyKey);
-  const incomeYear = requireIncomeYear(input.incomeYear);
-  const description = requireString(input.description, "description", { maxLength: 200 });
-  const amount = parseDecimalInput(input.amount, "amount", { maxScale: 2, allowNegative: true });
-  const hash = requestHash("income_tax_adjustment", { incomeYear, description, amount });
-  const existing = await tx.query<AdjustmentRow>(`select ${ADJUSTMENT_COLUMNS} from income_tax_adjustments where idempotency_key = $1`, [idempotencyKey]);
-  if (existing.rows[0]) {
-    assertSameRequest(existing.rows[0].request_hash, hash, "income tax adjustment");
-    return { created: false, adjustment: toAdjustment(existing.rows[0]) };
-  }
-  const inserted = await tx.query<AdjustmentRow>(
-    `insert into income_tax_adjustments (idempotency_key, request_hash, income_year, description, amount, created_by_email)
-     values ($1, $2, $3, $4, $5::numeric, $6) returning ${ADJUSTMENT_COLUMNS}`,
-    [idempotencyKey, hash, incomeYear, description, amount, tx.actor.email],
-  );
-  const adjustment = toAdjustment(inserted.rows[0]);
-  await writeAuditEvent(tx, { eventType: "income_tax.adjustment_added", entityType: "income_tax_adjustment", entityId: adjustment.id, details: { incomeYear, description, amount } });
-  return { created: true, adjustment };
-}
-
-export async function removeAdjustment(tx: OrgTx, idInput: unknown): Promise<void> {
-  const id = requireId(idInput, "adjustmentId");
-  const removed = await tx.query<AdjustmentRow>(`delete from income_tax_adjustments where id = $1 returning ${ADJUSTMENT_COLUMNS}`, [id]);
-  const row = removed.rows[0];
-  if (!row) throw new NotFoundError("Adjustment not found.");
-  await writeAuditEvent(tx, { eventType: "income_tax.adjustment_removed", entityType: "income_tax_adjustment", entityId: id, details: { incomeYear: row.income_year, description: row.description, amount: row.amount } });
 }
 
 /** A payment made to IRD towards an income year's tax, typed in (ITX6, ITX9). */
@@ -542,7 +185,7 @@ export type ReportAccount = {
   adjustment: string;
 };
 
-export type DueDate = { key: string; label: string; dueDate: string; onTimeBy: OnTimeBy; amount: string | null; estimate: boolean };
+export type DueDate = { key: string; label: string; dueDate: string; onTimeBy: OnTimeBy; amount: string | null; estimate: boolean; /** The unfinished year it comes from is a forecast, or only part of a year (ITX77). */ covers?: "Forecast" | "Part-year" };
 
 export type IncomeTaxReport =
   | { supported: false; reason: string; settings: IncomeTaxSettings; incomeYear: number; years: number[]; endMonth: number }
@@ -564,6 +207,8 @@ export type IncomeTaxReport =
       budgetName: string | null;
       accounts: ReportAccount[];
       typed: IncomeTaxYear;
+      /** Copies kept when the return was marked filed, newest first (ITX76). */
+      filedCopies: FiledCopy[];
       taxAssets: TaxAsset[];
       /** Use-of-money interest, an estimate (ITX44-ITX48). */
       interest: {
@@ -590,12 +235,19 @@ export type IncomeTaxReport =
       /** An individual's: the excess imputation credits Tohyee works out for last year, to check against IRD's letter (ITX65). */
       lastYearExcessImputation: string | null;
       adjustments: TaxAdjustment[];
+      /** Dividends received in the year (ITX83), which replace the typed total of credits. */
+      dividends: Dividend[];
+      /** The books prove how the typed credits were entered (ITX85). */
+      provenCredits: ProvenBasis | null;
+      /** Every rental property set up, and the year's ring-fenced figures; null when none applies to the year (ITX78). */
+      rentalProperties: RentalProperty[];
+      rental: RentalYear | null;
       /** Leave owed at balance date and the 63-day rule: a suggestion a person adds as adjustments (TXF4). */
       leaveAddBack: LeaveAddBack | null;
       payments: TaxPayment[];
       paidTotal: string;
       workpaper: Workpaper;
-      lastYear: { incomeYear: number; rit: string | null; typed: boolean; filedOn: string | null };
+      lastYear: { incomeYear: number; rit: string | null; typed: boolean; filedOn: string | null; /** What Tohyee's figure covers while last year is unfinished (ITX77). */ coverage?: YearCoverage };
       twoYearsAgo: { incomeYear: number; rit: string | null };
       provisional: ProvisionalSchedule;
       /** The option chosen for the year, with its ratio or estimates (TXF14-TXF17). */
@@ -606,116 +258,15 @@ export type IncomeTaxReport =
       notes: string[];
     };
 
-type Line = { accountId: string; code: string; name: string; side: "income" | "expense"; actual: Decimal; budget: Decimal };
-
-/** Income and expense amounts for the income year: actuals to the last whole month, the overall budget after (ITX9). */
-async function yearAmounts(tx: OrgTx, year: number, today: string, withBudget: boolean): Promise<{ lines: Map<string, Line>; actualsTo: string | null; budgetFrom: string | null; budgetName: string | null; hasActivity: boolean }> {
-  const { start, end } = incomeYearDates(year, await financialYearEndMonth(tx));
-  const lastWholeMonth = monthEndOf(addDays(monthStartOf(today), -1));
-  const actualsTo = end <= lastWholeMonth ? end : lastWholeMonth >= start ? lastWholeMonth : null;
-  const lines = new Map<string, Line>();
-  const accounts = await listAccountTreatments(tx);
-  const byId = new Map(accounts.map((account) => [account.accountId, account]));
-  let hasActivity = false;
-  if (actualsTo) {
-    for (const row of await accountTotals(tx, start, actualsTo)) {
-      const account = byId.get(row.id);
-      if (!account) continue;
-      const amount = naturalAmount(row);
-      if (isZero(amount)) continue;
-      hasActivity = true;
-      lines.set(row.id, { accountId: row.id, code: row.code, name: row.name, side: account.side, actual: amount, budget: ZERO_DECIMAL });
-    }
-  }
-  let budgetFrom: string | null = null;
-  let budgetName: string | null = null;
-  if (withBudget && (actualsTo === null || actualsTo < end)) {
-    budgetFrom = actualsTo === null ? start : addDays(actualsTo, 1);
-    const budget = await tx.query<{ name: string; account_id: string; amount: string }>(
-      `select b.name, a.account_id::text, sum(a.amount)::text as amount
-         from budgets b join budget_amounts a on a.budget_id = b.id
-        where b.is_overall and a.month between $1::date and $2::date
-        group by b.name, a.account_id`,
-      [budgetFrom, end],
-    );
-    const named = await tx.query<{ name: string }>("select name from budgets where is_overall");
-    budgetName = named.rows[0]?.name ?? null;
-    for (const row of budget.rows) {
-      const account = byId.get(row.account_id);
-      if (!account || isZero(dec(row.amount))) continue;
-      const line = lines.get(row.account_id) ?? { accountId: account.accountId, code: account.code, name: account.name, side: account.side, actual: ZERO_DECIMAL, budget: ZERO_DECIMAL };
-      line.budget = add(line.budget, dec(row.amount));
-      lines.set(row.account_id, line);
-    }
-  }
-  return { lines, actualsTo, budgetFrom, budgetName, hasActivity };
-}
-
-async function treatmentsById(tx: OrgTx): Promise<Map<string, AccountTreatment>> {
-  return new Map((await listAccountTreatments(tx)).map((entry) => [entry.accountId, entry]));
-}
-
-function toWorkpaperAccounts(lines: Iterable<Line>, treatments: Map<string, AccountTreatment>): WorkpaperAccount[] {
-  return [...lines]
-    .sort((a, b) => a.code.localeCompare(b.code) || a.accountId.localeCompare(b.accountId))
-    .map((line) => {
-      const treatment = treatments.get(line.accountId);
-      return {
-        accountId: line.accountId,
-        code: line.code,
-        name: line.name,
-        side: line.side,
-        amount: add(line.actual, line.budget),
-        treatment: treatment?.treatment ?? "full",
-        businessUsePercent: treatment?.businessUsePercent ? dec(treatment.businessUsePercent) : null,
-      };
-    });
-}
-
-/** Tohyee's workpaper for a past year from the books (actuals only), or null when the books have nothing for it. */
-async function pastWorkpaper(tx: OrgTx, type: TaxpayerType, year: number, today: string): Promise<Workpaper | null> {
+/**
+ * Tohyee's workpaper for last year, or null with nothing to work from. While that year is unfinished it's a forecast:
+ * actuals, then the overall budget, as for the year shown, with what it covers (ITX77).
+ */
+async function pastWorkpaper(tx: OrgTx, type: TaxpayerType, year: number, today: string): Promise<{ paper: Workpaper; coverage: YearCoverage | null } | null> {
   if (!isSupportedIncomeYear(year)) return null;
-  const amounts = await yearAmounts(tx, year, today, false);
-  if (!amounts.hasActivity) return null;
-  const typed = await getIncomeTaxYear(tx, year);
-  const treatments = await treatmentsById(tx);
-  const fromAssets = await assetAdjustments(tx, year, treatments, null);
-  const result = workpaper({
-    type,
-    year,
-    accounts: toWorkpaperAccounts(amounts.lines.values(), treatments),
-    typedAdjustments: [...fromAssets.adjustments, ...(await listAdjustments(tx, year)).map((entry) => ({ description: entry.description, amount: dec(entry.amount) }))],
-    otherIncome: dec(typed.otherIncome),
-    lossesBroughtForward: dec(typed.lossesBroughtForward),
-    taxCredits: dec(typed.taxCredits),
-    imputationCredits: dec(typed.imputationCredits),
-    overseasTaxPaid: dec(typed.overseasTaxPaid),
-    imputationBroughtForward: dec(typed.imputationBroughtForward),
-    trust: type === "trust" ? await trustInput(tx, year) : undefined,
-  });
-  return result;
-}
-
-/** A trust's kind and beneficiary income for the workpaper (TRU1-TRU11). */
-async function trustInput(tx: OrgTx, year: number) {
-  const settings = await getIncomeTaxSettings(tx);
-  const years = await beneficiaryYears(tx, year);
-  const endMonth = await financialYearEndMonth(tx);
-  return {
-    kind: settings.trustKind,
-    dateOfDeath: settings.dateOfDeath,
-    endMonth,
-    yearEnd: incomeYearDates(year, endMonth).end,
-    allocations: years.filter((entry) => isPositive(entry.amount)).map((entry) => ({ beneficiary: entry.beneficiary, amount: entry.amount, fromMaoriAuthority: entry.fromMaoriAuthority })),
-    trustClass: settings.trustClass,
-    years,
-  };
-}
-
-/** Tohyee's estimate of a past year's RIT from the books, or null when the books have nothing for it. */
-async function estimatedRit(tx: OrgTx, type: TaxpayerType, year: number, today: string): Promise<Decimal | null> {
-  const result = await pastWorkpaper(tx, type, year, today);
-  return result ? dec(result.rit) : null;
+  const { amounts, paper } = await yearWorkpaper(tx, type, year, today);
+  if (amounts.lines.size === 0) return null;
+  return { paper, coverage: coverageOf(amounts, incomeYearDates(year, await financialYearEndMonth(tx)).end) };
 }
 
 /** Payments towards the year, each once; a reversed one counts for nothing (ITX6F). */
@@ -737,37 +288,17 @@ export async function buildIncomeTax(tx: OrgTx, input: { incomeYear?: unknown; t
   }
   const type = settings.taxpayerType;
   const { start, end } = incomeYearDates(incomeYear, endMonth);
-  const amounts = await yearAmounts(tx, incomeYear, today, true);
-  const treatments = await treatmentsById(tx);
-  const accounts = toWorkpaperAccounts(amounts.lines.values(), treatments);
-  const typed = await getIncomeTaxYear(tx, incomeYear);
-  const adjustments = await listAdjustments(tx, incomeYear);
+  const { amounts, treatments, accounts, typed, adjustments, fromAssets, taxAssets, dividends, proven, rentalProperties, rental, paper } = await yearWorkpaper(tx, type, incomeYear, today);
   const payments = await listPayments(tx, incomeYear);
-  const fromAssets = await assetAdjustments(tx, incomeYear, treatments, amounts.budgetFrom);
-  const taxAssets = await listTaxAssets(tx, incomeYear);
-  const paper = workpaper({
-    type,
-    year: incomeYear,
-    accounts,
-    typedAdjustments: [...fromAssets.adjustments, ...adjustments.map((entry) => ({ description: entry.description, amount: dec(entry.amount) }))],
-    otherIncome: dec(typed.otherIncome),
-    lossesBroughtForward: dec(typed.lossesBroughtForward),
-    taxCredits: dec(typed.taxCredits),
-    imputationCredits: dec(typed.imputationCredits),
-    overseasTaxPaid: dec(typed.overseasTaxPaid),
-    imputationBroughtForward: dec(typed.imputationBroughtForward),
-    trust: type === "trust" ? await trustInput(tx, incomeYear) : undefined,
-  });
 
   // Last year's RIT: IRD's typed figure, or Tohyee's estimate from the books (ITX5, ITX6).
   const lastYearNumber = incomeYear - 1;
   const lastTyped = isSupportedIncomeYear(lastYearNumber) ? await getIncomeTaxYear(tx, lastYearNumber) : emptyYear(lastYearNumber);
-  let lastYear: { amount: Decimal; typed: boolean } | null = null;
+  const lastPaper = lastTyped.assessedRit !== null && type !== "individual" ? null : await pastWorkpaper(tx, type, lastYearNumber, today);
+  let lastYear: RitFigure | null = null;
   if (lastTyped.assessedRit !== null) lastYear = { amount: dec(lastTyped.assessedRit), typed: true };
-  else {
-    const estimate = await estimatedRit(tx, type, lastYearNumber, today);
-    if (estimate) lastYear = { amount: estimate, typed: false };
-  }
+  else if (lastPaper) lastYear = { amount: dec(lastPaper.paper.rit), typed: false, coverage: lastPaper.coverage };
+  const lastCovers = lastYear?.coverage ? coverageLabel(lastYear.coverage) : undefined;
   const twoTyped = await tx.query<{ assessed_rit: string | null }>("select assessed_rit::text from income_tax_years where income_year = $1", [incomeYear - 2]);
   const twoYearsAgo = twoTyped.rows[0]?.assessed_rit ?? null;
   const settingsRow = await tx.query<{ gst_period_months: number | null }>("select gst_period_months from organisation_settings where id = true");
@@ -805,11 +336,12 @@ export async function buildIncomeTax(tx: OrgTx, input: { incomeYear?: unknown; t
       onTimeBy: onTimeBy(lastDue),
       amount: lastYear ? money(sub(lastYear.amount, lastPaid)) : null,
       estimate: !lastYear?.typed,
+      covers: lastCovers,
     });
   }
   if (provisional.kind === "schedule") {
     for (const instalment of provisional.instalments) {
-      dueDates.push({ key: `instalment-${instalment.number}`, label: `Provisional tax instalment ${instalment.number} for the ${incomeYear} income year`, dueDate: instalment.dueDate, onTimeBy: instalment.onTimeBy, amount: instalment.notKnownYet ? null : instalment.amount, estimate: instalment.estimate });
+      dueDates.push({ key: `instalment-${instalment.number}`, label: `Provisional tax instalment ${instalment.number} for the ${incomeYear} income year`, dueDate: instalment.dueDate, onTimeBy: instalment.onTimeBy, amount: instalment.notKnownYet ? null : instalment.amount, estimate: instalment.estimate, covers: instalment.estimate && provisionalOption.option === "standard" ? lastCovers : undefined });
     }
   }
   if (endDue) dueDates.push({ key: `end-${incomeYear}`, label: `End-of-year tax for the ${incomeYear} income year`, dueDate: endDue, onTimeBy: onTimeBy(endDue), amount: endOfYear.amount, estimate: true });
@@ -895,13 +427,18 @@ export async function buildIncomeTax(tx: OrgTx, input: { incomeYear?: unknown; t
     thisYearAdjustments: adjustments,
   });
   const notes: string[] = [...leaveAddBackNotes(leaveAddBack)];
+  if (paper.imputationUnanswered) notes.push(IMPUTATION_UNANSWERED_WARNING);
+  if (proven) notes.push(provenText(proven, money(dec(typed.imputationCredits))));
+  if (dividends.length === 0 && !isZero(dec(typed.imputationCredits))) notes.push(ALLOWABLE_CREDITS_NOTE);
+  if (dividends.some((entry) => entry.overLimit)) notes.push(type === "company" ? DIVIDEND_LIMIT_NOTE : DIVIDEND_LIMIT_CHECK);
+  if (dividends.some((entry) => entry.rwt !== "0.00") && !isZero(dec(typed.taxCredits))) notes.push(DIVIDEND_RWT_NOTE);
+  if (!isZero(dec(typed.taxCredits)) && typed.rwtNotInIncome === null) notes.push(RWT_UNANSWERED_NOTE);
   const ratesNote = taxRatesNote(incomeYear);
   if (ratesNote) notes.push(ratesNote);
   if (endMonth !== 3) notes.push(`The ${incomeYear} income year runs ${shortDate(start)} to ${shortDate(end)} (IRD SPS 24/01). The provisional tax dates follow the balance date (Income Tax Act 2007 schedule 3).`);
-  const hasBudget = amounts.budgetFrom !== null && [...amounts.lines.values()].some((line) => !isZero(line.budget));
   if (amounts.budgetFrom) {
     notes.push(
-      hasBudget
+      amounts.budgeted
         ? `From ${shortDate(amounts.budgetFrom)} to ${shortDate(end)} the figures come from the ${amounts.budgetName ?? "overall budget"}, not actuals, so this year's tax is a forecast.`
         : `There's nothing in the overall budget from ${shortDate(amounts.budgetFrom)} to ${shortDate(end)}, so this year's figures are actuals only so far.`,
     );
@@ -919,23 +456,27 @@ export async function buildIncomeTax(tx: OrgTx, input: { incomeYear?: unknown; t
   if (fromAssets.budgetedDepreciationAccounts.length > 0) {
     notes.push(`The budget for the rest of the year has depreciation on ${fromAssets.budgetedDepreciationAccounts.join(", ")}, which stays in alongside these assets' full-year tax depreciation. Take it out of the budget, or add an adjustment.`);
   }
+  if (rental) notes.push(...rental.warnings);
   notes.push("Depreciation posted by journals outside the fixed asset register stays as booked.");
   if (type === "company" && !isZero(dec(typed.lossesBroughtForward))) notes.push("A company can use losses brought forward only if its shareholding has stayed continuous enough; check before relying on them.");
+  if (lastPaper?.paper.imputationUnanswered) notes.push(`For the ${lastYearNumber} income year: ${IMPUTATION_UNANSWERED_WARNING}`);
   let lastYearExcessImputation: string | null = null;
   if (type === "individual") {
-    const last = await pastWorkpaper(tx, type, lastYearNumber, today);
+    // Only a finished year's: part of a year, or a forecast, says nothing about IRD's letter.
+    const last = lastPaper?.coverage === null && !lastPaper.paper.imputationUnanswered ? lastPaper.paper : null;
     if (last && !isZero(dec(last.excessImputationCredits))) lastYearExcessImputation = last.excessImputationCredits;
     if (lastYearExcessImputation && cmp(dec(lastYearExcessImputation), dec(typed.imputationBroughtForward)) !== 0) {
       notes.push(`Tohyee works out ${money(dec(lastYearExcessImputation))} of excess imputation credits for the ${lastYearNumber} income year, but ${money(dec(typed.imputationBroughtForward))} is typed as brought forward. Use the figure in IRD's excess imputation credits letter.`);
     }
   }
   const ica = type === "company" ? await buildIca(tx, incomeYear) : null;
-  if (ica && endMonth === 3 && cmp(dec(ica.ir4["42C"]), dec(typed.imputationCredits)) !== 0) {
-    notes.push(`The imputation credit account has ${money(dec(ica.ir4["42C"]))} of credits on dividends received this year, but ${money(dec(typed.imputationCredits))} is typed as imputation credits received. Check which is right.`);
+  if (ica && endMonth === 3 && cmp(dec(ica.ir4["42C"]), dec(paper.imputationCredits)) !== 0) {
+    notes.push(`The imputation credit account has ${money(dec(ica.ir4["42C"]))} of credits on dividends received this year, but the income tax figures have ${paper.imputationCredits} of imputation credits received. Check which is right.`);
   }
   if (cmp(dec(paper.overseasTaxPaid), dec(paper.tax)) > 0) notes.push("The overseas tax paid is more than the tax, so only part of it comes off. Tohyee doesn't carry the rest anywhere; check what IRD allows (the IR3 guide's \"Tax paid overseas\" section, for an individual).");
   if (paper.trust) {
     notes.push(...paper.trust.notes, ...(paper.trustReturn?.notes ?? []));
+    if (paper.imputationAdded !== "0.00" || paper.rwtAdded !== "0.00") notes.push("Credits added to income stay with the trustee unless the beneficiaries' amounts include them. Check the allocations.");
     notes.push("Type the trust's credits in full: Tohyee takes off the share passed to beneficiaries with their income.");
   }
   if (type === "individual") notes.push("The ACC earners' levy, independent earner tax credit, Working for Families and student loan repayments aren't worked out.");
@@ -965,7 +506,7 @@ export async function buildIncomeTax(tx: OrgTx, input: { incomeYear?: unknown; t
     reviewNote: NOT_REVIEWED_NOTE,
     actualsTo: amounts.actualsTo,
     budgetFrom: amounts.budgetFrom,
-    budgetEmpty: amounts.budgetFrom !== null && !hasBudget,
+    budgetEmpty: amounts.budgetFrom !== null && !amounts.budgeted,
     budgetName: amounts.budgetName,
     accounts: accounts.map((account) => {
       const line = amounts.lines.get(account.accountId)!;
@@ -983,6 +524,7 @@ export async function buildIncomeTax(tx: OrgTx, input: { incomeYear?: unknown; t
       };
     }),
     typed,
+    filedCopies: await listFiledCopies(tx, incomeYear),
     taxAssets,
     ir10,
     ir4,
@@ -992,11 +534,15 @@ export async function buildIncomeTax(tx: OrgTx, input: { incomeYear?: unknown; t
     interest,
     ica,
     adjustments,
+    dividends,
+    provenCredits: proven,
+    rentalProperties,
+    rental,
     leaveAddBack,
     payments,
     paidTotal: money(paid),
     workpaper: paper,
-    lastYear: { incomeYear: lastYearNumber, rit: lastYear ? money(lastYear.amount) : null, typed: lastYear?.typed ?? false, filedOn: lastTyped.returnFiledOn },
+    lastYear: { incomeYear: lastYearNumber, rit: lastYear ? money(lastYear.amount) : null, typed: lastYear?.typed ?? false, filedOn: lastTyped.returnFiledOn, ...(lastYear?.coverage ? { coverage: lastYear.coverage } : {}) },
     twoYearsAgo: { incomeYear: incomeYear - 2, rit: twoYearsAgo },
     provisional,
     provisionalOption,

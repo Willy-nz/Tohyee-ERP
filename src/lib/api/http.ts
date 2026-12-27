@@ -5,15 +5,14 @@ import { NextResponse } from "next/server";
 import { assertSameOrigin, authenticate, type AuthContext, requireOrganisationRole } from "@/lib/auth/guard";
 import { farmWorkAllows, type Role, teamChatAllows } from "@/lib/auth/roles";
 import { type OrgRunner, type OrgTx, withOrganisationTransaction } from "@/lib/db/org-transaction";
-import { type CrmNeed, type CrmScope, crmAllows, crmScope } from "@/lib/crm/access";
 import { ForbiddenError, HttpError, ValidationError } from "@/lib/errors";
 import { readLimitedBytes } from "@/lib/net/limited-body";
 import type { Membership } from "@/lib/organisations/registry";
 import { parseOrganisationId } from "@/lib/organisations/registry";
-import { PAYROLL_MINIMUM_ROLE, requirePayrollAccess } from "@/lib/payroll/access";
+import { PAYROLL_MINIMUM_ROLE, requirePayrollAccess } from "@/lib/organisations/payroll-access";
 import { addPersonNames, loadMemberNames } from "@/lib/people/names";
 import { countRequest } from "@/lib/server-stats/counters";
-import { assertDemoAllows } from "@/lib/demo/guard";
+import { assertDemoAllows } from "@/lib/organisations/demo-guard";
 
 export function json(data: unknown, init: { status?: number; headers?: HeadersInit } = {}) {
   return NextResponse.json(data, {
@@ -74,8 +73,15 @@ async function readLimitedText(request: Request, maxBytes: number): Promise<stri
   return (await readLimitedBytes(request, maxBytes)).toString("utf8");
 }
 
+/**
+ * The request's JSON body. A route that takes more than the usual size has
+ * the person signed in (requireAuth, with its cross-site and backup server
+ * checks) before any of the body is read.
+ */
 export async function readJson(request: Request, options: { maxBytes?: number } = {}): Promise<Record<string, unknown>> {
-  const text = await readLimitedText(request, options.maxBytes ?? MAX_JSON_BYTES);
+  const maxBytes = options.maxBytes ?? MAX_JSON_BYTES;
+  if (maxBytes > MAX_JSON_BYTES) await requireAuth(request);
+  const text = await readLimitedText(request, maxBytes);
   let body: unknown;
   try {
     body = JSON.parse(text);
@@ -123,41 +129,6 @@ export async function withOrganisation<T>(
     membership.organisation,
     { userId: auth.user.id, email: auth.user.email, role: membership.role },
     (tx) => work(tx, { auth, membership }),
-    { people },
-  );
-  return addPersonNames(result, people);
-}
-
-/**
- * `withOrganisation` for the CRM: admits sales reps and
- * managers as well as viewers and up, at the level needed ("read", "write" or
- * "admin"), and hands `work` the person's CRM scope (whose deals and tasks
- * they see). Every CRM route uses this, not `withOrganisation`.
- */
-export async function withCrm<T>(
-  request: Request,
-  organisationIdInput: unknown,
-  need: CrmNeed,
-  work: (tx: OrgTx, context: { auth: AuthContext; membership: Membership; scope: CrmScope }) => Promise<T>,
-): Promise<T> {
-  const auth = await requireAuth(request);
-  const organisationId = parseOrganisationId(organisationIdInput);
-  const membership = await requireOrganisationRole(auth, organisationId, "sales_rep");
-  assertDemoAllows(request, membership.organisation);
-  if (!crmAllows(membership.role, need)) {
-    throw new ForbiddenError(
-      need === "admin"
-        ? "Setting up the CRM needs the admin role or higher in this organisation."
-        : need === "write"
-          ? "Changing CRM records needs the bookkeeper role or higher, or a sales role, in this organisation."
-          : "The CRM needs the viewer role or higher, or a sales role, in this organisation.",
-    );
-  }
-  const people = await loadMemberNames(membership.organisation.id);
-  const result = await withOrganisationTransaction(
-    membership.organisation,
-    { userId: auth.user.id, email: auth.user.email, role: membership.role },
-    async (tx) => work(tx, { auth, membership, scope: await crmScope(tx, membership.role, auth.user.id) }),
     { people },
   );
   return addPersonNames(result, people);
@@ -226,23 +197,6 @@ export async function withTeamChat<T>(
     { people },
   );
   return addPersonNames(result, people);
-}
-
-/**
- * Notes and files on a record (NF1-NF14): a company's ("contact") are part of
- * the CRM's shared address book, so sales reps and managers reach them too
- *; every other record type is the books' and needs viewer to
- * read or bookkeeper to change, as before.
- */
-export async function withRecord<T>(
-  request: Request,
-  organisationIdInput: unknown,
-  recordType: string,
-  level: "read" | "write",
-  work: (tx: OrgTx, context: { auth: AuthContext; membership: Membership }) => Promise<T>,
-): Promise<T> {
-  if (recordType === "contact") return withCrm(request, organisationIdInput, level, work);
-  return withOrganisation(request, organisationIdInput, level === "read" ? "viewer" : "bookkeeper", work);
 }
 
 /**

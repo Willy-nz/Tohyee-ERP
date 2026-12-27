@@ -87,7 +87,7 @@
 
   /**
    * What an answer from /api/auth/session says about `userId` (decision
-   * 1052; the page's copy is sessionCheck in src/lib/offline/account.ts).
+   * 1052; the page's copy is sessionCheck in src/lib/auth/expected-account.ts).
    * Only "verified" renews the device's offline session: never a page,
    * public or not, never another account, never a refusal.
    */
@@ -151,6 +151,11 @@
     return pageHtml(title, body + links);
   }
 
+  /** The page shown when Tohyee is there but hasn't answered in time. The connection may be fine, so it never says "offline". */
+  function slowPageHtml() {
+    return pageHtml("Tohyee is taking a while", "<p>Try again in a moment.</p>");
+  }
+
   function pageHtml(title, content) {
     return (
       '<!doctype html><html lang="en-NZ"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' +
@@ -186,5 +191,6 @@
     sessionCheck: sessionCheck,
     assetUrlsFromHtml: assetUrlsFromHtml,
     offlinePageHtml: offlinePageHtml,
+    slowPageHtml: slowPageHtml,
   };
 })(self);

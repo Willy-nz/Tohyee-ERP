@@ -8,7 +8,7 @@ import type { OrgTx } from "@/lib/db/org-transaction";
 import { coreQuery } from "@/lib/db/transactions";
 import { recordPayment } from "@/lib/invoices/payments";
 import { approveInvoice, createInvoice, voidInvoice } from "@/lib/invoices/service";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { recordPaymentBatch, voidPaymentBatch } from "@/lib/payments/batches";
 import { agedReceivables } from "@/lib/reports/aged-receivables";
 import { type ActivityStatement, activityStatement, type OutstandingStatement, outstandingStatement } from "@/lib/reports/customer-statements";

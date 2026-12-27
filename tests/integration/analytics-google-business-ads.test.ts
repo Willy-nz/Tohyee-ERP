@@ -13,11 +13,11 @@ import * as adsTokenRoute from "@/app/api/analytics/google/google-ads/developer-
 import { closeAnalytics, listTables, queryAnalytics } from "@/lib/analytics/engine";
 import { setGoogleSourceRetryDelaysForTests } from "@/lib/analytics/google-source";
 import type { SessionUser } from "@/lib/auth/sessions";
-import { setMailFetchForTests } from "@/lib/crm/mail/providers";
+import { setMailFetchForTests } from "@/lib/email/oauth-providers";
 import { saveMailSettings } from "@/lib/crm/mail/service";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { coreQuery } from "@/lib/db/transactions";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { apiRequest, createTestOrganisation, createTestUser, describeWithDatabase, inOrganisation, sessionCookieFor, startTestServer, type TestServer } from "../helpers/test-server";
 
 const ORG = "gbp-ads-shop";

@@ -260,7 +260,7 @@ export function TractorHome({ organisationId, farm }: FarmContext) {
                     <div>
                       <Badge tone={stuck || state.status === "unsaved" ? "red" : state.status === "synced" ? "green" : "amber"}>{SEND_STATE_LABELS[state.status]}</Badge>
                     </div>
-                    {state.problem ? <p className={ui.muted}>{state.status === "attention" ? `Tohyee said: ${state.problem}` : state.problem}</p> : null}
+                    {state.problem ? <p className={ui.muted}>{state.status === "attention" ? `${item?.stuck ? "It keeps failing" : "Tohyee said"}: ${state.problem}` : state.problem}</p> : null}
                   </div>
                   <div className={styles.row}>
                     {stuck && queue ? (
@@ -285,7 +285,7 @@ export function TractorHome({ organisationId, farm }: FarmContext) {
                       <Button
                         variant="secondary"
                         onClick={async () => {
-                          if (!(await confirm("The job and its track are removed from this device. Tohyee hasn't got it, so it will be lost.", { title: "Remove this job?", confirmLabel: "Remove", danger: true }))) return;
+                          if (!(await confirm("The job and its track are removed from this device. Tohyee may not have it, so it could be lost.", { title: "Remove this job?", confirmLabel: "Remove", danger: true }))) return;
                           if (item) await queue.dismiss(item.operationId);
                           await removeLocal(job.id);
                           await refresh();
@@ -1187,7 +1187,7 @@ function FinishReview({
       if (item?.status === "synced") {
         onSaved(await saveLocal({ ...queued, state: "sent", sentAt: Date.now() }));
         setOutcome({ sent: true, tone: "warning", text: "" });
-      } else if (item?.status === "attention") {
+      } else if (item?.status === "attention" && !item.stuck) {
         // Refused straight away: taken back off the queue so it can be fixed here and sent again.
         await queue.dismiss(item.operationId);
         onSaved(await saveLocal({ ...queued, state: "finished" }));

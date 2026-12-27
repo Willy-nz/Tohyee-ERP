@@ -3,11 +3,12 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import type { SessionUser } from "@/lib/auth/sessions";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { createMob, farmStocking, getMob, importMobs, listMobs, mobAction, mobFromGrazings, previewMobImport, setStockUnitFactors, untypedMobs } from "@/lib/farming/mobs";
+import { mobClassOn } from "@/lib/farming/mob-classes";
 import { paddockStatuses } from "@/lib/farming/paddock-status";
 import { addPaddock, saveFarm, setFarmingEnabled } from "@/lib/farming/paddocks";
 import { addGrazing, listGrazings } from "@/lib/farming/pasture";
 import { headCount, listMovements, recordMovement, setOpenings, updateLivestockSettings } from "@/lib/livestock/movements";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { createTestOrganisation, createTestUser, describeWithDatabase, inOrganisation, key, startTestServer, type TestServer } from "../helpers/test-server";
 
 /** Mobs (MOB1-MOB10, common NZ practice, not yet reviewed). Each test gets its own organisation. */
@@ -83,6 +84,7 @@ describeWithDatabase("farm mobs", () => {
 
   it("MOB3-MOB6 sales, deaths, births and class changes make the livestock movements; a resend makes none", async () => {
     const w = await setup({ livestock: true });
+    await w.as((tx) => setOpenings(tx, { lines: [{ kind: "dairy_cattle", classCode: "ma_cows", head: 300, value: "750000.00" }, { kind: "dairy_cattle", classCode: "r1_heifers", head: 60, value: "80000.00" }, { kind: "dairy_cattle", classCode: "r1_steers_bulls", head: 2, value: "2000.00" }] }));
     const milkers = (await w.as((tx) => createMob(tx, { farmId: w.farm.id, name: "Milkers", kind: "dairy_cattle", classCode: "ma_cows", head: 300, paddockId: w.a.id, onDate: "2026-07-01" }))).mob;
     const operationId = randomUUID();
     const sale = await w.as((tx) => mobAction(tx, milkers.id, { action: "sell", head: 20, amount: "36000.00", onDate: "2026-08-10", operationId }));
@@ -100,8 +102,13 @@ describeWithDatabase("farm mobs", () => {
     const calves = (await w.as((tx) => createMob(tx, { farmId: w.farm.id, name: "Calves", kind: "dairy_cattle", classCode: "r1_heifers", head: 30, how: "born", onDate: "2026-08-15" }))).mob;
     await w.asStaff((tx) => mobAction(tx, calves.id, { action: "births", head: 12, onDate: "2026-08-25" }));
     const heifers = (await w.as((tx) => createMob(tx, { farmId: w.farm.id, name: "In-calf heifers", kind: "dairy_cattle", classCode: "r2_heifers", head: 60, onDate: "2026-07-01" }))).mob;
-    const reclass = await w.as((tx) => mobAction(tx, heifers.id, { action: "reclass", toClassCode: "ma_cows", onDate: "2026-09-01" }));
-    expect(reclass.mob.classCode).toBe("ma_cows");
+    // Two of last year's bull calves are kept to breed from: a real change of class (MOB6).
+    const bulls = (await w.as((tx) => createMob(tx, { farmId: w.farm.id, name: "Young bulls", kind: "dairy_cattle", classCode: "r2_steers_bulls", head: 2, onDate: "2026-07-01" }))).mob;
+    const reclass = await w.as((tx) => mobAction(tx, bulls.id, { action: "reclass", toClassCode: "breeding_bulls", onDate: "2026-09-01" }));
+    expect(reclass.mob.classCode).toBe("breeding_bulls");
+    // The heifers are rising two-year all year, and mixed-age cows from the next 1 Jun without a class change.
+    expect(await w.as((tx) => mobClassOn(tx, heifers.id, "2027-05-31"))).toBe("r2_heifers");
+    expect(await w.as((tx) => mobClassOn(tx, heifers.id, "2027-06-01"))).toBe("ma_cows");
 
     const movements = await w.as((tx) => listMovements(tx));
     expect(movements.map((m) => [m.movementType, m.classCode, m.toClassCode, m.head, m.amount]).sort()).toEqual(
@@ -109,12 +116,14 @@ describeWithDatabase("farm mobs", () => {
         ["birth", "r1_heifers", null, 12, null],
         ["birth", "r1_heifers", null, 30, null],
         ["death", "ma_cows", null, 2, null],
-        ["reclass", "r2_heifers", "ma_cows", 60, null],
+        ["reclass", "r2_steers_bulls", "breeding_bulls", 2, null],
         ["sale", "ma_cows", null, 20, "36000.00"],
       ].sort(),
     );
     const cows = await classRow(w.as, "ma_cows");
-    expect([cows.opening, cows.sold, cows.died, cows.reclassIn, cows.closing]).toEqual([300, 20, 2, 60, 338]);
+    expect([cows.opening, cows.sold, cows.died, cows.reclassIn, cows.closing]).toEqual([300, 20, 2, 0, 278]);
+    expect((await classRow(w.as, "r2_heifers")).closing).toBe(60);
+    expect((await classRow(w.as, "breeding_bulls")).closing).toBe(2);
     expect((await classRow(w.as, "r1_heifers")).births).toBe(42);
     // The mob's history keeps each event and its movement.
     const detail = await w.as((tx) => getMob(tx, milkers.id));

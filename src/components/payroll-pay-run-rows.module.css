@@ -1,0 +1,65 @@
+.onPhone {
+  display: none;
+}
+
+@media (max-width: 700px) {
+  .onPhone {
+    display: inline;
+  }
+
+  .runs.runs tbody tr {
+    display: grid;
+    /* The middle column goes to whichever side of a row is longer. */
+    grid-template-columns: minmax(0, 1fr) 56px auto;
+    grid-template-areas:
+      "name status status"
+      "period period people"
+      "group date date";
+    gap: 1px 12px;
+    align-items: center;
+    border-bottom-color: var(--border);
+    padding: 10px 4px;
+  }
+
+  .runs.runs td {
+    width: auto;
+    padding: 0;
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+    overflow-wrap: anywhere;
+  }
+
+  .runs.runs td[data-cell="name"] {
+    grid-area: name;
+    font-size: var(--text-base);
+  }
+
+  /* Room for a thumb, not only the words. */
+  .runs.runs td[data-cell="name"] a {
+    display: block;
+    padding: 6px 0;
+  }
+
+  .runs.runs td[data-cell="status"] {
+    grid-area: status;
+    text-align: right;
+  }
+
+  .runs.runs td[data-cell="period"] {
+    grid-area: period;
+  }
+
+  .runs.runs td[data-cell="group"] {
+    grid-area: group;
+  }
+
+  .runs.runs td[data-cell="people"] {
+    grid-area: people;
+    text-align: right;
+  }
+
+  .runs.runs td[data-cell="date"] {
+    grid-area: date;
+    text-align: right;
+  }
+}

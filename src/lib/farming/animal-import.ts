@@ -1,3 +1,4 @@
+import { mobClassSql } from "@/lib/farming/mob-classes";
 import { writeAuditEvent } from "@/lib/audit";
 import { parseBankDate } from "@/lib/bank/formats/common";
 import { todayIsoDate } from "@/lib/dates";
@@ -87,7 +88,7 @@ async function readAnimals(tx: OrgTx, farmId: string, input: ImportInput, defaul
   };
   if (c.tag === null) throw new ValidationError("The file needs a tag column.");
   const defaultKind = defaultKindInput ? kindFrom(String(defaultKindInput)) : null;
-  const mobs = await tx.query<{ id: string; name: string | null; kind: LivestockKind; classCode: string; head: number }>("select id::text, name, kind, class_code as \"classCode\", head from mobs where farm_id = $1 and status = 'active'", [farmId]);
+  const mobs = await tx.query<{ id: string; name: string | null; kind: LivestockKind; classCode: string; head: number }>(`select m.id::text, m.name, m.kind, ${mobClassSql("m")} as "classCode", m.head from mobs m where m.farm_id = $1 and m.status = 'active'`, [farmId]);
   const room = new Map<string, number>();
   for (const mob of mobs.rows) room.set(mob.id, mob.head - (await taggedCount(tx, mob.id)));
   const existing = await tx.query<{ kind: string; tag: string; eid: string | null }>("select kind, tag, eid from animals where farm_id = $1 and status in ('on_farm', 'missing')", [farmId]);

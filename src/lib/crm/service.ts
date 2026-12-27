@@ -7,8 +7,8 @@ import { keptCustom, loadCustomFieldContext, missingRequiredField, parseCustomIn
 import { type CustomValues, customValuesKey, defaultValues, isSwitchedOn } from "@/lib/custom-fields/values";
 import type { Role } from "@/lib/auth/roles";
 import { assertSeesOwner, type CrmScope, ownerFor, seesLead, seesOwner } from "@/lib/crm/access";
-import { checkAgainstLayout, chooseRecordType, getRecordType, type LayoutValues } from "@/lib/crm/record-types/service";
-import type { RecordType } from "@/lib/crm/record-types/layout";
+import { checkAgainstLayout, chooseRecordType, getRecordType, type LayoutValues } from "@/lib/record-types/service";
+import type { RecordType } from "@/lib/record-types/layout";
 import { todayIsoDate } from "@/lib/dates";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
@@ -19,7 +19,7 @@ import { add, cmp, dec, type Decimal, toFixedString, ZERO_DECIMAL } from "@/lib/
 import { parseOptionalIsoDate } from "@/lib/dates";
 import { listMembers } from "@/lib/organisations/members";
 import { syncedFor } from "@/lib/crm/mail/service";
-import { crmEnabled, requireCrm, requirePeople } from "@/lib/crm/switch";
+import { crmEnabled, requireCrm, requirePeople } from "@/lib/organisations/crm-switch";
 import { requireAccounting } from "@/lib/organisations/accounting-switch";
 import {
   type ForecastCategory,

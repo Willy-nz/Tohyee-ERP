@@ -5,14 +5,14 @@ import { isZip, typeByName, zipFile, zipFiles } from "@/lib/ai/zip-parts";
 import { IDEMPOTENCY, idempotencyKey } from "@/lib/ai/write-tools";
 import { ValidationError } from "@/lib/errors";
 import type { AiTokenIdentity } from "@/lib/ai/tokens";
-import { mailOwnerForKey } from "@/lib/private-mail/ai";
+import { mailOwnerForKey } from "@/lib/ai/private-mail-keys";
 import { myAttachment, readMyThread, searchMyMail } from "@/lib/private-mail/store";
 import type { MailPerson } from "@/lib/private-mail/types";
 import { addAttachment } from "@/lib/records/extras";
 
 /*
  * The AI's tools for its Owner's private mail (PM17, PM18). Offered only to a key its Owner gave the
- * private-mail scope (src/lib/private-mail/ai.ts); each call goes through
+ * private-mail scope (src/lib/ai/private-mail-keys.ts); each call goes through
  * the same owner-only access layer as My mail. Each answer says which
  * email it came from, so the AI can cite it.
  */

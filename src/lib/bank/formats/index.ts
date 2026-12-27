@@ -1,17 +1,21 @@
-import { decodeText, type ParsedStatementLine, RowError, type StatementFormat } from "@/lib/bank/formats/common";
+import { type ParsedStatementLine, type StatementFormat } from "@/lib/bank/formats/common";
+import { decodeText, RowError } from "@/lib/spreadsheets/delimited";
 import { readCamt053, readMt940, readOfx, readQif } from "@/lib/bank/formats/statements";
-import { parseDelimited, readTable, type TableLayout } from "@/lib/bank/formats/table";
-import { readXlsxRows } from "@/lib/bank/formats/xlsx";
+import { readTable, type SkippedRow, type TableLayout } from "@/lib/bank/formats/table";
+import { parseDelimited } from "@/lib/spreadsheets/delimited";
+import { readXlsxRows } from "@/lib/spreadsheets/xlsx";
 
 export type { ParsedStatementLine, StatementFormat } from "@/lib/bank/formats/common";
 export { STATEMENT_FORMAT_LABELS } from "@/lib/bank/formats/common";
-export { LAYOUT_FIELD_LABELS, LAYOUT_FIELDS, parseLayout, type TableLayout } from "@/lib/bank/formats/table";
+export { LAYOUT_FIELD_LABELS, LAYOUT_FIELDS, parseLayout, type SkippedRow, skippedRowsText, type TableLayout } from "@/lib/bank/formats/table";
 
 /** What a statement file holds: its transactions, anything that couldn't be read, and for tables the columns. */
 export type StatementFile = {
   format: StatementFormat;
   lines: ParsedStatementLine[];
   errors: string[];
+  /** CSV and Excel only: rows with an amount but no date, left out (BF13). */
+  skipped: SkippedRow[];
   closingBalance: { amount: string; date: string | null } | null;
   accountNumber: string | null;
   /** Currencies the file says it's in; empty when it doesn't say (FXB10). */
@@ -54,6 +58,7 @@ export function readStatementFile(fileName: string, bytes: Buffer, layout?: Tabl
       format,
       lines: result.lines,
       errors: result.errors,
+      skipped: result.skipped,
       closingBalance: null,
       accountNumber: null,
       currencies: result.currencies,
@@ -69,5 +74,5 @@ export function readStatementFile(fileName: string, bytes: Buffer, layout?: Tabl
         : format === "camt053"
           ? readCamt053(text)
           : readMt940(text);
-  return { format, ...result, table: null };
+  return { format, ...result, skipped: [], table: null };
 }

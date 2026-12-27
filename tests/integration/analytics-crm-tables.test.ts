@@ -16,7 +16,7 @@ import { createOpportunity, createPerson, createTask, updateTask } from "@/lib/c
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { coreQuery } from "@/lib/db/transactions";
 import { createItem } from "@/lib/items/service";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { encryptSecret } from "@/lib/secrets";
 import {
   apiRequest,

@@ -8,7 +8,7 @@ import { addDays } from "@/lib/financial-year";
 import { todayIsoDate } from "@/lib/dates";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { coreQuery } from "@/lib/db/transactions";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import * as preferencesRoute from "@/app/api/dashboard-preferences/route";
 import * as salesHomeRoute from "@/app/api/crm/sales-home/route";
 import { createLead, updateLead } from "@/lib/crm/leads";

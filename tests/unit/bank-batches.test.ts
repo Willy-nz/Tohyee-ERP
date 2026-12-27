@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { RequestLimiter } from "@/lib/ai/limits";
+import { RequestLimiter } from "@/lib/net/request-limiter";
 import { reconcileBatchActions } from "@/lib/bank/batches";
 import { canResume, countsText, planButtonText, toggleAll, toggleSelection } from "@/lib/bank/batch-words";
 import { batchState, countActions, retryAfterFor } from "@/lib/batches/service";

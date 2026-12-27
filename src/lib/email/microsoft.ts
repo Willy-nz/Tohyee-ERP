@@ -1,17 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { writeAuditEvent } from "@/lib/audit";
-import {
-  authorisationUrl,
-  exchangeCode,
-  MICROSOFT_SEND_SCOPES,
-  mailboxAddress,
-  ProviderError,
-  type ProviderApp,
-  providerFetch,
-  refreshAccess,
-  type Tokens,
-} from "@/lib/crm/mail/providers";
-import { microsoftApp } from "@/lib/crm/mail/service";
+import { authorisationUrl, exchangeCode, MICROSOFT_SEND_SCOPES, mailboxAddress, ProviderError, type ProviderApp, providerFetch, refreshAccess, type Tokens } from "@/lib/email/oauth-providers";
+import { microsoftApp } from "@/lib/email/provider-apps";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import type { MicrosoftAccount } from "@/lib/email/settings";
 import { EmailMaybeSentError, fetchMayHaveDelivered, maybeSentMessage } from "@/lib/email/maybe-sent";

@@ -1,5 +1,5 @@
 import { listDashboards } from "@/lib/analytics/dashboards";
-import { crmEnabled } from "@/lib/crm/switch";
+import { crmEnabled } from "@/lib/organisations/crm-switch";
 import { todayIsoDate } from "@/lib/dates";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { requireOneOf } from "@/lib/validation";

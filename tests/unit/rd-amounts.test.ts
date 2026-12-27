@@ -3,13 +3,11 @@ import {
   countedAmount,
   daysBetween,
   enteredAfterText,
-  incomeYearDates,
-  incomeYearLabel,
-  incomeYearOf,
   isEnteredLate,
   rdShare,
   usageSplit,
 } from "@/lib/rd/amounts";
+import { incomeYearDates, incomeYearLabel, incomeYearOf } from "@/lib/tax/income-years";
 
 describe("R&D income years", () => {
   it("numbers an income year by the year it ends in, with a 31 March balance date", () => {

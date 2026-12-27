@@ -1,9 +1,9 @@
+import { limitKeyFor } from "@/lib/auth/rate-limit";
 import { NextResponse } from "next/server";
-import { RequestLimiter } from "@/lib/ai/limits";
+import { RequestLimiter } from "@/lib/net/request-limiter";
 import { startAuthorization } from "@/lib/ai/oauth/authorize";
 import { route } from "@/lib/api/http";
 import { returnOrigin } from "@/lib/auth/origin";
-import { sessionMetaFrom } from "@/lib/auth/sessions";
 
 /**
  * Where an AI app sends the person's browser to sign in. Checks the request, keeps it for the consent screen and sends
@@ -16,7 +16,7 @@ const limiter = new RequestLimiter(30);
 
 export const GET = route(async (request) => {
   const origin = await returnOrigin(request);
-  const address = sessionMetaFrom(request).ipAddress;
+  const address = limitKeyFor(request);
   if (address && !limiter.take(address)) return NextResponse.redirect(`${origin}/connect/problem?reason=busy`, 303);
   const result = await startAuthorization(request);
   if (result.kind === "problem") return NextResponse.redirect(`${origin}/connect/problem?reason=${result.problem}`, 303);

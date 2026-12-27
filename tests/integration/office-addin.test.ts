@@ -31,7 +31,7 @@ import * as clientDocumentRoute from "@/app/office/powerpoint/client.json/route"
 import * as manifestRoute from "@/app/office/powerpoint/manifest.xml/route";
 import { consentDetails, OAUTH_BROWSER_COOKIE } from "@/lib/ai/oauth/authorize";
 import { setCodeExchangePauseForTests } from "@/lib/ai/oauth/tokens";
-import { revokeUserAiKeys } from "@/lib/ai/tokens";
+import { revokeUserAiKeys } from "@/lib/auth/user-keys";
 import { closeAnalytics } from "@/lib/analytics/engine";
 import type { SessionUser } from "@/lib/auth/sessions";
 import { coreQuery, withCoreTransaction } from "@/lib/db/transactions";

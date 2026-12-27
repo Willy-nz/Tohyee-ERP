@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import { findAiTool } from "@/lib/ai/catalogue";
 import type { ToolContext } from "@/lib/ai/tools";
 import type { SessionUser } from "@/lib/auth/sessions";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { createTestOrganisation, createTestUser, describeWithDatabase, inOrganisation, key, startTestServer, type TestServer } from "../helpers/test-server";
 
 const ORG = "ai-document-actions";
@@ -109,7 +109,7 @@ describeWithDatabase("AI tools for document actions", () => {
     await expect(call("create_payment_term", { name: "20th", kind: "day_of_next_month", days: 20 }, "bookkeeper")).rejects.toThrow("owners and admins");
     expect(JSON.stringify(await call("create_payment_term", { name: "20th", kind: "day_of_next_month", days: 20, idempotencyKey: key("pt") }))).toContain("20th");
     const lock = await call("set_lock_date", { lockDate: "2026-05-31", reason: "May GST filed" });
-    expect(lock).toMatchObject({ preview: true, actsOn: { lockDate: null } });
+    expect(lock).toMatchObject({ preview: true, actsOn: { lockDate: "no lock date → 31 May 2026" } });
     expect(await call("set_lock_date", { lockDate: "2026-05-31", reason: "May GST filed", confirmHash: lock.confirmHash, idempotencyKey: key("ld") })).toMatchObject({ lockDate: "2026-05-31" });
     await expect(
       call("post_journal", { postingDate: "2026-05-20", reference: "Too late", lines: [{ accountCode: "6010", debitAmount: "1.00" }, { accountCode: "3000", creditAmount: "1.00" }], idempotencyKey: key("pj2") }),

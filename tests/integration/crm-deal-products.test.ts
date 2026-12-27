@@ -10,7 +10,7 @@ import { coreQuery } from "@/lib/db/transactions";
 import { approveInvoice, getInvoice } from "@/lib/invoices/service";
 import { createItem } from "@/lib/items/service";
 import { getJournal } from "@/lib/ledger/journals";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { acceptQuote, acceptQuoteAsSalesOrder, finaliseQuote, getQuote } from "@/lib/quotes/service";
 import {
   apiRequest,

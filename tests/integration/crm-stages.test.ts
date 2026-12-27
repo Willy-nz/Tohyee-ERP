@@ -10,7 +10,7 @@ import type { SessionUser } from "@/lib/auth/sessions";
 import { createContact } from "@/lib/contacts/service";
 import { type Forecast, forecast, setQuota } from "@/lib/crm/forecast";
 import type { OpportunityStageSetup } from "@/lib/crm/forecast-figures";
-import { createRecordType } from "@/lib/crm/record-types/service";
+import { createRecordType } from "@/lib/record-types/service";
 import {
   createOpportunity,
   getOpportunity,
@@ -26,7 +26,7 @@ import { applyMigrations } from "@/lib/db/migrations/runner";
 import { tenantMigrations } from "@/lib/db/migrations/tenant";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { coreQuery } from "@/lib/db/transactions";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import {
   apiRequest,
   createTestOrganisation,

@@ -24,6 +24,7 @@ import type { Animal } from "@/lib/farming/animals";
 import { gainText, paddockLabel } from "@/lib/farming/mob-rules";
 import type { Mob } from "@/lib/farming/mobs";
 import { shortDate } from "@/lib/farming/farm-words";
+import { safeText, withholdingText } from "@/lib/farming/treatment-rules";
 import { formatDate, todayInBrowser } from "@/lib/format";
 import { KIND_NAMES, LIVESTOCK_KINDS, type LivestockKind } from "@/lib/livestock/classes";
 import { newOperationId } from "@/lib/offline/queue";
@@ -339,10 +340,12 @@ function AnimalCard({ organisationId, farm, animalId, mobs, onChanged, onOpen, o
       )}
 
       <h3>Treatments</h3>
+      {withholdingText(detail.data.withholding, today) ? <Notice tone="warning">{withholdingText(detail.data.withholding, today, (iso) => shortDate(iso, today))}</Notice> : null}
+      {detail.data.treatmentsElsewhere ? <p className={ui.muted}>{detail.data.treatmentsElsewhere} on farms you can&apos;t open, counted in the dates above.</p> : null}
       {detail.data.treatments.length ? (
         <FarmRowList
           label={`${animal.tag} treatments`}
-          rows={detail.data.treatments.slice(0, 30).map((treatment) => ({ key: treatment.id, title: shortDate(treatment.treatedOn, today), parts: [treatment.product, treatment.dose, treatment.how === "tag" ? "by its tag" : `to ${treatment.mobName ?? "its mob"}`, treatment.meatSafeOn ? `safe for slaughter from ${shortDate(treatment.meatSafeOn, today)}` : ""] }))}
+          rows={detail.data.treatments.slice(0, 30).map((treatment) => ({ key: treatment.id, title: shortDate(treatment.treatedOn, today), parts: [treatment.product, treatment.dose, treatment.how === "tag" ? "by its tag" : `to ${treatment.mobName ?? "its mob"}`, treatment.farmName ? `on ${treatment.farmName}` : "", treatment.meatSafeOn ? `safe for slaughter from ${safeText(treatment.meatSafeOn, (iso) => shortDate(iso, today))}` : "meat withholding not entered"] }))}
         />
       ) : (
         <p className={ui.muted}>None found by its tag or its mob.</p>

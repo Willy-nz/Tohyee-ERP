@@ -11,10 +11,12 @@ import { assertNoApprovalNeeded, assertNotWaitingForApproval } from "@/lib/appro
 import { billDuplicateWarnings } from "@/lib/bills/duplicates";
 import { assertInventoryLines, planDocumentStock, planDocumentVoid, stockLinesAtBase } from "@/lib/inventory/stock";
 import { fillLinesFromItems, isBlank, LINE_ITEM_COLUMNS, LINE_ITEM_JOINS, lineForHash, lineItemFields, type LineItemFields, type LineItemRef, type LineItemRow, parseLineItem, resolveLineItems, type ResolvedLineItem } from "@/lib/items/lines";
-import { billLineAccountProblem } from "@/lib/bills/accounts";
+import { billLineAccountProblem } from "@/lib/accounts/bill-line-accounts";
 import { dueDateFromSupplierTerms } from "@/lib/customers/service";
 import { parseIsoDate } from "@/lib/dates";
 import type { OrgTx } from "@/lib/db/org-transaction";
+import { assertSecondHandCanApprove } from "@/lib/bills/second-hand";
+import { voidGstReason } from "@/lib/documents/opening-void";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { listSort } from "@/lib/lists/sort";
 import { assertSameRequest, requestHash } from "@/lib/idempotency";
@@ -25,9 +27,10 @@ import {
   type AmountsMode,
   type PaidStatus,
 } from "@/lib/invoices/amounts";
-import { controlAccountCode, GST_ACCOUNT, setBaseLineAmounts, type ControlAccount, type ForeignOption } from "@/lib/invoices/service";
+import { setBaseLineAmounts, type ForeignOption } from "@/lib/invoices/service";
+import { controlAccountCode, GST_ACCOUNT, type ControlAccount } from "@/lib/accounts/control-accounts";
 import { assertForeignLinesSupported, contactCurrency, convertDocumentLines, exchangeRateWithSource, keptRateSource, parseRateInput } from "@/lib/fx/documents";
-import { type AvailableOn, sideRefusal } from "@/lib/tax/available-on";
+import { type AvailableOn, sideRefusal } from "@/lib/tax-available-on";
 import type { TaxCategory } from "@/lib/tax/categories";
 import { getJournal, parseJournalBody, postJournalBody, sameForeign } from "@/lib/ledger/journals";
 import { assertPostingDateAllowed } from "@/lib/ledger/period-controls";
@@ -1265,7 +1268,10 @@ export async function updateBill(tx: OrgTx, billIdInput: unknown, input: BillInp
           set contact_id = $2, bill_date = $3, due_date = $4, supplier_invoice_number = $5, amounts_mode = $6,
               currency_code = $7, subtotal = $8::numeric, tax_total = $9::numeric, total = $10::numeric,
               exchange_rate = $11::numeric, base_subtotal = $12::numeric, base_tax_total = $13::numeric, base_total = $14::numeric,
-              exchange_rate_source = $15, updated_at = now()
+              exchange_rate_source = $15, updated_at = now(),
+              -- The second-hand goods mark is about the seller, so changing the supplier takes it off (SHG6).
+              second_hand_goods = second_hand_goods and contact_id = $2,
+              second_hand_seller_address = case when contact_id = $2 then second_hand_seller_address end
         where id = $1`,
       [
         current.id,
@@ -1391,6 +1397,7 @@ export async function approveBill(
     );
   }
 
+  await assertSecondHandCanApprove(tx, billId);
   // A bill an approval rule matches goes through its steps (AW3).
   await assertNoApprovalNeeded(tx, "bill", billId, command.viaApprovalRequestId);
 
@@ -1527,13 +1534,13 @@ export async function approveBill(
 export async function voidBill(
   tx: OrgTx,
   billIdInput: unknown,
-  command: { source?: unknown; idempotencyKey: unknown; voidDate: unknown },
+  command: { source?: unknown; idempotencyKey: unknown; voidDate: unknown; gstReason?: unknown },
 ): Promise<{ created: boolean; bill: Bill }> {
   const billId = requireId(billIdInput, "billId");
   const source = optionalSource(command.source);
   const idempotencyKey = requireIdempotencyKey(command.idempotencyKey);
   const voidDate = parseIsoDate(command.voidDate, "voidDate");
-  const hash = requestHash("bill_void", { billId, voidDate });
+  const hash = requestHash("bill_void", { billId, voidDate, ...(command.gstReason == null ? {} : { gstReason: command.gstReason }) });
   const replay = async () => {
     const earlier = await findByKey(tx, "void", source, idempotencyKey);
     if (!earlier) {
@@ -1576,6 +1583,8 @@ export async function voidBill(
     throw new ConflictError(`${billLabel(current)} has costs on Workshop jobs, so it can't be voided. Take them off the jobs first (Workshop, Costs).`);
   }
 
+  const gstReason = voidGstReason("bill", current, command.gstReason);
+
   const original = await getJournal(tx, current.approvalJournalId!);
   const voidStock = await planDocumentVoid(
     tx,
@@ -1613,9 +1622,9 @@ export async function voidBill(
       `update bills
           set status = 'voided', void_date = $2, void_journal_id = $3, void_command_source = $4,
               void_idempotency_key = $5, void_request_hash = $6, voided_by_user_id = $7, voided_by_email = $8,
-              voided_at = now(), updated_at = now()
+              voided_at = now(), updated_at = now(), void_gst_reason = $9
         where id = $1`,
-      [billId, voidDate, posted.journal.id, source, idempotencyKey, hash, tx.actor.userId, tx.actor.email],
+      [billId, voidDate, posted.journal.id, source, idempotencyKey, hash, tx.actor.userId, tx.actor.email, gstReason],
     );
   } catch (error) {
     if (isUniqueViolation(error)) {
@@ -1629,7 +1638,7 @@ export async function voidBill(
     eventType: "bill.voided",
     entityType: "bill",
     entityId: billId,
-    details: { supplierInvoiceNumber: current.supplierInvoiceNumber, voidDate, journalId: posted.journal.id },
+    details: { supplierInvoiceNumber: current.supplierInvoiceNumber, voidDate, journalId: posted.journal.id, ...(gstReason ? { gstReason } : {}) },
   });
   return { created: true, bill: await getBill(tx, billId) };
 }

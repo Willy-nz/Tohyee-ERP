@@ -1,4 +1,5 @@
-import { json, route, searchParams, withCrm } from "@/lib/api/http";
+import { json, route, searchParams } from "@/lib/api/http";
+import { withCrm } from "@/lib/crm/http";
 import { deleteLeadMailbox } from "@/lib/crm/lead-intake";
 
 type Context = { params: Promise<{ mailboxId: string }> };

@@ -8,7 +8,7 @@ import { coreQuery } from "@/lib/db/transactions";
 import { deleteInvoice, getInvoice, listInvoices } from "@/lib/invoices/service";
 import { getJournal } from "@/lib/ledger/journals";
 import { updatePeriodControls } from "@/lib/ledger/period-controls";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import {
   createRepeatingInvoice,
   getRepeatingInvoice,

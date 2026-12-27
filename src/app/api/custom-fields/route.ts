@@ -1,4 +1,5 @@
-import { json, readJson, route, searchParams, withCrm, withOrganisation } from "@/lib/api/http";
+import { json, readJson, route, searchParams, withOrganisation } from "@/lib/api/http";
+import { withCrm } from "@/lib/crm/http";
 import { createCustomField, getCustomFieldSetup } from "@/lib/custom-fields/service";
 
 /**

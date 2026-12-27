@@ -3,7 +3,7 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import type { SessionUser } from "@/lib/auth/sessions";
 import { listSupplierPayments, recordSupplierPayment, voidSupplierPayment } from "@/lib/bills/payments";
 import { approveBill, createBill, deleteBill, updateBill, voidBill } from "@/lib/bills/service";
-import { migrateEverything } from "@/lib/db/migrations";
+import { migrateEverything } from "@/lib/organisations/migrate";
 import { createContact } from "@/lib/contacts/service";
 import { applyCreditNote, listApplications, removeApplication } from "@/lib/credit-notes/applications";
 import { listRefunds, refundCreditNote, voidRefund } from "@/lib/credit-notes/refunds";

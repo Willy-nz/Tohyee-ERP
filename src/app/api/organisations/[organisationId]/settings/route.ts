@@ -1,9 +1,6 @@
 import { json, readJson, route, withOrganisation } from "@/lib/api/http";
-import {
-  getOrganisationSettings,
-  syncOrganisationRegistry,
-  updateOrganisationSettings,
-} from "@/lib/organisations/settings";
+import { getOrganisationSettings, syncOrganisationRegistry } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 
 type Context = { params: Promise<{ organisationId: string }> };
 

@@ -1,3 +1,5 @@
+import { setOrganisationReachForTests } from "@/lib/network/organisation-reach";
+import { setOpenpastureFetchForTests } from "@/lib/virtual-fencing/openpasture";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import * as fencingRoute from "@/app/api/farming/farms/[farmId]/virtual-fencing/route";
 import * as sendRoute from "@/app/api/farming/farms/[farmId]/virtual-fencing/send-paddocks/route";
@@ -33,6 +35,8 @@ describeWithDatabase("virtual fencing", () => {
     process.env.TOHYEE_SECRET_KEY = "a-test-secret-key-that-is-long-enough-123";
     server = await startTestServer();
     openpasture = await startFakeOpenpasture();
+    // The fake runs on this computer, which a server admin has to allow.
+    setOrganisationReachForTests({ network: { localNetwork: true, thisComputer: true } });
     owner = await createTestUser("fence-owner@example.com", { displayName: "Aroha" });
     bookkeeper = await createTestUser("fence-books@example.com");
     worker = await createTestUser("fence-staff@example.com");
@@ -50,6 +54,7 @@ describeWithDatabase("virtual fencing", () => {
 
   afterAll(async () => {
     process.env.TOHYEE_SECRET_KEY = savedKey;
+    setOrganisationReachForTests({ network: null, resolve: null });
     await openpasture?.close();
     await server?.teardown();
   });
@@ -83,9 +88,38 @@ describeWithDatabase("virtual fencing", () => {
     expect(JSON.stringify(saved.body)).not.toContain(openpasture.token);
     const stored = await as(owner)((tx) => tx.query<{ token_encrypted: string }>("select token_encrypted from virtual_fence_connections"));
     expect(stored.rows[0].token_encrypted).not.toContain(openpasture.token);
-    // Changing only the address keeps the token.
+    // Saving again at the same address keeps the token; another address needs it again, and isn't sent the saved one.
+    const moved = await call(owner, fencingRoute.PUT as Handler, path(), "PUT", { address: "http://127.0.0.1:9", token: "" });
+    expect([moved.status, JSON.stringify(moved.body)]).toEqual([400, expect.stringContaining("Paste the app token again")]);
     const again = await call(owner, fencingRoute.PUT as Handler, path(), "PUT", { address: openpasture.address, token: "" });
     expect(again.status).toBe(200);
+  });
+
+  it("VF1 only calls where the server admin lets organisations connect, checking the name each time", async () => {
+    const refused = async (address: string, token = openpasture.token) => JSON.stringify((await call(owner, fencingRoute.PUT as Handler, path(), "PUT", { address, token })).body);
+    const live = async () => (await call(owner, fencingRoute.GET as Handler, path())).body.live as { ok: boolean; error?: string };
+    try {
+      // The default: the farm's network, but not this computer.
+      setOrganisationReachForTests({ network: { localNetwork: true, thisComputer: false }, resolve: async (host) => (host === "openpasture.farm" ? ["127.0.0.1"] : []) });
+      expect(await refused(openpasture.address)).toContain("this Tohyee server itself");
+      expect(await refused("http://openpasture.farm:7878")).toContain("this Tohyee server itself");
+      expect(await live()).toMatchObject({ ok: false, error: expect.stringContaining("this Tohyee server itself") });
+      setOrganisationReachForTests({ network: { localNetwork: false, thisComputer: false } });
+      expect(await refused("http://192.168.77.20:7878")).toContain("local network");
+      // On the farm's network it's called, at the address that was checked.
+      const calls: Array<readonly string[]> = [];
+      setOrganisationReachForTests({ network: { localNetwork: true, thisComputer: false }, resolve: async () => ["192.168.77.20"] });
+      setOpenpastureFetchForTests(async (_url, _init, addresses) => {
+        calls.push(addresses);
+        return new Response("x".repeat(5 * 1024 * 1024));
+      });
+      expect(await refused("http://openpasture.farm:7878")).toContain("more than Tohyee reads at once");
+      expect(calls[0]).toEqual(["192.168.77.20"]);
+    } finally {
+      setOpenpastureFetchForTests(null);
+      setOrganisationReachForTests({ network: { localNetwork: true, thisComputer: true }, resolve: null });
+    }
+    expect(await live()).toMatchObject({ ok: true });
   });
 
   it("VF2 and VF3 read herds, collars and alerts from openpasture each time, keeping none of it", async () => {

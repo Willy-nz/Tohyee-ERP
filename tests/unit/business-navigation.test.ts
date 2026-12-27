@@ -14,7 +14,7 @@ const destinations = (menu: Menu) => links(menu).map(link => [link.href, link.la
 
 test("Sales has three balanced columns, unique pictures and no repeated Customers heading", () => {
   const [layout] = businessMenus([sales]);
-  expect(layout.groups.map(g => g.links.length)).toEqual([7, 8, 5]);
+  expect(layout.groups.map(g => g.links.length)).toEqual([7, 8, 6]);
   expect(destinations(layout)).toEqual(destinations(sales));
   const marks = links(layout).map(l => businessMark(l.href, iconForDestination(l.href)));
   expect(marks).not.toContain(undefined);

@@ -8,7 +8,7 @@ import { useApiData } from "@/components/hooks";
 import { Button, Card, Notice, RefreshProblem, ui } from "@/components/ui";
 import { useWorkspace } from "@/components/workspace";
 import { api, errorMessage, newIdempotencyKey } from "@/lib/client/api";
-import type { StatementRun, StatementRunPreview } from "@/lib/email/documents";
+import type { StatementRun, StatementRunPreview } from "@/lib/document-emails/documents";
 import { formatDate } from "@/lib/format";
 import { useConfirm } from "@/components/confirm-dialog";
 

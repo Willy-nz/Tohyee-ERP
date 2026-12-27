@@ -1,4 +1,5 @@
-import { json, readJson, route, searchParams, withCrm } from "@/lib/api/http";
+import { json, readJson, route, searchParams } from "@/lib/api/http";
+import { withCrm } from "@/lib/crm/http";
 import { createOpportunity, listOpportunities } from "@/lib/crm/service";
 
 /** Every opportunity in pipeline order, or one company's (examples CRM3, CRM9). */

@@ -62,6 +62,8 @@ export type Ica = {
   ir4: Record<"41" | "42A" | "42B" | "42C" | "42D" | "42E" | "43A" | "43B" | "43C" | "43D" | "44" | "44B" | "45", string>;
   /** Whether boxes 41 and 44 are ticked credit or debit. */
   ir4Sides: Record<"41" | "44", "credit" | "debit">;
+  /** Entries dated before the typed opening balance, which replaces them (ITX70); null when none are left out. */
+  leftOut: { openingDate: string; openingAmount: string; total: string; rows: Array<{ id: string | null; date: string; label: string; description: string | null; amount: string }> } | null;
   notes: string[];
 };
 
@@ -70,10 +72,18 @@ const COLUMNS = "id::text, request_hash, entry_date::text, kind, amount::text, d
 
 type Movement = { id: string | null; date: string; kind: IcaKind | "tax_paid"; amount: Decimal; dividend: Decimal | null; description: string | null; createdByEmail: string | null };
 
-/** The ICA for a year from its movements (ITX25-ITX28). Pure. */
+/**
+ * The ICA for a year from its movements (ITX25-ITX28). Pure.
+ *
+ * A typed opening balance is the balance at the start of its day (ITX70): from
+ * then on it stands in for every earlier entry, and entries on the day itself
+ * count on top of it. A year that ended before it still uses its own entries.
+ */
 export function icaLedger(movements: Movement[], icaYear: number): Ica {
   const { start, end } = incomeYearDates(icaYear);
-  const sorted = [...movements].sort((a, b) => (a.kind === "opening" ? -1 : b.kind === "opening" ? 1 : a.date.localeCompare(b.date)) || (a.id ?? "").localeCompare(b.id ?? ""));
+  const typedOpening = movements.find((entry) => entry.kind === "opening" && entry.date <= end) ?? null;
+  const replaced = typedOpening ? movements.filter((entry) => entry.kind !== "opening" && entry.date < typedOpening.date) : [];
+  const sorted = movements.filter((entry) => !replaced.includes(entry)).sort((a, b) => (a.kind === "opening" ? -1 : b.kind === "opening" ? 1 : a.date.localeCompare(b.date)) || (a.id ?? "").localeCompare(b.id ?? ""));
   let balance = ZERO_DECIMAL;
   for (const entry of sorted) if (entry.date < start) balance = add(balance, entry.amount);
   const opening = balance;
@@ -137,7 +147,18 @@ export function icaLedger(movements: Movement[], icaYear: number): Ica {
   }
   notes.push("A change of more than 34% in who owns the shares can wipe out credits (a shareholder continuity debit); Tohyee doesn't check this, so type it as an other debit.");
   notes.push("IR4 boxes: RWT deducted goes in 42B (RWT on interest); put RWT on dividends in 42D instead if that's what it was.");
-  return { icaYear, start, end, opening: money(opening), rows, closing: money(balance), debitBalance, ir4, ir4Sides, notes };
+  const leftOut: Ica["leftOut"] =
+    typedOpening && replaced.length > 0
+      ? {
+          openingDate: typedOpening.date,
+          openingAmount: money(typedOpening.amount),
+          total: money(replaced.reduce((sum, entry) => add(sum, entry.amount), ZERO_DECIMAL)),
+          rows: replaced
+            .sort((a, b) => a.date.localeCompare(b.date))
+            .map((entry) => ({ id: entry.id, date: entry.date, label: ICA_KIND_LABELS[entry.kind], description: entry.description, amount: money(entry.amount) })),
+        }
+      : null;
+  return { icaYear, start, end, opening: money(opening), rows, closing: money(balance), debitBalance, ir4, ir4Sides, leftOut, notes };
 }
 
 async function movements(tx: OrgTx): Promise<Movement[]> {

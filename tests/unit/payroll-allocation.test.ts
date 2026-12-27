@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { dec, sum, toFixedString, toPlainString, truncate } from "@/lib/money/decimal";
-import { assertTotalsOneHundred, parseAllocationPercentage, splitByPercentages } from "@/lib/payroll/allocation-split";
+import { assertTotalsOneHundred, parseAllocationPercentage, splitByPercentages } from "@/lib/money/allocation-split";
 
 describe("payroll cost allocation split (PE3-PE5)", () => {
   it("PE3: a 60/40 split of $1,234.57 gives the left-over cent to the line with the most cut off", () => {

@@ -11,9 +11,9 @@ import type { OrgTx } from "@/lib/db/org-transaction";
 import { coreQuery } from "@/lib/db/transactions";
 import { recordPayment } from "@/lib/invoices/payments";
 import { approveInvoice, createInvoice, getInvoice } from "@/lib/invoices/service";
-import { postFxRevaluation } from "@/lib/ledger/fx-revaluation";
+import { postFxRevaluation } from "@/lib/period-close/fx-revaluation";
 import { getJournal } from "@/lib/ledger/journals";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { approvePurchaseOrder, copyPurchaseOrderToBill, createPurchaseOrder } from "@/lib/purchase-orders/service";
 import { acceptQuote, createQuote, finaliseQuote } from "@/lib/quotes/service";
 import { createRepeatingInvoice } from "@/lib/repeating/service";
@@ -417,5 +417,33 @@ describeWithDatabase("standard-rated GST on foreign-currency documents", () => {
         }),
       ),
     ).rejects.toThrow(/GST on foreign-currency spend and receive money isn't supported yet/);
+  });
+
+  it("MC84: changing to the payments basis is refused while foreign sales are open; one paid after it says what to do", async () => {
+    const SWITCH = "mcg-switch";
+    await newOrganisation(SWITCH);
+    const asOwner = <T>(work: (tx: OrgTx) => Promise<T>) => inOrganisation(SWITCH, { userId: owner.id, email: owner.email }, work);
+    const customer = await contactIn(SWITCH, "Acme Inc", { isCustomer: true, currencyCode: "USD" });
+    const invoice = await invoiceIn(SWITCH, customer.id, "2026-08-02", [gstLine("Consulting", "100.00")], { exchangeRate: "1.60" });
+    const change = (gstBasis: string) => asOwner((tx) => updateOrganisationSettings(tx, { gstBasis }));
+    await expect(change("payments")).rejects.toThrow(`Still open: invoice ${invoice.invoiceNumber}.`);
+    expect((await change("hybrid")).gstBasis).toBe("hybrid");
+    await asOwner((tx) => fileGstReturn(tx, { idempotencyKey: key("file"), periodStart: "2026-08-01", periodEnd: "2026-08-31" }));
+
+    // Already changed before this check existed: the return says which documents and what to do, and works on the old basis.
+    await asOwner((tx) => tx.query("update organisation_settings set gst_basis = 'payments' where id = true"));
+    await inOrg(SWITCH, (tx) =>
+      recordPayment(tx, invoice.id, { idempotencyKey: key("pay"), paymentDate: "2026-09-10", amount: "115.00", bankAccountCode: "1030", exchangeRate: "1.60" }),
+    );
+    const september = { periodStart: "2026-09-01", periodEnd: "2026-09-30" };
+    await expect(asOwner((tx) => calculateGstReturn(tx, september))).rejects.toThrow(
+      new RegExp(`invoice ${invoice.invoiceNumber} \\(Acme Inc\\)\\. To work out this return, change the GST basis back to invoice or hybrid in Settings`),
+    );
+    expect((await change("hybrid")).gstBasis).toBe("hybrid");
+    expect((await asOwner((tx) => calculateGstReturn(tx, september))).boxes.box5).toBe("0.00");
+    // Paid, but since the last filed return: that period has to be filed on this basis first.
+    await expect(change("payments")).rejects.toThrow(`Paid or credited since the last filed GST return: invoice ${invoice.invoiceNumber}.`);
+    await asOwner((tx) => fileGstReturn(tx, { idempotencyKey: key("file"), ...september }));
+    expect((await change("payments")).gstBasis).toBe("payments");
   });
 });

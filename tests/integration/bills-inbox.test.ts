@@ -9,7 +9,7 @@ import * as removeRoute from "@/app/api/bills/inbox/[itemId]/remove/route";
 import * as mailboxCheckRoute from "@/app/api/bills/inbox/mailboxes/[mailboxId]/check/route";
 import * as billsRoute from "@/app/api/bills/route";
 import * as mcpRoute from "@/app/api/mcp/route";
-import { setMailHostResolverForTests } from "@/lib/analytics/mail-host";
+import { setMailHostResolverForTests } from "@/lib/net/mail-host";
 import type { SessionUser } from "@/lib/auth/sessions";
 import type { DuplicateWarning } from "@/lib/bills/duplicates";
 import { getInboxItemContent, type InboxItem, listInbox, removeInboxItem } from "@/lib/bills/inbox";
@@ -44,11 +44,11 @@ const mocks = vi.hoisted(() => ({
     attachments: Array<{ name: string; size: number; read: () => Promise<Buffer> }>;
   }>,
 }));
-vi.mock("@/lib/crm/mail/service", async (original) => ({
+vi.mock("@/lib/email/mailbox-token", async (original) => ({
   ...(await original<object>()),
   reportMailboxToken: vi.fn(async () => ({ provider: "google", token: "test-token" })),
 }));
-vi.mock("@/lib/analytics/report-email-providers", () => ({
+vi.mock("@/lib/email/report-email-providers", () => ({
   listReportFolders: vi.fn(async () => [{ id: "Label_9", name: "Bills" }]),
   listImapFolders: vi.fn(async () => [{ id: "INBOX", name: "Inbox" }]),
   reportMessages: async function* () {

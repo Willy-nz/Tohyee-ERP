@@ -74,7 +74,7 @@ one switch.
 - It never reaches outside Tohyee: its automatic jobs are paused for good
   (`jobs_paused_at`, which a server admin can't turn on for it), and sending
   email, mailbox, bank, IRD and other connections, and adding people, are
-  refused for it (`src/lib/demo/guard.ts`). A **DEMO** badge shows in the top
+  refused for it (`src/lib/organisations/demo-guard.ts`). A **DEMO** badge shows in the top
   bar on every page.
 - **Reset** deletes it and makes it again; **Delete** drops its database and
   Analytics file. Both ask first, and both are for server admins, on the
@@ -101,10 +101,12 @@ were that date.
    `tests/integration/demo-farm.test.ts`, `tests/unit/demo-farm.test.ts`
    and this file.
 3. Take out the small hooks into the rest of Tohyee (search for `demo`):
-   - `src/lib/api/http.ts`, `src/lib/analytics/http.ts` and the members and
+   - `src/lib/organisations/demo-guard.ts` (delete it), and the lines that use
+     it below.
+   - `src/lib/api/http.ts`, `src/lib/crm/http.ts`, `src/lib/analytics/http.ts` and the members and
      handover routes under `src/app/api/organisations/[organisationId]/`:
      the `assertDemoAllows` lines.
-   - `src/lib/email/documents.ts` (`requireAccount`): the
+   - `src/lib/document-emails/documents.ts` (`requireAccount`): the
      `assertNotDemoForEmail` line.
    - `src/lib/safety/weekly-copy.ts` (`accountSender`): the
      `assertNotDemoForEmail` line.

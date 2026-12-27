@@ -1,5 +1,5 @@
 import { json, readJson, route, withOrganisation } from "@/lib/api/http";
-import { kickEmailOutbox } from "@/lib/email/outbox";
+import { kickEmailOutbox } from "@/lib/document-emails/outbox";
 import { voidSigningRequest } from "@/lib/signing/service";
 
 type Context = { params: Promise<{ requestId: string }> };

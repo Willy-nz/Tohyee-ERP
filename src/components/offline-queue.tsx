@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRecorder } from "@/components/offline-recorders";
 import { useOnline } from "@/components/offline-support";
 import { Badge, Button, ui } from "@/components/ui";
 import { useWorkspace } from "@/components/workspace";
 import { ApiError } from "@/lib/client/api";
 import { compressPhoto, type PhotoPlace, photoPlace } from "@/lib/offline/photos";
-import { newOperationId, type NewQueueItem, type OfflineQueue, QUEUE_STATUS_HELP, QUEUE_STATUS_LABELS, type QueueItem, type QueueRef, type ShownStatus, sharedQueue } from "@/lib/offline/queue";
+import { newOperationId, type NewQueueItem, type OfflineQueue, QUEUE_STATUS_HELP, QUEUE_STATUS_LABELS, type QueueItem, type QueueRef, type ShownStatus, sharedQueue, STUCK_HELP } from "@/lib/offline/queue";
 import type { SafetyFile } from "@/lib/safety/files";
 import { createDraftStore } from "@/lib/client/safety-drafts";
 import styles from "./offline-queue.module.css";
@@ -16,8 +17,13 @@ import styles from "./offline-queue.module.css";
  * until they can go, and the honest list of what's waiting.
  */
 
-/** The page's queue for this person and organisation, and its items (re-rendered on every change). */
-export function useOfflineQueue(organisationId: string): { queue: OfflineQueue | null; items: QueueItem[]; problem: string | null; failed: boolean } {
+/**
+ * The page's queue for this person and organisation, and its items
+ * (re-rendered on every change). `records: false` for something that only
+ * shows what's waiting: the offline banner says records are kept here only
+ * while something that records is on screen.
+ */
+export function useOfflineQueue(organisationId: string, { records = true }: { records?: boolean } = {}): { queue: OfflineQueue | null; items: QueueItem[]; problem: string | null; failed: boolean } {
   const { user } = useWorkspace();
   const [state, setState] = useState<{ key: string; queue: OfflineQueue | null; items: QueueItem[]; problem: string | null; failed: boolean }>({ key: "", queue: null, items: [], problem: null, failed: false });
   const key = `${user.id}|${organisationId}`;
@@ -40,7 +46,9 @@ export function useOfflineQueue(organisationId: string): { queue: OfflineQueue |
       stop();
     };
   }, [key, user.id, organisationId]);
-  return state.key === key ? state : { queue: null, items: [], problem: null, failed: false };
+  const known = state.key === key;
+  useRecorder(!records || !known ? null : state.failed || state.problem ? "storage_problem" : "keeps");
+  return known ? state : { queue: null, items: [], problem: null, failed: false };
 }
 
 export type SubmitResult = { state: "synced"; result: unknown; item: QueueItem } | { state: "waiting" | "unsaved"; item: QueueItem };
@@ -58,7 +66,8 @@ export async function submitThroughQueue(queue: OfflineQueue | null, input: NewQ
   if (navigator.onLine) await queue.sync();
   const item = queue.items().find((entry) => entry.operationId === added.operationId) ?? added;
   if (item.status === "synced") return { state: "synced", result: item.result, item };
-  if (item.status === "attention") {
+  // One that keeps failing isn't a refusal: it stays on the device.
+  if (item.status === "attention" && !item.stuck) {
     const message = item.error ?? "Tohyee refused it.";
     await queue.dismiss(item.operationId);
     throw new ApiError(message, 400);
@@ -112,13 +121,46 @@ export function QueueBadge({ status }: { status: ShownStatus }) {
   return <Badge tone={TONE[status]}>{QUEUE_STATUS_LABELS[status]}</Badge>;
 }
 
+/** Let it go, and for one that keeps failing, Try again: letting that go is asked twice, as only this device may have it. */
+function LetGo({ item, queue }: { item: QueueItem; queue: OfflineQueue }) {
+  const [sure, setSure] = useState(false);
+  const letGo = () => void queue.dismiss(item.operationId);
+  if (!item.stuck) {
+    return (
+      <Button type="button" variant="secondary" onClick={letGo}>
+        Let it go
+      </Button>
+    );
+  }
+  return sure ? (
+    <>
+      <p className={styles.problem}>Tohyee may not have this. Let go, it&apos;s deleted from this device{item.request.files?.length ? ", and a record that used it goes without it" : ""}.</p>
+      <Button type="button" variant="danger" onClick={letGo}>
+        Delete it from this device
+      </Button>{" "}
+      <Button type="button" variant="secondary" onClick={() => setSure(false)}>
+        Keep it
+      </Button>
+    </>
+  ) : (
+    <>
+      <Button type="button" variant="secondary" onClick={() => void queue.retry(item.operationId).then(() => queue.sync())}>
+        Try again
+      </Button>{" "}
+      <Button type="button" variant="secondary" onClick={() => setSure(true)}>
+        Let it go…
+      </Button>
+    </>
+  );
+}
+
 /**
  * What's on this device for a farm: each record's status in
  * words, Tohyee's reason when it was refused, and Send now / Let go.
  * Synced records stay listed for the day so people can see they went.
  */
 export function QueuedWork({ organisationId, farmId, kinds, title = "Recorded on this device", onSynced }: { organisationId: string; farmId: string; kinds?: string[]; title?: string; onSynced?: () => void }) {
-  const { queue, items, problem } = useOfflineQueue(organisationId);
+  const { queue, items, problem } = useOfflineQueue(organisationId, { records: false });
   // Something reached Tohyee: the screen's server records are read again.
   const syncedCount = items.filter((item) => item.status === "synced").length;
   useEffect(() => {
@@ -127,7 +169,7 @@ export function QueuedWork({ organisationId, farmId, kinds, title = "Recorded on
   const online = useOnline();
   const [busy, setBusy] = useState(false);
   const today = new Date().toDateString();
-  const shown = items.filter((item) => item.farmId === farmId && item.kind !== "safety.file" && (!kinds || kinds.some((kind) => item.kind.startsWith(kind))) && (item.status !== "synced" || new Date(item.syncedAt ?? item.updatedAt).toDateString() === today));
+  const shown = items.filter((item) => item.farmId === farmId && (item.kind === "safety.file" ? item.status === "attention" : !kinds || kinds.some((kind) => item.kind.startsWith(kind))) && (item.status !== "synced" || new Date(item.syncedAt ?? item.updatedAt).toDateString() === today));
   const elsewhere = items.filter((item) => item.farmId !== farmId && item.status !== "synced" && item.kind !== "safety.file").length;
   if (!shown.length && !problem && !elsewhere) return null;
   const waiting = shown.filter((item) => item.status === "waiting").length;
@@ -145,14 +187,10 @@ export function QueuedWork({ organisationId, farmId, kinds, title = "Recorded on
                 <QueueBadge status={status} />
               </div>
               <p className={ui.muted}>
-                {QUEUE_STATUS_HELP[status]} Recorded on this device {new Date(item.createdAt).toLocaleString("en-NZ", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}.
+                {item.stuck && status === "attention" ? STUCK_HELP : QUEUE_STATUS_HELP[status]} Recorded on this device {new Date(item.createdAt).toLocaleString("en-NZ", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}.
               </p>
-              {item.error ? <p className={styles.problem}>Tohyee said: {item.error}</p> : null}
-              {item.status === "attention" && queue ? (
-                <Button type="button" variant="secondary" onClick={() => void queue.dismiss(item.operationId)}>
-                  Let it go
-                </Button>
-              ) : null}
+              {item.error ? <p className={styles.problem}>{item.failures ? `Not sent yet: ${item.error}` : `Tohyee said: ${item.error}`}</p> : null}
+              {item.status === "attention" && queue ? <LetGo item={item} queue={queue} /> : null}
             </li>
           );
         })}

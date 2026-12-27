@@ -594,7 +594,7 @@ export const READ_TOOLS: readonly AiTool[] = (
     name: "gst_return",
     title: "GST return",
     description:
-      "Works out the GST return (GST101A boxes 5 to 15) for a period, on the organisation's GST basis, as Tohyee would. Nothing is filed or saved. Also lists filed returns that overlap the period. registration says whether GST registration covers all, part or none of the period, and whether a person has confirmed it; for a period with no registration there's no return (notRegistered: true), which isn't a nil return.",
+      "Works out the GST return (GST101A boxes 5 to 15) for a period, on the organisation's GST basis, as Tohyee would. Nothing is filed or saved. Also lists filed returns that overlap the period. registration says whether GST registration covers all, part or none of the period, and whether a person has confirmed it; for a period with no registration there's no return (notRegistered: true), which isn't a nil return. gaps lists earlier periods with no return in Tohyee: only the person knows whether each was filed elsewhere, so tell them and never claim that GST. lateClaims with held are left out of the figures. finalReturn and basisChange suggestions aren't in the boxes until the person adds them.",
     inputSchema: schema({ periodStart: DATE, periodEnd: DATE }, ["periodStart", "periodEnd"]),
     async run(tx, args) {
       const report = await calculateGstReturn(tx, { periodStart: args.periodStart, periodEnd: args.periodEnd });

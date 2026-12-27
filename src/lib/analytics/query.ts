@@ -2,7 +2,7 @@ import { valueLabelsFor } from "@/lib/analytics/value-labels";
 import { ValidationError } from "@/lib/errors";
 import { DECIMAL_RESULT, exactAverageSql, exactDivideSql } from "@/lib/analytics/decimal-sql";
 import { formulaIsMoneyRatio, formulaKeepsMoney, formulaRefs, parseFormula, type FormulaNode } from "@/lib/analytics/formula";
-import { lastDays, lastMonths, presetRange } from "@/lib/analytics/date-ranges";
+import { lastDays, lastMonths, presetRange } from "@/lib/date-ranges";
 import { columnKind, FILTER_OPS, MAX_LAST_DAYS, MAX_LAST_MONTHS, opAllowed, valueKind } from "@/lib/analytics/filters";
 import { cmp, dec } from "@/lib/money/decimal";
 import { todayIsoDate } from "@/lib/dates";

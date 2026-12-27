@@ -4,7 +4,7 @@ import { parseIsoDate } from "@/lib/dates";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { ValidationError } from "@/lib/errors";
 import { addDays, financialYearEnd, financialYearStart } from "@/lib/financial-year";
-import { getLivestockSettings } from "@/lib/livestock/movements";
+import { getLivestockSettings } from "@/lib/reports/livestock-settings";
 import type { EntityType } from "@/lib/organisations/entity";
 import { getOrganisationSettings } from "@/lib/organisations/settings";
 import { type Column, CONTENT_WIDTH, PdfWriter } from "@/lib/pdf/writer";

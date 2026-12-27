@@ -4,10 +4,11 @@ import { approveBill, createBill } from "@/lib/bills/service";
 import { createContact } from "@/lib/contacts/service";
 import { createItem } from "@/lib/items/service";
 import type { OrgTx } from "@/lib/db/org-transaction";
-import { printedDocument } from "@/lib/documents/print";
+import { printedDocument } from "@/lib/printed-documents/print";
 import { approveInvoice, createInvoice } from "@/lib/invoices/service";
-import { periodChecklist } from "@/lib/ledger/period-close";
-import { getOrganisationSettings, updateOrganisationSettings } from "@/lib/organisations/settings";
+import { getOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
+import { periodChecklist } from "@/lib/period-close/period-close";
 import { calculateGstReturn } from "@/lib/reports/gst-return";
 import {
   createTestOrganisation,

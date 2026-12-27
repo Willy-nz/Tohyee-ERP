@@ -1,12 +1,12 @@
-import { decodeText, RowError } from "@/lib/bank/formats/common";
-import { parseDelimited } from "@/lib/bank/formats/table";
-import { readXlsxRows } from "@/lib/bank/formats/xlsx";
+import { decodeText, RowError } from "@/lib/spreadsheets/delimited";
+import { parseDelimited } from "@/lib/spreadsheets/delimited";
+import { readXlsxRows } from "@/lib/spreadsheets/xlsx";
 import { writeAuditEvent } from "@/lib/audit";
 import { fromCsvCell } from "@/lib/csv";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { HttpError, ValidationError } from "@/lib/errors";
 import { date, money, number, yesNo } from "@/lib/import/values";
-import { requirePayrollAccess } from "@/lib/payroll/access";
+import { requirePayrollAccess } from "@/lib/organisations/payroll-access";
 import { createEmployee } from "@/lib/payroll/employees";
 import { KIWI_SAVER_STATUSES } from "@/lib/payroll/pay-calculation";
 import { optionalString, requireIdempotencyKey } from "@/lib/validation";

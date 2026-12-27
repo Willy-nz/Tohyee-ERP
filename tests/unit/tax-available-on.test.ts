@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { usualTaxCode } from "@/lib/accounts/types";
-import { codesForSide, isAvailableOn, ruleSides, sideRefusal, unavailableNote, type AvailableOn } from "@/lib/tax/available-on";
+import { codesForSide, isAvailableOn, ruleSides, sideRefusal, unavailableNote, type AvailableOn } from "@/lib/tax-available-on";
 import type { TaxCategory } from "@/lib/tax/categories";
 import { contactSalesTaxCode } from "@/lib/tax/exports";
 import { contactPurchaseTaxCode } from "@/lib/tax/purchase-defaults";

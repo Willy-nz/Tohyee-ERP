@@ -122,7 +122,7 @@ function AccountRow({ organisationId, account, isAdmin, onChanged }: { organisat
         {account.lastError ? <div className={ui.muted}>Last error: {account.lastError}</div> : null}
       </td>
       <td>
-        {account.status === "active" ? <Badge tone="green">Syncing</Badge> : <Badge tone="red">Paused</Badge>}{" "}
+        {account.status === "active" ? <Badge tone="green">Syncing</Badge> : <Badge tone="red">{account.status === "paused" ? "Paused" : "Disconnected"}</Badge>}{" "}
         {account.canSend ? <Badge tone="blue">Can send</Badge> : null}
         <div className={ui.muted}>{account.lastSyncAt ? `Last sync ${formatDateTime(account.lastSyncAt)}` : "Not synced yet"}</div>
       </td>

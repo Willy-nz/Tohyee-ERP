@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { dec } from "@/lib/money/decimal";
 import { ir3Return } from "@/lib/tax/income/ir3";
 import { ir4Return } from "@/lib/tax/income/ir4";
-import { nextYearStandard, type TaxpayerType, workpaper } from "@/lib/tax/income/rules";
+import { nextYearStandard, type TaxpayerType } from "@/lib/tax/income/rules";
+import { workpaper } from "@/lib/tax/income/workpaper";
 
 const paper = (type: TaxpayerType, income: string, credits: { tax?: string; imputation?: string; broughtForward?: string } = {}) =>
   workpaper({

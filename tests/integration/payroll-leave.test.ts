@@ -3,7 +3,7 @@ import type { SessionUser } from "@/lib/auth/sessions";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { coreQuery } from "@/lib/db/transactions";
 import { add, dec, divide, mul, sum, toFixedString } from "@/lib/money/decimal";
-import { setPayrollAccess } from "@/lib/payroll/access";
+import { setPayrollAccess } from "@/lib/organisations/payroll-access";
 import { createEmployee } from "@/lib/payroll/employees";
 import { createPayGroup } from "@/lib/payroll/groups";
 import { addDays } from "@/lib/payroll/leave/dates";
@@ -724,11 +724,16 @@ describeWithDatabase("Holidays Act leave in pay runs (HL1-HL42)", () => {
       expect(payslipLayout(special).earnings.map((row) => row.label)).toContain("Special leave: Special leave 1 Dec 2026, 1 day");
     });
 
-    it("the employment information file's hours paid include leave hours", async () => {
+    it("the employment information file's hours paid include an hourly employee's leave hours, and are 0 for a salary (LTF9)", async () => {
       await asJade((tx) => updatePaydayFilingSettings(tx, { employerIrdNumber: "123123123", contactName: "Jade", contactPhone: "034771234", contactEmail: "payroll@example.co.nz" }));
       const file = await asJade((tx) => makePayRunPaydayFilingFile(tx, approved["A:2026-07-13"].id));
       const aroha = file.content.split("\r\n").find((line) => line.split(",")[2] === "Aroha Salary")!.split(",");
-      expect(aroha[9]).toBe("4000");
+      // Her hours aren't held, so a week of leave is 0 too, not its 40 hours alone.
+      expect(aroha[9]).toBe("0");
+      const sick = await asJade((tx) => makePayRunPaydayFilingFile(tx, approved["B:2026-11-02"].id));
+      const ben = sick.content.split("\r\n").find((line) => line.split(",")[2] === "Ben Shift")!.split(",");
+      // 24 ordinary hours, and sick leave of 8 and 13.
+      expect(ben[9]).toBe("4500");
     });
   });
 

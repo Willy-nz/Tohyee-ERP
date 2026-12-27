@@ -34,7 +34,7 @@ Measure,PivotDimension,
 PivotGrain,TileQuery,
 Visual
 } from "@/lib/analytics/query";
-import { DATE_PRESETS,isDatePreset } from "@/lib/analytics/date-ranges";
+import { DATE_PRESETS,isDatePreset } from "@/lib/date-ranges";
 import { filterComplete } from "@/lib/analytics/filters";
 import { changeMeasure,fieldLabel,measureLabel,tableDescription,tableLabel } from "@/lib/analytics/labels";
 import { todayInBrowser } from "@/lib/format";

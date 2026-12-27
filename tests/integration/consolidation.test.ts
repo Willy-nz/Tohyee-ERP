@@ -17,7 +17,7 @@ import { approveInvoice, createInvoice } from "@/lib/invoices/service";
 import { postJournal } from "@/lib/ledger/journals";
 import { planVoidJournals, voidJournals } from "@/lib/ledger/void-journals";
 import { getOrganisation } from "@/lib/organisations/registry";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { createTestOrganisation, createTestUser, describeWithDatabase, inOrganisation, key, startTestServer, type TestServer } from "../helpers/test-server";
 
 /**

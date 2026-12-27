@@ -124,11 +124,18 @@ export function untilText(endsAt: string | Date): string {
   return new Date(endsAt).toLocaleTimeString("en-NZ", { hour: "numeric", minute: "2-digit" });
 }
 
+/**
+ * Which wording of the notice someone read before sharing. Put it up by one
+ * whenever who can see a position changes: a page still showing an older
+ * notice then can't start sharing until it's reloaded.
+ */
+export const SHARING_NOTICE_VERSION = 2;
+
 /** The short notice shown before anyone starts sharing (Privacy Act 2020, IPP 3). */
 export const SHARING_NOTICE: string[] = [
   "Tohyee keeps only where you were last seen, how accurate it was and when. No trail of where you've been.",
-  "People in this organisation who work on this farm can see it on the farm map while you share. No one else can.",
+  "People in this organisation who work on this farm can see it on the farm map while you share. An AI app one of them has connected to Tohyee can see it too. No one else can.",
   "It only sends while Tohyee is open on this phone. Locking the phone or switching apps stops it.",
-  "Your position is deleted when you stop sharing or the time runs out, and never kept for more than 24 hours. It isn't in exports, backups, the offline farm pack or AI tools.",
+  "Your position is deleted when you stop sharing or the time runs out, and never kept for more than 24 hours. It isn't in exports, backups or the offline farm pack. An AI app that has looked may keep what it saw.",
   "Starting and stopping are recorded (not your positions). Sharing is your choice: you can stop at any time, and no one can turn it on for you.",
 ];

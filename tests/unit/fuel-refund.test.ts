@@ -22,6 +22,17 @@ describe("fuel excise refund rules", () => {
     expect(guessLitres("Unleaded 250 litres", "1")).toBe("250.00");
     expect(guessLitres("Petrol 91", "312.5")).toBe("312.50");
     expect(guessLitres("Petrol", "1")).toBeNull();
+    // Commas only as thousands: 1,250 L is never 250, and 10,000L is never 0.
+    expect(guessLitres("Petrol 1,250 L", "1")).toBe("1250.00");
+    expect(guessLitres("10,000L", "1")).toBe("10000.00");
+    expect(guessLitres("1,250.5 litres", "1")).toBe("1250.50");
+    expect(guessLitres("Petrol 312.456 L", "1")).toBe("312.46");
+    // Not a thousands comma: left blank to be typed, or the quantity.
+    for (const text of ["Petrol 45,50 L", "Petrol 10,00L", "Petrol 1,2500 L", "Petrol 12,50,000 L", "Petrol 0,250 L"]) expect(guessLitres(text, "1"), text).toBeNull();
+    expect(guessLitres("Petrol 45,50 L", "45.5")).toBe("45.50");
+    // Nil litres is no figure.
+    expect(guessLitres("Petrol 0 L", "1")).toBeNull();
+    expect(guessLitres("Petrol 0.00 L", "312.5")).toBe("312.50");
   });
 
   it("FUEL5-FUEL7: tank, shares and the refund at 80.5276c", () => {

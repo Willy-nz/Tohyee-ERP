@@ -19,7 +19,7 @@ import { tenantMigrations } from "@/lib/db/migrations/tenant";
 import { coreQuery } from "@/lib/db/transactions";
 import { correctJournal, getJournal, type JournalWithLines } from "@/lib/ledger/journals";
 import { updatePeriodControls } from "@/lib/ledger/period-controls";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { addAllocation } from "@/lib/payroll/allocations";
 import { createEmployee, updateEmployee } from "@/lib/payroll/employees";
 import { createPayGroup } from "@/lib/payroll/groups";

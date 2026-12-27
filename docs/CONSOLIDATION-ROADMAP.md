@@ -25,7 +25,7 @@ The consolidation pages use components/consolidation.tsx, consolidation-chart-ma
 | 13 | AI tools list groups, read reports and maps, change mappings under permissions, save commentary | No transaction evidence, close inquiry or snapshot comparison tools. |
 | 14 | Integration suites consolidation, group-workspace, report-commentary, ai-mcp and ai-full-tools plus workspace units | Missing mixed-source mapping, independent review and six-country lifecycle coverage. |
 
-[Allwis group page](https://www.allwis.ai/multi-entity) and [feature catalogue](https://www.allwis.ai/features) advertise inherited setup, elimination, minority attribution and transaction drill-down. Treat these as product claims. Tohyee needs cross-database evidence with live permission checks to deliver equivalent drill-down. Group account mapping alone does not provision a chart.
+Drill-down to transactions needs evidence read across the members' databases with live permission checks. Group account mapping alone does not provision a chart.
 
 ## Delivery order
 
@@ -38,15 +38,11 @@ The consolidation pages use components/consolidation.tsx, consolidation-chart-ma
 
 Review against [NZ IFRS 10](https://standards.xrb.govt.nz/assets/dms-assets/NZ-IFRS-10-Jan25.pdf) paragraphs 7 and B86–B88 for control, intragroup elimination, uniform policies and timing. Consult the applicable versions of NZ IFRS 3 and 11 and NZ IAS 12, 21 and 28 before phases 2–5. The current difference line is an investigation aid. An unresolved amount is not an approved write-off. No claim of IFRS compliance.
 
-## CO17 — following common practice, not yet reviewed
-
-Reuse CO16. US marketing USD 1,000 and external rent USD 2,000 both map to 6910. At 1.70 the US column is NZD 5,100. Add the parent's 300, remove only marketing 1,700 and leave 3,700. The missing counter-entry produces a 1,700 debit difference. Profit is −700 −3,700 −1,700 = −6,100. Mark both and remove 5,100 once. For CO12 the combined profit 8,540 less 1,500 revenue plus 1,000 cost relief gives 8,040.
-
-Six-entity demonstration in the unit suite uses fictional rates and translated contributions. NZ parent 1,000, AU 100 × 1.10, UK 50 × 2, China 500 × .20, India 5,000 × .02 and Brazil 250 × .40 total NZD 1,510. Equal internal revenue and cost of 100 cancel. A 40 expense adjustment gives 1,470. This tests workpaper arithmetic only.
+CO17, the worked example for step 1, is in [examples/consolidation.md](examples/consolidation.md).
 
 ## Handoff
 
-Continue from this branch. Check the PR checks and rerun the PostgreSQL integration tests before merging. Verify migration numbering against main. Review CO17 alongside docs/ACCOUNTING-EXAMPLES.md. Start phase 2 in membership.ts, groups.ts and the Group tab. Keep groupOn and requireGroup as access boundaries. Do not bypass refuseCrossing. Re-test the workspace cache, MCP and stored snapshots whenever the report shape changes.
+Review CO17 in docs/examples/consolidation.md. Start phase 2 in membership.ts, groups.ts and the Group tab. Keep groupOn and requireGroup as access boundaries. Do not bypass refuseCrossing. Re-test the workspace cache, MCP and stored snapshots whenever the report shape changes.
 
 ### Phase 1 operating notes
 
@@ -54,6 +50,6 @@ Open either consolidated statement and expand Intercompany reconciliation. Filte
 
 On the P&L, expand Profit reconciliation. A debit of 1,700 removed from expenses increases profit by 1,700. Restoring that unmatched debit reduces it by 1,700. The adjustments section shows individual profit effects with group entry IDs. Read the same details in consolidated_report under workpaper.pairs and workpaper.profit.
 
-Save a copy as a bookkeeper or above across current and report-date entities. On Saved reports, a different admin or owner across both sets can enter a mandatory note and approve or return the copy. A fresh copy is needed after return. Old snapshots remain readable. Migration 0344 adds one append-only reviewer decision per saved report in its steward database. It does not update prior reports. Approval covers that copy only, never a journal or the period. A new run reads live books and settings. Exact source replay, close locks, transaction-level matching and approval of journal proposals are outstanding.
+Save a copy as a bookkeeper or above across current and report-date entities. On Saved reports, a different admin or owner across both sets can enter a mandatory note and approve or return the copy. A fresh copy is needed after return. Old snapshots remain readable. Migration 0361 adds one append-only reviewer decision per saved report in its steward database. It does not update prior reports. Approval covers that copy only, never a journal or the period. A new run reads live books and settings. Exact source replay, close locks, transaction-level matching and approval of journal proposals are outstanding.
 
 Local verification used the 0.78.2 dependency environment with the affected sources checked against 0.78.5. Run the current branch in CI for database, build and whole-suite results. The five focused unit files cover CO17, review and rendering, workspace, migration checksums and the human-only screen action. See the PR description for the continuation checklist.

@@ -161,7 +161,9 @@ export default function UsersPage() {
                         variant="secondary"
                         size="small"
                         onClick={() => {
-                          const password = window.prompt(`New temporary password for ${user.email} (10+ characters):`);
+                          const password = window.prompt(
+                            `New temporary password for ${user.email} (10+ characters).\n\nTheir authenticator app stays as it is. They're signed out everywhere, and their passkeys and connected apps are removed.`,
+                          );
                           if (password) {
                             void act(
                               () => api(`/api/admin/users/${user.id}`, { method: "PATCH", body: { newPassword: password } }),

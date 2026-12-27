@@ -1,5 +1,5 @@
 import { json, readJson, route, withOrganisation } from "@/lib/api/http";
-import { kickEmailOutbox } from "@/lib/email/outbox";
+import { kickEmailOutbox } from "@/lib/document-emails/outbox";
 import { signMeta } from "@/lib/signing/http";
 import { signAsMember } from "@/lib/signing/service";
 

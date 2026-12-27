@@ -12,7 +12,7 @@ import { approveInvoice, createInvoice, getInvoice, voidInvoice } from "@/lib/in
 import { getJournal } from "@/lib/ledger/journals";
 import { listTopBarNotices } from "@/lib/notices/top-bar";
 import { getOrganisation } from "@/lib/organisations/registry";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import {
   checkGoCardless,
   connectGoCardless,
@@ -108,6 +108,10 @@ async function fakeFetch(input: string, init?: RequestInit): Promise<Response> {
       throw new Error("socket hang up");
     }
     return Response.json({ payments: payment }, { status: 201 });
+  }
+  if (path === "/payments") {
+    const listed = gc.payments.filter((payment) => payment.links.mandate === url.searchParams.get("mandate"));
+    return Response.json({ payments: listed, meta: { cursors: { after: null } } });
   }
   const action = /^\/payments\/(\w+)\/actions\/(cancel|retry)$/.exec(path);
   if (action) {

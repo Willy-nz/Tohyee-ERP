@@ -3,7 +3,8 @@ import { parseIsoDate, todayIsoDate } from "@/lib/dates";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { assertSameRequest, requestHash } from "@/lib/idempotency";
-import { incomeYearOf, RD_ACTIVITY_KINDS, RD_PLACES, type RdActivityKind, type RdPlace } from "@/lib/rd/amounts";
+import { RD_ACTIVITY_KINDS, RD_PLACES, type RdActivityKind, type RdPlace } from "@/lib/rd/amounts";
+import { incomeYearOf } from "@/lib/tax/income-years";
 import {
   iso,
   loadHistory,

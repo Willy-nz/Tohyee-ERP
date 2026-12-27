@@ -1,6 +1,7 @@
 "use client";
 
 import { DocumentToolbar, useDocumentList } from "@/components/document-list-controls";
+import { DocumentPhoneRows, phoneRowStyles } from "@/components/document-phone-rows";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
@@ -77,7 +78,20 @@ function InvoiceList({ organisationId, filter, search, visible, sort, onSort }: 
   return (
     <>
       {moreError ? <Notice tone="error">{moreError}</Notice> : null}
-      <div className={ui.tableWrap}>
+      <DocumentPhoneRows
+        sort={sort}
+        onSort={onSort}
+        rows={invoices.map((invoice) => ({
+          id: invoice.id,
+          href: `/operations/invoices/${invoice.id}`,
+          name: invoice.contactName,
+          number: invoice.invoiceNumber ?? `Draft #${invoice.id}`,
+          due: invoice.dueDate,
+          total: invoice.total,
+          status: invoice.paidStatus ? <PaidStatusBadge status={invoice.paidStatus} /> : <InvoiceStatusBadge status={invoice.status} />,
+        }))}
+      />
+      <div className={`${ui.tableWrap} ${phoneRowStyles.notOnPhone}`}>
         <table className={ui.table}>
           <thead>
             <tr>

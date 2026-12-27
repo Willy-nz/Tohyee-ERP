@@ -1,5 +1,6 @@
 "use client";
 
+import { AmountInput } from "@/components/amount-input";
 import { InfoTip } from "@/components/info-tip";
 import { DateInput } from "@/components/date-input";
 import { useDocumentTaxCodes } from "@/components/document-tax-codes";
@@ -17,14 +18,14 @@ import { TrackingSelects, TrackingTagsText, useTracking } from "@/components/tra
 import { Badge, Button, Card, Empty, Field, Notice, Stat, ui, FormError } from "@/components/ui";
 import { useWorkspace } from "@/components/workspace";
 import type { Account } from "@/lib/accounts/service";
-import { billLineAccountProblem } from "@/lib/bills/accounts";
+import { billLineAccountProblem } from "@/lib/accounts/bill-line-accounts";
 import { api, errorMessage, newIdempotencyKey } from "@/lib/client/api";
 import { formatKmRate, incomeYearLabel, VEHICLE_TYPE_LABELS, VEHICLE_TYPES, type VehicleType } from "@/lib/expense-claims/mileage-types";
 import type { ExpenseClaim, ExpenseClaimMileage, ExpenseClaimStatus, ExpenseClaimSummary } from "@/lib/expense-claims/service";
 import { formatDate, formatDateTime, formatGstNumber, todayInBrowser, personName } from "@/lib/format";
 import { calculateInvoice, PAID_STATUS_LABELS } from "@/lib/invoices/amounts";
 import { isDecimalString } from "@/lib/money/decimal";
-import { codesForSide } from "@/lib/tax/available-on";
+import { codesForSide } from "@/lib/tax-available-on";
 import type { TrackingTags } from "@/lib/tracking/service";
 import { useConfirm } from "@/components/confirm-dialog";
 
@@ -249,7 +250,7 @@ export function ExpenseClaimEditor({
                   </select>
                 </td>
                 <td data-label="Amount" className={ui.num}>
-                  <input aria-label={`Receipt ${index + 1} amount`} inputMode="decimal" size={9} value={row.amount} onChange={(event) => set(index, { amount: event.target.value })} required />
+                  <AmountInput aria-label={`Receipt ${index + 1} amount`} size={9} value={row.amount} onChange={(typed) => set(index, { amount: typed })} required />
                   <div className={ui.muted}>GST {totals.lines[index]?.taxAmount}</div>
                 </td>
                 <td>
@@ -303,7 +304,7 @@ export function ExpenseClaimEditor({
                     </select>
                   </td>
                   <td data-label="Kilometres" className={ui.num}>
-                    <input aria-label={`Mileage ${index + 1} kilometres`} inputMode="decimal" size={7} value={row.km} onChange={(event) => setTrip(index, { km: event.target.value })} required />
+                    <AmountInput aria-label={`Mileage ${index + 1} kilometres`} size={7} value={row.km} onChange={(typed) => setTrip(index, { km: typed })} required />
                   </td>
                   <td data-label="Account">
                     <AccountSelect
@@ -588,7 +589,7 @@ function ClaimActions({ organisationId, claim, onChanged }: { organisationId: st
             <DateInput value={paymentDate} min={claim.claimDate ?? undefined} onChange={(event) => setPaymentDate(event.target.value)} />
           </Field>
           <Field label={`Amount (${current?.baseCurrency ?? ""})`}>
-            <input inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} />
+            <AmountInput value={amount} onChange={(typed) => setAmount(typed)} />
           </Field>
           <Field label="From">
             <AccountSelect accounts={accounts.data?.accounts ?? []} value={bank} onChange={setBankCode} filter={isPaymentAccount} ariaLabel="Bank account" />

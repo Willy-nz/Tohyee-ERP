@@ -1,4 +1,4 @@
-import { authorisationUrl, exchangeCode, googleAccountAddress, ProviderError, providerFetch, type ProviderApp, refreshAccess, type Tokens } from "@/lib/crm/mail/providers";
+import { authorisationUrl, exchangeCode, googleAccountAddress, ProviderError, providerFetch, type ProviderApp, refreshAccess, type Tokens } from "@/lib/email/oauth-providers";
 import { type Actor, type OrgTx, withOrganisationTransaction } from "@/lib/db/org-transaction";
 import { ConflictError, ForbiddenError, NotFoundError, UnavailableError, ValidationError } from "@/lib/errors";
 import { writeAuditEvent } from "@/lib/audit";
@@ -6,7 +6,7 @@ import { dropTablesWithPrefix, replaceTableSet, type TableCopy } from "@/lib/ana
 import { GA_CALLBACK_PATH, type GoogleProduct, newGoogleState } from "@/lib/analytics/google-analytics";
 import { rebuildShapedTablesForTables, shapesUsing } from "@/lib/analytics/shaped-tables";
 import { type LoadRun, requireAnalytics, RUN_COLUMNS, type RunRow, toRun } from "@/lib/analytics/sources";
-import { googleApp } from "@/lib/crm/mail/service";
+import { googleApp } from "@/lib/email/provider-apps";
 import type { OrganisationRecord } from "@/lib/organisations/registry";
 import { decryptSecret, encryptSecret, secretsAvailable } from "@/lib/secrets";
 

@@ -1,4 +1,5 @@
-import { json, readJson, route, searchParams, withCrm } from "@/lib/api/http";
+import { json, readJson, route, searchParams } from "@/lib/api/http";
+import { withCrm } from "@/lib/crm/http";
 import { createFollowUpRule, listFollowUpRules, listFollowUpRuns } from "@/lib/crm/follow-ups";
 
 /** The follow-up rules and their latest runs. Admins and owners only. */

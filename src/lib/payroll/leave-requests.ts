@@ -6,7 +6,7 @@ import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@
 import { formatDate } from "@/lib/format";
 import { assertSameRequest, requestHash } from "@/lib/idempotency";
 import { cmp, dec, isPositive, parseDecimalInput, sum, toFixedString, toPlainString } from "@/lib/money/decimal";
-import { hasPayrollAccess, PAYROLL_MINIMUM_ROLE } from "@/lib/payroll/access";
+import { hasPayrollAccess, PAYROLL_MINIMUM_ROLE } from "@/lib/organisations/payroll-access";
 import { daysInclusive, eachDay } from "@/lib/payroll/leave/dates";
 import { EMPLOYMENT_LEAVE_ACT_STARTS, LEAVE_TYPES, type LeaveType, NOT_SUPPORTED } from "@/lib/payroll/leave/rules";
 import { BEREAVEMENT_KINDS, type BereavementKind } from "@/lib/payroll/leave/sick";

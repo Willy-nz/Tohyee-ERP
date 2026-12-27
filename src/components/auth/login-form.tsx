@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { GoogleButton } from "@/components/auth/google-button";
@@ -195,8 +196,7 @@ export function LoginForm({
             {googleAvailable ? <GoogleButton purpose="sign_in" extra={{ next }} label="Sign in with Google" onError={setError} /> : null}
             {passkeyProblem ? <p className={styles.note}>{passkeyProblem}</p> : null}
             <p className={styles.text}>
-              Forgotten your password? A server admin can reset it from Users, or on the server with{" "}
-              <code>npm run admin -- set-password</code>.
+              <Link href="/login/forgotten-password">Forgotten your password?</Link>
             </p>
             <p className={styles.text}>
               <a href="/get-tohyee">Get Tohyee on this device</a>: put it on your phone or tablet&apos;s Home Screen.

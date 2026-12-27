@@ -12,9 +12,9 @@ import type { SessionUser } from "@/lib/auth/sessions";
 import { createContact } from "@/lib/contacts/service";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { coreQuery } from "@/lib/db/transactions";
-import { migrateOrganisation } from "@/lib/db/migrations";
+import { migrateOrganisation } from "@/lib/organisations/migrate";
 import { getOrganisation } from "@/lib/organisations/registry";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { addAllocation, allocationOn, listAllocations } from "@/lib/payroll/allocations";
 import { createEmployee, getEmployee, listEmployees, updateEmployee } from "@/lib/payroll/employees";
 import {
@@ -23,7 +23,7 @@ import {
   listPayrollGroups,
   updatePayGroup,
 } from "@/lib/payroll/groups";
-import { hasPayrollAccess, requirePayrollAccess } from "@/lib/payroll/access";
+import { hasPayrollAccess, requirePayrollAccess } from "@/lib/organisations/payroll-access";
 import { addPayRate, listPayRates, payRateOn } from "@/lib/payroll/pay-rates";
 import { createProject } from "@/lib/projects/service";
 import { createTrackingValue, getTrackingSetup } from "@/lib/tracking/service";

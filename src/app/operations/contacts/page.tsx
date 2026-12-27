@@ -10,6 +10,8 @@ import { type FormEvent, Suspense, useId, useState } from "react";
 import { RequireOrganisation } from "@/components/books";
 import { CustomFieldInputs, CustomValueCell, listColumns, startingValues, useCustomFields } from "@/components/custom-fields";
 import { useApiData } from "@/components/hooks";
+import { useChosenContacts } from "@/components/contact-picker";
+import { usePagedContacts } from "@/components/paged-contacts";
 import {
   ContactPeople,
   customerBody,
@@ -34,7 +36,7 @@ import { CURRENCY_MINOR_UNITS } from "@/lib/money/currency";
 import { RecordExtrasPanel } from "@/components/records/record-extras";
 import { COUNTRY_CHOICES, countryName, HOME_COUNTRY } from "@/lib/contacts/countries";
 import type { TaxCode } from "@/lib/tax/codes";
-import { codesForSide, unavailableNote } from "@/lib/tax/available-on";
+import { codesForSide, unavailableNote } from "@/lib/tax-available-on";
 import { formatRate } from "@/lib/documents/format";
 import { exportLabel } from "@/lib/tax/exports";
 
@@ -188,7 +190,6 @@ function ContactForm({
   customSetup,
   salespeople,
   customerSetup,
-  customers,
   contactId,
   crm,
   submitLabel,
@@ -202,8 +203,6 @@ function ContactForm({
   customSetup: CustomFieldSetup | null | undefined;
   salespeople: SalespeopleSetup | null | undefined;
   customerSetup: CustomerSetup | null | undefined;
-  /** Every contact, for the parent customer select. */
-  customers: Contact[];
   contactId: string | null;
   /** Whether the CRM is on, so a contact can be a prospect. */
   crm: boolean;
@@ -393,7 +392,6 @@ function ContactForm({
           setup={customerSetup}
           draft={draft.customer}
           onChange={(customer) => setDraft({ ...draft, customer })}
-          customers={customers}
           contactId={contactId}
         >
           <SalespersonField
@@ -480,11 +478,10 @@ function Contacts({ organisationId }: { organisationId: string }) {
   const [searchText, setSearchText] = useState("");
   const [search, setSearch] = useState("");
   const [showArchived, setShowArchived] = useState(false);
-  const contacts = useApiData<{ contacts: Contact[] }>("/api/contacts", {
-    organisationId,
-    search,
-    includeArchived: showArchived ? "true" : null,
-  });
+  // Customers or suppliers only, from the Contacts menu (?type=).
+  const type = useSearchParams().get("type");
+  // A page at a time: a shop can have thousands (the list grows with "Show more").
+  const contacts = usePagedContacts(organisationId, { search, type: type === "customers" || type === "suppliers" ? type : null, includeArchived: showArchived });
   // One idempotency key per "New contact" form, so a retried save can't add the contact twice.
   const [createKey, setCreateKey] = useState<string | null>(null);
   const [editing, setEditing] = useState<Contact | null>(null);
@@ -499,17 +496,9 @@ function Contacts({ organisationId }: { organisationId: string }) {
   const showPeople = Boolean(modules?.crm || modules?.reporting);
   const customerSetup = useCustomerSetup(organisationId);
   const taxCodes = useApiData<{ taxCodes: TaxCode[] }>("/api/tax/codes", { organisationId });
-  // Every contact (archived too), for parent names and the parent select.
-  const everyone = useApiData<{ contacts: Contact[] }>("/api/contacts", { organisationId, includeArchived: "true" });
-  const allContacts = everyone.data?.contacts ?? [];
-  const nameOf = (id: string | null) => allContacts.find((contact) => contact.id === id)?.name ?? null;
-  // Customers or suppliers only, from the Contacts menu (?type=).
-  const type = useSearchParams().get("type");
+  const rows = contacts.rows;
+  const parents = useChosenContacts(organisationId, rows.map((contact) => contact.parentContactId));
   const columns = listColumns(customSetup.data, "contact", type === "customers" ? ["customer"] : type === "suppliers" ? ["supplier"] : ["customer", "supplier"]);
-  const rows = (contacts.data?.contacts ?? []).filter((contact) =>
-    type === "customers" ? contact.isCustomer : type === "suppliers" ? contact.isSupplier : true,
-  );
-
   async function setArchived(contact: Contact, isArchived: boolean) {
     setStatus(null);
     try {
@@ -543,7 +532,6 @@ function Contacts({ organisationId }: { organisationId: string }) {
             customSetup={customSetup.data}
             salespeople={salespeople.data}
             customerSetup={customerSetup.data}
-            customers={allContacts}
             contactId={null}
             crm={crm}
             submitLabel="Add contact"
@@ -556,7 +544,6 @@ function Contacts({ organisationId }: { organisationId: string }) {
               setCreateKey(null);
               setStatus({ tone: "success", text: `Added ${result.contact.name}.` });
               contacts.reload();
-              everyone.reload();
             }}
           />
         </Card>
@@ -571,7 +558,6 @@ function Contacts({ organisationId }: { organisationId: string }) {
             customSetup={customSetup.data}
             salespeople={salespeople.data}
             customerSetup={customerSetup.data}
-            customers={allContacts}
             contactId={editing.id}
             crm={crm}
             submitLabel="Save changes"
@@ -584,7 +570,6 @@ function Contacts({ organisationId }: { organisationId: string }) {
               setEditing(null);
               setStatus({ tone: "success", text: `Saved ${result.contact.name}.` });
               contacts.reload();
-              everyone.reload();
             }}
           />
         </Card>
@@ -632,7 +617,7 @@ function Contacts({ organisationId }: { organisationId: string }) {
           ) : null}
         </form>
         {contacts.error ? <Notice tone="error">{contacts.error}</Notice> : null}
-        {contacts.data && rows.length === 0 ? (
+        {contacts.loaded && rows.length === 0 ? (
           <Empty>
             {search ? `No contacts match "${search}".` : showArchived ? "No contacts yet." : "No active contacts."}
             {canEdit && !search ? " Use New contact to add a customer or supplier." : ""}
@@ -658,7 +643,7 @@ function Contacts({ organisationId }: { organisationId: string }) {
                   <tr key={contact.id}>
                     <td>
                       {contact.name} {contact.isArchived ? <Badge>Archived</Badge> : null}
-                      {contact.parentContactId ? <div className={ui.muted}>Part of {nameOf(contact.parentContactId) ?? `#${contact.parentContactId}`}</div> : null}
+                      {contact.parentContactId ? <div className={ui.muted}>Part of {parents.get(contact.parentContactId)?.name ?? (parents.loading ? "…" : `#${contact.parentContactId}`)}</div> : null}
                       {contact.postalAddress ? (
                         <div className={ui.muted} style={{ whiteSpace: "pre-line" }}>
                           {contact.postalAddress}
@@ -734,6 +719,13 @@ function Contacts({ organisationId }: { organisationId: string }) {
             </table>
           </div>
         )}
+        {contacts.more ? (
+          <div>
+            <Button variant="secondary" disabled={contacts.loadingMore} onClick={contacts.more}>
+              Show more
+            </Button>
+          </div>
+        ) : null}
       </Card>
       {peopleOf && showPeople ? <ContactPeople key={peopleOf.id} organisationId={organisationId} contact={peopleOf} /> : null}
       {viewing ? (

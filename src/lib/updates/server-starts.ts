@@ -1,6 +1,6 @@
 import packageJson from "../../../package.json";
 import { coreQuery } from "@/lib/db/transactions";
-import type { OrganisationMigrationResult } from "@/lib/db/migrations";
+import type { OrganisationMigrationResult } from "@/lib/organisations/migrate";
 
 /**
  * A record of each server start: the version, the version

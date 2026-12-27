@@ -5,7 +5,7 @@ import { configuredOrigin } from "@/lib/auth/origin";
 import { crmAllows } from "@/lib/auth/roles";
 import { type CrmScope, seesLead } from "@/lib/crm/access";
 import { createSocialLead, getLead } from "@/lib/crm/leads";
-import { crmEnabled, requireCrm } from "@/lib/crm/switch";
+import { crmEnabled, requireCrm } from "@/lib/organisations/crm-switch";
 import { type Actor, assertOrganisationUsable, type OrgTx, withOrganisationTransaction } from "@/lib/db/org-transaction";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import { listOrganisationsForJobs } from "@/lib/organisations/admin";

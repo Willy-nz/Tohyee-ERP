@@ -7,7 +7,7 @@ import type { OrgTx } from "@/lib/db/org-transaction";
 import { tenantMigrations } from "@/lib/db/migrations/tenant";
 import { getInvoice } from "@/lib/invoices/service";
 import { getOrganisation } from "@/lib/organisations/registry";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { salesPlatformDiagnostics } from "@/lib/sales-platforms/diagnostics";
 import { settleGatewayDeposit, settlementGuidanceForLine } from "@/lib/sales-platforms/gateway-settlements";
 import { payoutGuidanceForLine, payoutMatchReport } from "@/lib/sales-platforms/payout-reconcile";

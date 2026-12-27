@@ -4,7 +4,7 @@ import type { Actor } from "@/lib/db/org-transaction";
 import { correctJournal, getJournalDetails, listJournals, postJournal } from "@/lib/ledger/journals";
 import { updatePeriodControls } from "@/lib/ledger/period-controls";
 import { add, cmp, dec, sub, toFixedString } from "@/lib/money/decimal";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { balanceSheet, profitAndLoss, trialBalance } from "@/lib/reports/financial";
 import {
   createTestOrganisation,
@@ -133,6 +133,8 @@ describeWithDatabase("ledger", () => {
         "conversion_balances",
         "farm_product_stock",
         "group_report_snapshots",
+        "group_snapshot_reviews",
+        "income_tax_filed_copies",
         "inventory_movements",
         "ledger_foreign_opening_balances",
         "ledger_fx_revaluation_documents",

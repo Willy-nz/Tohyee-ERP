@@ -14,6 +14,7 @@
  * coordinates and clocks, and use plain numbers, rounded.
  */
 
+import { isoDateAt } from "@/lib/dates";
 import { cmp, dec, divide, isZero, mul, sub, toPlainString, type Decimal } from "@/lib/money/decimal";
 import type { Position } from "@/lib/safety/shared";
 import { bufferFor, type ConsentData, type SystemSettings, type SystemType, type ZoneData, type PondData } from "@/lib/effluent/shared";
@@ -217,9 +218,10 @@ export type ApplicationFlags = {
 
 type AppRecord = { recordId: string; change: string; data: ApplicationData };
 
-/** Days between two ISO times' dates (NZ dates are the caller's concern; this uses the UTC day of each). */
+/** Calendar days between two moments' New Zealand dates: 7 am on 1 Dec to 2 pm on 21 Dec is 20, whatever their UTC days are. */
 function daysApart(a: string, b: string): number {
-  return Math.round((Date.parse(b.slice(0, 10)) - Date.parse(a.slice(0, 10))) / 86_400_000);
+  const day = (time: string) => Date.parse(isoDateAt(new Date(time)));
+  return Math.round((day(b) - day(a)) / 86_400_000);
 }
 
 /**

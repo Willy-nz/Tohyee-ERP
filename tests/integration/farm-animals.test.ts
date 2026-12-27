@@ -10,7 +10,7 @@ import { createMob, getMob, listMobs, mobAction } from "@/lib/farming/mobs";
 import { addPaddock, saveFarm, setFarmingEnabled } from "@/lib/farming/paddocks";
 import { recordTreatment } from "@/lib/farming/treatments";
 import { headCount, listMovements, setOpenings, updateLivestockSettings } from "@/lib/livestock/movements";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { uploadSafetyFile } from "@/lib/safety/files";
 import { findAiTool } from "@/lib/ai/catalogue";
 import { ToolFileAnswer } from "@/lib/ai/tools";

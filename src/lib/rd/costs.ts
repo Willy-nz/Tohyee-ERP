@@ -1,6 +1,7 @@
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { add, dec, sum, toFixedString, ZERO_DECIMAL, type Decimal } from "@/lib/money/decimal";
-import { incomeYearDates, incomeYearOf, RD_CATEGORY_LABELS, type RdCategory, type RdIneligibleReason } from "@/lib/rd/amounts";
+import { RD_CATEGORY_LABELS, type RdCategory, type RdIneligibleReason } from "@/lib/rd/amounts";
+import { incomeYearDates, incomeYearOf } from "@/lib/tax/income-years";
 import { assetSharesForYear } from "@/lib/rd/assets";
 import { optionalIncomeYear, rdSettings, yearLabel } from "@/lib/rd/common";
 import { approvedYearsFor, type RdActivityRef } from "@/lib/rd/register";

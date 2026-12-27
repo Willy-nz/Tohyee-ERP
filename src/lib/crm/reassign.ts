@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { writeAuditEvent } from "@/lib/audit";
 import { crmAllows } from "@/lib/auth/roles";
 import type { CrmScope } from "@/lib/crm/access";
-import { requireCrm } from "@/lib/crm/switch";
+import { requireCrm } from "@/lib/organisations/crm-switch";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { ValidationError } from "@/lib/errors";
 import {

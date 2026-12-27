@@ -1,4 +1,4 @@
-import { RequestLimiter } from "@/lib/ai/limits";
+import { RequestLimiter } from "@/lib/net/request-limiter";
 import { type Actor, assertOrganisationUsable, type OrgTx, withOrganisationTransaction } from "@/lib/db/org-transaction";
 import { getOrganisation, parseOrganisationId } from "@/lib/organisations/registry";
 import { loadMemberNames } from "@/lib/people/names";

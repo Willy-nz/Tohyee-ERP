@@ -1,6 +1,7 @@
-import { RequestLimiter } from "@/lib/ai/limits";
+import { RequestLimiter } from "@/lib/net/request-limiter";
 import { sessionMetaFrom } from "@/lib/auth/sessions";
 import { TooManyRequestsError } from "@/lib/errors";
+import { addressGroup } from "@/lib/net/address-group";
 
 /**
  * A light per-address limit on the sign-in routes, on top of the
@@ -15,7 +16,13 @@ export const SIGN_IN_TRIES_PER_MINUTE = 30;
 
 const limiter = new RequestLimiter(SIGN_IN_TRIES_PER_MINUTE);
 
-export function assertSignInRate(request: Request): void {
+/** What a request's tries are counted under in every per-address limit, or null when its address isn't known. */
+export function limitKeyFor(request: Request): string | null {
   const address = sessionMetaFrom(request).ipAddress;
+  return address ? addressGroup(address) : null;
+}
+
+export function assertSignInRate(request: Request): void {
+  const address = limitKeyFor(request);
   if (address && !limiter.take(address)) throw new TooManyRequestsError("Too many sign-in attempts from this address. Wait a minute, then try again.");
 }
