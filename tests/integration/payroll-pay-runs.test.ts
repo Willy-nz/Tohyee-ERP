@@ -474,7 +474,8 @@ describeWithDatabase("payroll pay items and pay runs (PRUN1-PRUN11)", () => {
         ),
       );
       expect(audit.rows.map((row) => row.event_type)).toEqual(["payroll_pay_run.created", "ledger.journal_posted", "payroll_pay_run.approved"]);
-      const details = JSON.stringify(audit.rows.map((row) => row.details));
+      // Without ids: a random one can hold the same digits as an amount.
+      const details = JSON.stringify(audit.rows.map((row) => row.details)).replace(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/g, "id");
       for (const amount of ["4786.54", "2692.31", "898.58", "3699.50", "2000"]) expect(details).not.toContain(amount);
     });
 

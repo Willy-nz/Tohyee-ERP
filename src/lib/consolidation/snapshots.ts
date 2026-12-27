@@ -5,8 +5,9 @@ import { consolidatedBalanceSheet, consolidatedProfitAndLoss } from "@/lib/conso
 import { withSteward } from "@/lib/consolidation/steward";
 import type { ConsolidatedReport, ConsolidationMember } from "@/lib/consolidation/types";
 import { withCoreTransaction } from "@/lib/db/transactions";
-import { NotFoundError } from "@/lib/errors";
-import { requireId, requireOneOf } from "@/lib/validation";
+import { roleAtLeast } from "@/lib/auth/roles";
+import { ConflictError, ForbiddenError, NotFoundError } from "@/lib/errors";
+import { requireString, requireId, requireOneOf } from "@/lib/validation";
 
 /**
  * Saved consolidated reports (Codex, delegated by owner). Saving runs the report on the server and keeps
@@ -31,7 +32,21 @@ export type ReportSnapshotSummary = {
   savedAt: string;
 };
 
-export type ReportSnapshot = ReportSnapshotSummary & { body: ConsolidatedReport };
+type Review = { decision: "approved" | "returned"; note: string; reviewer: string; reviewedAt: string };
+export type ReportSnapshot = ReportSnapshotSummary & {
+  body: ConsolidatedReport;
+  review: Review | null;
+  canReview: boolean;
+  approvalBlock: string | null;
+};
+
+export function approvalBlock(body: ConsolidatedReport): string | null {
+  if (!body.workpaper || (body.kind === "profit_and_loss" && !body.workpaper.profit)) return "Save a fresh copy with a workpaper before approval.";
+  if (body.notices.length || body.workpaper.pairs.some((pair) => pair.difference !== "0.00")) return "Resolve the report warnings and pair differences, then save a new copy.";
+  if (body.workpaper.profit && body.workpaper.profit.unexplained !== "0.00") return "The profit bridge does not reconcile.";
+  if (body.kind === "balance_sheet" && (!body.totals[0] || body.totals[0].consolidated !== body.totals[1]?.consolidated)) return "The balance sheet does not balance.";
+  return null;
+}
 
 export type ReportSnapshotList = {
   snapshots: ReportSnapshotSummary[];
@@ -76,6 +91,10 @@ export async function saveReportSnapshot(user: GroupUser, groupIdInput: unknown,
   const kind = requireOneOf(input.report, "report", ["profit_and_loss", "balance_sheet"] as const);
   const report = kind === "profit_and_loss" ? await consolidatedProfitAndLoss(user, group.id, { from: input.from, to: input.to }) : await consolidatedBalanceSheet(user, group.id, { asAt: input.asAt ?? input.to });
   const members = report.group.members;
+  const roles = await rolesOf(user.id);
+  if (members.some(({ organisationId }) => !roleAtLeast(roles.get(organisationId) ?? "viewer", "bookkeeper"))) {
+    throw new ForbiddenError("Saving requires bookkeeper access to every organisation on the report date.");
+  }
   const saved = await withSteward(user, group, (tx) =>
     tx.query<Row>(
       `insert into group_report_snapshots (group_id, group_name, report, period_from, period_to, currency_code, member_ids, members, group_version, body, saved_by_user_id, saved_by_email)
@@ -122,11 +141,37 @@ export async function listReportSnapshots(user: GroupUser, groupIdInput: unknown
 export async function getReportSnapshot(user: GroupUser, groupIdInput: unknown, idInput: unknown): Promise<ReportSnapshot> {
   const group = await requireGroup(user, groupIdInput);
   const id = requireId(idInput, "snapshotId");
-  const found = await withSteward(user, group, (tx) => tx.query<Row & { body: ConsolidatedReport }>(`select ${COLUMNS}, body from group_report_snapshots where id = $1 and group_id = $2`, [id, group.id]), {
+  const found = await withSteward(user, group, (tx) => tx.query<Row & { body: ConsolidatedReport; saved_by_user_id: string | null; review: Review | null }>(
+      `select ${COLUMNS}, body, saved_by_user_id,
+         (select jsonb_build_object('decision', decision, 'note', note, 'reviewer', reviewer_email, 'reviewedAt', reviewed_at)
+            from group_snapshot_reviews where snapshot_id = group_report_snapshots.id) as review
+       from group_report_snapshots where id = $1 and group_id = $2`, [id, group.id]), {
     readOnly: true,
   });
   const row = found.rows[0];
   const roles = await rolesOf(user.id);
   if (!row || !row.member_ids.every((member) => sees(roles, member))) throw new NotFoundError("Saved report not found.");
-  return { ...summary(row), body: row.body };
+  const canReview = !!row.saved_by_user_id && row.saved_by_user_id !== user.id &&
+    [...row.member_ids, ...group.members.map((member) => member.organisationId)].every((org) => roleAtLeast(roles.get(org) ?? "viewer", "admin"));
+  return { ...summary(row), body: row.body, review: row.review, canReview, approvalBlock: approvalBlock(row.body) };
+}
+
+// One immutable decision per copy. A return requires a new snapshot, never
+// an edit to the original report or a change in the underlying ledgers.
+export async function reviewSnapshot(user: GroupUser, groupId: unknown, snapshotId: unknown, input: Record<string, unknown>) {
+  const group = await requireGroup(user, groupId);
+  const snapshot = await getReportSnapshot(user, group.id, snapshotId);
+  if (!snapshot.canReview) throw new ForbiddenError("An independent admin or owner of every current and saved member must review this report.");
+  const decision = requireOneOf(input.decision, "decision", ["approved", "returned"] as const);
+  const note = requireString(input.note, "Review note", { maxLength: 2000 });
+  if (decision === "approved" && snapshot.approvalBlock) throw new ConflictError(snapshot.approvalBlock);
+  const saved = await withSteward(user, group, (tx) => tx.query(
+    `insert into group_snapshot_reviews (snapshot_id, decision, note, reviewer_id, reviewer_email)
+     select id, $3, $4, $5::uuid, $6 from group_report_snapshots
+      where id = $1 and group_id = $2 and saved_by_user_id <> $5::uuid
+     on conflict (snapshot_id) do nothing returning snapshot_id`,
+    [snapshot.id, group.id, decision, note, user.id, user.email],
+  ));
+  if (!saved.rowCount) throw new ConflictError("This copy was already reviewed. Reload to see the decision.");
+  return getReportSnapshot(user, group.id, snapshot.id);
 }

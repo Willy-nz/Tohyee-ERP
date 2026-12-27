@@ -133,6 +133,7 @@ describeWithDatabase("ledger", () => {
         "conversion_balances",
         "farm_product_stock",
         "group_report_snapshots",
+        "group_snapshot_reviews",
         "income_tax_filed_copies",
         "inventory_movements",
         "ledger_foreign_opening_balances",

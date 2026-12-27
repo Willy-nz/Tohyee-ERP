@@ -15,6 +15,7 @@ export const REPORTS_COVERAGE: Record<string, ScreenCoverage> = {
   "PUT /api/consolidation/groups/[groupId]/members": {"next": "groups"},
   "PUT /api/consolidation/groups/[groupId]/rates": {"next": "groups"},
   "PUT /api/consolidation/groups/[groupId]": {"next": "groups"},
+  "POST /api/consolidation/groups/[groupId]/snapshots/[snapshotId]": {"person": "An independent reviewer must sign off or return the saved group report."},
   "POST /api/consolidation/groups/[groupId]/snapshots": {"next": "groups"},
   "PUT /api/consolidation/groups/[groupId]/stage-mappings": {"next": "groups"},
   "PUT /api/consolidation/groups/[groupId]/steward": {"next": "groups"},

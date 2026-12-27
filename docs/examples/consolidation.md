@@ -333,6 +333,30 @@ Setup:
     (the accounts to look at, unless asked for all), and a Full access key
     whose owner is an admin of every organisation sets it with
     `set_consolidation_chart_mapping`, under the same rules.
+- **CO17** Only the marked account is eliminated (21 Dec 2026; built by
+  ChatGPT; following common practice, not yet reviewed). Reuses CO16, with
+  the US office's 6500 Marketing (USD 1,000.00) and 7100 Office rent (USD
+  2,000.00, paid to an outside landlord) both mapped to the parent's 6910
+  Advertising.
+  - At 1.70 the US column on 6910 is 5,100.00, and New Zealand's is 300.00.
+    Only Marketing is marked as intercompany, so only **1,700.00** comes
+    off: 6910 consolidates to **3,700.00**. (Before this, the whole
+    5,100.00 came off, and again for each marked account on the line.)
+  - Nothing in the parent answers it, so 1,700.00 shows as an intercompany
+    difference (CO9): profit is -700.00 - 3,700.00 - 1,700.00 =
+    **-6,100.00**, the same as the two organisations combined.
+  - Marking both accounts takes off 5,100.00, once.
+  - The balance sheet is the same: the US bank account (USD 15,500.00) and
+    the deposit (USD 1,500.00) both on 1290 are 28,900.00, and only the
+    marked deposit's 2,550.00 comes off, leaving **26,350.00**.
+  - **The reconciliation** under each report lists every pair with its
+    accounts, amounts, rates and difference, and for profit and loss how
+    the members' profits become the group's. For CO12: 8,540.00 less
+    1,500.00 of revenue plus 1,000.00 of cost is **8,040.00**.
+  - **Reviewing a saved copy.** An admin or owner of every member, other
+    than the person who saved it, approves or returns it once, with a note.
+    Approving is refused while the copy has notices or differences. It
+    covers that copy only: nothing is posted or locked.
 - **FX1** Holdings (NZD) turns on ECB rates. The ECB's rates for 5 Oct 2026
   are, per EUR, NZD 1.9000 and AUD 1.7000, so Holdings' list gets AUD
   **1.117647** on 5 Oct, from "European Central Bank". A rate the owner typed for
@@ -342,8 +366,10 @@ Setup:
   the next run tries again, and the settings show when the last rates came
   in.
 
-Built (core migration 0007, tenant migration 0102).
-Test: `tests/integration/consolidation.test.ts` (CO1-CO12, CO15, CO16, FX1);
+Built (core migration 0007, tenant migrations 0102 and 0361).
+Test: `tests/integration/consolidation.test.ts` (CO1-CO12, CO15-CO17, FX1);
+`tests/unit/consolidation-workpaper.test.ts` and
+`tests/unit/consolidation-review.test.ts` (CO17);
 `tests/integration/group-workspace.test.ts` and
 `tests/unit/group-workspace.test.ts` (CO13, CO14; the tests use the
 same dates and numbers with a made-up Harakeke group). AI

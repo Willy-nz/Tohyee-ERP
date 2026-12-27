@@ -4,7 +4,7 @@ import { addGroupCustomerLink, createGroupCustomer, listGroupCustomers, removeGr
 import { createAdjustment, createGroup, listGroups, requireGroup, setMembershipDates, setRateOverride, setSteward, updateGroup } from "@/lib/consolidation/groups";
 import { planGroupRecordMove } from "@/lib/consolidation/move-plan";
 import { consolidatedBalanceSheet, consolidatedProfitAndLoss } from "@/lib/consolidation/report";
-import { getReportSnapshot, listReportSnapshots, saveReportSnapshot } from "@/lib/consolidation/snapshots";
+import { reviewSnapshot, getReportSnapshot, listReportSnapshots, saveReportSnapshot } from "@/lib/consolidation/snapshots";
 import { listStageMappings, saveStageMappings } from "@/lib/consolidation/stage-mappings";
 import { groupWorkspace, TAX_NOTE } from "@/lib/consolidation/workspace";
 import { workspaceCacheSize } from "@/lib/consolidation/workspace-cache";
@@ -214,6 +214,17 @@ describeWithDatabase("group workspace (CO13)", () => {
     const saved = await saveReportSnapshot(me(), groupId, { report: "balance_sheet", asAt: "2026-10-31" });
     expect(saved.members.map((member) => member.organisationId)).toEqual([ids.holdings, ids.pty, ids.retail]);
     await expect(saveReportSnapshot(asVic(), groupId, { report: "balance_sheet" })).rejects.toThrow(/bookkeeper or above/);
+    await expect(reviewSnapshot(me(), groupId, saved.id, { decision: "approved", note: "Self" })).rejects.toThrow(/independent/);
+    await expect(reviewSnapshot(asVic(), groupId, saved.id, { decision: "returned", note: "Check" })).rejects.toThrow(/independent/);
+    const reviewer = await createTestUser("gw-review@example.com", { displayName: "Reviewer" });
+    for (const org of Object.values(ids)) {
+      await coreQuery("insert into organisation_members (organisation_id, user_id, role) values ($1, $2, 'admin')", [org, reviewer.id]);
+    }
+    const decision = { decision: "returned", note: "Revisit currency translation" };
+    await reviewSnapshot(reviewer, groupId, saved.id, decision);
+    await expect(reviewSnapshot(reviewer, groupId, saved.id, decision)).rejects.toThrow(/already reviewed/);
+    expect((await getReportSnapshot(me(), groupId, saved.id)).review).toMatchObject(decision);
+    await expect(as(ids.holdings, (tx) => tx.query("delete from group_snapshot_reviews"))).rejects.toThrow();
     // The snapshot is kept by the steward, never changed.
     await expect(as(ids.holdings, (tx) => tx.query("update group_report_snapshots set group_name = 'x'"))).rejects.toThrow();
 
