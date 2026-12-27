@@ -189,21 +189,21 @@ export function TreatFlow({ organisationId, farm, mob, onClose }: Pick<FarmConte
             <input type="time" value={answers.givenTime} onChange={(event) => set({ givenTime: event.target.value })} />
           </Field>
           <p className={ui.muted}>
-            With the time, milk withholding counts from it exactly. <InfoTip label="Time given">Without a time, the hours count from the end of the day, to be safe. The time is the farm&apos;s local time.</InfoTip>
+            With the time, meat and milk withholding count from it exactly. <InfoTip label="Time given">Without a time, they count from the end of the day, to be safe. The time is the farm&apos;s local time.</InfoTip>
           </p>
         </Step>
       );
     default: {
-      const meat = meatSafeOn(answers.day, answers.meat === "" ? null : Number(answers.meat));
       const givenTime = parseTimeGiven(answers.givenTime) ?? null;
+      const meat = meatSafeOn(answers.day, answers.meat === "" ? null : Number(answers.meat), givenTime);
       const milk = milkSafeFrom(answers.day, answers.milk === "" ? null : Number(answers.milk), givenTime);
       const lines: Array<[string, string]> = [
         ["Mob", head < mob.head ? `${head} of ${mob.name}: ${answers.animals}` : `${mob.name} (${mob.head})`],
         ["Product", answers.product],
         ["Dose", answers.dose],
         ["Used", answers.quantity ? `${answers.quantity} ${answers.unit}` : "Not recorded"],
-        ["Safe for slaughter from", meat ? formatDate(meat) : "No meat withholding entered"],
-        ["Milk safe from", milk ? `${safeText(milk, formatDate)} (${milkBasisText(givenTime)})` : "No milk withholding entered"],
+        ["Safe for slaughter from", meat ? `${safeText(meat, formatDate)} (${milkBasisText(givenTime)})` : "Not entered: shown as unknown"],
+        ["Milk safe from", milk ? `${safeText(milk, formatDate)} (${milkBasisText(givenTime)})` : "Not entered: shown as unknown"],
         ["Given by", answers.givenBy],
         ["Day", `${formatDate(answers.day)}${givenTime ? `, ${timeText(givenTime)}` : ""}`],
       ];
@@ -223,6 +223,12 @@ export function TreatFlow({ organisationId, farm, mob, onClose }: Pick<FarmConte
       );
     }
   }
+}
+
+/** Which withholding was left blank, if any. */
+function blankText(treatment: Treatment): string {
+  const blank = [treatment.meatWithholdingDays === null ? "meat" : "", treatment.milkWithholdingHours === null ? "milk" : ""].filter(Boolean);
+  return blank.length ? `${blank.join(" and ")} withholding not entered` : "";
 }
 
 /** The register and the audit exports (TRT6). */
@@ -249,7 +255,7 @@ export function TreatmentsCard({ organisationId, farmId, version }: { organisati
           rows={list.slice(0, 8).map((t) => ({
             key: t.id,
             title: shortDate(t.treatedOn, today),
-            parts: [t.mobName ?? t.animals ?? "", t.product, `${t.head} head`, t.meatSafeOn && t.meatSafeOn > today ? `meat ${shortDate(t.meatSafeOn, today)}` : "", t.milkSafeFrom && t.milkSafeFrom > today ? `milk ${safeText(t.milkSafeFrom, (iso) => shortDate(iso, today))} (${milkBasisText(t.givenTime)})` : ""],
+            parts: [t.mobName ?? t.animals ?? "", t.product, `${t.head} head`, t.meatSafeOn && t.meatSafeOn > today ? `meat ${safeText(t.meatSafeOn, (iso) => shortDate(iso, today))}` : "", t.milkSafeFrom && t.milkSafeFrom > today ? `milk ${safeText(t.milkSafeFrom, (iso) => shortDate(iso, today))}` : "", blankText(t), t.unmatchedTags ? `no animal tagged ${t.unmatchedTags.join(", ")}` : ""],
             details: (
               <p>
                 {t.dose}

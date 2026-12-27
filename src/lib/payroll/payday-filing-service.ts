@@ -150,11 +150,13 @@ async function loadEmployees(tx: OrgTx, runId: string): Promise<EmployeeRow[]> {
             e.start_date::text, coalesce(pe.finish_date, e.finish_date)::text as finish_date, e.ird_number_ciphertext,
             -- Hours on earnings lines, and the hours of leave and public holidays paid in the period. A leave
             -- line's hours are its leave hours (its quantity, if it has one, may not be in hours), and no line
-            -- is counted twice.
-            (select round(coalesce(sum(case when l.leave_hours is not null
+            -- is counted twice. Pay with no hours held for its ordinary time (a salary) is 0 throughout, as the
+            -- specification says, not just the hours of its leave (PF1, LTF9).
+            (select case when bool_or(p.kind = 'ordinary_time') and not bool_or(p.kind = 'ordinary_time' and l.quantity is not null)
+                         then '0.00' else round(coalesce(sum(case when l.leave_hours is not null
                                               and l.leave_type in ('annual', 'sick', 'bereavement', 'family_violence',
                                                                    'alternative', 'public_holiday', 'public_holiday_worked')
-                                            then l.leave_hours else coalesce(l.quantity, 0) end), 0), 2)::text
+                                            then l.leave_hours else coalesce(l.quantity, 0) end), 0), 2)::text end
                from payroll_pay_run_lines l join payroll_pay_items p on p.id = l.pay_item_id
               where l.pay_run_id = pe.pay_run_id and l.employee_id = pe.employee_id
                 and p.category = 'earnings') as hours,

@@ -1,11 +1,12 @@
 import { inflateRawSync } from "node:zlib";
+import { SaxesParser } from "saxes";
 import { RowError } from "@/lib/bank/formats/common";
 
 /**
  * A small reader for Excel .xlsx files: the first worksheet's cells as text,
  * row by row. An .xlsx file is a zip of XML files; this reads the zip's
  * central directory, inflates the parts it needs with Node's zlib, and reads
- * shared strings and cell values. Dates stay as Excel serial numbers, which
+ * shared strings and cell values with a streaming parser. Dates stay as Excel serial numbers, which
  * the date reader understands. Formulas give their last calculated value.
  * Older binary .xls files aren't supported.
  */
@@ -19,6 +20,10 @@ const MAX_COLUMNS = 16_384;
 export const MAX_XLSX_ROWS = 100_000;
 /** Cells kept in all, so a few rows can't claim the last column each and use up memory. */
 const MAX_CELLS = 2_000_000;
+/** How deeply elements can sit inside each other. Real sheets use about ten levels. */
+const MAX_DEPTH = 100;
+/** Small faults a parser can read past (a stray control character, say) before the file counts as damaged. */
+const MAX_XML_FAULTS = 1000;
 
 type ZipEntry = { method: number; compressedSize: number; size: number; localOffset: number };
 
@@ -86,16 +91,83 @@ export function decodeXml(text: string): string {
     if (entity === "quot") return '"';
     if (entity === "apos") return "'";
     const code = entity.startsWith("#x") ? parseInt(entity.slice(2), 16) : parseInt(entity.slice(1), 10);
-    return Number.isFinite(code) ? String.fromCodePoint(code) : "";
+    return code <= 0x10ffff ? String.fromCodePoint(code) : "";
   });
 }
 
-function textRuns(xml: string): string {
-  let out = "";
-  for (const match of xml.matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>|<t(?:\s[^>]*)?\/>/g)) {
-    out += decodeXml(match[1] ?? "");
+type XmlHandlers = {
+  open: (name: string, attributes: Record<string, string>, selfClosing: boolean) => void;
+  text?: (text: string) => void;
+  close?: (name: string) => void;
+};
+
+/** Reads one of the file's XML parts from start to end, giving each element by its name without a prefix. */
+function readXml(xml: string, handlers: XmlHandlers): void {
+  const parser = new SaxesParser();
+  const local = (name: string) => name.slice(name.indexOf(":") + 1);
+  let depth = 0;
+  let faults = 0;
+  parser.on("error", () => {
+    faults += 1;
+    if (faults > MAX_XML_FAULTS) throw new RowError("The .xlsx file is damaged.");
+  });
+  parser.on("opentag", (tag) => {
+    depth += 1;
+    if (depth > MAX_DEPTH) throw new RowError("The .xlsx file is damaged.");
+    handlers.open(local(tag.name), tag.attributes as Record<string, string>, tag.isSelfClosing);
+  });
+  parser.on("closetag", (tag) => {
+    depth -= 1;
+    handlers.close?.(local(tag.name));
+  });
+  if (handlers.text) {
+    parser.on("text", handlers.text);
+    parser.on("cdata", handlers.text);
   }
-  return out;
+  parser.write(xml).close();
+}
+
+/** Where the workbook's first sheet is, from the workbook and its list of parts. */
+function firstSheetPath(workbook: string, rels: string): string | null {
+  let id: string | undefined;
+  readXml(workbook, {
+    open: (name, attributes) => {
+      if (name === "sheet") id ??= Object.entries(attributes).find(([key]) => key.endsWith(":id"))?.[1];
+    },
+  });
+  if (!id) return null;
+  let target: string | undefined;
+  readXml(rels, {
+    open: (name, attributes) => {
+      if (name === "Relationship" && attributes.Id === id) target ??= attributes.Target;
+    },
+  });
+  if (!target) return null;
+  return target.startsWith("/") ? target.slice(1) : `xl/${target.replace(/^\.\//, "")}`;
+}
+
+/** The workbook's shared strings, in order: each is the text of its runs joined together. */
+function readSharedStrings(xml: string): string[] {
+  const shared: string[] = [];
+  let current: string | null = null;
+  let inText = false;
+  readXml(xml, {
+    open: (name) => {
+      if (name === "si") current = "";
+      else if (name === "t") inText = true;
+    },
+    text: (text) => {
+      if (inText && current !== null) current += text;
+    },
+    close: (name) => {
+      if (name === "t") inText = false;
+      else if (name === "si" && current !== null) {
+        shared.push(current);
+        current = null;
+      }
+    },
+  });
+  return shared;
 }
 
 function columnIndex(reference: string): number {
@@ -108,55 +180,69 @@ function columnIndex(reference: string): number {
   return index - 1;
 }
 
+function cellText(cell: { type: string | undefined; raw: string | undefined; inline: string }, shared: string[]): string {
+  const { type, raw } = cell;
+  if (type === "s") return shared[Number(raw)] ?? "";
+  if (type === "inlineStr") return cell.inline;
+  if (type === "b") return raw === "1" ? "TRUE" : "FALSE";
+  if (raw === undefined) return "";
+  if ((type === undefined || type === "n") && Number.isFinite(Number(raw))) {
+    // Excel keeps numbers as binary floating point: 86.25 can come back as 86.250000000000014.
+    return String(Number(Number(raw).toPrecision(15)));
+  }
+  return raw;
+}
+
 /** The first worksheet of an .xlsx file as rows of cell text. */
 export function readXlsxRows(bytes: Buffer, maxRows = MAX_XLSX_ROWS): string[][] {
   const part = readZip(bytes);
   const workbook = part("xl/workbook.xml")?.toString("utf8");
   const rels = part("xl/_rels/workbook.xml.rels")?.toString("utf8");
-  let sheetPath = "xl/worksheets/sheet1.xml";
-  if (workbook && rels) {
-    const firstSheet = /<sheet\b[^>]*\br:id="([^"]+)"/.exec(workbook)?.[1];
-    const target = firstSheet
-      ? new RegExp(`<Relationship\\b[^>]*\\bId="${firstSheet}"[^>]*\\bTarget="([^"]+)"`).exec(rels)?.[1] ??
-        new RegExp(`<Relationship\\b[^>]*\\bTarget="([^"]+)"[^>]*\\bId="${firstSheet}"`).exec(rels)?.[1]
-      : undefined;
-    if (target) sheetPath = target.startsWith("/") ? target.slice(1) : `xl/${target.replace(/^\.\//, "")}`;
-  }
+  const sheetPath = (workbook && rels ? firstSheetPath(workbook, rels) : null) ?? "xl/worksheets/sheet1.xml";
   const sheet = /^xl\/worksheets\/[^/]+\.xml$/.test(sheetPath) ? part(sheetPath)?.toString("utf8") : undefined;
   if (!sheet) throw new RowError("The spreadsheet has no worksheet Tohyee can read.");
-  const shared: string[] = [];
   const sharedXml = part("xl/sharedStrings.xml")?.toString("utf8");
-  if (sharedXml) {
-    for (const match of sharedXml.matchAll(/<si>([\s\S]*?)<\/si>/g)) shared.push(textRuns(match[1]));
-  }
+  const shared = sharedXml ? readSharedStrings(sharedXml) : [];
+
   const rows: string[][] = [];
   let cellsKept = 0;
+  let cells: string[] | null = null;
+  let next = 0;
+  let cell: { column: number; type: string | undefined; raw: string | undefined; inline: string } | null = null;
+  let reading: "value" | "inline" | null = null;
   // Empty rows are left out at the end anyway, so the row numbers in the file aren't trusted or padded to.
-  for (const rowMatch of sheet.matchAll(/<row\b([^>]*)>([\s\S]*?)<\/row>/g)) {
-    if (rows.length >= maxRows) throw new RowError(`The spreadsheet has more than ${maxRows.toLocaleString("en-NZ")} rows. Split it into smaller files.`);
-    const cells: string[] = [];
-    let next = 0;
-    for (const cellMatch of rowMatch[2].matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
-      const attributes = cellMatch[1];
-      const reference = /\br="([A-Z]+\d+)"/.exec(attributes)?.[1];
-      const column = reference ? columnIndex(reference) : next;
-      next = column + 1;
-      const type = /\bt="([^"]+)"/.exec(attributes)?.[1];
-      const inner = cellMatch[2] ?? "";
-      const raw = /<v>([\s\S]*?)<\/v>/.exec(inner)?.[1];
-      let value = "";
-      if (type === "s") value = shared[Number(raw)] ?? "";
-      else if (type === "inlineStr") value = textRuns(inner);
-      else if (type === "b") value = raw === "1" ? "TRUE" : "FALSE";
-      else if (raw !== undefined && (type === undefined || type === "n") && Number.isFinite(Number(raw))) {
-        // Excel keeps numbers as binary floating point: 86.25 can come back as 86.250000000000014.
-        value = String(Number(Number(raw).toPrecision(15)));
-      } else if (raw !== undefined) value = decodeXml(raw);
-      cells[column] = value;
-    }
-    cellsKept += cells.length;
-    if (cellsKept > MAX_CELLS) throw new RowError("The spreadsheet is too large to import.");
-    rows.push(Array.from(cells, (cell) => cell ?? ""));
-  }
-  return rows.filter((cells) => cells.some((cell) => cell.trim() !== ""));
+  readXml(sheet, {
+    open: (name, attributes, selfClosing) => {
+      if (name === "row") {
+        if (rows.length >= maxRows) throw new RowError(`The spreadsheet has more than ${maxRows.toLocaleString("en-NZ")} rows. Split it into smaller files.`);
+        cells = [];
+        next = 0;
+      } else if (name === "c" && cells) {
+        const column = /^[A-Z]+\d+$/.test(attributes.r ?? "") ? columnIndex(attributes.r) : next;
+        next = column + 1;
+        cell = { column, type: attributes.t, raw: undefined, inline: "" };
+      } else if (name === "v" && cell && cell.raw === undefined && !selfClosing) {
+        cell.raw = "";
+        reading = "value";
+      } else if (name === "t" && cell) reading = "inline";
+    },
+    text: (text) => {
+      if (!cell || !reading) return;
+      if (reading === "value") cell.raw += text;
+      else cell.inline += text;
+    },
+    close: (name) => {
+      if (name === "v" || name === "t") reading = null;
+      else if (name === "c" && cell && cells) {
+        cells[cell.column] = cellText(cell, shared);
+        cell = null;
+      } else if (name === "row" && cells) {
+        cellsKept += cells.length;
+        if (cellsKept > MAX_CELLS) throw new RowError("The spreadsheet is too large to import.");
+        if (cells.length > 0) rows.push(Array.from(cells, (value) => value ?? ""));
+        cells = null;
+      }
+    },
+  });
+  return rows.filter((row) => row.some((value) => value.trim() !== ""));
 }

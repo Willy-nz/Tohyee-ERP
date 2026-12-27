@@ -483,6 +483,23 @@ textarea:focus-visible {
   outline: none;
 }
 
+/* A tick box or radio button has no border to colour, so it keeps the outline. */
+input[type="checkbox"]:focus-visible,
+input[type="radio"]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Windows contrast themes drop shadows, so every field needs an outline there. */
+@media (forced-colors: active) {
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}
+
 code {
   font-family: var(--mono);
   font-size: 0.88em;

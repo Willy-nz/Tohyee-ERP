@@ -2,6 +2,9 @@ import type { OrgTx } from "@/lib/db/org-transaction";
 import { ForbiddenError } from "@/lib/errors";
 import { farmScope } from "@/lib/farming/access";
 
+/** A mob's class now, for a mob with no name of its own (farm-animals.ts). */
+export { mobClassSql } from "@/lib/livestock/class-ageing";
+
 /*
  * Analytics' farm tables (tohyee_farm_*) are copies of every farm's records,
  * so a member who sees only some farms can't use them, or any

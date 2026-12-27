@@ -332,7 +332,7 @@ export const FARM_RECORD_WRITE_TOOLS: AiTool[] = [
     description:
       "Saves a treatment given to a mob (all of it, or head of it) or to animals by tag, as Treatments › Record does: the product, dose, who gave it, and the meat and milk withholding from the label. " +
       "Withholding decides when milk and meat can be sold: give meatWithholdingDays and milkWithholdingHours only as the person read them from the label, 0 for nil. Never work one out or fill one in from what you know of the product; if the person didn't say, leave it out and tell them none was entered. " +
-      "A product in the chemical register (farm_product_stock gives its chemicalRecordId) comes off its stock when quantity and quantityUnit are given. The answer says when milk and meat are safe.",
+      "A product in the chemical register (farm_product_stock gives its chemicalRecordId) comes off its stock when quantity and quantityUnit are given. The answer says when milk and meat are safe, and names any tag that matches no animal: pass that on, as its withholding then shows on no mob.",
     level: "draft",
     inputSchema: schema(
       {
@@ -341,7 +341,7 @@ export const FARM_RECORD_WRITE_TOOLS: AiTool[] = [
         animals: { type: "string", maxLength: 500, description: "Tags of the animals treated, when it wasn't a whole mob." },
         head: { type: "integer", minimum: 1, description: "How many were treated. Left out for a mob, the whole mob." },
         treatedOn: DATE,
-        givenTime: { type: "string", description: "The time given, 24-hour, like 7:30. It decides which milking the milk withholding counts from." },
+        givenTime: { type: "string", description: "The time given, 24-hour, like 7:30. Milk and meat withholding both count from it; without it they count from the end of the day." },
         product: { type: "string", maxLength: 150 },
         chemicalRecordId: { type: "string", description: "The product in the chemical register, in place of or with product." },
         dose: { type: "string", maxLength: 100, description: "As given, such as \"10 mL each\"." },

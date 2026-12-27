@@ -1,3 +1,4 @@
+import { mobClassSql } from "@/lib/farming/mob-classes";
 import { writeAuditEvent } from "@/lib/audit";
 import { roleAtLeast } from "@/lib/auth/roles";
 import type { OrgTx } from "@/lib/db/org-transaction";
@@ -72,10 +73,10 @@ export type MessageRow = {
   removed_by_email: string | null;
 };
 
-const LINK_LABELS = `
+const linkLabels = () => `
   case l.kind
     when 'paddock' then (select p.name from paddocks p where p.id = l.record_id)
-    when 'mob' then (select coalesce(m.name, m.class_code) from mobs m where m.id = l.record_id)
+    when 'mob' then (select coalesce(m.name, ${mobClassSql("m")}) from mobs m where m.id = l.record_id)
     when 'task' then (select t.title from farm_tasks t where t.id = l.record_id)
   end`;
 
@@ -87,7 +88,7 @@ export async function shapeMessages(tx: OrgTx, rows: MessageRow[]): Promise<Chat
     [ids],
   );
   const links = await tx.query<{ message_id: string; kind: ChatLinkKind; record_id: string; label: string | null }>(
-    `select l.message_id::text, l.kind, l.record_id::text, ${LINK_LABELS} as label
+    `select l.message_id::text, l.kind, l.record_id::text, ${linkLabels()} as label
        from farm_chat_links l where l.message_id = any($1::bigint[]) order by l.kind, l.record_id`,
     [ids],
   );

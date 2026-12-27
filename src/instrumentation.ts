@@ -175,7 +175,7 @@ export async function register() {
   }
 
   if (process.env.TOHYEE_MAIL_SYNC_SCHEDULER !== "off") {
-    const { startMailScheduler } = await import("@/lib/crm/mail/service");
+    const { startMailScheduler } = await import("@/lib/crm/mail/sync");
     startMailScheduler();
     const { startSocialMessagesScheduler } = await import("@/lib/social/service");
     startSocialMessagesScheduler();

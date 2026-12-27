@@ -318,6 +318,20 @@ import { migration as m0345 } from "@/lib/db/migrations/tenant/0345-shared-calen
 import { migration as m0315 } from "@/lib/db/migrations/tenant/0315-tax-decisions";
 import { migration as m0314 } from "@/lib/db/migrations/tenant/0314-sales-platform-cancelled-fulfilments";
 import { migration as m0310 } from "@/lib/db/migrations/tenant/0310-sales-platform-fixes";
+import { migration as m0346 } from "@/lib/db/migrations/tenant/0346-location-notice-ai";
+import { migration as m0347 } from "@/lib/db/migrations/tenant/0347-mob-classes-and-returned-animals";
+import { migration as m0348 } from "@/lib/db/migrations/tenant/0348-pay-run-earnings-entry";
+import { migration as m0350 } from "@/lib/db/migrations/tenant/0350-read-missed-mail-and-refunds-again";
+import { migration as m0351 } from "@/lib/db/migrations/tenant/0351-gocardless-creditor-and-cancellations";
+import { migration as m0352 } from "@/lib/db/migrations/tenant/0352-feed-health-and-outlook-ids";
+import { migration as m0353 } from "@/lib/db/migrations/tenant/0353-gst-gaps";
+import { migration as m0354 } from "@/lib/db/migrations/tenant/0354-opening-voids-and-second-hand-goods";
+import { migration as m0355 } from "@/lib/db/migrations/tenant/0355-dividend-credits-in-income";
+import { migration as m0356 } from "@/lib/db/migrations/tenant/0356-income-tax-settings-by-year";
+import { migration as m0357 } from "@/lib/db/migrations/tenant/0357-income-tax-filed-copies";
+import { migration as m0358 } from "@/lib/db/migrations/tenant/0358-mailboxes-of-people-who-leave";
+import { migration as m0359 } from "@/lib/db/migrations/tenant/0359-residential-rentals";
+import { migration as m0360 } from "@/lib/db/migrations/tenant/0360-dividends-received";
 
 /**
  * Migrations applied to every organisation's own database. Each organisation
@@ -703,4 +717,18 @@ export const tenantMigrations: readonly Migration[] = [
   m0343,
   m0344,
   m0345,
+  m0346,
+  m0347,
+  m0348,
+  m0350,
+  m0351,
+  m0352,
+  m0353,
+  m0354,
+  m0355,
+  m0356,
+  m0357,
+  m0358,
+  m0359,
+  m0360,
 ];

@@ -38,6 +38,14 @@ function lastCheck(feed: BankFileFeed) {
           </span>
         )}
       </div>
+      {feed.lastFilesLeft > 0 ? (
+        <div>{feed.kind === "folder" ? `${feed.lastFilesLeft} more ${feed.lastFilesLeft === 1 ? "file waits" : "files wait"} for the next check.` : "More files wait for the next check."}</div>
+      ) : null}
+      {feed.lastRowsSkipped > 0 ? (
+        <div>
+          {feed.lastRowsSkipped} {feed.lastRowsSkipped === 1 ? "row was" : "rows were"} left out: an amount but no date.
+        </div>
+      ) : null}
     </>
   );
 }
@@ -331,7 +339,7 @@ export function FileFeedsPanel({ organisationId, account, onChanged }: { organis
   const [adding, setAdding] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
-  const [message, setMessage] = useState<{ tone: "success" | "error"; text: string } | null>(null);
+  const [message, setMessage] = useState<{ tone: "success" | "warning" | "error"; text: string } | null>(null);
 
   async function check(feed: BankFileFeed) {
     setBusyId(feed.id);
@@ -345,9 +353,9 @@ export function FileFeedsPanel({ organisationId, account, onChanged }: { organis
         result.status === "failed"
           ? { tone: "error", text: `The check failed: ${result.error}` }
           : {
-              tone: "success",
+              tone: result.rowsSkipped || result.filesLeft ? "warning" : "success",
               text: result.filesRead
-                ? `Read ${result.filesRead} ${result.filesRead === 1 ? "file" : "files"}: ${result.linesAdded} ${result.linesAdded === 1 ? "line" : "lines"} added. Open Files to see each one.`
+                ? `Read ${result.filesRead} ${result.filesRead === 1 ? "file" : "files"}: ${result.linesAdded} ${result.linesAdded === 1 ? "line" : "lines"} added.${result.rowsSkipped ? ` ${result.rowsSkipped} ${result.rowsSkipped === 1 ? "row was" : "rows were"} left out.` : ""} Open Files to see each one.`
                 : "No new files.",
             },
       );

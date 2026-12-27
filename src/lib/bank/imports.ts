@@ -8,6 +8,7 @@ import {
   parseLayout,
   readStatementFile,
   type ParsedStatementLine,
+  skippedRowsText,
   type StatementFile,
   type StatementFormat,
   type TableLayout,
@@ -162,6 +163,8 @@ export type ImportPreview = {
   duplicateCount: number;
   possibleDuplicateCount: number;
   errors: string[];
+  /** Says which rows with an amount but no date would be left out (BF13); null when none are. */
+  skipped: string | null;
   firstDate: string | null;
   lastDate: string | null;
   moneyIn: string;
@@ -207,6 +210,7 @@ export async function previewImport(
     duplicateCount: counts.duplicates,
     possibleDuplicateCount: counts.possibleDuplicates,
     errors: file.errors,
+    skipped: skippedRowsText(file.skipped),
     firstDate: dates[0] ?? null,
     lastDate: dates[dates.length - 1] ?? null,
     ...totals(file.lines),
@@ -337,6 +341,7 @@ export async function importStatementFile(
       added: counts.added,
       duplicates: counts.duplicates,
       possibleDuplicates: counts.possibleDuplicates,
+      ...(file.skipped.length ? { rowsSkipped: file.skipped.length } : {}),
     },
   });
   return { created: true, import: await getImport(tx, importId) };
@@ -378,8 +383,10 @@ export async function deleteImport(tx: OrgTx, importIdInput: unknown): Promise<S
 
 export type FeedImportResult = {
   result: "imported" | "no_new" | "failed";
-  /** Why a file wasn't imported, as the feed lists it (BF4, BF5). */
+  /** Why a file wasn't imported, as the feed lists it (BF4, BF5), or the rows left out of one that was (BF13). */
   reason: string | null;
+  /** Rows with an amount but no date (BF13). */
+  rowsSkipped: number;
   linesAdded: number;
   importId: string | null;
 };
@@ -399,7 +406,8 @@ export async function importStatementFromFeed(
   accountId: string,
   input: { fileName: string; bytes: Buffer; feed: "folder" | "mailbox"; key: string },
 ): Promise<FeedImportResult> {
-  const failed = (reason: string): FeedImportResult => ({ result: "failed", reason, linesAdded: 0, importId: null });
+  const failed = (reason: string): FeedImportResult => ({ result: "failed", reason, rowsSkipped, linesAdded: 0, importId: null });
+  let rowsSkipped = 0;
   let file: StatementFile;
   try {
     const format = detectFormat(input.fileName, input.bytes);
@@ -426,7 +434,9 @@ export async function importStatementFromFeed(
       `The file has ${file.errors.length} problem${file.errors.length === 1 ? "" : "s"}: ${file.errors.slice(0, 3).join(" ")}${file.errors.length > 3 ? " …" : ""}`,
     );
   }
-  if (file.lines.length === 0) return failed("The file has no transactions to import.");
+  rowsSkipped = file.skipped.length;
+  const skipped = skippedRowsText(file.skipped);
+  if (file.lines.length === 0) return failed(["The file has no transactions to import.", skipped].filter(Boolean).join(" "));
   const account = await lockStatementAccount(tx, accountId);
   try {
     assertFileCurrency(file, account);
@@ -435,7 +445,7 @@ export async function importStatementFromFeed(
     throw error;
   }
   const counts = await addStatementLines(tx, accountId, null, file.lines, { dryRun: true });
-  if (counts.added === 0) return { result: "no_new", reason: null, linesAdded: 0, importId: null };
+  if (counts.added === 0) return { result: "no_new", reason: skipped, rowsSkipped, linesAdded: 0, importId: null };
   const inserted = await tx.query<{ id: string }>(
     `insert into bank_statement_imports (
        command_source, idempotency_key, request_hash, account_id, source, file_name, file_format, line_count,
@@ -469,7 +479,8 @@ export async function importStatementFromFeed(
       added: counts.added,
       duplicates: counts.duplicates,
       possibleDuplicates: counts.possibleDuplicates,
+      ...(rowsSkipped ? { rowsSkipped } : {}),
     },
   });
-  return { result: "imported", reason: null, linesAdded: counts.added, importId };
+  return { result: "imported", reason: skipped, rowsSkipped, linesAdded: counts.added, importId };
 }

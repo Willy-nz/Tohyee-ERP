@@ -45,10 +45,16 @@ export function guessFuelType(description: string): "petrol" | "diesel" | "unsur
   return "unsure";
 }
 
-/** Litres from the description, or the quantity when it's more than 1 (FUEL3). */
+/** A number before "L" or "litres", whole or with commas only as thousands ("1,250.5"): never part of a longer number. */
+const WRITTEN_LITRES = /(?<![\d.,])([1-9]\d{0,2}(?:,\d{3}){1,2}|\d{1,6})(\.\d{1,3})?\s*(?:l|lt|ltr|ltrs|litre|litres|liter|liters)\b/i;
+
+/** Litres from the description, or the quantity when it's more than 1 (FUEL3). Nil written litres is no figure. */
 export function guessLitres(description: string, quantity: string): string | null {
-  const written = /(\d{1,6}(?:[.,]\d{1,2})?)\s*(?:l|lt|ltr|ltrs|litre|litres|liter|liters)\b/i.exec(description);
-  if (written) return toFixedString(dec(written[1].replace(",", ".")), 2);
+  const written = WRITTEN_LITRES.exec(description);
+  if (written) {
+    const litres = dec(`${written[1].replaceAll(",", "")}${written[2] ?? ""}`);
+    if (isPositive(litres)) return toFixedString(roundHalfUp(litres, 2), 2);
+  }
   const amount = dec(quantity);
   if (cmp(amount, dec("1")) > 0) return toFixedString(amount, 2);
   return null;

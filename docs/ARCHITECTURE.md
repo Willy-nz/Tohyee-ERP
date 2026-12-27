@@ -119,6 +119,7 @@ tohyee_org_glenmore     one database per organisation (organisation "glenmore")
 ├─ stripe_links           a Stripe balance currency linked to a bank account: start date and last sync
 ├─ paypal_connections     the organisation's PayPal REST app (secret encrypted, cleared on disconnect), balances and last sync
 ├─ paypal_links           a PayPal balance currency linked to a bank account: start date and last sync
+├─ paypal_pending_transactions  payments seen while pending, read back to until they finish (PP11)
 ├─ wise_connections       the organisation's Wise business profile and personal token (encrypted, cleared on disconnect), balances and last sync
 ├─ wise_links             a Wise currency balance linked to a bank account: balance id, start date and last sync
 ├─ bank_reconciliations, bank_reconciliation_items   which journal lines each statement line is
@@ -1708,7 +1709,7 @@ installable; `public/sw.js` (rules in `public/sw-rules.js`, tested in
 
 - Built files (`/_next/static/`), icons and the manifest: cache first, in
   `tohyee-static-v1`.
-- The farm pages and `/get-tohyee`: network first (8 seconds), and a copy
+- The farm pages and `/get-tohyee`: network first (8 seconds, then the saved copy if there is one), and a copy
   kept in `tohyee-pages-<hash of server and account>`; with no connection
   the copy, only within 14 days of the last online sign-in. Every other
   page: network only, with a page saying it needs a connection.

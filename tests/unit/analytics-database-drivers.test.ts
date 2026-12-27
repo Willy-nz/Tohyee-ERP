@@ -3,6 +3,7 @@ import { Readable } from "node:stream";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { parseConnectionSettings } from "@/lib/analytics/databases/config";
 import { loginWarning, readSourceRows, testConnection } from "@/lib/analytics/databases/connections";
+import { checkedSocket } from "@/lib/net/checked-connect";
 import { setOrganisationReachForTests } from "@/lib/network/organisation-reach";
 import {
   type DriverModules,
@@ -24,7 +25,7 @@ import {
  * tests/integration/analytics-databases.test.ts.
  */
 
-const options = { timeoutMs: 5_000, connectTimeoutMs: 1_000, timeZone: "Pacific/Auckland" };
+const options = { timeoutMs: 5_000, connectTimeoutMs: 1_000, timeZone: "Pacific/Auckland", addresses: ["192.168.1.40"] };
 const unused = async () => {
   throw new Error("not this driver");
 };
@@ -267,8 +268,8 @@ describe("SQL Server (with a fake mssql; not tried against a real server)", () =
     const fake = fakeMssql([]);
     const session = await openSession(sqlServer, "s3cret", options, { pg: unused, mysql: unused, mssql: async () => fake.module });
     const config = fake.configs[0] as { options: Record<string, unknown> } & Record<string, unknown>;
-    expect(config).toMatchObject({ server: "OFFICE-PC", port: undefined, database: "Sales", user: "reader", password: "s3cret", requestTimeout: 5_000, pool: { max: 1, min: 0 } });
-    expect(config.options).toMatchObject({ encrypt: true, trustServerCertificate: true, instanceName: "SQLEXPRESS" });
+    expect(config).toMatchObject({ server: "192.168.1.40", port: undefined, database: "Sales", user: "reader", password: "s3cret", requestTimeout: 5_000, pool: { max: 1, min: 0 } });
+    expect(config.options).toMatchObject({ encrypt: true, trustServerCertificate: true, instanceName: "SQLEXPRESS", serverName: "OFFICE-PC" });
     expect(typeof config.options.connector).toBe("function");
     await session.close();
     expect(fake.closed()).toBe(true);
@@ -328,7 +329,7 @@ describe("SQL Server (with a fake mssql; not tried against a real server)", () =
   });
 
   it("refuses to follow a redirect to another server", async () => {
-    const connector = sqlServerConnector("office-pc");
+    const connector = sqlServerConnector("office-pc", ["192.168.1.40"]);
     const refused = await connector({ host: "elsewhere.example.com", port: 1433 }, undefined).catch((error: unknown) => error);
     expect((refused as { code?: string }).code).toBe("TOHYEE_REDIRECT");
     expect(friendlyError("sqlserver", { code: "ESOCKET", message: "Connection lost", originalError: refused }, "connect", sqlServer, 15_000).message).toMatch(/somewhere else/);
@@ -337,9 +338,20 @@ describe("SQL Server (with a fake mssql; not tried against a real server)", () =
     const server = net.createServer((socket) => socket.end());
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
     const port = (server.address() as net.AddressInfo).port;
-    const socket = await sqlServerConnector("127.0.0.1")({ host: "127.0.0.1", port }, undefined);
+    const socket = await sqlServerConnector("127.0.0.1", ["127.0.0.1"])({ host: "127.0.0.1", port }, undefined);
     expect(socket.remotePort).toBe(port);
     socket.destroy();
+    // A name goes to the address it was checked at, and isn't looked up again.
+    const named = await sqlServerConnector("office.invalid", ["127.0.0.1"])({ host: "office.invalid", port }, undefined);
+    expect([named.remoteAddress, named.remotePort]).toEqual(["127.0.0.1", port]);
+    named.destroy();
+    const mysql = fakeMysql([], mysqlFields);
+    await (await openSession({ ...mysqlSettings, host: "office.invalid", port }, "x", { ...options, addresses: ["127.0.0.1"] }, { pg: unused, mssql: unused, mysql: async () => mysql.module })).close();
+    for (const opened of [checkedSocket(["127.0.0.1"]).connect(port, "office.invalid"), (mysql.configs[0].stream as () => net.Socket)()]) {
+      await new Promise((resolve, reject) => opened.once("connect", resolve).once("error", reject));
+      expect(opened.remotePort).toBe(port);
+      opened.destroy();
+    }
     await new Promise((resolve) => server.close(resolve));
   });
 });

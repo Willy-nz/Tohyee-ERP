@@ -215,9 +215,10 @@ export async function connectVirtualFencing(tx: OrgTx, farmIdInput: unknown, inp
   const farm = await requireFarm(tx, farmIdInput);
   const address = parseOpenpastureAddress(input.address);
   const existing = await connectionRow(tx, farm.id);
-  // Leaving the token box empty keeps the saved token (changing only the address).
+  // Leaving the token box empty keeps the saved token, for the address it was given for.
   const typed = typeof input.token === "string" && input.token.trim() ? parseOpenpastureToken(input.token) : null;
   if (!typed && !existing) parseOpenpastureToken(input.token);
+  if (!typed && existing && existing.address !== address) throw new ValidationError("Paste the app token again: the saved one is only for the address it was saved with.");
   if (!secretsAvailable()) throw new ValidationError("This server's secret key isn't set, so Tohyee can't keep the openpasture token safely. A server admin sets TOHYEE_SECRET_KEY first.");
   const token = typed ?? tokenOf(existing!);
   const client = clientFor(address, token);

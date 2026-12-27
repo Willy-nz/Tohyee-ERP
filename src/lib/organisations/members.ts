@@ -20,6 +20,7 @@ import {
   startParts,
   untilParts,
 } from "@/lib/organisations/access-window";
+import { disconnectMemberMailboxes, endMemberKeys } from "@/lib/organisations/member-removal";
 import { getOrganisation, memberAccessCurrentSql } from "@/lib/organisations/registry";
 import { removePayrollAccess, removePayrollAccessOnJoin } from "@/lib/payroll/access";
 import { createConfirmEmailUrl } from "@/lib/auth/account-recovery";
@@ -683,33 +684,15 @@ export async function removeMember(
       [organisationId, userId],
     );
     await assertAnOwnerRemains(client, organisationId);
-    // Their AI keys for this organisation stop for good, so
-    // adding them back later doesn't bring old keys back to life. Removing
-    // an agent account stops the keys and sign-ins that work as it here.
-    const revoked = await client.query(
-      `update ai_access_tokens set revoked_at = now()
-        where organisation_id = $1 and (user_id = $2 or agent_user_id = $2) and revoked_at is null`,
-      [organisationId, userId],
-    );
-    // Connected AI apps are rows above too; a code not yet swapped for tokens stops as well.
-    await client.query("update oauth_authorization_codes set used_at = now() where organisation_id = $1 and user_id = $2 and used_at is null", [organisationId, userId]);
-    // Their farm app keys too (FA2).
-    const appKeys = await client.query("update farm_app_keys set revoked_at = now() where organisation_id = $1 and user_id = $2 and revoked_at is null", [organisationId, userId]);
-    // And the calendar screens they set up (SC9).
-    await client.query("update calendar_screen_keys set revoked_at = now() where organisation_id = $1 and user_id = $2 and revoked_at is null", [organisationId, userId]);
+    const ended = await endMemberKeys(client, organisationId, userId);
     await writeAdminAuditEvent(client, { userId: auth.user.id, email: auth.user.email }, {
       eventType: "organisation.member_removed",
       entityType: "organisation",
       entityId: organisationId,
-      details: { userId, role: current, aiKeysRevoked: revoked.rowCount, farmAppKeysRevoked: appKeys.rowCount, ...(agentsRemoved.rowCount ? { agentAccountsRemoved: agentsRemoved.rowCount } : {}) },
+      details: { userId, role: current, aiKeysRevoked: ended.aiKeys, farmAppKeysRevoked: ended.farmAppKeys, ...(agentsRemoved.rowCount ? { agentAccountsRemoved: agentsRemoved.rowCount } : {}) },
     });
   });
-  // Their farm mailboxes, and everything read from them (FC15).
-  const organisation = await getOrganisation(organisationId);
-  if (organisation && organisation.provisioningStatus === "ready" && organisation.migrationStatus === "current") {
-    const { disconnectMemberFarmMail } = await import("@/lib/farming/calendar");
-    await disconnectMemberFarmMail(organisation, userId);
-  }
+  await disconnectMemberMailboxes(organisationId, userId);
 }
 
 // ---------------------------------------------------------------- time-limited access

@@ -1,10 +1,12 @@
 import { createHash, randomBytes } from "node:crypto";
 import { afterAll, afterEach, beforeAll, expect, it } from "vitest";
 import * as healthRoute from "@/app/api/health/route";
+import fs from "node:fs";
+import path from "node:path";
 import * as loginRoute from "@/app/api/auth/login/route";
 import * as sessionRoute from "@/app/api/auth/session/route";
 import * as resetRoute from "@/app/api/auth/two-step/reset/route";
-import { SIGN_IN_TRIES_PER_MINUTE } from "@/lib/auth/rate-limit";
+import { limitKeyFor, SIGN_IN_TRIES_PER_MINUTE } from "@/lib/auth/rate-limit";
 import { publicOrigin } from "@/lib/auth/origin";
 import { cameThroughRemoteAccess } from "@/lib/auth/remote";
 import { forgetRemotePauseCache } from "@/lib/auth/remote-pause";
@@ -92,6 +94,26 @@ describeWithDatabase("remote access hardening", () => {
       }
     }
     expect(limited).toBe(true);
+  });
+
+  it("item 3: an IPv6 connection's whole range counts as one address, in every per-address limit", async () => {
+    const answers = new Set<number>();
+    for (let attempt = 0; attempt <= SIGN_IN_TRIES_PER_MINUTE; attempt += 1) {
+      answers.add((await login(`nobody6-${attempt}@example.com`, { "x-forwarded-for": `2001:db8:7:7:${attempt.toString(16)}::${attempt}` })).status);
+    }
+    expect(answers).toContain(429);
+    // The next connection along isn't held up.
+    expect((await login("nobody6@example.com", { "x-forwarded-for": "2001:db8:7:8::1" })).status).not.toBe(429);
+    const key = (address: string) => limitKeyFor(new Request("https://tohyee.test/", { headers: { "x-forwarded-for": address } }));
+    expect(key("2001:db8:7:7:ffff::1")).toBe(key("2001:0db8:0007:0007::2"));
+    expect(key("::ffff:c633:6407")).toBe("198.51.100.7");
+    // The other per-address limits take their key from there: only it reads the raw address (and the AI endpoint, to note where a key was used from).
+    const files = fs.readdirSync(path.resolve("src"), { recursive: true }).map(String).filter((file) => file.endsWith(".ts"));
+    const raw = files.filter((file) => {
+      const source = fs.readFileSync(path.resolve("src", file), "utf8");
+      return source.includes("new RequestLimiter(") && source.includes("ipAddress");
+    });
+    expect(raw.sort()).toEqual(["app/api/mcp/route.ts", "lib/auth/rate-limit.ts"]);
   });
 
   it("item 3: wrong passwords on an emailed two-step reset link count towards the account's lockout", async () => {

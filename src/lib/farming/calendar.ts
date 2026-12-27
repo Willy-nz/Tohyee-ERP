@@ -14,6 +14,7 @@ import { type Arrangement, type FarmMailKind, nzDay, readEmail } from "@/lib/far
 import { RequestLimiter } from "@/lib/ai/limits";
 import { coreQuery } from "@/lib/db/transactions";
 import { listOrganisationsForJobs } from "@/lib/organisations/admin";
+import { isCurrentMember } from "@/lib/organisations/current-member";
 import { getMembership, getOrganisation, type OrganisationRecord, parseOrganisationId } from "@/lib/organisations/registry";
 import { decryptSecret, encryptSecret, secretsAvailable } from "@/lib/secrets";
 import { optionalString, requireOneOf, requireString } from "@/lib/validation";
@@ -749,6 +750,8 @@ export async function checkFarmMailbox(organisation: OrganisationRecord, account
   const { account, folders, app } = await loadAccount(organisation, accountId, true);
   // A mailbox connected only from My mail isn't read for the farm calendar.
   if (folders.length === 0 || !account.farm_calendar) return { read: 0, items: 0 };
+  // FC15: nor one whose owner's access dates have ended or whose login is off. It carries on if they're let back in.
+  if (!(await isCurrentMember(organisation.id, account.user_id))) return { read: 0, items: 0 };
   try {
     const { token, refreshed } = await accessToken(account, app, now);
     // Gmail's labels once a check: which still exist, and their sublabels.

@@ -126,25 +126,25 @@ describeWithDatabase("moving stock to another farm", () => {
     await treat({ farmId: w.home.id, mobId: w.milkers.id, head: 200, treatedOn: "2026-11-08", meatWithholdingDays: 28, milkWithholdingHours: 96 });
     const dry = (await w.as((tx) => createMob(tx, { farmId: w.runoff.id, name: "Dry cows", kind: "dairy_cattle", classCode: "ma_cows", head: 80, onDate: "2026-09-01" }))).mob;
     await treat({ farmId: w.runoff.id, mobId: dry.id, head: 80, treatedOn: "2026-10-20", meatWithholdingDays: 30 });
-    expect((await w.as((tx) => getMob(tx, dry.id))).mob.withholding).toEqual({ meatSafeOn: "2026-11-19", milkSafeFrom: null });
+    expect((await w.as((tx) => getMob(tx, dry.id))).mob.withholding).toMatchObject({ meatSafeOn: "2026-11-20", milkSafeFrom: null, notEntered: [{ product: "Pour-on", treatedOn: "2026-10-20", missing: "milk" }] });
 
     const moved = await w.as((tx) => moveMobToFarm(tx, w.milkers.id, { toFarmId: w.runoff.id, head: 50, onDate: "2026-11-10" }));
-    expect(moved.warning).toBe("These animals are within a withholding period (safe for slaughter from 2026-12-06, milk safe from 2026-11-13). It goes with them to Runoff.");
+    expect(moved.warning).toBe("These animals are within a withholding period (safe for slaughter from 2026-12-07, milk safe from 2026-11-13). It goes with them to Runoff.");
     expect(moved.message).toContain(moved.warning!);
-    expect(moved.to.withholding).toEqual({ meatSafeOn: "2026-12-06", milkSafeFrom: "2026-11-13" });
+    expect(moved.to.withholding).toEqual({ meatSafeOn: "2026-12-07", milkSafeFrom: "2026-11-13" });
     // The new farm's own list (what its screens and "what's due" read) sees it.
     const runoffMobs = await w.as((tx) => listMobs(tx, { farmId: w.runoff.id }));
-    expect(runoffMobs.find((mob) => mob.id === moved.to.id)?.withholding).toEqual({ meatSafeOn: "2026-12-06", milkSafeFrom: "2026-11-13" });
+    expect(runoffMobs.find((mob) => mob.id === moved.to.id)?.withholding).toEqual({ meatSafeOn: "2026-12-07", milkSafeFrom: "2026-11-13" });
     // A treatment on Home after the move doesn't follow the 50 that left.
     await treat({ farmId: w.home.id, mobId: w.milkers.id, head: 150, treatedOn: "2026-11-15", meatWithholdingDays: 60 });
-    expect((await w.as((tx) => getMob(tx, moved.to.id))).mob.withholding).toEqual({ meatSafeOn: "2026-12-06", milkSafeFrom: "2026-11-13" });
-    expect((await w.as((tx) => getMob(tx, w.milkers.id))).mob.withholding?.meatSafeOn).toBe("2027-01-14");
+    expect((await w.as((tx) => getMob(tx, moved.to.id))).mob.withholding).toEqual({ meatSafeOn: "2026-12-07", milkSafeFrom: "2026-11-13" });
+    expect((await w.as((tx) => getMob(tx, w.milkers.id))).mob.withholding?.meatSafeOn).toBe("2027-01-15");
     // A sale from Runoff within the period is saved with the warning (TRT4).
     const sale = await w.as((tx) => mobAction(tx, moved.to.id, { action: "sell", head: 5, onDate: "2026-11-20" }));
-    expect(sale.message).toContain("is within a withholding period (safe for slaughter from 2026-12-06)");
+    expect(sale.message).toContain("is within a withholding period (safe for slaughter from 2026-12-07)");
     // Into Dry cows: the merged mob takes the later dates.
     const merged = await w.as((tx) => moveMobToFarm(tx, w.milkers.id, { toFarmId: w.runoff.id, head: 10, intoMobId: dry.id, onDate: "2026-11-12" }));
-    expect(merged.to.withholding).toEqual({ meatSafeOn: "2026-12-06", milkSafeFrom: "2026-11-13" });
+    expect(merged.to.withholding).toMatchObject({ meatSafeOn: "2026-12-07", milkSafeFrom: "2026-11-13" });
   });
 
   it("OPF11 a move sent twice from a phone is recorded once; different details with the same id are refused", async () => {
@@ -168,7 +168,7 @@ describeWithDatabase("moving stock to another farm", () => {
     await w.as((tx) => recordTreatment(tx, { farmId: w.home.id, mobId: w.milkers.id, head: 200, treatedOn: "2026-11-08", meatWithholdingDays: 28, milkWithholdingHours: 96, dose: "x", givenBy: "Sam", product: "Pour-on" }));
     const out = await w.as((tx) => moveMobToFarm(tx, w.milkers.id, { toFarmId: w.runoff.id, head: 50, onDate: "2026-11-10" }));
     const back = await w.as((tx) => moveMobToFarm(tx, out.to.id, { toFarmId: w.home.id, intoMobId: w.milkers.id, onDate: "2026-11-20" }));
-    expect(back.to).toMatchObject({ id: w.milkers.id, head: 200, withholding: { meatSafeOn: "2026-12-06", milkSafeFrom: "2026-11-13" } });
+    expect(back.to).toMatchObject({ id: w.milkers.id, head: 200, withholding: { meatSafeOn: "2026-12-07", milkSafeFrom: "2026-11-13" } });
     expect(back.from).toMatchObject({ head: 0, status: "closed" });
     const history = (await w.as((tx) => getMob(tx, w.milkers.id))).events.map((event) => [event.eventType, event.headChange, event.otherFarmName]);
     expect(history.slice(0, 2)).toEqual([

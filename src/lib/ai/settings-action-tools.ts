@@ -1,15 +1,16 @@
+import { budgetRecord, depreciationRunRecord, disposalRecord, expenseClaimPaymentRecord, lockDateRecord, sectionRecord } from "@/lib/ai/action-records";
 import { tool } from "@/lib/ai/document-action-tools";
 import { type AiTool, DATE } from "@/lib/ai/tools";
 import { ID } from "@/lib/ai/write-tools";
 import { updatePaymentTerm, createPaymentTerm } from "@/lib/customers/service";
 import { deleteExpenseClaim, declineExpenseClaim, getExpenseClaim, submitExpenseClaim, voidExpenseClaim, voidExpenseClaimPayment } from "@/lib/expense-claims/service";
-import { disposeFixedAsset, previewDisposal, rollBackDepreciationRun, undoDisposal } from "@/lib/fixed-assets/runs";
+import { disposeFixedAsset, rollBackDepreciationRun, undoDisposal } from "@/lib/fixed-assets/runs";
 import { archiveFixedAsset, getFixedAsset } from "@/lib/fixed-assets/service";
 import { postMovement } from "@/lib/inventory/movements";
 import { transferStock } from "@/lib/inventory/transfers";
 import { addItemUnit } from "@/lib/items/service";
 import { postJournal } from "@/lib/ledger/journals";
-import { getPeriodControls, updatePeriodControls } from "@/lib/ledger/period-controls";
+import { updatePeriodControls } from "@/lib/ledger/period-controls";
 import { runRepeatingBillNow, setRepeatingBillStatus } from "@/lib/repeating/bills";
 import { runRepeatingInvoiceNow, setRepeatingStatus } from "@/lib/repeating/service";
 import { updateSalesperson, createSalesperson } from "@/lib/salespeople/service";
@@ -85,7 +86,7 @@ export const SETTINGS_ACTION_TOOLS: AiTool[] = [
     level: "full",
     input: { lockDate: { type: ["string", "null"], format: "date", description: "YYYY-MM-DD, or null to unlock." }, reason: { type: "string", maxLength: 500 } },
     required: ["lockDate", "reason"],
-    shows: (tx) => getPeriodControls(tx),
+    shows: lockDateRecord,
     act: (tx, args) => updatePeriodControls(tx, { lockDate: args.lockDate, reason: args.reason }),
   }),
   tool({
@@ -282,6 +283,7 @@ export const SETTINGS_ACTION_TOOLS: AiTool[] = [
     level: "full",
     input: { sectionId: ID("section") },
     required: ["sectionId"],
+    shows: sectionRecord,
     act: (tx, args) => deleteCustomFieldSection(tx, args.sectionId),
   }),
 
@@ -321,7 +323,7 @@ export const SETTINGS_ACTION_TOOLS: AiTool[] = [
     level: "full",
     input: { claimId: ID("expense claim"), paymentId: ID("payment"), voidDate: DATE },
     required: ["claimId", "paymentId", "voidDate"],
-    shows: (tx, args) => getExpenseClaim(tx, args.claimId),
+    shows: expenseClaimPaymentRecord,
     act: (tx, args, command) => voidExpenseClaimPayment(tx, tx.actor.role ?? "bookkeeper", args.claimId, args.paymentId, { ...command, voidDate: args.voidDate }),
   }),
   tool({
@@ -354,7 +356,7 @@ export const SETTINGS_ACTION_TOOLS: AiTool[] = [
       capitalGainAccountCode: { type: "string" },
     },
     required: ["assetId", "disposalDate", "proceeds"],
-    shows: (tx, args) => previewDisposal(tx, args.assetId, args),
+    shows: disposalRecord,
     act: (tx, args, command) => disposeFixedAsset(tx, args.assetId, { ...args, ...command }),
   }),
   tool({
@@ -384,6 +386,7 @@ export const SETTINGS_ACTION_TOOLS: AiTool[] = [
     level: "full",
     input: { runId: ID("depreciation run") },
     required: ["runId"],
+    shows: depreciationRunRecord,
     act: (tx, args, command) => rollBackDepreciationRun(tx, args.runId, command),
   }),
 
@@ -504,6 +507,7 @@ export const SETTINGS_ACTION_TOOLS: AiTool[] = [
     level: "full",
     input: { budgetId: ID("budget"), archived: { type: "boolean" } },
     required: ["budgetId", "archived"],
+    shows: budgetRecord,
     act: (tx, args) => setBudgetArchived(tx, args.budgetId, args.archived === true),
   }),
 ];

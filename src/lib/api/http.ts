@@ -74,8 +74,15 @@ async function readLimitedText(request: Request, maxBytes: number): Promise<stri
   return (await readLimitedBytes(request, maxBytes)).toString("utf8");
 }
 
+/**
+ * The request's JSON body. A route that takes more than the usual size has
+ * the person signed in (requireAuth, with its cross-site and backup server
+ * checks) before any of the body is read.
+ */
 export async function readJson(request: Request, options: { maxBytes?: number } = {}): Promise<Record<string, unknown>> {
-  const text = await readLimitedText(request, options.maxBytes ?? MAX_JSON_BYTES);
+  const maxBytes = options.maxBytes ?? MAX_JSON_BYTES;
+  if (maxBytes > MAX_JSON_BYTES) await requireAuth(request);
+  const text = await readLimitedText(request, maxBytes);
   let body: unknown;
   try {
     body = JSON.parse(text);

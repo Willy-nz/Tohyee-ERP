@@ -127,7 +127,8 @@ with no signal and is kept once however often it's sent.
 The log counts, for the last 30 days: runs over the most depth entered (as
 entered, else as worked out); runs by a system whose rate is over the most
 rate entered; runs on a paddock sooner than the days between applications
-entered; ponding and runoff recorded; positions inside a buffer on the map
+entered (counted by New Zealand date, from the day one run started to the
+day the next did); ponding and runoff recorded; positions inside a buffer on the map
 (a point's distance from a bore or house, or from a drawn outline); runs
 recorded while out of use; runs stopped with no ponding check; runs with no
 depth. A limit not entered is "not compared". Each run lists what to look

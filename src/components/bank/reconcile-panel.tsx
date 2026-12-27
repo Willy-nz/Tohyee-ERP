@@ -1,22 +1,24 @@
 "use client";
 
+import { AmountInput } from "@/components/amount-input";
 import { InfoTip, InfoPara } from "@/components/info-tip";
 import { useDocumentTaxCodes } from "@/components/document-tax-codes";
 import Link from "next/link";
-import { type FormEvent, type ReactNode, useState } from "react";
+import { type FormEvent, useCallback, useRef, useState } from "react";
 import {
   centsToText,
-  InOutCells,
   isStatementAccount,
   journalHref,
-  LineDetails,
   originLabel,
   takesBankTransactionLines,
   toCents,
 } from "@/components/bank/common";
 import { CashCodingForm } from "@/components/bank/cash-coding";
-import { LineBaseValue, RateField } from "@/components/bank/foreign";
+import { RateField } from "@/components/bank/foreign";
 import { OkAllBar, SuggestionBox } from "@/components/bank/confident";
+import { LineTyping, ReconcileLines, reconcileStyles, useLineForm } from "@/components/bank/reconcile-lines";
+import { ContactPicker, useChosenContacts } from "@/components/contact-picker";
+import { useConfirm } from "@/components/confirm-dialog";
 import { GatewaySettlementGuide } from "@/components/bank/gateway-settlement-guide";
 import { PayoutGuide } from "@/components/bank/payout-guide";
 import { AccountSelect, Money } from "@/components/books";
@@ -51,8 +53,8 @@ const PAGE_SIZE = 50;
 type Mode = "match" | "split" | "payments" | "bank_transaction" | "transfer";
 
 type Lookups = {
+  organisationId: string;
   accounts: Account[];
-  contacts: Contact[];
   taxCodes: TaxCode[];
   tracking: TrackingSetup;
   customSetup: CustomFieldSetup;
@@ -106,7 +108,7 @@ function TotalCheck({ total, target }: { total: bigint | null; target: string })
   );
 }
 
-type AdjustmentValue = { accountCode: string; taxCode: string; description: string; contactId: string };
+type AdjustmentValue = { accountCode: string; taxCode: string; description: string; contactId: string; contactName?: string };
 const NO_ADJUSTMENT: AdjustmentValue = { accountCode: "", taxCode: "", description: "", contactId: "" };
 
 /**
@@ -168,16 +170,14 @@ function AdjustmentFields({
           />
         </Field>
         <Field label="Contact">
-          <select value={value.contactId} onChange={(event) => onChange({ ...value, contactId: event.target.value })} required={!contactHint}>
-            <option value="">{contactHint ?? "Choose a contact"}</option>
-            {lookups.contacts
-              .filter((contact) => !contact.isArchived)
-              .map((contact) => (
-                <option key={contact.id} value={contact.id}>
-                  {contact.name}
-                </option>
-              ))}
-          </select>
+          <ContactPicker
+            organisationId={lookups.organisationId}
+            value={value.contactId}
+            chosenName={value.contactName}
+            onChange={(contact) => onChange({ ...value, contactId: contact?.id ?? "", contactName: contact?.name })}
+            placeholder={contactHint}
+            required={!contactHint}
+          />
         </Field>
       </div>
     </div>
@@ -252,7 +252,7 @@ function MatchForm({
     >
       <p className={ui.muted}>Already posted in Tohyee and not yet reconciled. Tick what this line is (several can add up to it).</p>
       <div className={ui.tableWrap}>
-        <table className={ui.table}>
+        <table className={`${ui.table} ${ui.stackOnPhone} ${reconcileStyles.choices}`}>
           <thead>
             <tr>
               <th style={{ width: 36 }} />
@@ -265,7 +265,7 @@ function MatchForm({
           <tbody>
             {suggestions.matches.map((match) => (
               <tr key={match.journalLineId}>
-                <td>
+                <td data-cell="tick">
                   <input
                     type="checkbox"
                     aria-label={`Match journal ${match.journalId}`}
@@ -278,13 +278,13 @@ function MatchForm({
                   />
                 </td>
                 <td>{formatDate(match.postingDate)}</td>
-                <td>
+                <td data-cell="what">
                   {originLabel(match.origin)} <Link href={journalHref(match.journalId)}>#{match.journalId}</Link>
                   {match.voided ? <> <Badge tone="amber">Voided</Badge></> : null}
                   {match.description ? <div className={ui.muted}>{match.description}</div> : null}
                 </td>
                 <td>{match.reference}</td>
-                <td className={ui.num}>
+                <td data-cell="amount" className={ui.num}>
                   <Money value={match.amount} /> {match.exact ? <Badge tone="green">Same amount</Badge> : null}
                 </td>
               </tr>
@@ -376,7 +376,7 @@ function SplitForm({
         <Empty>No other unreconciled lines on this page go the same way as this one.</Empty>
       ) : (
         <div className={ui.tableWrap}>
-          <table className={ui.table}>
+          <table className={`${ui.table} ${ui.stackOnPhone} ${reconcileStyles.choices}`}>
             <thead>
               <tr>
                 <th style={{ width: 36 }} />
@@ -388,7 +388,7 @@ function SplitForm({
             <tbody>
               {sameWay.map((other) => (
                 <tr key={other.id}>
-                  <td>
+                  <td data-cell="tick">
                     <input
                       type="checkbox"
                       aria-label={`Include ${formatDate(other.date)} ${other.description}`}
@@ -399,8 +399,8 @@ function SplitForm({
                     />
                   </td>
                   <td>{formatDate(other.date)}</td>
-                  <td>{other.description}</td>
-                  <td className={ui.num}>
+                  <td data-cell="what">{other.description}</td>
+                  <td data-cell="amount" className={ui.num}>
                     <Money value={other.amount} />
                   </td>
                 </tr>
@@ -434,13 +434,13 @@ function PaymentsForm({
   submit: Submit;
   busy: boolean;
 }) {
-  const contacts = lookups.contacts;
   const [adjustment, setAdjustment] = useState<AdjustmentValue>(NO_ADJUSTMENT);
   const { current } = useWorkspace();
   const moneyIn = !line.amount.startsWith("-");
   const unsigned = line.amount.replace(/^-/, "");
   const noun = moneyIn ? "invoice" : "bill";
-  const [contactId, setContactId] = useState("");
+  const [contact, setContact] = useState<Contact | null>(null);
+  const contactId = contact?.id ?? "";
   const [amounts, setAmounts] = useState<Record<string, string>>({});
   const [findDocument, setFindDocument] = useState("");
   // A line pays documents in its own currency (MC5): a USD line pays USD invoices and bills, at a rate.
@@ -450,7 +450,7 @@ function PaymentsForm({
   const { documents, loading, loadError } = useOutstanding(organisationId, contactId, moneyIn, base);
   const shownDocuments = documents.filter(doc => amounts[doc.id]?.trim() ||
     [doc.number, doc.date, doc.amountDue].join(" ").toLowerCase().includes(findDocument.trim().toLowerCase()));
-  const options = contacts.filter((contact) => !contact.isArchived && (moneyIn ? contact.isCustomer : contact.isSupplier));
+  useLineForm({ amounts, adjustment });
 
   const entered = Object.entries(amounts).filter(([, amount]) => amount.trim() !== "");
   const allValid = entered.every(([, amount]) => toCents(amount) !== null);
@@ -517,21 +517,18 @@ function PaymentsForm({
         />
       ) : null}
       <Field label={moneyIn ? "Customer" : "Supplier"} hint={`Pay one or more of their approved ${noun}s from this line.`}>
-        <select
+        <ContactPicker
+          organisationId={organisationId}
+          type={moneyIn ? "customers" : "suppliers"}
           value={contactId}
-          onChange={(event) => {
-            setContactId(event.target.value);
+          chosenName={contact?.name}
+          onChange={(next) => {
+            setContact(next);
             setFindDocument("");
             setAmounts({});
           }}
-        >
-          <option value="">Choose</option>
-          {options.map((contact) => (
-            <option key={contact.id} value={contact.id}>
-              {contact.name}
-            </option>
-          ))}
-        </select>
+          placeholder="Choose"
+        />
       </Field>
       {loadError ? <Notice tone="error">{loadError}</Notice> : null}
       {loading ? <p className={ui.muted}>Loading…</p> : null}
@@ -546,7 +543,7 @@ function PaymentsForm({
             <input type="search" value={findDocument} onChange={event => setFindDocument(event.target.value)} />
           </Field>
           <div className={ui.tableWrap}>
-            <table className={ui.table}>
+            <table className={`${ui.table} ${ui.stackOnPhone} ${reconcileStyles.choices}`}>
               <thead>
                 <tr>
                   <th>{moneyIn ? "Invoice" : "Supplier's invoice number"}</th>
@@ -560,11 +557,11 @@ function PaymentsForm({
               <tbody>
                 {shownDocuments.map((document) => (
                   <tr key={document.id}>
-                    <td>
+                    <td data-cell="what">
                       <Link href={`/operations/${moneyIn ? "invoices" : "bills"}/${document.id}`}>{document.number}</Link>
                     </td>
                     <td>{formatDate(document.date)}</td>
-                    <td className={ui.num}>
+                    <td data-cell="amount" className={ui.num}>
                       <button
                         type="button"
                         className={ui.linkButton}
@@ -574,13 +571,12 @@ function PaymentsForm({
                         {formatMoney(document.amountDue)}
                       </button>
                     </td>
-                    <td>
-                      <input
+                    <td data-cell="field" data-label="Pay">
+                      <AmountInput
                         aria-label={`Amount to pay on ${document.number}`}
-                        inputMode="decimal"
                         className={ui.num}
                         value={amounts[document.id] ?? ""}
-                        onChange={(event) => setAmounts((current) => ({ ...current, [document.id]: event.target.value }))}
+                        onChange={(typed) => setAmounts((current) => ({ ...current, [document.id]: typed }))}
                       />
                     </td>
                   </tr>
@@ -660,9 +656,10 @@ function BankTransactionForm({
   const activeTaxCodes = lookups.taxCodes.filter((taxCode) => taxCode.isActive && usableTaxCode(taxCode));
   const defaultTaxCode = (activeTaxCodes.find((taxCode) => taxCode.category === "standard") ?? activeTaxCodes[0])?.code ?? "";
   const [contactId, setContactId] = useState(rule?.contactId ?? "");
+  const chosen = useChosenContacts(organisationId, [contactId]);
+  const contact = chosen.get(contactId);
   // Spend money starts with the contact's default purchase tax code, if it's one the line can take (EX23).
-  const contactTaxCode = (id: string) =>
-    moneyIn ? null : contactPurchaseTaxCode(lookups.contacts.find((contact) => contact.id === id), activeTaxCodes);
+  const contactTaxCode = (chosenContact: Contact | undefined) => (moneyIn ? null : contactPurchaseTaxCode(chosenContact, activeTaxCodes));
   const [reference, setReference] = useState(line.reference ?? line.particulars ?? "");
   const [amountsMode, setAmountsMode] = useState<AmountsMode>(rule?.amountsMode ?? (foreign ? "no_tax" : "inclusive"));
   const [rate, setRate] = useState(line.suggestedRate?.rate ?? "");
@@ -671,8 +668,8 @@ function BankTransactionForm({
   const [customFields, setCustomFields] = useState<CustomValues>(() => startingValues(lookups.customSetup, "document", [kind]));
   // New lines start with the contact's default account and tracking (SD1); a rule's lines say their own (BR1-BR10).
   const checkers = defaultsCheckers(lookups.accounts, lookups.tracking, takesBankTransactionLines);
-  const contactDefaults = (current: EditorLine[], id: string) =>
-    withContactDefaults(current, lookups.contacts.find((contact) => contact.id === id), moneyIn ? "sales" : "purchase", checkers.accountUsable, checkers.valueUsable);
+  const contactDefaults = (current: EditorLine[], chosenContact: Contact) =>
+    withContactDefaults(current, chosenContact, moneyIn ? "sales" : "purchase", checkers.accountUsable, checkers.valueUsable);
   const [lines, setLines] = useState<EditorLine[]>(() =>
     rule
       ? rule.suggestedLines.map((suggested) => ({
@@ -716,7 +713,7 @@ function BankTransactionForm({
     2,
   );
   const total = complete.every(Boolean) ? toCents(amounts.total) : null;
-  const contacts = lookups.contacts.filter((contact) => !contact.isArchived);
+  useLineForm({ contactId, reference, amountsMode, rate, customFields, lines });
 
   function update(key: number, patch: Partial<EditorLine>) {
     setLines((current) => current.map((entry) => (entry.key === key ? { ...entry, ...patch } : entry)));
@@ -779,21 +776,17 @@ function BankTransactionForm({
       </p>
       <div className={ui.grid3}>
         <Field label={moneyIn ? "Received from" : "Paid to"}>
-          <select
+          <ContactPicker
+            organisationId={organisationId}
             value={contactId}
-            onChange={(event) => {
-              setContactId(event.target.value);
-              setLines((current) => retaxLines(contactDefaults(current, event.target.value), contactTaxCode(event.target.value)));
+            chosenName={contact?.name}
+            onChange={(next) => {
+              if (next) chosen.remember(next);
+              setContactId(next?.id ?? "");
+              if (next) setLines((current) => retaxLines(contactDefaults(current, next), contactTaxCode(next)));
             }}
             required
-          >
-            <option value="">Choose a contact</option>
-            {contacts.map((contact) => (
-              <option key={contact.id} value={contact.id}>
-                {contact.name}
-              </option>
-            ))}
-          </select>
+          />
         </Field>
         <Field label="Reference">
           <input value={reference} onChange={(event) => setReference(event.target.value)} maxLength={100} />
@@ -826,7 +819,7 @@ function BankTransactionForm({
       ) : null}
       <CustomFieldInputs setup={lookups.customSetup} record="document" uses={[kind]} value={customFields} onChange={setCustomFields} />
       <div className={ui.tableWrap}>
-        <table className={ui.table}>
+        <table className={`${ui.table} ${ui.stackOnPhone}`}>
           <thead>
             <tr>
               <th style={{ minWidth: 200 }}>Description</th>
@@ -842,7 +835,7 @@ function BankTransactionForm({
           <tbody>
             {lines.map((entry, index) => (
               <tr key={entry.key}>
-                <td>
+                <td data-label="Description">
                   <input
                     aria-label={`Line ${index + 1} description`}
                     value={entry.description}
@@ -851,7 +844,7 @@ function BankTransactionForm({
                     required
                   />
                 </td>
-                <td>
+                <td data-label="Account">
                   <AccountSelect
                     ariaLabel={`Line ${index + 1} account`}
                     accounts={lookups.accounts}
@@ -877,7 +870,7 @@ function BankTransactionForm({
                   />
                 </td>
                 {hasTax ? (
-                  <td>
+                  <td data-label="Tax code">
                     <select
                       aria-label={`Line ${index + 1} tax code`}
                       value={entry.taxCode}
@@ -895,14 +888,13 @@ function BankTransactionForm({
                     </select>
                   </td>
                 ) : null}
-                {hasTax ? <td className={ui.num}>{complete[index] ? formatMoney(amounts.lines[index].taxAmount) : ""}</td> : null}
-                <td>
-                  <input
+                {hasTax ? <td data-label="GST" className={ui.num}>{complete[index] ? formatMoney(amounts.lines[index].taxAmount) : ""}</td> : null}
+                <td data-label="Amount">
+                  <AmountInput
                     aria-label={`Line ${index + 1} amount`}
-                    inputMode="decimal"
                     className={ui.num}
                     value={entry.amount}
-                    onChange={(event) => update(entry.key, { amount: event.target.value })}
+                    onChange={(typed) => update(entry.key, { amount: typed })}
                     required
                   />
                 </td>
@@ -934,7 +926,7 @@ function BankTransactionForm({
                 key: ++lineKey,
                 description: line.description,
                 accountCode: "",
-                taxCode: contactTaxCode(contactId) ?? defaultTaxCode,
+                taxCode: contactTaxCode(contact) ?? defaultTaxCode,
                 usualTaxCode: defaultTaxCode,
                 amount: "",
                 tracking: {},
@@ -994,6 +986,7 @@ function TransferForm({
   const [other, setOther] = useState(candidates[0]?.accountCode ?? "");
   const [otherAmount, setOtherAmount] = useState("");
   const [reference, setReference] = useState(line.reference ?? "");
+  useLineForm({ otherLineId, other, otherAmount, reference });
   const currencyOf = (candidate: Account) => candidate.currencyCode ?? baseCurrency;
   const otherAccount = accounts.find((candidate) => candidate.code === other);
   // Across currencies (FXB5, FXB6) both amounts are given: the base side is what really moved.
@@ -1070,7 +1063,7 @@ function TransferForm({
                 : `The ${otherCurrency} account is booked at this line's ${baseCurrency} ${unsigned}.`
           }
         >
-          <input inputMode="decimal" value={otherAmount} onChange={(event) => setOtherAmount(event.target.value)} required />
+          <AmountInput value={otherAmount} onChange={(typed) => setOtherAmount(typed)} required />
         </Field>
       ) : null}
       <div className={ui.actions}>
@@ -1227,6 +1220,11 @@ export function ReconcilePanel({
   const [open, setOpen] = useState<string | null>(null);
   const [ticked, setTicked] = useState<string[]>([]);
   const [coded, setCoded] = useState<number | null>(null);
+  const confirm = useConfirm();
+  const typed = useRef(false);
+  const setTyped = useCallback((now: boolean) => {
+    typed.current = now;
+  }, []);
   const list = useApiData<{ lines: StatementLine[]; total: number }>(`/api/bank-accounts/${account.id}/statement-lines`, {
     organisationId,
     status: "unreconciled",
@@ -1237,22 +1235,27 @@ export function ReconcilePanel({
     organisationId,
   });
   const accounts = useApiData<{ accounts: Account[] }>("/api/accounts", { organisationId });
-  const contacts = useApiData<{ contacts: Contact[] }>("/api/contacts", { organisationId });
   const taxCodes = useDocumentTaxCodes(organisationId);
   const tracking = useTracking(organisationId);
   const customSetup = useCustomFields(organisationId);
-  const lookupError = accounts.error ?? contacts.error ?? taxCodes.error ?? tracking.error ?? customSetup.error;
+  const lookupError = accounts.error ?? taxCodes.error ?? tracking.error ?? customSetup.error;
   const lookups: Lookups | null =
-    accounts.data && contacts.data && taxCodes.data && tracking.data && customSetup.data
+    accounts.data && taxCodes.data && tracking.data && customSetup.data
       ? {
+          organisationId,
           accounts: accounts.data.accounts,
-          contacts: contacts.data.contacts,
           taxCodes: taxCodes.data.taxCodes,
           tracking: tracking.data,
           customSetup: customSetup.data,
           baseCurrency: current?.baseCurrency ?? "NZD",
         }
       : null;
+
+  async function toggle(lineId: string) {
+    const leaving = open !== null && typed.current;
+    if (leaving && !(await confirm("What you typed on this line will be lost.", { title: "Close it?", confirmLabel: "Close", cancelLabel: "Keep editing", danger: true }))) return;
+    setOpen((current) => (current === lineId ? null : lineId));
+  }
 
   function finished() {
     setOpen(null);
@@ -1277,7 +1280,7 @@ export function ReconcilePanel({
   const confidence = new Map((confident.data?.lines ?? []).map((entry) => [entry.lineId, entry]));
   const canReconcile = can("bookkeeper");
   const tickedLines = lines.filter((line) => ticked.includes(line.id));
-  const allTicked = lines.length > 0 && tickedLines.length === lines.length;
+  const openLine = lines.find((line) => line.id === open);
   return (
     <div style={{ display: "grid", gap: 12 }}>
       <p className={ui.muted}>
@@ -1314,70 +1317,34 @@ export function ReconcilePanel({
           )}
         </div>
       ) : null}
-      <div className={ui.tableWrap}>
-        <table className={ui.table}>
-          <thead>
-            <tr>
-              {canReconcile ? (
-                <th style={{ width: 36 }}>
-                  <input
-                    type="checkbox"
-                    aria-label="Tick every line on this page to bulk code"
-                    checked={allTicked}
-                    onChange={(event) => {
-                      setCoded(null);
-                      setTicked(event.target.checked ? lines.map((line) => line.id) : []);
-                    }}
-                  />
-                </th>
-              ) : null}
-              <th>Date</th>
-              <th>Description</th>
-              <th className={ui.num}>Money in{account.isForeign ? ` (${account.statementCurrency})` : ""}</th>
-              <th className={ui.num}>Money out{account.isForeign ? ` (${account.statementCurrency})` : ""}</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {lines.map((line) => (
-              <LineRow
-                key={line.id}
-                line={line}
-                baseCurrency={current?.baseCurrency}
-                open={open === line.id}
-                canReconcile={canReconcile}
-                ticked={ticked.includes(line.id)}
-                onTick={(on) => {
-                  setCoded(null);
-                  setTicked((current) => (on ? [...current, line.id] : current.filter((id) => id !== line.id)));
-                }}
-                onToggle={() => setOpen((current) => (current === line.id ? null : line.id))}
-                suggestion={
-                  <SuggestionBox
-                    organisationId={organisationId}
-                    confidence={confidence.get(line.id)}
-                    canReconcile={canReconcile}
-                    onDone={finished}
-                  />
-                }
-              >
-                {lookups ? (
-                  <LineReconciler
-                    organisationId={organisationId}
-                    account={account}
-                    line={line}
-                    otherLines={lines}
-                    lookups={lookups}
-                    onDone={finished}
-                  />
-                ) : (
-                  <p className={ui.muted}>Loading…</p>
-                )}
-              </LineRow>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <LineTyping value={setTyped}>
+        <ReconcileLines
+          account={account}
+          lines={lines}
+          baseCurrency={current?.baseCurrency}
+          canReconcile={canReconcile}
+          ticked={ticked}
+          onTick={(lineId, on) => {
+            setCoded(null);
+            setTicked((current) => (on ? [...current, lineId] : current.filter((id) => id !== lineId)));
+          }}
+          onTickAll={(on) => {
+            setCoded(null);
+            setTicked(on ? lines.map((line) => line.id) : []);
+          }}
+          open={openLine?.id ?? null}
+          onToggle={(lineId) => void toggle(lineId)}
+          suggestion={(line) => (
+            <SuggestionBox organisationId={organisationId} confidence={confidence.get(line.id)} canReconcile={canReconcile} onDone={finished} />
+          )}
+        >
+          {openLine && lookups ? (
+            <LineReconciler key={openLine.id} organisationId={organisationId} account={account} line={openLine} otherLines={lines} lookups={lookups} onDone={finished} />
+          ) : (
+            <p className={ui.muted}>Loading…</p>
+          )}
+        </ReconcileLines>
+      </LineTyping>
       <Pager
         offset={offset}
         pageSize={PAGE_SIZE}
@@ -1388,72 +1355,6 @@ export function ReconcilePanel({
         }}
       />
     </div>
-  );
-}
-
-function LineRow({
-  line,
-  open,
-  canReconcile,
-  ticked,
-  onTick,
-  onToggle,
-  suggestion,
-  children,
-  baseCurrency,
-}: {
-  line: StatementLine;
-  open: boolean;
-  canReconcile: boolean;
-  ticked: boolean;
-  onTick: (ticked: boolean) => void;
-  onToggle: () => void;
-  suggestion?: ReactNode;
-  children: ReactNode;
-  baseCurrency?: string;
-}) {
-  return (
-    <>
-      <tr>
-        {canReconcile ? (
-          <td>
-            <input
-              type="checkbox"
-              aria-label={`Tick ${formatDate(line.date)} ${line.description} to bulk code`}
-              checked={ticked}
-              onChange={(event) => onTick(event.target.checked)}
-            />
-          </td>
-        ) : null}
-        <td style={{ whiteSpace: "nowrap" }}>{formatDate(line.date)}</td>
-        <td>
-          {line.description}
-          {line.possibleDuplicateOf ? (
-            <>
-              {" "}
-              <Badge tone="amber">Possible duplicate</Badge>
-            </>
-          ) : null}
-          <LineDetails line={line} />
-          {baseCurrency ? <LineBaseValue line={line} baseCurrency={baseCurrency} /> : null}
-          {open ? null : suggestion}
-        </td>
-        <InOutCells amount={line.amount} />
-        <td style={{ textAlign: "right" }}>
-          {/* "Review" only opens the line; OK is the one button that reconciles it. */}
-          {canReconcile ? (
-            <Button size="small" variant="secondary" onClick={onToggle} aria-expanded={open}>
-              {open ? "Close" : "Review"}
-            </Button>
-          ) : null}
-        </td>
-      </tr>
-      {open ? (
-        <tr>
-          <td colSpan={canReconcile ? 6 : 5}>{children}</td>
-        </tr>
-      ) : null}
-    </>
   );
 }
 

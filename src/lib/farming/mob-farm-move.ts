@@ -6,6 +6,7 @@ import { animalsIn, animalsOut, checkTaggedFit, requireTaggedIn, taggedIds } fro
 import { farmMoveName, farmMoveWarning, naitReminder } from "@/lib/farming/mob-rules";
 import { addEvent, eventDate, type Mob, mobRow, openGrazing, optionalOperationId, replayedEvent, requireHead, requirePaddock, setHead } from "@/lib/farming/mobs";
 import { requireFarming } from "@/lib/farming/paddocks";
+import { leavingWithholding, looseTreatmentWarning } from "@/lib/farming/withholding";
 import { requestHash } from "@/lib/idempotency";
 import { optionalId, optionalString, requireId } from "@/lib/validation";
 
@@ -124,14 +125,15 @@ export async function moveMobToFarm(tx: OrgTx, mobIdInput: unknown, input: Recor
     const name = typed ?? ((await freeName(tx, toFarm.id, suggested)) ? suggested : null);
     const paddock = input.toPaddockId ? await requirePaddock(tx, input.toPaddockId, toFarm.id) : null;
     const made = await tx.query<{ id: string }>(
-      "insert into mobs (farm_id, name, kind, class_code, head, tag_colour, created_by_email) values ($1, $2, $3, $4, $5, $6, $7) returning id::text",
-      [toFarm.id, name, from.kind, from.classCode, head, from.tagColour, tx.actor.email],
+      "insert into mobs (farm_id, name, kind, class_code, class_on, head, tag_colour, created_by_email) select $2, $3, kind, class_code, class_on, $4, tag_colour, $5 from mobs where id = $1 returning id::text",
+      [from.id, toFarm.id, name, head, tx.actor.email],
     );
     to = await mobRow(tx, made.rows[0].id);
     toPaddockId = paddock?.id ?? null;
     grazingId = paddock ? await openGrazing(tx, to, paddock, date, head) : null;
   }
 
+  const warning = [farmMoveWarning(await leavingWithholding(tx, from, leaving), date, toFarm.name), await looseTreatmentWarning(tx, from.farmId, date)].filter(Boolean).join(" ") || null;
   const outId = await addEvent(tx, { mobId: from.id, farmId: from.farmId, eventType: "farm_out", eventDate: date, headChange: -head, headAfter: from.head - head, otherMobId: to.id, note, operationId, requestHash: operationId ? hash : null });
   const inId = await addEvent(tx, { mobId: to.id, farmId: to.farmId, eventType: "farm_in", eventDate: date, headChange: head, headAfter: intoId ? to.head + head : head, otherMobId: from.id, toPaddockId, grazingId, note });
   await animalsOut(tx, { animalIds: leaving, mobId: from.id, onDate: date, how: "moved", eventId: outId });
@@ -147,7 +149,6 @@ export async function moveMobToFarm(tx: OrgTx, mobIdInput: unknown, input: Recor
   });
 
   const after = await mobRow(tx, to.id);
-  const warning = farmMoveWarning(from.withholding, date, toFarm.name);
   const message = `${head} moved from ${from.name} on ${fromFarm.name} to ${after.name} on ${toFarm.name}. The books' head count doesn't change: it's a move, not a sale.${warning ? ` Warning: ${warning}` : ""}`;
   return { from: await mobRow(tx, from.id), to: after, message, warning, nait: naitReminder(from.kind), livestock: "none" };
 }

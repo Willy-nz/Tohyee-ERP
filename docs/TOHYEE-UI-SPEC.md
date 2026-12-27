@@ -23,7 +23,28 @@ The reference home screen has no mascot. An assistant can remain available throu
 
 ## Colours
 
-| Token | Value | Use |
+**The green palette below is superseded.** Tohyee has been blue on cool grey since 8 October 2026. The colours in use are the tokens in `src/app/globals.css`:
+
+| Token | Light | Dark | Replaces |
+|---|---|---|---|
+| `--bg` | #F3F5F9 | #0B1018 | Canvas |
+| `--surface` | #FFFFFF | #121925 | Surface |
+| `--surface-sunken` | #EEF2F7 | #0F1520 | Subtle surface |
+| `--text` | #1B2533 | #E4E9F1 | Ink |
+| `--text-muted` | #546072 | #9BA6B6 | Secondary and quiet text |
+| `--border` | #E1E6EE | #263041 | Border |
+| `--border-strong` | #7A8594 | #6B7A90 | Control border |
+| `--accent` | #1F5FAE | #5B9CF0 | Pounamu, Focus |
+| `--accent-hover` | #184D8F | #82B4F5 | Pounamu hover |
+| `--accent-soft` | #E6EEF9 | #14243D | Selected surface |
+| `--warning-text`, `--warning-bg` | #825500, #FFF3D6 | #F0C26A, #2B2110 | Warning |
+| `--danger-text`, `--danger-bg` | #B33832, #FBEDEB | #FF9D93, #301615 | Danger |
+
+Inside an organisation the accent is its own business colour, #2455CE unless it has chosen one (`src/lib/organisations/brand-colour.ts`). Read "pounamu" anywhere in this document as `--accent`.
+
+Superseded, kept for the record:
+
+| Token | Old value | Use |
 |---|---|---|
 | Canvas | #F7F6F2 | Warm application background |
 | Surface | #FFFFFF | Inputs, menus, contained working panels |
@@ -42,7 +63,7 @@ The reference home screen has no mascot. An assistant can remain available throu
 | Danger surface | #FBEDEB | Error background |
 | Focus | #0E7467 | Keyboard focus ring |
 
-Use white text on pounamu primary buttons. Use ink for text on selected and subtle surfaces. Selected navigation also needs a weight change or leading marker; colour alone does not communicate selection. Light decorative borders must not be the sole cue identifying an input.
+Use `--accent-text` on primary buttons. Use ink for text on selected and subtle surfaces. Selected navigation also needs a weight change or leading marker; colour alone does not communicate selection. Light decorative borders must not be the sole cue identifying an input.
 
 For implementation, verify text contrast on actual rendered backgrounds: at least 4.5:1 for ordinary text, 3:1 for large text and meaningful control/graphic boundaries. These are acceptance targets, not a claim that all combinations in this proposal have been audited.
 

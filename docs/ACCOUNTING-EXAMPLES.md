@@ -46,7 +46,7 @@ proves it". Test names start with the example IDs they cover:
   `tests/integration/items.test.ts` (IT1-IT9) and
   `tests/integration/stock.test.ts` (ST1-ST12) and
   `tests/integration/crm.test.ts` (MOD1, CRM1-CRM10) and
-  `tests/integration/crm-mail.test.ts` (MAIL1-MAIL9) and
+  `tests/integration/crm-mail.test.ts` (MAIL1-MAIL9, MAIL11, MAIL12) and
   `tests/integration/crm-replies.test.ts` (MAIL10, RPL1-RPL5, not yet
   reviewed) and
   `tests/integration/sales-platforms.test.ts` (SPC1-SPC10) and
@@ -1704,6 +1704,17 @@ history to bring in.
   lines are not brought back. Lines from files are different: deleting an
   OFX import and importing the file again by hand brings its lines back
   (BK12, BF6).
+- **BK47** (following common practice, not yet reviewed) Akahu still answers
+  for 1000 but says the account is **inactive**: it has lost its connection
+  to the bank. It gives one line that hadn't come in yet, -12.50, and a
+  balance of 900.00. The line is saved, the feed shows as failed with
+  "Reconnect it at my.akahu.nz", the top bar counts it, and the statement
+  balance stays 1,000.00 at its earlier date. Once it's active again the
+  next sync takes the 900.00.
+- **BK48** (following common practice, not yet reviewed) A balance is dated
+  when Akahu got it from the bank, not when Tohyee asked. If Akahu last heard
+  from the bank 5 days ago, the feed shows as not syncing although every sync
+  worked; at 3 days (a long weekend) it doesn't.
 
 ### Automatic statement files: a folder and a mailbox per bank account
 
@@ -1817,6 +1828,26 @@ subfolder `ANZ business`.
   them.
 - **BF10** Removing a feed keeps every import it made and what's been seen,
   so linking the same subfolder again doesn't import old files twice.
+- **BF11** (following common practice, not yet reviewed) An IMAP mailbox
+  gives the same kinds of file as a Gmail one. A message in its Inbox has
+  `K-200.pdf` and `june.ofx` with two lines (-46.00 Z ENERGY, 115.00 KORU
+  LTD): the check imports **2** lines and ignores the PDF. Before this only
+  spreadsheet and text files were seen there, and the message was marked
+  read. After the update (tenant migration 0350) each IMAP message that gave
+  no lines is read once more; one that did, and every Gmail and Microsoft
+  message, isn't. A line already in the account is still recognised (BK2).
+- **BF12** (following common practice, not yet reviewed) A folder has 202
+  dated files nobody moves away. A check reads at most **200** new files,
+  oldest first, and says "2 more files wait for the next check", which reads
+  them. Files already read are passed over first, so the 203rd is read as
+  soon as it arrives.
+- **BF13** (following common practice, not yet reviewed) `missing-date.csv`
+  has `02/07/2026,-5.00,PARKING`, then `,-46.00,Z ENERGY` with no date, then
+  `Total,-51.00`. The 5.00 line is added. The total is passed over, as the
+  whole of a cell says it's a total or a balance. The 46.00 can't be added
+  without a date, so the file's result and the preview by hand both say "1
+  row has an amount but no date, so it was left out (row 3: -46.00 Z
+  ENERGY)", and the feed says a row was left out.
 
 **Questions for the owner (automatic statement files), decided**:
 1. Every 6 hours by default, 1 to 24 as Akahu: **yes**.
@@ -1826,7 +1857,9 @@ subfolder `ANZ business`.
    Analytics, and organisation admins pick subfolders of it (BF9): **yes**
   .
 
-Tests: `tests/integration/bank-file-feeds.test.ts`.
+Tests: `tests/integration/bank-file-feeds.test.ts`; BF11:
+`tests/integration/imap-bills-and-bank-files.test.ts`. BK47-BK48:
+`tests/integration/akahu-lost-connection.test.ts`.
 
 Not supported yet (refused rather than guessed): zipped statement files;
 Tohyee's own email addresses (no relay); checking a file's account number
@@ -2162,6 +2195,15 @@ PayPal (NZD), 1070 PayPal USD (USD), Koru Ltd with INV-0011 for 115.00 due.
   the bank reconciliation report (BK20) shows any gap.
 - **PP10** Disconnecting deletes the secret. Lines stay. Connecting again and
   relinking adds no line twice: the ids are PayPal's.
+- **PP11** (following common practice, not yet reviewed; not proven against
+  a real PayPal account) An 80.00 eCheck starts on 10 Oct and is still
+  pending at the next sync; by the time it clears, 1060's newest line is
+  1 Dec. Each sync reads back 30 days (to 1 Nov), and also to the oldest
+  payment it has seen pending, so the 80.00 comes in dated 10 Oct. After
+  that the syncs read back 30 days again. One still pending after 180 days
+  is let go. PayPal's documents don't say whether its date filter goes by
+  when a payment started or when it changed; this covers both, as long as
+  PayPal keeps the payment's id when it clears.
 
 Only admins connect, link, unlink and disconnect; bookkeepers press Sync now;
 viewers see the last sync, as BK15.
@@ -3900,9 +3942,10 @@ Setup (C, payments basis): as B.
 | ID | What happens | Result |
 | --- | --- | --- |
 | MC82 | A USD invoice and a USD credit note for Acme, 1 Sep, with GST; bill AWS-3, 1 Sep: USD 200.00 + GST at 1.60 (NZD 368.00, GST 48.00), USD 46.00 of it paid on 10 Sep from 1030 at **1.50**; the September return | The invoice and credit note are refused as before ("Foreign-currency invoices aren't supported yet while sales count for GST when they're paid (the payments basis)…", question 2). The bill works; September: Box 5 0.00, Box 11 368.00 x 46 / 230 = **73.60**, Box 12 **9.60** (at the bill's rate, not 1.50) |
+| MC84 | An organisation on the invoice basis with INV-0001 (USD 115.00) open changes to the payments basis; later it's paid in September (following common practice, not yet reviewed) | Refused, listing it: "Still open: invoice INV-0001." Invoice -> hybrid is fine. Paid on 10 Sep with August the last return filed: refused until September's return is filed on the basis it's on. An organisation already on the payments basis when one is paid: the return is refused, naming the documents and saying to change the basis back to invoice or hybrid to work it out. No exchange rate is guessed |
 | MC83 | Spend money of USD 50.00 inclusive, GST, from 1030 at 1.60 | Still refused: "GST on foreign-currency spend and receive money isn't supported yet…" (FXB4) |
 
-Tests: `tests/integration/multi-currency-gst.test.ts` (MC71-MC83), and
+Tests: `tests/integration/multi-currency-gst.test.ts` (MC71-MC84), and
 MC2, MC10, MC25, MC64 and MC69 revised in their own tests.
 
 ### Not supported yet (refused rather than guessed)
@@ -5335,8 +5378,8 @@ them off couldn't be read here). That's also how practices handle them
   keeps showing "Changed since filed" (G8).
 - Where IRD's rules say otherwise, the late claim shows a note starting
   "IRD says", with nothing blocked and nothing extra to fill in:
-  - a purchase more than 2 years old: "IRD says GST on purchases more than
-    2 years old can only be claimed in a few cases";
+  - a purchase more than 2 years old (counted as in LG13): "IRD says GST on
+    purchases more than 2 years old can only be claimed in a few cases";
   - when the other late claims add up to more than $1,000 of GST: "IRD says
     changes over $1,000 (or over the lower of $10,000 and 2% of output tax)
     should be fixed by amending the earlier return".
@@ -5369,6 +5412,44 @@ return.
   purchases more than 2 years old can only be claimed in a few cases".
 - **LG7** On the payments and hybrid bases, the same applies to payments
   dated in a filed period that were entered after it was filed.
+
+**Periods with no return in Tohyee, and the 2-year note** (LG8-LG13, 27 Dec
+2026, following common practice, not yet reviewed). A period with no return
+here may have been filed outside Tohyee, so its GST is never claimed until a
+person says how the period was handled. Invoice basis, two-monthly.
+
+- **LG8** Feb-Mar is filed. A bill of 1,150.00 (GST 150.00) dated 10 May is
+  approved. Jun-Jul is filed, with no Apr-May return. The Aug-Sep return
+  lists 1 Apr - 31 May as a period with no return: 1 entry, GST on purchases
+  **150.00**. Box 11 is **0.00**: nothing is claimed yet. Filing any return
+  with a period still unanswered asks first, naming it.
+- **LG9** An admin says Apr-May was **missed**. The bill becomes a late claim:
+  Box 11 **1,150.00**, Box 12 **150.00**. It can be unticked (LG3). Once
+  Aug-Sep is filed it isn't offered again; a 460.00 bill dated 12 May entered
+  after that is offered in Oct-Nov (Box 11 **460.00**). A missed period
+  counts on the basis of the next return filed after it, because a change of
+  basis is adjusted for at the end of the return before it (G20).
+- **LG10** Apr-May is the first return filed in Tohyee. A 1,150.00 bill dated
+  20 Mar and a 2,300.00 invoice dated 25 Mar are entered after it. Feb-Mar is
+  listed (GST on sales **300.00**, on purchases **150.00**) and neither
+  counts. Said to be **filed outside Tohyee**: still nothing counts, and the
+  warning goes. A 230.00 bill dated 28 Mar entered later brings the warning
+  back: its entries have changed since. Undone and said to be missed: Box 5
+  **2,300.00**, Box 11 **1,380.00**. Every answer is kept, with who and when.
+- **LG11** The period close GST check warns about each such period until it's
+  answered, and says nothing more about one filed outside Tohyee.
+- **LG12** Never twice: once GST from Apr-May has been claimed late, a return
+  for Apr-May is refused and the period has to stay as missed. A period said
+  to be filed outside Tohyee can't be filed here until that's undone.
+- **LG13** The 2-year note compares the earlier of the bill's date and its
+  first payment with 2 years before the **start** of the period it's claimed
+  in. A bill dated 10 Jul 2024 in the Apr-Sep 2026 return: **no note**. On the
+  payments basis, a bill dated 15 Jan 2024 and paid 15 Aug 2024, claimed in
+  Jun-Jul 2026: **the note**. Claimed in Jun-Jul 2026, 1 Jun 2024 has no note
+  (exactly 2 years) and 31 May 2024 has. It's only ever a note.
+
+Tests: `tests/integration/gst-late-claims.test.ts` (LG1-LG7) and
+`tests/integration/gst-edges.test.ts` (LG8-LG13).
 
 Sources:
 - other accounting software, View transactions on your GST return (checking late claims)
@@ -5604,6 +5685,68 @@ the first return filed in Tohyee aren't known to it.
 - **G22** A payment dated on or before 31 Mar that was voided after it still
   counts as paid at 31 Mar; a document voided on or before 31 Mar isn't
   outstanding.
+
+**Entries dated before a change of basis, made after it** (G23-G25, 27 Dec
+2026, following common practice, not yet reviewed). The adjustment in the
+first return on the new basis brings what's been returned to what the new
+basis would have counted. So an entry recorded after that return was filed is
+looked at on the new basis for the side that changed, even when it's dated in
+a period filed on the old one. Feb-Mar was filed on the old basis and Apr-May
+on the new one, with the suggested adjustment.
+
+- **G23** Invoice -> payments. A bill of 1,150.00 dated 20 Mar is entered in
+  June and paid on 25 Jun: Jun-Jul has Box 11 **1,150.00** (the payment), and
+  no late claim. The same for a 3,450.00 invoice paid in June: Box 5
+  **3,450.00**. A 920.00 bill dated 21 Mar with 460.00 paid on 30 Mar, both
+  entered in June: a late claim of **460.00**, and the rest when it's paid. A
+  230.00 payment dated 31 Mar, entered in June on a bill the adjustment took
+  off in full, is a late claim of **230.00**.
+- **G24** Payments -> invoice. An invoice of 1,150.00 dated 20 Mar, entered
+  and paid in June, is a late claim: Box 5 **1,150.00**, once. A 460.00 bill
+  dated 21 Mar and paid 30 Mar is a late claim of **460.00**. A payment dated
+  31 Mar on an invoice the adjustment already covered counts nothing more.
+  Invoice -> hybrid: a late 1,150.00 invoice still counts on its date, and a
+  late 460.00 bill counts when it's paid.
+- **G25** The suggested adjustment wasn't in the first return on the new
+  basis (or that return was filed before Tohyee kept whether it was, and has
+  no adjustment described as a change of basis). A late payment on a document
+  that was there at the time is **listed but left out**, with a note to check
+  it. A document entered since couldn't have been in the adjustment, so it
+  still counts as in G23 and G24. Filed returns' figures never change. When a
+  period is filed after a later one that already adjusted for the change, it
+  isn't suggested again.
+
+Tests: `tests/integration/gst-edges.test.ts` (G23-G25).
+
+### Second-hand goods from a seller who isn't registered for GST
+
+Following common practice (GST Act s 20(3) and IRD's special supplies
+guidance), not yet reviewed. There's no tax invoice, and the GST that can be
+claimed is 3/23 of the price, only to the extent it's been paid, whatever the
+GST basis.
+
+- **SHG1** Invoice basis. A used tractor from an unregistered neighbour for
+  23,000.00, billed 15 May, with 11,500.00 paid on 20 May and 11,500.00 on
+  20 Jun. The draft bill is marked **second-hand goods**. Apr-May: Box 11
+  **11,500.00**, Box 12 **1,500.00**. Jun-Jul: the same. Approving it counts
+  nothing.
+- **SHG2** The payments and hybrid bases give the same figures.
+- **SHG3** Approving posts as any bill (Dr cost 20,000.00, Dr GST 3,000.00,
+  Cr accounts payable 23,000.00): the GST account holds the GST not yet
+  claimed, as on the payments basis.
+- **SHG4** Voiding a payment takes its share back on the void date (G16).
+- **SHG5** What's unpaid on it is never part of a change of basis adjustment
+  (G20) or the final return's creditors (NR9).
+- **SHG6** The mark needs the person to confirm the seller isn't registered,
+  the seller's address (kept with the bill; the seller, date, goods, quantity
+  and price are on it), GST at 15% on a line, and NZD. It's refused when the
+  contact has a GST number, and comes off if the supplier is changed. The
+  screen warns that not every used item qualifies and that buying from an
+  associated person can limit the claim: Tohyee doesn't work that limit out.
+  Spend money already counts on the day it's paid. Expense claims have no
+  such mark.
+
+Tests: `tests/integration/gst-edges.test.ts` (SHG1-SHG6).
 
 ### Not supported yet (refused rather than guessed)
 
@@ -6412,6 +6555,18 @@ Ngata (aroha@manukavets.nz); the owner connects jade@glenmore.nz.
 - **MAIL9** Disconnecting removes the account and its synced emails and
   meetings from the timeline. Three failed syncs in a row pause it with the
   last error shown.
+- **MAIL11** Leaving (following common practice, not yet reviewed): Ben
+  connected his mailbox and one email with Aroha is on the timeline. Once
+  his access dates have ended, or his login is turned off, nothing more is
+  read from it; it carries on if he's let back in. When he's removed from the
+  organisation its tokens are deleted, and the email already on the timeline
+  stays. A bank feed, bills inbox, lead mailbox or report mailbox that read
+  from it shows why it stopped at its next check.
+- **MAIL12** How far a mailbox has been read goes by when emails arrived,
+  never later than now. An email that arrived on 20 September 2026 but says it
+  was sent in 2038 shows as 20 September, and the next sync starts from then.
+  With 2,100 emails waiting, one sync reads the oldest 2,000 and the next one
+  the other 100.
 
 ### Leads' emails and replies (MAIL10, RPL1-RPL5)
 
@@ -7339,12 +7494,31 @@ approve. The 60 days are counted back from the day the orders are read.
   before GST), which is more than the 40.00 INV-0001 put in sales. Once the
   11.50 is invoiced (SPC57), the 50.00 is moved from sales to 2350 in one
   journal, as SWS13 does.
+- **SPC59 A refund still going through** (following common practice, not yet
+  reviewed). #1001 (46.00) has 23.00 refunded on 6 Oct, and Shopify says the
+  refund's payment is **pending**. Nothing is posted; the log says it's
+  still going through, and the order is read again at each sync, whether or
+  not it changes in the shop. When it succeeds, one credit note of 23.00 is
+  made and paid back (SPC14): sales go from 40.00 to 20.00 and GST from 6.00
+  to 3.00. If it fails, nothing is posted. A refund sent back as 10.00 and
+  13.00 with only the 10.00 through waits for both, then makes one credit
+  note of 23.00.
+- **SPC60 Refunds missed before SPC59.** They were kept as finished with no
+  credit note. After the update (tenant migration 0350) their orders are
+  read again at the next sync: one that has since gone through is posted,
+  once, as SPC59; one that returned no money is left as it was. If an
+  approved credit note entered by hand has the same customer and total and
+  is dated on or after the invoice, the refund isn't posted: the log says
+  "#1001's refund of 23.00 looks like CN-0001, which was entered by hand".
+  The same goes for spend money or a journal of 23.00 out of the account the
+  refund was paid from.
 
 Built. Tests: `tests/integration/shopify-order-history.test.ts` (SPC47-SPC51)
 and `tests/unit/sales-platform-order-history.test.ts`. SPC54-SPC55:
 `tests/unit/sales-platform-orders.test.ts` and
 `tests/integration/sales-platform-orders.test.ts`. SPC56-SPC58:
-`tests/integration/sales-platform-order-edits.test.ts`. Not built: posting
+`tests/integration/sales-platform-order-edits.test.ts`. SPC59-SPC60:
+`tests/integration/sales-platform-pending-refund.test.ts`. Not built: posting
 the added lines and their payment without a person (see issue #136).
 
 ### Shopify products as stock or non-stock (SSD1-SSD3; the details are Claude's, not yet reviewed)
@@ -9475,6 +9649,12 @@ George St, Dunedin 9016"; customer Paw Walkers with no address; GST 15%.
 - **PD8** QU-0001: **Quote**, expiry 14 Aug 2026, terms, GST **41.25** and
   total **316.25**, no GST number and no payment details. A viewer can print
   it. Printing never posts a journal.
+- **PD9** (27 Dec 2026, following common practice, not yet reviewed) CN-0001
+  for 40.25, with 30.00 applied to INV-0001 and 10.25 to INV-0002, prints
+  **For invoices INV-0001, INV-0002**. The invoice its goods were returned
+  from is printed too. With no such invoice and no reference typed, the
+  screen warns that nothing says which invoice or invoices it corrects; the
+  paper doesn't, and nothing is blocked.
 
 ### Not supported yet (refused rather than guessed)
 
@@ -10086,6 +10266,13 @@ connected AI key at the draft level owned by the owner (admin).
   when and why.
 - **BI7** An AI key at the read level can list and read the inbox but not
   make drafts; a viewer can see the inbox but not change it.
+- **BI8** (following common practice, not yet reviewed) The bills mailbox is
+  an IMAP one. An email with `K-200.pdf` adds **1** item, as a Gmail one
+  does (BI2). Before this an IMAP mailbox's PDFs and pictures weren't seen,
+  and the email was marked read with nothing added. After the update (tenant
+  migration 0350) each IMAP email that added nothing is read once more, so
+  older bills can arrive in the inbox now; one whose file is already on a
+  bill says so (DU1). An email that did add a file isn't read again.
 
 ### Duplicate bills
 
@@ -11667,8 +11854,9 @@ Opening Balance equity account.) This means:
 - Open invoices and bills are one row each: the number, contact, date, due
   date, **amount still owed including GST**, and the **GST in it** (30 Sep 2026: as is common, where outstanding invoices at the conversion are the original invoices with their GST). They keep their
   date, due date and number (not Tohyee's INV sequence, IM10) and are marked
-  as opening balances. Approving or voiding one never counts in a GST
-  return, since it was issued before the conversion; on the bases where GST
+  as opening balances. Approving one never counts in a GST
+  return, since it was issued before the conversion, and voiding one counts
+  only when its supply was cancelled (IM29); on the bases where GST
   counts when paid (the payments basis, and purchases on the hybrid basis),
   a payment or credit after the conversion counts its share of the GST,
   exactly like any invoice or bill paid on that basis (the same proportional
@@ -11826,7 +12014,19 @@ Open invoices: **INV-0107** Koru Ltd, 15/03/2026, due 20/04/2026,
   **1,395.00** Cr. Opening invoices are left out of sales by salesperson.
   The same with the GST columns of IM17 (INV-0107 carrying 150.00 of GST):
   on the invoice basis that GST was returned before the conversion, so
-  paying INV-0107 still counts nothing.
+  paying INV-0107 still counts nothing. Voiding one brought in by mistake
+  counts nothing either (IM29).
+- **IM29** Voiding (27 Dec 2026, following common practice, not yet
+  reviewed). Invoice basis, IM17's GST columns. Voiding K-311 (460.00, GST
+  60.00) or INV-0107 on 15 Apr asks why. **Entered by mistake**: no GST
+  changes. **Supply cancelled**: the GST returned in the old system is
+  corrected on the void date: K-311 gives Box 11 **-460.00**, Box 12
+  **-60.00**; INV-0107 gives Box 5 **-1,150.00**, Box 8 **-150.00**. The API
+  and the AI are refused until they say which. Where GST counts when paid,
+  an unpaid one's GST was never returned, so neither answer changes any. One
+  brought in without its GST is voided without asking, and "supply cancelled"
+  is refused with a pointer to an adjustment, since Tohyee doesn't know the
+  GST. The journal is the same either way.
 - **IM12** Paying later: INV-0107 paid 1,150.00 on 20 Apr 2026 from 1000
   posts Dr 1000 / Cr 1100 1,150.00 and the invoice is paid; K-311 paid
   460.00 on 22 Apr posts Dr 2000 / Cr 1000. Aged receivables at 30 Apr:
@@ -14755,7 +14955,7 @@ redundancy and field 14 the lump sum indicator: XP9, XP13.) The file is named
   employer contributions **66.03** (94.23 less ESCT); ESCT **28.20**; total
   amounts deducted 898.58 + 94.23 + 66.03 + 28.20 = **1,087.04** (what
   PAYRUN-1 owes IRD in PPAY12). Pay cycle `FT`; hours 0 because
-  both are on a salary. Kiri's 8-digit IRD number gets a
+  both are on a salary (and still 0 in a period with leave, LTF9). Kiri's 8-digit IRD number gets a
   leading 0. Final return N, nil return N, no PAYE intermediary.
 
 - **PF2 Hourly, overtime, allowance, reimbursement and a deduction
@@ -15128,9 +15328,11 @@ default allocation, for those days only:
   821.25 as P3 always does. Approving splits the 821.25 Operations
   821.25 × 30 / 36.5 = **675.00**, C1 821.25 × 6.5 / 36.5 = **146.25**;
   R&D counts **146.25** to C1. Only an hourly employee whose **every day**
-  of the period is covered gets their hours from timesheets, and only
-  Ordinary time (hours over 32 aren't made overtime: that depends on the
-  employment agreement); a period not fully covered (the week of 13 Jul,
+  of the period is covered gets their hours from timesheets. Sione has no
+  agreed extras, so it's only Ordinary time (hours over 32 aren't made
+  overtime: that depends on the employment agreement). Overtime and
+  allowances already agreed in someone's usual week stay for the days they
+  worked (LTF2; clarified 27 Dec 2026); a period not fully covered (the week of 13 Jul,
   not approved) gets 32 × 22.50 = **720.00** as in PRUN11. Hours are taken
   when the draft is made; a timesheet approved later still changes the
   split when the pay run is approved but not the hours (edit the draft's
@@ -16344,7 +16546,7 @@ amount paid.
   calendar weeks before the end of the last pay period ÷ the number of whole
   or part days worked or on paid holidays or leave in them (s9A(2)). Cara:
   41,600.00 ÷ 208 days = **200.00**. Days she didn't work and wasn't paid
-  for aren't counted. Unlike AWE, ADP keeps the 52 calendar weeks, because
+  for aren't counted, even inside a leave booking (LTF6). Unlike AWE, ADP keeps the 52 calendar weeks, because
   s9A(2) says so. Like AWE, ADP is slow to reflect a pay rise. other accounting software lets you
   switch between RDP and ADP on the payslip to compare them. In Tohyee RDP
   or ADP is **set per employee**, with the reason for ADP recorded (Cara:
@@ -16653,7 +16855,7 @@ amount paid.
     would have been 250.00.
   - Had it still been untaken when he left on Fri 18 Dec 2026, it would be
     paid at his RDP for his last day (a Friday), **250.00**, in his final
-    pay (s60(2)(b)).
+    pay (s60(2)(b)). The final 8% is on it too (LTF4).
   - Exchanging it for money (s61): only if Ben asks, only once 12 months
     have passed since it arose (from 26 Oct 2027), and only if the employer
     agrees, for "the amount agreed" (s61(3)). The Act gives no formula, so
@@ -17665,7 +17867,18 @@ customer and Paper Co a GST-registered supplier.
   dated from 1 Apr 2027 are No GST only. The last return covers up to 31 Mar
   2027 and period close still asks for it. Tohyee shows the fixed assets
   still held on that date as a reminder that GST may be due on them in the
-  final return, but doesn't work that GST out (question 4).
+  final return, but doesn't work that GST out (question 4). GST on money
+  still owed is NR9.
+- **NR9** Money still owed at the end (27 Dec 2026, following common
+  practice, not yet reviewed). Registration ends in the Feb-Mar period, with
+  an 11,500.00 invoice unpaid and 1,150.00 still owed on a 2,300.00 bill. The
+  final return suggests, to add with one click and never on its own:
+  **payments** basis, Box 9 **1,500.00** (customers) and Box 13 **150.00**
+  (suppliers); **hybrid**, Box 13 **150.00** only; **invoice**, nothing,
+  because both were counted when they were approved. It's worked out at the
+  end of the period, so a payment between the end of the registration and
+  then, already in the boxes, isn't counted twice. Test:
+  `tests/integration/gst-edges.test.ts`.
 - **NR7** Approved documents never change when registration changes: an
   invoice dated 15 Nov 2026 with GST stays as it is after deregistering.
 - **NR8** Existing and new organisations: **Registered for GST** starts
@@ -18245,6 +18458,47 @@ debit authority through GoCardless's page.
   cancelled (as PN10).
 - **GC10** The same notice twice from GoCardless changes nothing (as the
   other providers' duplicate protection).
+- **GC11** (following common practice, not yet reviewed) Someone cancels
+  the 115.00 collection in GoCardless itself, and Koru Cafe's authority is
+  still active. The invoice says "Cancelled in GoCardless" and stays due;
+  Tohyee doesn't ask again by itself, however many checks run. "Try again"
+  makes the next check ask for a new one. Cancellations of Tohyee's own
+  (GC8, GC9) and those that come with a cancelled authority (GC7) work as
+  before: after GC8, the new amount is asked for at the same check. If
+  Tohyee's own cancellation fails and the invoice is wanted again, a person's
+  later cancellation still counts as theirs.
+- **GC12** (following common practice, not yet reviewed) The access token is
+  revoked while 115.00 is on its way. "Replace token" takes a new one for
+  the same GoCardless account; one for another account, or for sandbox
+  instead of live, is refused and nothing changes. The accounts, the
+  collection and the day payouts are read from stay as they were, so the
+  collection is recorded (Dr 1070 115.00, Cr 1100 115.00) and a payout paid
+  while the token was dead is posted, once (GC5).
+- **GC13** (following common practice, not yet reviewed) Two organisations
+  share a GoCardless account and each has an invoice with the same number
+  inside Tohyee's database, 115.00 each. Two payments are asked for, one on
+  each customer's authority. Before every new collection Tohyee looks
+  through the payments on the customer's authority: one already there for
+  the invoice (its answer was lost, or it was asked for before this was
+  built) is kept instead of asking twice. A payment that is for another
+  authority, invoice or organisation is never recorded; one kept by mistake
+  before says so on the invoice and waits for "Try again".
+
+### Connections that stop (CON1; following common practice, not yet reviewed)
+
+- **CON1** Every connection that has stopped and needs a person has one line
+  in the top bar, and nothing is emailed. Shopify is paused after three
+  failures, the Stripe, PayPal and GoCardless payment checks fail, 1000's
+  bank files folder and a mailbox feed can't be read, and neither can the
+  bills inbox's mailbox: a bookkeeper sees those **7** lines, each linking to
+  its screen, and a viewer sees none. A mailbox new leads come from is said
+  to admins; a member's own CRM or farm calendar mailbox only to them. A
+  stopped private copy (My mail) is said only to its owner: another owner
+  sees nothing at all about it. A module that's off says nothing, and a line
+  goes when its connection works again. Bank feeds by API and failed
+  collections keep their own counted lines.
+
+Test: `tests/integration/connections-needing-attention.test.ts`.
 
 Questions for the owner:
 1. Collect every invoice for a customer with an authority automatically on
@@ -20334,7 +20588,7 @@ for provisional tax"; "Interest on provisional tax"; IR289 *Provisional tax*
   of an expense added back: 80% business use adds back 20%), or **Not
   taxable** (income taken off, e.g. capital gains). The capital gains on
   disposal of fixed assets account (7040) starts as Not taxable; all can be
-  changed. Only profit and loss accounts take a treatment. Changes are in the
+  changed, from an income year on (ITX75). Only profit and loss accounts take a treatment. Changes are in the
   history. GST on the non-deductible half of entertainment isn't adjusted
   here.
 - **ITX3 Taxable income (company).** Kererū Joinery Ltd, 2026 income year.
@@ -20438,6 +20692,20 @@ for provisional tax"; "Interest on provisional tax"; IR289 *Provisional tax*
   31 Mar 2027, so they aren't the whole year's.") and lists it under needs
   attention, as well as in the forecast notes. With any budget amount for
   those months, or once the year has ended, it isn't shown.
+- **ITX77 Next year's provisional tax while this year is unfinished** (built
+  by Claude 27 Dec 2026, following common practice, not yet reviewed). On 27
+  Dec 2026 a company earning 10,000.00 a month opens the 2028 income year.
+  Its "last year", 2027, still has four months to go. **With nothing
+  budgeted** the RIT is on actuals to 30 Nov 2026: 80,000.00 x 28% =
+  22,400.00, so the instalments total **23,520.00**, labelled Part-year with
+  the dates covered and a note that the whole year's could be higher.
+  **With the overall budget** at 10,000.00 a month for December to March:
+  120,000.00 x 28% = 33,600.00, instalments **35,280.00**, labelled Forecast,
+  not an assessment. The budget is used the same way as in ITX9. If the
+  part-year RIT is 5,000.00 or less, Tohyee says it can't tell yet, not that
+  none is due. Once 2027 has ended it's Tohyee's estimate from the books, as
+  before, until IRD's figure is typed. Tested in
+  `tests/integration/income-tax-years.test.ts`.
 - **ITX10 Due dates and working days.** Each date shows the due date and the
   date it's on time by: IRD's calendar says "If a due date falls on a
   weekend or public holiday you can file or pay on the next business day".
@@ -20533,8 +20801,8 @@ examples"; "Claiming Investment Boost" (news, 2025).
   reading). Proceeds come from the register's disposal (excluding GST). For an
   asset brought in with its ATV from before Tohyee, "cost less ATV" is
   taken to be what was claimed, which assumes the same business-use
-  percentage in the earlier years; if it changed, check the recovered amount
- .
+  percentage in the earlier years; if it changed, check the recovered amount.
+  When the percentage changes between years in Tohyee, see ITX75.
 - **ITX18 In the taxable income workpaper.** For assets with tax details,
   the book figures the ledger shows for the year come out and the tax
   figures go in, as separate lines: book depreciation added back (as the
@@ -20546,6 +20814,36 @@ examples"; "Claiming Investment Boost" (news, 2025).
   year: +20,000.00 book depreciation, -20,000.00 Investment Boost,
   -16,000.00 tax depreciation: taxable income 16,000.00 lower than with book
   depreciation.
+
+- **ITX75 Treatments and business use belong to a year** (built by Claude 27
+  Dec 2026, following common practice, not yet reviewed). A 40,000.00 van
+  first used on 1 April 2025, 30% diminishing value, is 80% business in the
+  2026 income year: 12,000.00 x 80% = **9,600.00**. The 2027 log book says
+  60%, changed on the 2027 page: 28,000.00 x 30% = 8,400.00 x 60% =
+  **5,040.00**, and 2026 stays 9,600.00 (it used to become 7,200.00). A year
+  without its own setting uses the year before's. Account treatments (ITX2)
+  work the same way: 1,000.00 of vehicle costs at 80% adds back 200.00 in
+  2026, and at 60% adds back 400.00 in 2027. Settings from before 27 Dec 2026
+  cover every year until one is changed, so nothing moved on upgrade. There's
+  one percentage a year: if use changed partway through, type the year's
+  average. **On a sale,** the part that counts is what was claimed ÷ all the
+  depreciation (Income Tax Act 2007 ss EE 49 and EE 50, read 27 Dec 2026).
+  Sold in the 2028 income year at ATV 19,600.00, with 14,640.00 claimed of
+  20,400.00: for 25,000.00, 5,400.00 x 14,640 ÷ 20,400 = **3,875.29**
+  recovered; for 16,000.00, 3,600.00 the same way = **2,583.53** loss. With
+  one percentage throughout, that's the percentage itself, as in ITX17. For
+  an asset brought in with its ATV, earlier claims are taken to be at the
+  first percentage. The tax method, rate and cost are still one setting for
+  the asset.
+- **ITX76 The figures as filed** (built by Claude 27 Dec 2026, following
+  common practice, not yet reviewed). When a year's assessed RIT and filing
+  date are typed, Tohyee keeps a copy of its accounts, treatments, assets,
+  workpaper and return boxes. The van's 2026 copy says 80% and 9,600.00. If
+  2026 is later corrected to 50%, the page shows today's figures beside the
+  copy and says they differ; the copy never changes. A new assessment (RIT
+  1,100.00 instead of 1,000.00) adds a second copy. A year marked filed
+  before 27 Dec 2026 has no copy, and the page says so; saving its figures
+  again keeps one of the figures as they are then.
 
 ## Income tax stage 3: the IR10 financial statements summary (ITX19-ITX24; from IRD's IR10 form and IR10G guide, read by Claude 16 Oct 2026, not yet reviewed by an accountant)
 
@@ -20671,6 +20969,19 @@ to the books and nothing is filed.
   shows who typed it; a typed entry can be removed, and the history keeps
   it.
 
+- **ITX70 An opening balance replaces what's before it** (built by Claude 27
+  Dec 2026, following common practice, not yet reviewed). Income tax of
+  6,000.00 was paid on 28 Aug 2024 and 6,000.00 on 15 Jan 2025, and an
+  opening balance of 5,000.00 is typed at 1 Apr 2025. The opening balance is
+  the balance at the **start** of its day, so it already includes everything
+  before it: box 41 for the 2026 ICA year is **5,000.00**, not 17,000.00.
+  Entries on the day itself count on top: 100.00 paid on 1 Apr 2025 makes
+  5,100.00. With 7,000.00 paid on 28 Aug 2025 the year closes at
+  **12,100.00**, which opens the 2027 ICA year. The two older payments are
+  kept: the 2025 ICA year still shows them (closing 12,000.00), and later
+  years list them as left out. An opening balance typed partway through a
+  year leaves out that year's earlier entries the same way.
+
 ## Income tax stage 5: IRD documents read by the connected AI, checked by a person (ITX30-ITX35; chosen by Claude 16 Oct 2026 following the bills inbox, not yet reviewed)
 
 The owner asked (16 Oct 2026) for a way to get IRD's figures in "manually or with
@@ -20788,6 +21099,11 @@ The owner said "ok keep going". Replaces ITX1's "31 March only". Tested in
   **April to September** balance dates the columns also say February and
   April: in the calendar year after the balance date.
   31 May 2026: **7 Feb 2027**, or 7 Apr 2027; 30 June 2027: **7 Feb 2028**.
+  When the month is January it's the **15th**, not the 7th (Income Tax Act
+  2007 s RA 13(1)(b), read 27 Dec 2026; this example left it out before): 28
+  February 2026 with no agent, **15 Jan 2027**; 31 December 2026 with an
+  agent's extension, **15 Jan 2028**, a Saturday, so on time by Monday 17 Jan
+  2028. Use-of-money interest starts the day after.
   Suggested income years for payments from the books (ITX38)
   are only for 31 March.
 
@@ -20890,6 +21206,9 @@ Made-up figures:
 Tested in `tests/unit/ir4.test.ts`, and against the workpaper in
 `tests/integration/ir10.test.ts`.
 
+- **ITX71** was a warning that rental losses weren't ring-fenced. ITX78-ITX82
+  replace it.
+
 ## Income tax stage 11: the IR3's income boxes and tax worksheet (ITX54-ITX57; from IRD's IR3 form and IR3 guide for 2026, downloaded from ird.govt.nz and read by Claude 17 Oct 2026, not yet reviewed)
 
 For a sole trader once the income year has ended. 24 self-employed net
@@ -20962,6 +21281,135 @@ Tohyee doesn't carry it anywhere and says to check. Made-up figures:
 
 Tested in `tests/unit/tax-credits.test.ts`, `tests/integration/income-tax.test.ts`
 and `tests/integration/ird-documents.test.ts`.
+
+- **ITX72 Credits on dividends are income too** (built by Claude 27 Dec
+  2026, following common practice, not yet reviewed; ITX58-ITX61 start from
+  taxable income, so they don't change). A dividend is taxable with its
+  imputation credits. Tohyee can't tell whether the books hold the cash or
+  the full dividend, so when credits are typed for a year the person says.
+  A company receives 7,200.00 with 2,800.00 of credits and nothing else.
+  **Only the cash is in the books:** the credits are added on their own line,
+  taxable income **10,000.00**, tax 2,800.00, less credits 2,800.00: RIT
+  **0.00**, loss carried forward **0.00**. **The books already hold
+  10,000.00:** nothing is added, and the result is the same. An individual
+  with 207,200.00 of other income including the cash: RIT **58,177.50**, not
+  57,085.50 (2,800.00 at 39% is 1,092.00). A trust: taxable 10,000.00, tax
+  3,300.00, RIT **500.00**. Credits brought forward from last year (ITX65)
+  are never added: 300.00 this year and 400.00 brought forward adds 300.00.
+- **ITX73 Not answered.** Every year typed before 27 Dec 2026 starts this
+  way, and nothing changes by itself. The company above still shows taxable
+  income 7,200.00, with a warning on every page that the tax can be too low,
+  and the loss carried forward (it would come to 2,800.00, which is false)
+  shows "Not known yet". Typing a different amount of credits without an
+  answer makes the year not answered again. The credits typed should be
+  allowable ones: the page says the limit for each dividend isn't checked,
+  unless the dividends are listed (ITX84). ITX85 answers for the person when
+  the books prove it.
+- **ITX74 RWT on interest or dividends recorded after tax.** A company's bank
+  pays 1,000.00 of interest less 280.00 RWT, and 720.00 is in the books. With
+  280.00 typed in tax credits and as "RWT not yet in income", taxable income
+  is **1,000.00**, tax 280.00, and nothing is left to pay or refund. Without
+  it, 78.40 would look refundable. It can't be more than the tax credits
+  (PAYE isn't added). Left blank it counts as not answered, and a note says
+  so.
+
+Tested in `tests/unit/dividend-credits.test.ts` and
+`tests/integration/income-tax-years.test.ts`.
+
+## Income tax: residential rentals (ITX78-ITX82; built by Claude 27 Dec 2026 at the owner's request, from IRD's pages and guides, not yet reviewed)
+
+Read 27 Dec 2026 through a summarising fetch tool, so check them: IRD's
+"Residential rental property deductions" and its pages on the portfolio and
+individual bases, selling a property and transferred excess deductions;
+IR264 *Rental income* (2025 and 2026 editions); IR1226 worksheets; the 2026
+IR3 guide (question 22), IR4 guide (question 19) and IR6 guide (question
+15); "Changes to the interest limitation rules" and its exemptions page. The
+Act's own words (subpart EL) couldn't be opened. Nothing posts, and an
+organisation with no rental property sees only a small "Add a rental
+property" button.
+
+A person adds each property and says which accounts are its own, in full, by
+a percentage, or by an amount for one year. The set-up applies from its
+income year until it's changed, like ITX75. Amounts typed for one year aren't
+reused: the next year asks. An account's treatment comes first, and a
+register asset's tax depreciation is the property's cost once, instead of its
+book depreciation.
+
+- **ITX78 The loss is kept, then used.** 2026: rent 30,000.00, costs
+  50,000.00, other income 100,000.00. Taxable income is **100,000.00**, not
+  80,000.00, and **20,000.00** carries forward: boxes A 30,000.00, E
+  50,000.00, G 30,000.00, H 0.00, I 20,000.00. 2027: rent 40,000.00, costs
+  25,000.00: F 20,000.00, G 40,000.00, H **0.00**, I **5,000.00**. 2028, the
+  same again: H **10,000.00**, I 0.00, so taxable income is 110,000.00. The
+  2026 RIT for provisional tax is on 100,000.00. If 2026 was marked filed,
+  2027 brings forward what the filed copy has (ITX76), and says so if today's
+  books differ.
+- **ITX79 Portfolio or on its own.** The portfolio is the default: IRD's
+  example has 45,000.00 of income and 42,000.00 of deductions over two
+  properties, so 3,000.00 is taxable though one of them lost 5,000.00. On its
+  own: A and B make 5,000.00 together and C loses 3,000.00, so 5,000.00 is
+  taxable and C's 3,000.00 waits for C. A property can join the portfolio in a
+  later year and can't go back. Its own excess goes with it (our reading).
+- **ITX80 A sale.** Property C, on its own, has 80,000.00 of excess
+  deductions and a taxable sale with 60,000.00 of profit: 60,000.00 comes off
+  the profit and **20,000.00** off other income (H -20,000.00). In the
+  portfolio nothing is released until every property is sold and every sale
+  was taxable: 20,000.00 of rent, 10,000.00 of taxable profit and 35,000.00 of
+  deductions release 5,000.00; if one of the two sales wasn't taxable, none.
+  A sale changes nothing in the years before it, and changing an earlier
+  year's set-up keeps the sale. The person types the taxable profit.
+  Bright-line profit goes in box B and
+  profit under another land rule in C, with depreciation recovered. Losses on
+  land sales aren't worked out.
+- **ITX81 Moved to another property.** After a sale that isn't taxable, what's
+  left moves to another rental the same year, or waits for the next one. A
+  has 2,000.00 left; B takes it, adds 3,000.00 of its own and is sold in a
+  taxable sale: **3,000.00** is released and the 2,000.00 waits again. Moved
+  deductions can never come off other income.
+- **ITX82 Interest in the 2025 income year.** Rent 30,000.00, costs 5,000.00,
+  interest 20,000.00. From 1 April 2024 to 31 March 2025, 80% of the interest
+  is deductible: 16,000.00, so **9,000.00** is taxable. With an exemption
+  (new build, land business or development, social housing, outside New
+  Zealand, build-to-rent, or another the person has checked), **5,000.00**.
+  A deductible amount can be typed instead, for a part new build. From 1 April
+  2025 all of it counts. With another balance date and days before 1 April
+  2025, Tohyee asks for the deductible amount and counts none until it's
+  typed. The limit applies before the ring-fence.
+
+**Refused, saying why:** a main home, a holiday home also used privately (the
+mixed-use rules aren't worked out), farmland, employee accommodation, mainly
+business premises, land that's taxed whenever it's sold, and a company that
+isn't a close company. Tested in `tests/unit/residential-rental.test.ts` and
+`tests/integration/income-tax-rentals.test.ts`.
+
+## Income tax: dividends received (ITX83-ITX85; built by Claude 27 Dec 2026 at the owner's request, following common practice, not yet reviewed)
+
+- **ITX83 The dividends list.** For each dividend: date, company, cash
+  received, imputation credits, RWT, and what income already holds. The full
+  dividend is the three amounts together (IR4 guide 2026, question 14).
+  7,200.00 with 2,800.00 of credits, cash in the books: 2,800.00 is added.
+  720.00 with 280.00, already in at 1,000.00: nothing is added. 67.00 with
+  28.00 and 5.00 RWT, not in the books: all 100.00 is added. The list's
+  credits replace the year's typed total, and its RWT is added to the tax
+  credits typed. Money on income accounts named as dividends, and the
+  imputation credit account's dividends received, are offered as "Found in
+  the books" for the person to check and add. Nothing is added by itself.
+- **ITX84 The most each dividend can carry** is 28% of the full dividend.
+  3,000.00 of credits on 7,200.00 cash: 28% of 10,200.00 is **2,856.00**, so a
+  company claims 2,856.00 (IR4 guide), and all 3,000.00 is income. Anyone else
+  is warned and the credits count as typed: we haven't confirmed the same
+  step for the IR3 or IR6.
+- **ITX85 Settled when the books prove it.** For a typed total with no answer
+  (ITX73), Tohyee looks at the income accounts named as dividends. 7,200.00
+  there and 2,800.00 of credits is exactly 28:72, so it's the cash, and the
+  credits are added. 10,000.00 is exactly 28:100, so nothing is. The page says
+  what it used, and the answer can be changed. 7,200.05, 6,700.00, an account
+  not named as dividends or not counted in full, an "Imputation credits"
+  income account, any other income typed for the year, or an adjustment that
+  could already be the credits proves nothing, and Tohyee keeps asking.
+
+Tested in `tests/unit/dividend-list.test.ts` and
+`tests/integration/income-tax-rentals.test.ts`.
 
 ## Income tax stage 13: next year's provisional tax on the returns, and imputation credits brought forward (ITX62-ITX65; from IRD's 2026 IR4 guide (Question 33) and IR3 guide (Questions 34 and 39), read by Claude 17 Oct 2026, not yet reviewed)
 
@@ -21559,7 +22007,8 @@ Gmail; times are New Zealand time.
 - **FC15 Disconnecting.** Disconnecting deletes the mailbox's tokens and
   everything read from it (its items and the list of emails read). A member
   who leaves the organisation has their farm mailboxes disconnected the
-  same way. A mailbox that can't be read three times running is paused
+  same way. While someone's access dates have ended or their login is off,
+  theirs aren't read. A mailbox that can't be read three times running is paused
   until it's reconnected.
 - **FC16 Not included in the first version** (as  said): attachments,
   sharing with the farm team, repeating arrangements, adding items to
@@ -22348,6 +22797,18 @@ nothing else names the private tables) and
   is refused there ("Read back between 30 and 365 days.") while My mail
   takes up to 36,500 and refuses 36,501. Test:
   `tests/integration/private-mail.test.ts` (PM30).
+- **PM31 Outlook emails that move** (following common practice, not yet
+  reviewed; not tried with a real mailbox). An Outlook email's ordinary id
+  changes when it's moved, so Tohyee now asks for the one that doesn't.
+  Three emails were copied before that. The first is still where it was: its
+  fixed id is added. The second was moved to another ticked folder: it's
+  recognised by its conversation, time and exact text, and isn't copied
+  twice. The third was moved to a folder that isn't ticked: its old id leads
+  nowhere, which doesn't prove it was deleted, so it stays, unmarked and
+  readable, until the owner deletes it or it turns up in a ticked folder.
+  The encryption isn't touched. From then on a move out removes the email
+  (PM6), and one Outlook no longer has is marked deleted when two syncs in a
+  row, at least 10 minutes apart, say so.
 
 ## Farming: the co-op share register (CSR1-CSR10; Codex, delegated by owner, 20 October 2026, not yet reviewed)
 
@@ -23320,11 +23781,34 @@ once. Tested in `tests/integration/farm-mobs.test.ts` and
   (rising one-year heifers, 30 born, added 15 Aug as "born") makes a
   **birth movement of 30**, and 12 more born on 25 Aug **another of 12**.
   Births on the mixed-age cows are refused.
-- **MOB6 A class change.** In-calf heifers, rising two-year, 60 head, to
-  mixed-age cows on 1 Sep: a **reclass movement of 60** from rising
-  two-year heifers to mixed-age cows. The year's head count for
-  mixed-age cows: opening 300, sold 20, died 2, class change in 60,
-  closing **338**; rising one-year heifers births **42**.
+- **MOB6 Ageing, and a class change** (corrected 27 Dec 2026 to fit LV1;
+  following common practice, not yet reviewed). A mob's class says what its
+  animals will be at balance date, as the books' does, and moves up when
+  the books' does: at the start of the income year, with **no movement**.
+  - In-calf heifers, rising two-year, 60 head: rising two-year until 31 May
+    2027 and mixed-age cows from 1 Jun 2027, on the mob and in the books,
+    with nothing to record. The year's head count for mixed-age cows:
+    opening 300, sold 20, died 2, closing **278**; rising two-year heifers
+    closing **60**; rising one-year heifers births **42**.
+  - A real change of class is recorded: 2 rising two-year steers and bulls
+    kept as breeding bulls on 1 Sep make a **reclass movement of 2**.
+  - Two years of LV1's herd: 370 cows, 75 rising two-year heifers and 80
+    calves born in August 2025. On 1 Jun 2026 the mobs and the books both
+    show **445 mixed-age cows and 80 rising two-year heifers**. Changing
+    the heifers' class then is refused ("That's the class it's in now").
+    Before, the mob still said rising two-year, and changing it made the
+    books **520 and 5**; reversing that class change puts both right.
+  - A sale on 30 May entered in June is of rising two-year heifers, what
+    they were that day.
+  - Mixed-age ewes move in part, by the year's split (LV1), so a mob of
+    them stays until someone says which moved. The split moved 200 of 500:
+    changing a mob of 200 to rising five changes **the mob only**; the whole
+    500 is refused ("Split 200 off first"); another 50 is a movement of 50.
+  - With Livestock never set up there's no yearly ageing: the class is
+    changed by hand. A mob added as already on the farm has the class typed
+    from the day it's typed; bought or born, from the day they came.
+
+  Tested in `tests/integration/farm-mob-classes.test.ts` too.
 - **MOB7 Linking a movement already recorded.** A sale of 15 mixed-age
   cows for $27,000.00 on 10 Aug is in Livestock (from an invoice). The
   mob's sale links it: **no second movement**, the mob loses 15, and the
@@ -23629,16 +24113,21 @@ Tested in `tests/integration/farm-mob-corrections.test.ts`.
   cows linking it is refused through the API (400, nothing changed); to the
   movement's own class it's accepted and no second movement is made.
 
-## Farming: treatments, withholding and product stock (TRT1-TRT8; built by Claude 5 Nov 2026, common NZ practice, not yet reviewed)
+## Farming: treatments, withholding and product stock (TRT1-TRT12; built by Claude 5 Nov 2026, common NZ practice, not yet reviewed)
 
 Records only: nothing posts. Withholding periods are what the person typed
 from the product's label; Tohyee never supplies one. Tested
 in `tests/integration/farm-treatments.test.ts` and
 `tests/unit/farm-treatments.test.ts`.
 
-- **TRT1 Safe for slaughter.** Milkers (200) treated on 1 Oct 2026 with a
-  meat withholding of 14 days: **safe for slaughter from 15 Oct**. A blank
-  withholding is "not entered", and nil is 0.
+- **TRT1 Safe for slaughter** (corrected 27 Dec 2026; following common
+  practice, not yet reviewed: Tohyee doesn't know how each processor counts
+  days, so it takes the later answer). Milkers (200) treated on 1 Oct 2026
+  with a meat withholding of 14 days. No time given: counted from the end
+  of 1 Oct, so **16 Oct**, all of which is safe. Given at 5:00 pm: **5:00 pm
+  on 15 Oct**, shown with the time, and still withheld on 15 Oct. When
+  clocks go back inside the period, the same time of day is kept, not an
+  hour earlier. A blank withholding is "not entered" (TRT10), and nil is 0.
 - **TRT2 Milk safe from, with no time given.** 96 hours from 1 Oct:
   counted from the end of 1 Oct, **6 Oct**, shown "from end of day, no time
   given". 36 hours: 4 Oct. Nil (0): 1 Oct.
@@ -23649,11 +24138,13 @@ in `tests/integration/farm-treatments.test.ts` and
   48 hours, across the start of daylight saving, is 9:00 am on 28 Sep. The
   register shows the time given and which way the milk date was counted.
 - **TRT3 Withholding follows the animals.** Treated 1 Oct with 28 days: 20
-  split off on 5 Oct as "Culls" carry **29 Oct**, and so does the mob they
-  merge into on 6 Oct. A mob split off before 1 Oct doesn't.
+  split off on 5 Oct as "Culls" carry **30 Oct**, and so does the mob they
+  merge into on 6 Oct. A mob split off before 1 Oct doesn't. 20 treated on
+  1 Dec with 60 days, sold on 5 Dec and the sale (or their death) reversed
+  into Milkers on 6 Dec: Milkers carries **31 Jan 2027**.
 - **TRT4 Warn, don't block.** Selling 5 of that mob on 10 Oct is saved,
   with "Warning: … within a withholding period (safe for slaughter from
-  2026-10-29)".
+  2026-10-30)".
 - **TRT5 A sprayed paddock.** A spraying job on paddock B finished at
   23:30 UTC on 1 Oct (2 Oct in New Zealand), with 14 days from the label:
   B is **not safe to graze until 16 Oct**, on the map, its card and the
@@ -23670,6 +24161,33 @@ in `tests/integration/farm-treatments.test.ts` and
   off litres: listed, not taken off.
 - **TRT8 A count resets stock.** Counted 3 L on 4 Oct, then 500 mL used on
   5 Oct: **2.5 L**, counted 4 Oct.
+- **TRT9 Given by tag** (TRT9-TRT12 added 27 Dec 2026; following common
+  practice, not yet reviewed; tested in
+  `tests/integration/farm-withholding.test.ts`). 104 was in Milkers on 20
+  Dec and moved to Dry cows on 22 Dec. A treatment of "104" on 20 Dec with
+  30 days, recorded afterwards with no mob: both mobs, and any it goes to
+  later, carry **20 Jan 2027**, and selling 104 on 23 Dec warns. "104, 999"
+  is saved and says "No animal on this farm's register matches 999"; until
+  its period ends, a sale or farm move from the farm says to check. Tags
+  are matched to the animal that had them on that farm that day.
+- **TRT10 A blank withholding isn't nil.** Milkers treated with Pour-on on
+  20 Dec, both periods blank. The mob shows "not entered for Pour-on on 20
+  Dec (meat and milk)", and a sale or farm move warns "The withholding
+  wasn't entered for Pour-on on 2026-12-20 (meat and milk), so check the
+  label." A blank meat period always warns. A blank milk period on its own
+  warns for dairy cattle and dairy goats only. It stops after 1,000 days,
+  the longest period Tohyee takes.
+- **TRT11 An animal's page after a farm move.** 104 is treated on Home,
+  then moves to Runoff: its page still lists both treatments, "on Home", and
+  its dates. Runoff's other 104, treated in October and since dead, isn't
+  mixed up with it. Someone who can't open Home sees the dates and "2 on
+  farms you can't open".
+- **TRT12 However many moves.** After 300 daily moves each way between
+  Hospital and Milkers, a cow treated in Hospital on 20 Nov with 60 days
+  joins Milkers on 21 Nov: Milkers carries **20 Jan 2027**. 60 daily drafts
+  from Springers through Colostrum to Milkers, treated in Springers on 18
+  Jul with 60 days: Milkers carries **17 Sep**. A chain of 25 farms is
+  followed to its start. There is no limit that could cut it short.
 
 ## Farming: the fuel excise refund (FUEL1-FUEL12; from NZTA's fuel excise duty refunds page, the Land Transport Management (Apportionment and Refund of Excise Duty and Excise-Equivalent Duty) Regulations 2004 and MBIE's table of fuel duties, read by Claude 21 Nov 2026; following common practice, not yet reviewed)
 
@@ -23698,6 +24216,10 @@ Tested in `tests/unit/fuel-refund.test.ts` and
   - The farmer can change what any line is, or mark it not fuel.
 - **FUEL3 Litres.**
   - Litres written in the description ("400L", "400 litres") are used.
+    A comma counts only as thousands: "1,250 L" is **1,250.00**, "10,000L"
+    is **10,000.00** and "1,250.5 litres" is **1,250.50**. "45,50 L" isn't
+    a thousands comma and "0 L" is no figure, so neither is used. For
+    1,250 L all used off the road the refund is **$1,006.60**.
   - Otherwise, when the quantity is more than 1, the quantity is taken as
     the litres (fuel bills are usually litres × price per litre).
   - Otherwise the litres are blank and must be typed.
@@ -23931,6 +24453,16 @@ and `tests/unit/farm-animals.test.ts`.
   tagged into Ewes, which keeps **3 head, 3 tagged**; E4 is refused (no
   untagged head left) and E5's sex "Q" isn't known. X9 is kept as typed.
   The same file again is refused.
+- **AN10 A reversed sale or death** (added 27 Dec 2026; following common
+  practice, not yet reviewed). Milkers, 50 head with 104, 105 and 106
+  tagged. 104 is sold on 1 Dec and the sale reversed on 3 Dec: Milkers has
+  **50 head and 3 tagged**, and 104 is on the farm, in Milkers again from 1
+  Dec, as it never left. Reversing it again is refused. 105 and 106 die on
+  5 Dec and a new cow is tagged 106 on 6 Dec; reversed into Dry cows on 7
+  Dec, 105 is in Dry cows from 7 Dec and the old 106 is left dead: "106
+  wasn't put back on the register: its tag or EID is on another animal
+  now." One already in another mob when its sale is reversed stays where it
+  is, and is named. Tested in `tests/integration/farm-withholding.test.ts`.
 
 ## Farming: body condition scores and AI suggestions (BCS1-BCS8; built by Claude 5 Nov 2026, common NZ practice, not yet reviewed)
 
@@ -24116,7 +24648,7 @@ all 30 sold as bobby calves.
 - LV6, LV11, LV23 and LV29 come out the same as before: none has bought
   stock and deaths together.
 
-## AI: a person approves voids, deletes and roll-backs (AIH1-AIH6; built by Claude 14 Nov 2026, neither other accounting software nor ERP software has an equivalent, the details are Claude's, not yet reviewed)
+## AI: a person approves voids, deletes and roll-backs (AIH1-AIH7; built by Claude 14 Nov 2026, neither other accounting software nor ERP software has an equivalent, the details are Claude's, not yet reviewed)
 
 At Full access an AI voids, deletes, removes and rolls back in two calls: the
 first shows what it acts on, the second (with the hash from the first) does
@@ -24147,6 +24679,14 @@ Made-up invoice: INV-0042 to Aroha Made-up, 100.00, approved.
   roll-back, go ahead as always. An AI discarding its own unposted draft
   journal has no second step and isn't held. Turning the setting off puts
   AIH1 back; a request already waiting can still be approved or declined.
+- **AIH7** (following common practice, not yet reviewed) What the person sees
+  is the record and everything the AI asked for, in words. Books locked to
+  31 May 2026, and the AI asks to unlock them: "Lock date: 31 May 2026 → no
+  lock date, so every period is unlocked", with its reason. A payment, refund
+  or application shows its own date and amount as well as the document it's
+  on; selling an asset shows its proceeds. A request that can't say what it
+  acts on isn't left for a person: the AI is told a person can do it in
+  Tohyee.
 
 ## Analytics: a profit and loss follows the page's dropdown (APS1-APS10; built by Claude 17 Nov 2026, following common practice, not yet reviewed)
 
@@ -24728,7 +25268,7 @@ as JV1-JV9), and a farm with two blocks, Home and Runoff.
   the Medicines page opens with no signal.
 - **OPF4 Treatments from Log take stock off.** On Log, a treatment of 200
   head with Oral drench picked from the cabinet, 4 L used, given at 7:30,
-  takes 4 L off the cabinet (5 L to **1 L**) and counts milk withholding
+  takes 4 L off the cabinet (5 L to **1 L**) and counts withholding
   from 7:30, the same as recording it on Mobs. A product typed instead of
   picked is kept on the treatment only, as before.
 - **OPF5 An expired quote isn't accepted by signing.** A quote dated 5 Jan
@@ -25099,15 +25639,15 @@ stays in the same books. Records only: nothing is posted. Tested in
   than 100,000 head.
 - **OPF10 Withholding goes with them.** Milkers were treated on Home on 8
   Nov with 28 days' meat withholding and 96 hours' milk withholding: safe
-  for slaughter from **6 Dec**, milk safe from **13 Nov** (end of day, no
+  for slaughter from **7 Dec**, milk safe from **13 Nov** (end of day, no
   time given). Moving 50 to Runoff on 10 Nov is allowed, and the step warns
   first: "These animals are within a withholding period (safe for slaughter
-  from 6 Dec, milk safe from 13 Nov). It goes with them to Runoff." Runoff's
+  from 7 Dec, milk safe from 13 Nov). It goes with them to Runoff." Runoff's
   new mob then shows the same dates, in its list, on the paddock, in
   "what's due", and a sale from it on 20 Nov is saved with the withholding
   warning, as TRT4. Into Dry cows, treated on Runoff on 20 Oct with 30
-  days' meat withholding (safe 19 Nov), the merged mob takes the later
-  dates: **6 Dec** and 13 Nov. A treatment given to Home's Milkers on 15
+  days' meat withholding (safe 20 Nov), the merged mob takes the later
+  dates: **7 Dec** and 13 Nov. A treatment given to Home's Milkers on 15
   Nov, after the move, doesn't follow the 50 that left on 10 Nov. Home's
   150 keep their own withholding.
 - **OPF11 Sent twice, recorded once.** The move is recorded on a phone with
@@ -25118,7 +25658,7 @@ stays in the same books. Records only: nothing is posted. Tested in
   neither does.
 - **OPF12 Both ways.** The 50 come back from Runoff into Home's Milkers on
   20 Nov: Milkers have 200 again and Runoff's mob is closed. Milkers'
-  withholding is still 6 Dec and 13 Nov (from the one treatment, not
+  withholding is still 7 Dec and 13 Nov (from the one treatment, not
   counted twice). Both farms' histories show the trip out and back.
 - **OPF13 What it isn't.** It's never a sale, purchase, death or birth:
   no livestock movement, no invoice, bill or journal, and Livestock's
@@ -25786,7 +26326,10 @@ read their books on an old main that has stopped. Tested in
   was made the main after this one last was, it **stops**: every change is
   refused with "This server is no longer the main one", no jobs run, and a
   banner says so. People can still read their books there. The new main
-  isn't stopped by its own note. If the note couldn't be written (the
+  isn't stopped by its own note. The note carries a code made with the main's
+  recovery key, which both servers hold: one without a right code, or dated
+  more than a day ahead, doesn't stop a server. It carries on, and its server
+  admins are told by email and on the Backup server page. If the note couldn't be written (the
   folder was unreachable), the switch-over screen says to keep the old
   main off.
 - **BKS18 A mistake.** On a stopped old main, a server admin on the server
@@ -25971,9 +26514,12 @@ rules for the collars are the farmer's and the collar's, not Tohyee's.
   The token is kept encrypted, so the server needs its secret key. The
   address is http or https with a host and port only; local addresses are
   fine (openpasture usually runs on the farm's own network), link-local
-  ones (169.254.x.x) aren't. A wrong token: "Not saved. openpasture didn't
+  ones (169.254.x.x) aren't. The Tohyee server itself needs a server admin
+  to allow **This computer** under Connections from organisations, and turning
+  off **The local network** there applies here too. A wrong token: "Not saved. openpasture didn't
   accept the token…". Changing the address later forgets what was sent to
-  the old one (VF4); leaving the token empty keeps the saved token.
+  the old one (VF4) and needs the token again; at the same address, leaving
+  the token empty keeps the saved one.
 - **VF2 Reading.** Each time the page opens, or **Read again** is pressed,
   Tohyee reads openpasture's herds, collars and open alerts. Nothing of it
   is kept in Tohyee. If openpasture can't be reached, the page says why and
@@ -26944,3 +27490,98 @@ Nothing here posts to the ledger.
 - **SC9 When a key stops:** at once when it's stopped, when its person leaves
   the organisation, or when their password or two-step sign-in is reset. If
   their role drops to viewer it can still look but not change.
+
+## Leave and timesheets in pay runs (LTF1-LTF9; built by Claude 27 Dec 2026, following common practice, not yet reviewed)
+
+These settle how leave, timesheets and pay lines fit together. Employment NZ's
+pages were read on 27 Dec 2026 through a summarising fetch tool, so check them.
+Approved pay runs are never worked out again. Everyone is on **30.00** an hour,
+8 hours Monday to Friday, unless it says otherwise. Labour Day is Mon 26 Oct 2026.
+
+Tested in `tests/integration/payroll-leave-timesheet-fixes.test.ts`,
+`tests/unit/payroll-leave-days-paid.test.ts` and `tests/unit/payroll-leave.test.ts`.
+
+- **LTF1 Unpaid leave comes off the pay.** Mia has parental leave from Mon 12 to
+  Wed 21 Oct 2026. The week of 12 Oct pays **0.00**; the week of 19 Oct pays
+  Thursday and Friday, 16 × 30.00 = **480.00**. A pay run of nothing can be
+  approved (later leave needs it) and has no journal.
+  - *Public holidays inside it.* A holiday is paid only if it would otherwise
+    have been a working day. Employment NZ says that's not so in parental leave,
+    and normally not in planned unpaid time off, so Tohyee doesn't pay it and
+    says so. Sal (salary 62,400.00) has other unpaid leave from Mon 26 Oct:
+    **0.00**. For unpaid sick, bereavement, family violence, volunteers and ACC
+    leave it depends on the case, so the pay run waits for a recorded decision:
+    yes pays the day (**240.00**), no pays nothing. A decision settles parental
+    and other leave too.
+    ([Employment NZ](https://www.employment.govt.nz/leave-and-holidays/public-holidays/public-holiday-falls-within-leave-period))
+  - *Hours that vary, or typed by hand.* Tohyee can't tell what to take off, so
+    the pay run can't be approved until someone saves the pay after the leave
+    was recorded, or approved timesheets give the hours.
+  - *Clashes* are refused: timesheet hours or booked leave on an unpaid day.
+  - Unpaid leave is whole days. For part of a day, the timesheet has the hours.
+- **LTF2 Agreed extras stay with timesheets.** Ben's usual week has 5 hours'
+  overtime at time and a half on Thursday and a 10.00 shift allowance each day:
+  1,200.00 + 225.00 + 50.00 = **1,475.00**, and the same with his approved
+  timesheet of 8, 8, 8, 13 and 8 hours.
+  - With 8, 8, 8, 10 and 0 hours: 32 ordinary **960.00**, 2 overtime **90.00**
+    and 4 allowances **40.00**. A day's hours fill its ordinary hours first.
+  - With 4 more hours on Saturday, Tohyee can't tell whether they're overtime or
+    earn an allowance. The pay run waits until someone enters the pay by hand.
+    So do more hours than usual on any day when the usual week has overtime.
+    Without agreed extras they're ordinary time (TS8).
+- **LTF3 A holiday worked is paid once.** Cas's hours vary. His timesheet has
+  six 8-hour days, Labour Day among them, otherwise a working day. Ordinary time
+  is the other 40 hours, **1,200.00**; Labour Day is 8 × 30.00 × 1.5 =
+  **360.00**; total **1,560.00**, and an alternative holiday arises.
+  - Not worked, with four 8-hour days: **960.00** and the holiday at average
+    daily pay, **240.00**.
+  - If only one week of a fortnight has a timesheet, the starting 80 hours may
+    or may not have the holiday in them. The pay run waits, as in LTF1.
+  - A timesheet with 8 hours and a holiday record with 4 are refused until
+    they agree.
+  - Corrected after the draft was made to Tuesday to Sunday, 48 hours, and
+    Labour Day not worked: Ordinary time follows it, **1,440.00**. While the
+    timesheet is reopened, the pay run waits.
+- **LTF4 The final 8% is on untaken alternative holidays.** Ted works 5 weeks
+  from Mon 5 Oct 2026, and 8 hours on Labour Day. Gross earnings are 5 ×
+  1,200.00 + 120.00 = 6,120.00. His untaken alternative holiday is paid
+  **240.00**, so the 8% is (6,120.00 + 240.00) × 8% = **508.80** (s 23), not
+  489.60. After an entitlement it's the same (s 25): HL16 with HL33's 250.00
+  untaken is (66,144.62 + 250.00) × 8% = **5,311.57**, and the total 9,526.19.
+  Both of [Employment NZ's final pay examples](https://www.employment.govt.nz/pay-and-hours/pay-and-wages/final-pay)
+  include them.
+  - The last pay counts once. Uma works 3 weeks to Sun 25 Oct: 3,600.00 × 8% =
+    **288.00**. If someone types 20 hours for her last week, 3,000.00 × 8% =
+    **240.00**.
+- **LTF5 A week with no work is known, or refused.** Average daily pay needs the
+  days worked. Ivy's hours vary, with 24 agreed a week. She works 3 days
+  (720.00), then takes the whole agreed week as annual holidays (720.00). Those
+  bookings explain the week with no timesheet: 1,440.00 ÷ 6 = **240.00**.
+  - Kit has a week with nothing recorded. It's refused, never taken as no work.
+    Someone submits a timesheet with **no hours**, saying so, and it's approved:
+    720.00 ÷ 3 = **240.00**. An approved week like that gives an hourly employee
+    0 hours. It doesn't change how costs are split (TS6).
+- **LTF6 Only the leave's own days count.** Leave on Fri 20 and Mon 23 Nov 2026
+  is **2** days, not 4. Jo works 10 days for 2,400.00 and is paid 432.00 for the
+  2 days (in advance, 2 of 5 days at 2,160.00 ÷ 2 a week): 2,832.00 ÷ **12** =
+  **236.00**. The days are kept with the pay when it's made. Older pays use the
+  booking's own days, or the usual week's.
+- **LTF7 A month adds up to the salary.** A monthly salary of 62,400.00 is
+  **5,200.00** a month. A day's leave or a public holiday is still paid at
+  62,400.00 ÷ 52 ÷ 5 = **240.00** (s 9), and comes off the ordinary pay at the
+  same 240.00. February 2026 with Waitangi Day and a sick day: 4,720.00 + 240.00
+  + 240.00 = **5,200.00**. The other months do the same.
+  - A month isn't always the salary. A holiday worked for 8 hours pays 360.00
+    for the day, so October is **5,320.00**. Average daily pay, and annual
+    holidays at average weekly earnings, can add to it as well.
+  - Unpaid days come off by the month's share: 1 of November's 21 days leaves
+    5,200.00 × 20 ÷ 21 = **4,952.38**, and a whole month leaves **0.00**.
+  - Weekly, fortnightly and four-weekly pay is unchanged: it already adds up.
+- **LTF8 Leave is never paid at 0.00.** Noa's hours vary, and she books annual
+  holidays in her first pay period. There's no earlier pay to work a week's pay
+  out from, so the pay run is refused until she has a usual week or the booking
+  is cancelled. Cash-ups and average daily pay are the same.
+- **LTF9 Payday file hours for a salary are 0 throughout.** IRD's file takes 0
+  when hours aren't held. A 2,400.00 fortnight with Labour Day files **0**, not
+  the holiday's 8.00 alone. An hourly employee's 72 hours and 8 of holiday file
+  **80.00**.

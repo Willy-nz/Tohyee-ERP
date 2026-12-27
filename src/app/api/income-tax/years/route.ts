@@ -1,5 +1,5 @@
 import { json, readJson, route, withOrganisation } from "@/lib/api/http";
-import { saveIncomeTaxYear } from "@/lib/tax/income/service";
+import { saveIncomeTaxYear } from "@/lib/tax/income/year-save";
 
 /** PUT: what IRD has for an income year, typed in (owners and admins; ITX3-ITX6). */
 export const PUT = route(async (request) => {
@@ -12,6 +12,8 @@ export const PUT = route(async (request) => {
       lossesBroughtForward: body.lossesBroughtForward,
       taxCredits: body.taxCredits,
       imputationCredits: body.imputationCredits,
+      imputationBasis: body.imputationBasis,
+      rwtNotInIncome: body.rwtNotInIncome,
       overseasTaxPaid: body.overseasTaxPaid,
       imputationBroughtForward: body.imputationBroughtForward,
       otherIncome: body.otherIncome,

@@ -1,3 +1,4 @@
+import { mobClassSql } from "@/lib/farming/mob-classes";
 import { writeAuditEvent } from "@/lib/audit";
 import { roleAtLeast } from "@/lib/auth/roles";
 import type { OrgTx } from "@/lib/db/org-transaction";
@@ -129,7 +130,7 @@ const PHOTO_COLUMNS = "p.id::text, p.file_id::text, f.file_name, p.taken_on::tex
 
 async function loadRecords(tx: OrgTx, where: string, params: unknown[]): Promise<BcsRecord[]> {
   const rows = await tx.query<RecordRow>(
-    `select r.id::text, r.farm_id::text, r.animal_id::text, a.tag as animal_tag, r.mob_id::text, m.name as mob_name, coalesce(a.kind, m.kind) as kind, m.class_code,
+    `select r.id::text, r.farm_id::text, r.animal_id::text, a.tag as animal_tag, r.mob_id::text, m.name as mob_name, coalesce(a.kind, m.kind) as kind, ${mobClassSql("m")} as class_code,
             r.scored_on::text, r.scale, r.score::text, r.head_scored, r.tally, r.scored_by, r.source, r.note, r.created_by_email
        from bcs_records r left join animals a on a.id = r.animal_id left join mobs m on m.id = r.mob_id
       where r.status = 'active' and ${where}
@@ -458,7 +459,7 @@ type SuggestionRow = {
 
 async function loadSuggestions(tx: OrgTx, where: string, params: unknown[], limit = 200): Promise<BcsSuggestion[]> {
   const rows = await tx.query<SuggestionRow>(
-    `select s.id::text, s.farm_id::text, s.animal_id::text, a.tag as animal_tag, s.mob_id::text, m.name as mob_name, m.class_code as mob_class, s.photo_id::text, p.file_id::text, p.taken_on::text,
+    `select s.id::text, s.farm_id::text, s.animal_id::text, a.tag as animal_tag, s.mob_id::text, m.name as mob_name, ${mobClassSql("m")} as mob_class, s.photo_id::text, p.file_id::text, p.taken_on::text,
             s.scale, s.score::text, s.estimated_kg::text, s.reasoning, s.reference_photo_ids::text[] as reference_photo_ids, s.ai_key_name, s.proposed_by_email, s.created_at::text, s.status,
             s.decided_score::text, s.decided_kg::text, s.bcs_record_id::text, s.decided_by_email, s.decided_at::text, s.decline_reason
        from bcs_suggestions s join bcs_photos p on p.id = s.photo_id left join animals a on a.id = s.animal_id left join mobs m on m.id = s.mob_id
@@ -513,7 +514,7 @@ export async function photosToScore(tx: OrgTx, input: { farmId?: unknown; animal
     }
   }
   const rows = await tx.query<{ id: string; farm_id: string; animal_id: string | null; tag: string | null; mob_id: string | null; mob_name: string | null; mob_class: string | null; kind: string; taken_on: string; size_bytes: number; content_type: string }>(
-    `select p.id::text, p.farm_id::text, p.animal_id::text, a.tag, p.mob_id::text, m.name as mob_name, m.class_code as mob_class, coalesce(a.kind, m.kind) as kind, p.taken_on::text, f.size_bytes, f.content_type
+    `select p.id::text, p.farm_id::text, p.animal_id::text, a.tag, p.mob_id::text, m.name as mob_name, ${mobClassSql("m")} as mob_class, coalesce(a.kind, m.kind) as kind, p.taken_on::text, f.size_bytes, f.content_type
        from bcs_photos p join safety_files f on f.id = p.file_id left join animals a on a.id = p.animal_id left join mobs m on m.id = p.mob_id
       where ${where.join(" and ")} order by p.taken_on desc, p.id desc limit ${Math.trunc(input.limit ?? 20)} offset ${Math.trunc(input.offset ?? 0)}`,
     params,

@@ -10,7 +10,7 @@ import { parseDelimited } from "@/lib/bank/formats/table";
 import { importStatementFile } from "@/lib/bank/imports";
 import { reconcileStatementLine, suggestionsForLine } from "@/lib/bank/reconcile";
 import { recordSupplierPayment } from "@/lib/bills/payments";
-import { getBill, listBills } from "@/lib/bills/service";
+import { getBill, listBills, voidBill } from "@/lib/bills/service";
 import { createContact, listContacts } from "@/lib/contacts/service";
 import { createCustomField } from "@/lib/custom-fields/service";
 import type { OrgTx } from "@/lib/db/org-transaction";
@@ -20,7 +20,7 @@ import { conversionStatus, importConversion } from "@/lib/import/conversion";
 import { exportCsv, importMasterRecords } from "@/lib/import/service";
 import { createItem, listItems } from "@/lib/items/service";
 import { recordPayment } from "@/lib/invoices/payments";
-import { approveInvoice, createInvoice, getInvoice, listInvoices } from "@/lib/invoices/service";
+import { approveInvoice, createInvoice, getInvoice, listInvoices, voidInvoice } from "@/lib/invoices/service";
 import { correctJournal, getJournal, postJournal } from "@/lib/ledger/journals";
 import { updatePeriodControls } from "@/lib/ledger/period-controls";
 import { updateOrganisationSettings } from "@/lib/organisations/settings";
@@ -440,6 +440,36 @@ describeWithDatabase("bringing in existing books", () => {
     );
     expect((await withGst.asUser(admin, (tx) => calculateGstReturn(tx, { periodStart: "2026-04-01", periodEnd: "2026-05-31" }))).lines).toEqual([]);
     expect((await withGst.asUser(admin, (tx) => conversionStatus(tx))).gst).toMatchObject({ openInvoicesReturnedWhenPaid: false, fromReturns: "1380.00" });
+  });
+
+  it("IM29: voiding an opening invoice or bill with GST asks why, and only a cancelled supply corrects its GST", async () => {
+    const world = await setup();
+    await world.conversion({ invoices: OPEN_INVOICES_GST, bills: OPEN_BILLS_GST });
+    const as = <T>(work: (tx: OrgTx) => Promise<T>) => world.asUser(admin, work);
+    const invoices = (await as((tx) => listInvoices(tx))).invoices;
+    const [inv107, inv112] = ["INV-0107", "INV-0112"].map((number) => invoices.find((invoice) => invoice.invoiceNumber === number)!);
+    const k311 = (await as((tx) => listBills(tx))).bills[0];
+    const voidDate = "2026-04-15";
+    const aprMay = () => as((tx) => calculateGstReturn(tx, { periodStart: "2026-04-01", periodEnd: "2026-05-31" }));
+
+    await expect(as((tx) => voidBill(tx, k311.id, { idempotencyKey: key("v"), voidDate }))).rejects.toThrow('Say why it\'s being voided (gstReason)');
+    await expect(as((tx) => voidInvoice(tx, inv107.id, { idempotencyKey: key("v"), voidDate }))).rejects.toThrow("with GST of 150.00");
+    await as((tx) => voidInvoice(tx, inv112.id, { idempotencyKey: key("v"), voidDate, gstReason: "entered_by_mistake" }));
+    expect((await aprMay()).lines).toEqual([]);
+
+    const command = { idempotencyKey: key("v"), voidDate, gstReason: "supply_cancelled" };
+    await as((tx) => voidBill(tx, k311.id, command));
+    expect((await as((tx) => voidBill(tx, k311.id, command))).created).toBe(false);
+    expect((await aprMay()).boxes).toMatchObject({ box5: "0.00", box11: "-460.00", box12: "-60.00", box15: "60.00" });
+    await as((tx) => voidInvoice(tx, inv107.id, { idempotencyKey: key("v"), voidDate, gstReason: "supply_cancelled" }));
+    expect((await aprMay()).boxes).toMatchObject({ box5: "-1150.00", box8: "-150.00", box11: "-460.00", box15: "-90.00" });
+
+    // Brought in without its GST: voided as before, and there's nothing to correct.
+    const plain = await setup();
+    await plain.conversion();
+    const bill = (await plain.asUser(admin, (tx) => listBills(tx))).bills[0];
+    await expect(plain.asUser(admin, (tx) => voidBill(tx, bill.id, { idempotencyKey: key("v"), voidDate, gstReason: "supply_cancelled" }))).rejects.toThrow("without its GST");
+    expect((await plain.asUser(admin, (tx) => voidBill(tx, bill.id, { idempotencyKey: key("v"), voidDate }))).bill.status).toBe("voided");
   });
 
   it("IM12: opening invoices and bills are paid later like any other; aged reports and statements show them", async () => {

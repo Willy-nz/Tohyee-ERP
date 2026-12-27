@@ -2,10 +2,12 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import * as printRoute from "@/app/api/documents/print/route";
 import type { SessionUser } from "@/lib/auth/sessions";
 import { createContact } from "@/lib/contacts/service";
+import { applyCreditNote } from "@/lib/credit-notes/applications";
 import { approveCreditNote, createCreditNote } from "@/lib/credit-notes/service";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { coreQuery } from "@/lib/db/transactions";
 import { printedDocument } from "@/lib/documents/print";
+import { renderDocumentPdf } from "@/lib/pdf/documents";
 import { recordPayment } from "@/lib/invoices/payments";
 import { approveInvoice, createInvoice, voidInvoice } from "@/lib/invoices/service";
 import { updateOrganisationSettings } from "@/lib/organisations/settings";
@@ -187,6 +189,36 @@ describeWithDatabase("printed documents", () => {
       null,
       null,
     ]);
+  });
+
+  it("PD9: a credit note names every invoice it's applied to, and warns on screen when nothing says what it corrects", async () => {
+    const w = await setup();
+    const approved = await w.as(async (tx) => {
+      const draft = await createCreditNote(tx, {
+        idempotencyKey: key("cn"),
+        contactId: w.koru.id,
+        creditNoteDate: "2026-07-25",
+        amountsMode: "exclusive",
+        lines: [{ description: "Engraving refund", quantity: "1", unitPrice: "35.00", accountCode: "4000", taxCode: "GST" }],
+      });
+      return (await approveCreditNote(tx, draft.creditNote.id, { idempotencyKey: key("ap") })).creditNote;
+    });
+    const before = await w.print("credit_note", approved.id);
+    expect(before.invoiceNumbers).toEqual([]);
+    expect(before.labels.warnings).toEqual([expect.stringContaining("Nothing on this credit note says which invoice or invoices it corrects")]);
+
+    const second = await w.newInvoice(w.koru.id, "exclusive", "50.00");
+    await w.as((tx) =>
+      applyCreditNote(tx, approved.id, {
+        idempotencyKey: key("apply"),
+        applicationDate: "2026-07-26",
+        applications: [{ invoiceId: w.invoice.id, amount: "30.00" }, { invoiceId: second.id, amount: "10.25" }],
+      }),
+    );
+    const after = await w.print("credit_note", approved.id);
+    expect(after.invoiceNumbers).toEqual([w.invoice.invoiceNumber, second.invoiceNumber]);
+    expect(after.labels.warnings).toEqual([]);
+    expect((await renderDocumentPdf(after)).bytes.length).toBeGreaterThan(0);
   });
 
   it("PD8: a quote, printed by a viewer, posts nothing", async () => {

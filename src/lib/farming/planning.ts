@@ -1,3 +1,4 @@
+import { mobClassSql } from "@/lib/farming/mob-classes";
 import { writeAuditEvent } from "@/lib/audit";
 import { parseIsoDate, todayIsoDate } from "@/lib/dates";
 import type { OrgTx } from "@/lib/db/org-transaction";
@@ -222,7 +223,7 @@ export async function rotationPlan(tx: OrgTx, input: { farmId: unknown }): Promi
   const farmId = await requireFarmId(tx, input.farmId);
   const settings = await tx.query<{ round_days: number }>("select round_days from farm_rotation_settings where farm_id = $1", [farmId]);
   const rows = await tx.query<{ id: string; mob_id: string; mob_name: string | null; class_code: string; paddock_id: string; paddock_name: string; planned_on: string; days: number | null; status: PlannedMove["status"] }>(
-    `select g.id::text, g.mob_id::text, m.name as mob_name, m.class_code, g.paddock_id::text, p.name as paddock_name, g.planned_on::text, g.days, g.status
+    `select g.id::text, g.mob_id::text, m.name as mob_name, ${mobClassSql("m")} as class_code, g.paddock_id::text, p.name as paddock_name, g.planned_on::text, g.days, g.status
        from grazing_plans g join mobs m on m.id = g.mob_id join paddocks p on p.id = g.paddock_id
       where g.farm_id = $1 and g.status = 'planned' and m.status = 'active' and p.status = 'active'
       order by g.planned_on, g.id`,

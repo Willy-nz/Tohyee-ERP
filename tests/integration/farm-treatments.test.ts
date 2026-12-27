@@ -43,14 +43,14 @@ describeWithDatabase("farm treatments and withholding", () => {
   it("TRT1-TRT2 works out safe for slaughter and milk safe from, from the label's figures", async () => {
     const w = await setup();
     const result = await w.asStaff((tx) => recordTreatment(tx, treat({ farmId: w.farm.id, mobId: w.cows.id, treatedOn: "2026-10-01", meatWithholdingDays: 14, milkWithholdingHours: 96 })));
-    expect(result.treatment).toMatchObject({ head: 200, meatSafeOn: "2026-10-15", milkSafeFrom: "2026-10-06" });
-    expect(result.message).toBe("Treatment recorded: safe for slaughter from 2026-10-15, milk safe from 2026-10-06 (from end of day, no time given).");
+    expect(result.treatment).toMatchObject({ head: 200, meatSafeOn: "2026-10-16", milkSafeFrom: "2026-10-06" });
+    expect(result.message).toBe("Treatment recorded: safe for slaughter from 2026-10-16, milk safe from 2026-10-06 (from end of day, no time given).");
     expect(result.treatment).toMatchObject({ givenTime: null, milkBasis: "end_of_day" });
     // Nil is 0 (the day itself); blank is "not entered", never nil.
     const nil = await w.as((tx) => recordTreatment(tx, treat({ farmId: w.farm.id, mobId: w.cows.id, treatedOn: "2026-10-02", milkWithholdingHours: 0 })));
     expect(nil.treatment).toMatchObject({ meatSafeOn: null, milkSafeFrom: "2026-10-02", meatWithholdingDays: null });
     const mob = (await w.as((tx) => listMobs(tx, { farmId: w.farm.id })))[0];
-    expect(mob.withholding).toEqual({ meatSafeOn: "2026-10-15", milkSafeFrom: "2026-10-06" });
+    expect(mob.withholding).toEqual({ meatSafeOn: "2026-10-16", milkSafeFrom: "2026-10-06", notEntered: [{ treatmentId: nil.treatment.id, product: "Pour-on", treatedOn: "2026-10-02", missing: "meat" }] });
     await expect(w.as((tx) => recordTreatment(tx, treat({ farmId: w.farm.id, mobId: w.cows.id, head: 201 })))).rejects.toThrow("The mob has 200 head");
     await expect(w.as((tx) => recordTreatment(tx, treat({ farmId: w.farm.id, mobId: w.cows.id, meatWithholdingDays: "a fortnight" })))).rejects.toThrow("whole number");
     // Sent twice from a phone: one treatment.
@@ -61,7 +61,7 @@ describeWithDatabase("farm treatments and withholding", () => {
     // Removed by mistake: kept, not counted. Farm staff can't remove.
     await expect(w.asStaff((tx) => removeTreatment(tx, result.treatment.id, { reason: "wrong mob" }))).rejects.toThrow("bookkeeper");
     await w.as((tx) => removeTreatment(tx, result.treatment.id, { reason: "wrong mob" }));
-    expect((await w.as((tx) => getMob(tx, w.cows.id))).mob.withholding).toEqual({ meatSafeOn: null, milkSafeFrom: "2026-10-02" });
+    expect((await w.as((tx) => getMob(tx, w.cows.id))).mob.withholding).toMatchObject({ meatSafeOn: null, milkSafeFrom: "2026-10-02" });
     expect((await w.as((tx) => listTreatments(tx, { farmId: w.farm.id, includeRemoved: true }))).length).toBe(3);
   });
 
@@ -70,7 +70,7 @@ describeWithDatabase("farm treatments and withholding", () => {
     const operationId = randomUUID();
     const timed = await w.asStaff((tx) => recordTreatment(tx, treat({ farmId: w.farm.id, mobId: w.cows.id, treatedOn: "2026-10-01", givenTime: "7:30", milkWithholdingHours: 96, operationId })));
     expect(timed.treatment).toMatchObject({ givenTime: "07:30", milkSafeFrom: "2026-10-05T07:30", milkBasis: "time_given" });
-    expect(timed.message).toBe("Treatment recorded: milk safe from 2026-10-05 7:30 am (from 7:30 am).");
+    expect(timed.message).toBe("Treatment recorded: milk safe from 2026-10-05 7:30 am (from 7:30 am). The meat withholding wasn't entered, so it shows as not entered.");
     await w.asStaff((tx) => recordTreatment(tx, treat({ farmId: w.farm.id, mobId: w.cows.id, treatedOn: "2026-10-01", givenTime: "7:30", milkWithholdingHours: 96, operationId })));
     await expect(w.asStaff((tx) => recordTreatment(tx, treat({ farmId: w.farm.id, mobId: w.cows.id, treatedOn: "2026-10-01", givenTime: "8:30", milkWithholdingHours: 96, operationId })))).rejects.toThrow("different details");
     await expect(w.as((tx) => recordTreatment(tx, treat({ farmId: w.farm.id, mobId: w.cows.id, givenTime: "half seven" })))).rejects.toThrow("Time given");
@@ -84,17 +84,17 @@ describeWithDatabase("farm treatments and withholding", () => {
     await w.as((tx) => recordTreatment(tx, treat({ farmId: w.farm.id, mobId: w.cows.id, treatedOn: "2026-10-01", meatWithholdingDays: 28 })));
     await w.as((tx) => mobAction(tx, w.cows.id, { action: "split", head: 20, name: "Culls", onDate: "2026-10-05" }));
     const culls = (await w.as((tx) => listMobs(tx, { farmId: w.farm.id }))).find((mob) => mob.name === "Culls")!;
-    expect(culls.withholding).toEqual({ meatSafeOn: "2026-10-29", milkSafeFrom: null });
+    expect(culls.withholding).toMatchObject({ meatSafeOn: "2026-10-30", milkSafeFrom: null });
     // Stock merged into an untreated mob brings its withholding.
     const heifers = (await w.as((tx) => createMob(tx, { farmId: w.farm.id, name: "Old cows", kind: "dairy_cattle", classCode: "ma_cows", head: 15, onDate: "2026-10-01" }))).mob;
     await w.as((tx) => mobAction(tx, culls.id, { action: "merge", intoMobId: heifers.id, onDate: "2026-10-06" }));
-    expect((await w.as((tx) => getMob(tx, heifers.id))).mob.withholding?.meatSafeOn).toBe("2026-10-29");
+    expect((await w.as((tx) => getMob(tx, heifers.id))).mob.withholding?.meatSafeOn).toBe("2026-10-30");
     // A mob split off before the treatment doesn't carry it.
     const early = (await w.as((tx) => createMob(tx, { farmId: w.farm.id, name: "Bulls", kind: "dairy_cattle", classCode: "breeding_bulls", head: 4, onDate: "2026-09-01" }))).mob;
     expect((await w.as((tx) => getMob(tx, early.id))).mob.withholding).toBeNull();
     const sale = await w.as((tx) => mobAction(tx, heifers.id, { action: "sell", head: 5, onDate: "2026-10-10" }));
     expect(sale.mob.head).toBe(30);
-    expect(sale.message).toContain("Warning: Old cows is within a withholding period (safe for slaughter from 2026-10-29)");
+    expect(sale.message).toContain("Warning: Old cows is within a withholding period (safe for slaughter from 2026-10-30)");
   });
 
   it("TRT5 a spray job's grazing withholding flags its paddocks, and a move into one warns", async () => {
@@ -130,7 +130,7 @@ describeWithDatabase("farm treatments and withholding", () => {
     const csv = await w.as((tx) => treatmentRegisterFile(tx, { farmId: w.farm.id, from: "2026-10-01", to: "2026-10-31", format: "csv" }));
     const lines = String(csv.content).trim().split("\r\n");
     expect(lines[0]).toContain("Safe for slaughter from");
-    expect(lines[1]).toBe("2026-10-01,,Milkers,200,Pour-on,B123,20 mL per head,,,Sam the vet,14,2026-10-15,not entered,,,treatments-owner@example.com");
+    expect(lines[1]).toBe('2026-10-01,,Milkers,200,Pour-on,B123,20 mL per head,,,Sam the vet,14,2026-10-16,not entered,,"from end of day, no time given",treatments-owner@example.com');
     const pdf = await w.as((tx) => treatmentRegisterFile(tx, { farmId: w.farm.id, format: "pdf" }));
     expect(Buffer.from(pdf.content as Uint8Array).subarray(0, 5).toString()).toBe("%PDF-");
     const moves = await w.as((tx) => stockMovementFile(tx, { farmId: w.farm.id, format: "csv" }));

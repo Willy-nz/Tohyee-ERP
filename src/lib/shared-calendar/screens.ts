@@ -1,10 +1,10 @@
+import { limitKeyFor } from "@/lib/auth/rate-limit";
 import { createHash, randomBytes } from "node:crypto";
 import { RequestLimiter } from "@/lib/ai/limits";
 import { readJson, route } from "@/lib/api/http";
 import { writeAdminAuditEvent } from "@/lib/audit";
 import type { AuthContext } from "@/lib/auth/guard";
 import { type Role, roleAtLeast } from "@/lib/auth/roles";
-import { sessionMetaFrom } from "@/lib/auth/sessions";
 import { type OrgTx, withOrganisationTransaction } from "@/lib/db/org-transaction";
 import { coreQuery, withCoreTransaction } from "@/lib/db/transactions";
 import { ConflictError, ForbiddenError, NotFoundError } from "@/lib/errors";
@@ -103,7 +103,7 @@ type Work = (tx: OrgTx, input: { url: URL; body: Record<string, unknown>; params
  */
 export function screenEndpoint(work: Work, options: { writes?: boolean; status?: number } = {}) {
   return route<Context>(async (request, context) => {
-    const address = sessionMetaFrom(request).ipAddress;
+    const address = limitKeyFor(request);
     if (address && wrongKeys.spent(address)) return slowDown();
     const screen = await authenticateScreen(request.headers.get("authorization"));
     if (!screen) {

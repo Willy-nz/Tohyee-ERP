@@ -3,14 +3,14 @@ import { isIP } from "node:net";
 import { networkInterfaces } from "node:os";
 import type { AdminActor } from "@/lib/audit";
 import { writeAdminAuditEvent } from "@/lib/audit";
-import { privateAddress } from "@/lib/analytics/mail-host";
+import { ipv4Inside, ipv6Groups, privateAddress } from "@/lib/analytics/mail-host";
 import { withCoreTransaction } from "@/lib/db/transactions";
 import { ValidationError } from "@/lib/errors";
 import { readServerSetting, writeServerValue } from "@/lib/server-settings";
 
 /*
  * Where an organisation's own settings may make this server connect: an
- * analytics database source, and a camera post box. These are typed by an
+ * analytics database source, a camera post box, and virtual fencing. These are typed by an
  * organisation's owner or admin, who on a server hosting several
  * organisations is trusted less than the server admin.
  *
@@ -52,17 +52,26 @@ export function setOrganisationReachForTests(next: { resolve?: Resolve | null; o
   if (next.ownAddresses !== undefined) ownAddresses = next.ownAddresses ?? interfaceAddresses;
 }
 
-/** Where one address is. */
-export function addressPlace(address: string, own: readonly string[] = ownAddresses()): AddressPlace {
+/** One spelling for each address: an IPv6 one written out in full, and the IPv4 address it carries when it has one. */
+function spelled(address: string): { v4: string | null; v6: string | null } {
   const value = address.toLowerCase().replace(/^\[|\]$/g, "").split("%")[0];
-  const v4 = /^(?:::ffff:)?(\d+\.\d+\.\d+\.\d+)$/.exec(value)?.[1];
-  if (v4 && isIP(v4) === 4) {
+  if (isIP(value) === 4) return { v4: value, v6: null };
+  const groups = isIP(value) === 6 ? ipv6Groups(value) : null;
+  return groups ? { v4: ipv4Inside(groups), v6: groups.map((group) => group.toString(16)).join(":") } : { v4: null, v6: null };
+}
+
+/** Where one address is, however it's written: ::1, 0::1 and ::ffff:7f00:1 are all this computer. */
+export function addressPlace(address: string, own: readonly string[] = ownAddresses()): AddressPlace {
+  const { v4, v6 } = spelled(address);
+  // Not an address Tohyee can read: treated as the place that's refused rather than guessed at.
+  if (!v4 && !v6) return "this_computer";
+  if (v4) {
     const [a, b] = v4.split(".").map(Number);
     if (a === 127 || a === 0 || (a === 169 && b === 254)) return "this_computer";
   }
-  if (value === "::1" || value === "::" || /^fe[89ab][0-9a-f]?:/.test(value)) return "this_computer";
-  if (own.includes(value) || (v4 && own.includes(v4))) return "this_computer";
-  return privateAddress(value) ? "local_network" : "internet";
+  if (v6 && /^fe[89ab][0-9a-f]:/.test(v6)) return "this_computer";
+  if (own.map(spelled).some((mine) => (v4 !== null && mine.v4 === v4) || (v6 !== null && mine.v6 === v6))) return "this_computer";
+  return privateAddress(v6 ?? v4!) ? "local_network" : "internet";
 }
 
 export async function getOrganisationNetwork(): Promise<OrganisationNetwork> {

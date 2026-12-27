@@ -5,26 +5,30 @@ import { useApiData } from "@/components/hooks";
 import { Badge, Button, Card, Notice, ui } from "@/components/ui";
 import { useWorkspace } from "@/components/workspace";
 import type { AiActionRequest } from "@/lib/ai/action-approvals";
+import type { ActionLine } from "@/lib/ai/action-words";
 import { api, errorMessage } from "@/lib/client/api";
 import { formatDateTime } from "@/lib/format";
 
 type Requests = { waiting: AiActionRequest[]; decided: AiActionRequest[] };
 
-/** A preview's simple values as "name: value" lines; anything nested is left to the record itself. */
-function previewLines(preview: unknown): Array<[string, string]> {
-  if (!preview || typeof preview !== "object") return [];
-  const flat = (value: unknown): value is string | number | boolean => ["string", "number", "boolean"].includes(typeof value);
-  const lines: Array<[string, string]> = [];
-  for (const [name, value] of Object.entries(preview as Record<string, unknown>)) {
-    if (flat(value)) lines.push([name, String(value)]);
-    else if (value && typeof value === "object" && !Array.isArray(value)) {
-      for (const [inner, innerValue] of Object.entries(value as Record<string, unknown>)) if (flat(innerValue)) lines.push([inner, String(innerValue)]);
-    } else if (Array.isArray(value)) lines.push([name, `${value.length} ${value.length === 1 ? "item" : "items"}`]);
-  }
-  return lines.slice(0, 14);
+function Lines({ title, lines }: { title: string; lines: ActionLine[] }) {
+  if (!lines.length) return null;
+  return (
+    <>
+      <div className={ui.muted} style={{ marginTop: 8 }}>
+        {title}
+      </div>
+      <dl style={{ display: "grid", gridTemplateColumns: "max-content 1fr", gap: "2px 12px", margin: "2px 0 8px" }}>
+        {lines.map((line, index) => (
+          <div key={index} style={{ display: "contents" }}>
+            <dt className={ui.muted}>{line.label}</dt>
+            <dd style={{ margin: 0, overflowWrap: "anywhere" }}>{line.value}</dd>
+          </div>
+        ))}
+      </dl>
+    </>
+  );
 }
-
-const words = (name: string) => name.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/^./, (letter) => letter.toUpperCase()).toLowerCase().replace(/^./, (letter) => letter.toUpperCase());
 
 /**
  * : The owner's switch for "a person approves the AI's
@@ -100,14 +104,8 @@ export function AiApprovals({ organisationId, compact = false }: { organisationI
                 <span className={ui.muted}>
                   · asked {formatDateTime(request.createdAt)} by {request.requestedByEmail} through {request.via}
                 </span>
-                <dl style={{ display: "grid", gridTemplateColumns: "max-content 1fr", gap: "2px 12px", margin: "8px 0" }}>
-                  {previewLines(request.preview).map(([name, value], index) => (
-                    <div key={index} style={{ display: "contents" }}>
-                      <dt className={ui.muted}>{words(name)}</dt>
-                      <dd style={{ margin: 0, overflowWrap: "anywhere" }}>{value}</dd>
-                    </div>
-                  ))}
-                </dl>
+                <Lines title="Acts on" lines={request.record} />
+                <Lines title="The AI asked for" lines={request.asked} />
                 <Button size="small" onClick={() => void decide(request, "approve")} disabled={busy !== null}>
                   {busy === request.id ? "Working…" : "Approve and do it"}
                 </Button>{" "}

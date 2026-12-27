@@ -12,7 +12,7 @@ import type { SessionUser } from "@/lib/auth/sessions";
 import { listBankAccounts, listStatementLines } from "@/lib/bank/accounts";
 import { checkDueFileFeeds, checkFileFeed, createFolderFeed, createMailboxFeed, deleteFileFeed, feedFiles, listFileFeeds } from "@/lib/bank/file-feeds";
 import { setBankFilesFolder } from "@/lib/bank/file-folders";
-import { deleteImport, importStatementFile, listImports } from "@/lib/bank/imports";
+import { deleteImport, importStatementFile, listImports, previewImport } from "@/lib/bank/imports";
 import { setMailHostResolverForTests } from "@/lib/analytics/mail-host";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { coreQuery } from "@/lib/db/transactions";
@@ -389,4 +389,38 @@ describeWithDatabase("automatic statement files (BF1-BF10)", () => {
     await checkDueFileFeeds();
     expect((await juneLines()).find((line) => line.date === "2026-06-11")).toBeUndefined();
   });
+
+  it("BF12, BF13: files already read never crowd out new ones, what's left over is shown, and rows with no date are reported", async () => {
+    const many = "bank-files-many";
+    const folder = path.join(os.tmpdir(), `tohyee-bank-many-${randomUUID()}`);
+    const daily = path.join(folder, "Daily");
+    fs.mkdirSync(daily, { recursive: true });
+    const account = await newOrganisation(many, folder);
+    const feed = await asUser(owner, (tx) => createFolderFeed(tx, many, account, { subfolder: "Daily" }), many);
+    const file = (index: number) => {
+      const name = `anz-${String(index).padStart(3, "0")}.csv`;
+      // Most are empty files, which are read and listed as failed: quick, and just as much in the way.
+      write(name, index > 200 ? `${HEADING}\n01/07/2026,-${index}.00,DAY ${index},,,\n` : "", daily);
+      fs.utimesSync(path.join(daily, name), 1_780_000_000 + index, 1_780_000_000 + index);
+    };
+    for (let index = 1; index <= 202; index += 1) file(index);
+    expect(await check(feed.id, many)).toMatchObject({ status: "ok", filesRead: 200, linesAdded: 0, filesLeft: 2 });
+    expect((await asUser(viewer, (tx) => listFileFeeds(tx, account), many))[0]).toMatchObject({ lastFilesLeft: 2 });
+    expect(await check(feed.id, many)).toMatchObject({ filesRead: 2, linesAdded: 2, filesLeft: 0 });
+    // As before the update: nothing noted about the files already read. The new one is still found.
+    await asUser(owner, (tx) => tx.query("update bank_file_feed_seen set file_identity = null"), many);
+    file(203);
+    expect(await check(feed.id, many)).toMatchObject({ filesRead: 1, linesAdded: 1, filesLeft: 0 });
+
+    write("missing-date.csv", `${HEADING}\n02/07/2026,-5.00,PARKING,,,\n,-46.00,Z ENERGY,,,\nTotal,-51.00,,,,\n`, daily);
+    expect(await check(feed.id, many)).toMatchObject({ status: "ok", filesRead: 1, linesAdded: 1, rowsSkipped: 1 });
+    const read = (await asUser(viewer, (tx) => feedFiles(tx, feed.id), many)).find((entry) => entry.name === "missing-date.csv")!;
+    expect(read).toMatchObject({ result: "imported", linesAdded: 1, reason: "1 row has an amount but no date, so it was left out (row 3: -46.00 Z ENERGY)." });
+    // Still said after a check with nothing new to read.
+    expect(await check(feed.id, many)).toMatchObject({ filesRead: 0 });
+    expect((await asUser(viewer, (tx) => listFileFeeds(tx, account), many))[0]).toMatchObject({ lastRowsSkipped: 1, lastFilesLeft: 0 });
+    const preview = await asUser(bookkeeper, (tx) => previewImport(tx, account, { fileName: "missing-date.csv", fileBase64: b64(`${HEADING}\n02/07/2026,-5.00,PARKING,,,\n,-46.00,Z ENERGY,,,\n`) }), many);
+    expect(preview).toMatchObject({ lineCount: 1, errors: [], skipped: "1 row has an amount but no date, so it was left out (row 3: -46.00 Z ENERGY)." });
+    fs.rmSync(folder, { recursive: true });
+  }, 90_000);
 });

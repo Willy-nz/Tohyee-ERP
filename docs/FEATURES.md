@@ -833,7 +833,7 @@ that something happened.
   customer), links to PayPal's page, and records PayPal payments into the
   PayPal bank account for the invoice's currency. Only invoices in a
   currency whose PayPal balance is linked offer it.
-- **Direct debit with GoCardless** (Settings, Online payments; GC1-GC10, tenant migration 0113): an admin connects the
+- **Direct debit with GoCardless** (Settings, Online payments; GC1-GC13, tenant migrations 0113 and 0351): an admin connects the
   organisation's own GoCardless account with an access token and chooses
   a clearing bank account, the payout bank account and a fees account. A
   contact gets a link to GoCardless's page to sign a BECS NZ authority.
@@ -841,7 +841,9 @@ that something happened.
   date unless ticked "don't collect this one"; confirmed collections are
   recorded as payments into the clearing account, failures are voided and
   shown on the invoice and in the top bar with "Try again" (no automatic
-  retry), and payouts are posted with their fees (without GST). Tested
+  retry), and payouts are posted with their fees (without GST). One
+  cancelled in GoCardless isn't asked for again until "Try again" (GC11),
+  and a revoked token can be replaced without disconnecting (GC12). Tested
   against a pretend GoCardless only.
 - **Farm calendar from email** (Farm › Farm calendar, FC1-FC16, tenant migration 0162, not yet reviewed): each member
   connects their own Gmail or Microsoft mailbox, read-only, and Tohyee reads
@@ -930,7 +932,7 @@ that something happened.
   two short steps, kept in the tab while moving around; WorkSafe's
   questions as Yes / No with unanswered never taken as No; large check
   choices; and actions not on a report listed under Other actions.
-- **My mail: a private copy of an Owner's own mail** (user menu › My mail; 250, PM1-PM29, tenant migrations 0168, 0169 and 0180, not yet reviewed; not tried with a real mailbox): an Owner of any
+- **My mail: a private copy of an Owner's own mail** (user menu › My mail; 250, PM1-PM31, tenant migrations 0168, 0169, 0180 and 0352, not yet reviewed; not tried with a real mailbox): an Owner of any
   organisation keeps a copy of their own Gmail or Microsoft mail, from the
   folders or labels they tick on the farm calendar's one connection and
   folder choice (nothing until they tick one; drafts, spam and trash only
@@ -1008,6 +1010,9 @@ that something happened.
     means the server was off or its sync job isn't running.
   - "Needs reconnecting" now counts failed SimpleFIN, Stripe, PayPal and
     Wise feeds as well as Akahu's.
+  - Other stopped connections (shops, payment checks, statement file and
+    bills mailboxes, a member's own mailboxes) each have a line in the top
+    bar too, for the people who can put them right (CON1).
   - There's no re-authorisation link: Akahu feeds use tokens an admin
     pastes in.
 - **Accounting as a module** (MOD2-MOD7 approved by the owner 8 Oct 2026, tenant migration 0111): a server admin chooses an
@@ -1056,7 +1061,7 @@ that something happened.
   usual; a locked period leaves it waiting with the reason. Nobody approves
   their own document. The connected AI can submit and list, never approve.
   Repeating bills under a rule are submitted instead.
-- **Bills inbox** (Purchases, `/operations/bills/inbox`; BI1-BI7, tenant migration 0097): supplier
+- **Bills inbox** (Purchases, `/operations/bills/inbox`; BI1-BI8, tenant migration 0097): supplier
   bills and receipts (PDF, JPG, PNG, HEIC) waiting to be entered, uploaded
   several at a time or read from a **mailbox folder or Gmail label** (an
   admin's own CRM mailbox or IMAP, every hour or with Check now, each email
@@ -1134,7 +1139,8 @@ that something happened.
   way; spend and receive money count on their date on every basis (examples
   G1-G22). Drafts, manual journals, stock movements and FX revaluations
   never count. After a change of basis the next return suggests IRD's IR546
-  adjustment for debtors and creditors, added with one click. Lines go into boxes by their tax code's category
+  adjustment for debtors and creditors, added with one click. Changing to the
+  payments basis is refused while foreign-currency sales are open (MC84). Lines go into boxes by their tax code's category
   (standard, zero rated, exempt, out of scope), and every box can be opened
   to see its lines. GST on transactions is shown next to Box 8 and Box 12 for
   information (the difference is rounding). Box 9 and Box 13 adjustments are
@@ -1187,14 +1193,15 @@ that something happened.
   which can bring in history from a chosen start date (as far back as Akahu
   and the bank allow) and then syncs in the background, re-reading the last
   30 days so late-settling transactions arrive; lines deleted from any API
-  feed stay deleted (BK29). **Automatic
+  feed stay deleted (BK29); an account Akahu has lost its bank connection to
+  shows as failed (BK47). **Automatic
   statement files**: for banks without a feed, each account can read new
   statement files by itself from a folder inside the organisation's bank
   files folder (chosen by a server admin) or from a mailbox folder or Gmail
   label (the admin's own CRM mailbox, or IMAP with an app password), every
   6 hours by default (1-24) or with Check now. Each file is imported as if
   by hand, read again only when it changes; CSV and Excel files must match
-  the columns of the last file imported by hand, or they wait (examples BF1-BF10). **SimpleFIN bank feeds** for overseas
+  the columns of the last file imported by hand, or they wait (examples BF1-BF13); a check says when files are left for the next one, and which rows it left out for having no date. **SimpleFIN bank feeds** for overseas
   accounts (mostly US banks): the organisation connects its own SimpleFIN
   Bridge account with a setup token, links each account (its currency must
   match, so USD accounts work), chooses the bank's time zone, and transactions
@@ -1208,7 +1215,7 @@ that something happened.
   ID and secret (stored encrypted; PayPal has no read-only credentials, which
   the screen says), each completed payment with its fee as a separate line,
   refunds, chargebacks, holds, currency conversions and withdrawals as PayPal
-  reports them (examples PP1-PP10). **Wise as a bank
+  reports them, reading back 30 days and to any payment still pending (examples PP1-PP11). **Wise as a bank
   feed**: each currency balance of the organisation's Wise business account
   (based in NZ, Australia, the US, Canada, Singapore or Malaysia), connected
   with a personal API token stored encrypted, with Wise's fees split onto
@@ -1445,7 +1452,8 @@ that something happened.
   Microsoft 365 mailbox (read-only unless they allow sending; through the organisation's own Google or Microsoft app, tokens encrypted); every 15 minutes Tohyee keeps only the
   emails and meetings with known people, companies and open leads (subject and a short preview, never full bodies or attachments; leads' since) and shows them on timelines and lead pages,
   with each mailbox choosing whether the team sees subjects or only that
-  something happened (MAIL1-MAIL9).
+  something happened (MAIL1-MAIL9). A mailbox stops being read when its
+  owner's access ends, and its tokens are deleted when they leave (MAIL11).
 - **CRM duplicates**: CRM › Duplicates suggests
   companies with the same name (ignoring case, accents, punctuation and
   endings like Ltd), email or phone, and people with the same email or the
@@ -1832,7 +1840,8 @@ that something happened.
   tax codes; untaxed lines take the zero-rated or exempt code chosen, or
   the GST code when GST is in their price (SPC52).
   Guest checkouts go to the customer contact chosen for them, or are
-  refused (SPC24). An order paid in another currency comes in at the
+  refused (SPC24). A refund still going through waits and is read again
+  until it's done (SPC59). An order paid in another currency comes in at the
   shop's own amounts, which are what its payout pays, and the log says what
   was paid (SPC54, tenant migration 0343 tries the ones refused before
   again); one whose converted lines don't add up to its total is
@@ -2348,7 +2357,9 @@ that something happened.
   the days covered and the default allocation for the rest (largest
   remainder, as PE3), keep the shares and the timesheets used, and give an
   hourly employee whose whole period is covered their timesheet hours as
-  Ordinary time; PAYE and the rest are calculated as before. The R&D claim
+  Ordinary time, with the overtime and allowances agreed in their usual week
+  (LTF2; hours that don't match it wait for a person). A week nothing was worked
+  in can be submitted and approved with no hours (LTF5); PAYE and the rest are calculated as before. The R&D claim
   counts timesheet shares as time records (the 100% rule stays for the
   allocation's share) and notes timesheets approved after their pay run. Not
   built: leave and overtime from timesheets (since P8 hours on a public
@@ -2496,7 +2507,12 @@ that something happened.
   **cash-ups** (written request and answer attached, at most 1 week a
   year, an extra pay) and **exchanged alternative holidays**; a final pay
   gets **holiday pay owed on finishing** (untaken weeks, the public
-  holidays they'd have covered, the 8%, untaken alternative holidays).
+  holidays they'd have covered, the 8%, untaken alternative holidays, which
+  the 8% is on too, LTF4). **Unpaid leave** comes off the usual pay; a public
+  holiday inside it isn't paid in parental leave or time off, and otherwise
+  waits for a decision (LTF1). For hours that vary or were typed by hand, the
+  pay run waits until someone checks and saves the pay (tenant migration 0348).
+  Monthly salaries with leave or holidays add back to the salary (LTF7).
   Every entry keeps its hours, units and the rate's inputs; balances count
   approved pay runs (voiding gives leave back); approving works leave out
   again and stops if it changed. **Public holidays** 2025-2027 as dated
@@ -3259,7 +3275,23 @@ that something happened.
   was filed but dated in its period is offered in the next return, counted
   in the ordinary boxes unless unticked, with "IRD says ..." notes for
   purchases more than 2 years old and changes over $1,000. Filed returns
-  list what later returns claimed for them.
+  list what later returns claimed for them. An entry dated before a change of
+  GST basis and made after it counts once, on the new basis; one Tohyee can't
+  be sure of is listed and left out (G23-G25).
+- **GST periods with no return** (examples LG8-LG12, tenant migration 0353):
+  the GST return and period close list earlier periods with no return in
+  Tohyee. Nothing in them is claimed until an admin says each was filed
+  outside Tohyee (nothing claimed) or missed (offered as late claims). Every
+  answer is kept.
+- **Final GST return** (NR9): suggests the GST on money customers still
+  owe and suppliers are still owed, only where it hasn't counted yet.
+- **Second-hand goods** (examples SHG1-SHG6, tenant migration 0354): a draft
+  bill from a seller who isn't registered for GST can be marked, with their
+  address; its GST counts when and as it's paid, on every GST basis. Limits
+  on buying from associated persons aren't worked out.
+- **Voiding opening invoices and bills** (IM29): one with GST asks whether it
+  was entered by mistake (no GST change) or its supply was cancelled (its GST
+  is corrected on the void date).
 - **Income tax, stage 1** (examples ITX1-ITX10, tenant migration 0150), from IRD's published rules and **not yet reviewed by an
   accountant** (the screen says so): for a company or a sole trader with a
   31 March balance date, from the 2025 income year. Tax › Income tax
@@ -3277,7 +3309,10 @@ that something happened.
   expected end-of-year tax; and due dates moved to the next business day.
   The Overview says what the end-of-year figure assumes is paid, shows
   overdue instalments first, and says when the figures are part-year
-  because nothing is budgeted for the rest of the year (ITX9a-ITX9c).
+  because nothing is budgeted for the rest of the year (ITX9a-ITX9c). Next
+  year's provisional tax, while this year is unfinished, uses actuals and
+  the overall budget and is labelled a forecast, or part of a year when
+  nothing is budgeted (ITX77).
   IRD's figures and payments to IRD are typed in and labelled. Nothing
   posts, files, pays or chooses a provisional tax option.
 - **Provisional tax payments and where they go** (examples ITX6A-ITX6H, tenant migration 0170; Codex, delegated by owner; not yet reviewed by an accountant). On the
@@ -3302,6 +3337,13 @@ that something happened.
   year of sale) and closing ATV. In taxable income, those assets' book
   depreciation and book gains and losses come out and the tax figures go
   in; assets without tax details keep book depreciation and are listed.
+- **Income tax settings by year, and the figures as filed** (ITX75, ITX76,
+  tenant migrations 0356 and 0357): changing an account's treatment or an
+  asset's business use % applies from the income year on screen and leaves
+  earlier years alone. A sale uses the percentages the depreciation was
+  claimed at. When a return's filing date and assessed RIT are typed, Tohyee
+  keeps a copy of the year's figures that never changes, and the Returns
+  page shows it beside today's.
 - **IR10 financial statements summary** (examples ITX19-ITX24, tenant migration 0152; from IRD's IR10 and IR10G, not yet reviewed): for a finished income year, the Income tax page fills all 60
   IR10 boxes from the books, the taxable income workpaper and the fixed
   asset register (purchases worked out from direct costs and stock, bank
@@ -3316,7 +3358,9 @@ that something happened.
   dividends paid (credits at most 28/72, a different ratio from the year's
   first dividend flagged), dividends received, RWT, refunds and other
   entries, with a running balance. A debit balance at 31 March shows
-  further income tax and the 10% penalty due 20 June.
+  further income tax and the 10% penalty due 20 June. A typed opening
+  balance replaces every entry before its date, and the page lists what it
+  left out (ITX70).
 - **IRD documents read by the connected AI** (examples ITX30-ITX35, tenant migration 0154): owners and admins
   upload IRD files (assessments, statements, letters from myIR) on the
   Income tax page. The organisation's own AI, when its key's owner is an
@@ -3352,7 +3396,8 @@ that something happened.
   date rule (SPS 24/01), and provisional tax dates follow the Income Tax Act
   2007 schedule 3 part A for every balance date month. End-of-year tax for
   April to September balance dates is due in February (April with a tax
-  agent) of the calendar year after the balance date.
+  agent) of the calendar year after the balance date. When the month is
+  January, it's due on the 15th (ITX43).
 - **Use-of-money interest estimate** (examples ITX44-ITX48): the Income tax page estimates interest so far and if
   everything's paid on its due date, at IRD's dated rates, simple and daily,
   with the $60,000 rules for the standard option and nothing on $100 or
@@ -3387,10 +3432,26 @@ that something happened.
   income year takes imputation credits received and overseas tax paid apart
   from the refundable tax credits, in the IR4 and IR3's order. A company's
   excess imputation credits become a loss carried forward; an individual's
-  carry forward as credits.
+  carry forward as credits. When credits are typed, a person says whether
+  income already includes them; if only the cash dividend is in, they're
+  added to income on their own line, and until someone answers the page
+  warns and doesn't show a loss carried forward (ITX72, ITX73). RWT on
+  interest or dividends recorded after tax can be added the same way (ITX74).
 - **Imputation credits brought forward** (ITX65): a sole
   trader types last year's excess imputation credits from IRD's letter
   (IR3 box 34); Tohyee says if its own figure for last year differs.
+- **Residential rentals** (ITX78-ITX82, tenant migration 0359; from IRD's
+  guides, not yet reviewed): add a rental property on the Tax calculation
+  page and say which accounts, or shares of them, are its own. Its losses are
+  ring-fenced, in a portfolio or on their own, and carried forward to later
+  rental income. Handles a sale (released, moved or kept), the 2025 interest
+  limit and exemptions, and fills IR3 question 22, IR4 question 19 or IR6
+  question 15. Refuses property outside the rules, saying why. Not worked out:
+  mixed-use holiday homes, bright-line profit itself, and losses on land sales.
+- **Dividends received** (ITX83-ITX85, tenant migration 0360): a list for the
+  year, filled from what the books show, works out the credits to add, RWT and
+  the most each dividend can carry. Without a list, a typed total of credits
+  is settled when the books prove how it was entered, and asked about if not.
 - **Whole dollars on the returns and IR10** (ITX66): taxable
   income (IR4 30A, IR3 worksheet 1), next year's provisional tax and every
   IR10 box drop their cents, and the tax is worked out on whole dollars.
@@ -3627,6 +3688,8 @@ that something happened.
   changes make or link the livestock movement when Livestock is on, so the
   head count is kept once. Stocking rate now (SU/ha and head/ha) per
   paddock and for the farm, with stock unit factors admins can change.
+  A mob's class moves up at the start of the income year with the books'
+  (tenant migration 0347), so it isn't changed by hand for age.
   Mob names typed on grazings can be made mob records, and mobs can be
   imported from CSV or Excel. Moves, weights, deaths, births and counts
   work offline through the device's queue.
@@ -3697,11 +3760,15 @@ that something happened.
   Wi-Fi-only downloads (browsers can't reliably tell) and pasture cover
   estimates (a separate piece of work).
 
-- **Treatments and withholding** (TRT1-TRT8, tenant migration 0234; common NZ practice, not yet reviewed): treat a mob from
+- **Treatments and withholding** (TRT1-TRT12, tenant migration 0234; common NZ practice, not yet reviewed): treat a mob from
   its card (product from Safety's chemical register or typed, dose,
-  quantity, batch, who, the time given if known, and meat and milk withholding from the label; milk counts from the time given exactly, or from the end of the day without one). Each
+  quantity, batch, who, the time given if known, and meat and milk withholding from the label; both count from the time given exactly, or from the end of the day without one, and a safe date with a time says the time). Each
   mob shows "safe for slaughter from" and "milk safe from", carried through
-  splits and merges, with warnings on sales and on its paddock. A spraying
+  splits, merges, farm moves and reversed sales however many there are, with
+  warnings on sales, farm moves and its paddock. A withholding left blank
+  shows as "not entered" with the product and date, never as nil. A
+  treatment by tag is matched to the animal that had the tag that day and
+  shows on its mobs; a tag that matches nothing is reported. A spraying
   tractor job takes the label's grazing withholding, and its paddocks show
   "not safe to graze until" on the map, the paddock card and mob moves
   (warnings, never blocks). Product stock on hand for each chemical, less
@@ -3724,7 +3791,7 @@ that something happened.
   for the screens only. The AI reads mobs, treatments and the timeline
   (list_mobs, list_animal_treatments, farm_timeline).
 
-- **Animals, weights and body condition** (AN1-AN9 and BCS1-BCS8, tenant migrations 0237-0240; common NZ practice, not yet reviewed): Farm › More › Animals is a register of animals by tag, with
+- **Animals, weights and body condition** (AN1-AN10 and BCS1-BCS8, tenant migrations 0237-0240; common NZ practice, not yet reviewed): Farm › More › Animals is a register of animals by tag, with
   EID or NAIT number (a field only), sex, breed, birth date, dam and sire,
   and the mob each is in (with history). A mob shows "N of M head tagged";
   tagging never changes its head or the books, and sales and deaths of
@@ -3799,8 +3866,9 @@ that something happened.
   number box, saving each reading on the phone as it's typed, so closing
   the app and coming back carries on where it was. Every record is kept on
   the phone first (Saved on this phone), sent when there's a signal
-  (Synced), or marked Needs attention if Tohyee refuses it; it's never sent
-  to another farm or written over another person's record. A record changed
+  (Synced), or marked Needs attention if Tohyee refuses it or it keeps
+  failing (kept and tried again hourly until it goes or the person lets it
+  go; it doesn't hold up the others); it's never sent to another farm or written over another person's record. A record changed
   or added while another is being sent is kept and sent as it is now
  . If the phone's storage is full or blocked, it says **Not
   saved on this phone** with a warning to keep the page open, sends it
@@ -3884,6 +3952,29 @@ that something happened.
   offline with what they read kept in the pack; Ready offline needs both.
   A tractor fix the device refused is kept trying, in order, and a job
   isn't sent until its whole track is kept. Not yet tried on a real phone.
+
+- **Bookkeeping on a phone, and not losing what's typed**:
+  - Bank lines to reconcile are cards on a phone, and Review opens the form
+    at full width under the line. Bills and invoices are two-line rows, with
+    a Sort choice. The GST return shows its result and amount first, and
+    every box's amount stays on screen. Pay runs show the latest 10, with
+    Show more.
+  - Leaving a half-typed invoice, bill, credit note, supplier credit note,
+    quote, order, journal, bank line or GST adjustment asks first. An
+    invoice or bill is also kept on the device as it's typed, and comes back
+    after Back, a reload or a closed browser: only for the same person and
+    organisation, for 30 days, and never over a version saved since. It's
+    deleted once saved, on signing out, and when someone else signs in there.
+    It isn't sent by itself.
+  - Amounts can be typed or pasted as `$1,250.50`; `1,25` is marked beside
+    its box. The server still takes plain numbers only.
+  - The Contacts page shows 50 at a time, and invoices, bills and
+    reconciling search for a contact as you type.
+  - A page that's slow for 30 seconds says "Tohyee is taking a while"; only
+    a lost connection says offline. The offline banner says records are kept
+    on the device only where a form on the page keeps them, and not when the
+    device's storage is refusing them.
+  - Not yet tried on a real phone.
 
 - **Offline work and safety without a signal**: safety reports with photos, pre-start checks, marking your
   action done, induction sign-offs, signing in and out, and the Log's
@@ -4033,7 +4124,12 @@ that something happened.
   see it, enforced on the server; other farms and
   organisations are not found. Only the latest position is kept, deleted
   when sharing stops or ends and never kept beyond 24 hours; it isn't in
-  backups, exports, Analytics, AI tools or the offline pack. Starting and
+  backups, exports, Analytics or the offline pack. An AI app connected by
+  someone who works on the farm can look up who's sharing and their latest
+  position (`farm_people_locations`; the owner's decision), and the notice
+  says so. Sharing started under the earlier notice, which said AI tools
+  couldn't, was ended (migration 0346), and a page still showing an older
+  notice can't start sharing until it's reloaded. Starting and
   stopping are in the audit trail, positions aren't.
 
 - **Farm security cameras** (tenant migration 0212; built for the Reolink Go PT Plus but **not tried with a camera**; not yet reviewed by the owner; docs/FARM-SECURITY.md): Farm › More ›

@@ -32,7 +32,7 @@ function ipv4Private(address: string): boolean {
 }
 
 /** An IPv6 address as eight 16-bit groups, or null when it isn't one. Handles "::", a zone ("%eth0") and a dotted IPv4 tail. */
-function ipv6Groups(address: string): number[] | null {
+export function ipv6Groups(address: string): number[] | null {
   let text = address.toLowerCase().replace(/^\[|\]$/g, "").split("%")[0];
   const dotted = /(\d+\.\d+\.\d+\.\d+)$/.exec(text);
   if (dotted) {
@@ -49,6 +49,16 @@ function ipv6Groups(address: string): number[] | null {
   if (halves.length === 1 ? head.length !== 8 : missing < 1) return null;
   const groups = [...head, ...Array(halves.length === 2 ? missing : 0).fill(0), ...tail];
   return groups.some((group) => Number.isNaN(group)) ? null : groups;
+}
+
+/** The IPv4 address carried inside an IPv6 one (mapped, translated, compatible, NAT64 or 6to4), or null. */
+export function ipv4Inside(g: readonly number[]): string | null {
+  const zeroUpTo = (count: number) => g.slice(0, count).every((group) => group === 0);
+  if (zeroUpTo(5) && (g[5] === 0xffff || g[5] === 0)) return ipv4From(g[6], g[7]);
+  if (zeroUpTo(4) && g[4] === 0xffff && g[5] === 0) return ipv4From(g[6], g[7]);
+  if (g[0] === 0x64 && g[1] === 0xff9b && g.slice(2, 6).every((group) => group === 0)) return ipv4From(g[6], g[7]);
+  if (g[0] === 0x2002) return ipv4From(g[1], g[2]);
+  return null;
 }
 
 const ipv4From = (high: number, low: number) => `${high >> 8}.${high & 255}.${low >> 8}.${low & 255}`;

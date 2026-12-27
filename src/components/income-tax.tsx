@@ -9,6 +9,7 @@ import { formatDate } from "@/lib/format";
 import { incomeYearLabel } from "@/lib/tax/income/rules";
 import { IR3_BOX_LABELS,IR3_BOXES } from "@/lib/tax/income/ir3";
 import { IR4_BOX_LABELS,IR4_BOXES } from "@/lib/tax/income/ir4";
+import { IMPUTATION_UNANSWERED_WARNING } from "@/lib/tax/income/dividend-credits";
 import type { IncomeTaxReport } from "@/lib/tax/income/service";
 import { forecastIncomplete } from "@/lib/tax/income/workspace";
 import { useModules } from "@/components/modules";
@@ -21,6 +22,9 @@ import { BookPayments } from "@/components/income-tax/payments";
 import { DueDates,Figures,InterestCard,Overview,Provisional } from "@/components/income-tax/overview";
 import { ProvisionalOptionCard } from "@/components/income-tax/provisional-option";
 import { TaxAssets } from "@/components/income-tax/assets";
+import { TaxExtras } from "@/components/income-tax/extras";
+import { RentalBoxesCard } from "@/components/income-tax/rentals";
+import { FiledCopies } from "@/components/income-tax/filed-copies";
 import { IcaCard,Ir10Card,TaxReturnCard } from "@/components/income-tax/returns";
 import { IrdDocuments } from "@/components/income-tax/ird";
 
@@ -33,6 +37,11 @@ function Report({ organisationId, report, reload, view, gst }: { organisationId:
         <Notice tone="warning">
           <strong>Forecast incomplete.</strong> No income or expenses were found for this year, in the books or the overall budget, and nothing&apos;s been typed or adjusted, so the tax isn&apos;t shown as $0.00.{" "}
           <Link href="/operations/budgets">Add a budget</Link> or <Link href={viewHref("calculation", report.incomeYear)}>check the calculation</Link>.
+        </Notice>
+      ) : null}
+      {report.workpaper.imputationUnanswered && view !== "overview" ? (
+        <Notice tone="warning">
+          {IMPUTATION_UNANSWERED_WARNING} <Link href={viewHref("payments", report.incomeYear)}>Answer it</Link>{view === "calculation" ? ", or add the dividends below." : <> or <Link href={viewHref("calculation", report.incomeYear)}>list the dividends</Link>.</>}
         </Notice>
       ) : null}
       {view === "overview" ? <Overview report={report} incomplete={incomplete} /> : null}
@@ -62,6 +71,7 @@ function Report({ organisationId, report, reload, view, gst }: { organisationId:
         <>
           {report.workpaper.trust ? <BeneficiaryIncomeCard organisationId={organisationId} incomeYear={report.incomeYear} trust={report.workpaper.trust} ret={report.workpaper.trustReturn} trustClass={report.settings.trustClass} onSaved={reload} /> : null}
           <Workpaper organisationId={organisationId} report={report} onSaved={reload} />
+          <TaxExtras key={`extras-${report.incomeYear}`} organisationId={organisationId} report={report} onSaved={reload} />
           <TaxAssets organisationId={organisationId} assets={report.taxAssets} incomeYear={report.incomeYear} onSaved={reload} />
         </>
       ) : null}
@@ -79,13 +89,15 @@ function Report({ organisationId, report, reload, view, gst }: { organisationId:
       ) : null}
       {view === "returns" ? (
         <>
+          <FiledCopies report={report} />
           {report.ica ? <IcaCard organisationId={organisationId} ica={report.ica} onSaved={reload} /> : null}
+          <RentalBoxesCard report={report} />
           {report.ir6 ? <Ir6Card incomeYear={report.incomeYear} ir6={report.ir6} /> : null}
           {report.ir4 ? (
-            <TaxReturnCard title={`IR4 company return: income and tax (${report.incomeYear})`} source="IRD's 2026 IR4 form and guide" order={IR4_BOXES} labels={IR4_BOX_LABELS} result={report.ir4} residualBox="30J" outcomeBox="30L" provisionalBox="33" />
+            <TaxReturnCard title={`IR4 company return: income and tax (${report.incomeYear})`} source="IRD's 2026 IR4 form and guide" order={report.rental ? IR4_BOXES : IR4_BOXES.filter((box) => box !== "19H")} labels={IR4_BOX_LABELS} result={report.ir4} residualBox="30J" outcomeBox="30L" provisionalBox="33" />
           ) : null}
           {report.ir3 ? (
-            <TaxReturnCard title={`IR3 individual return: income and tax (${report.incomeYear})`} source="IRD's 2026 IR3 form and guide (the Question 36 worksheet)" order={IR3_BOXES} labels={IR3_BOX_LABELS} result={report.ir3} residualBox="W14" outcomeBox="W16" provisionalBox="39" />
+            <TaxReturnCard title={`IR3 individual return: income and tax (${report.incomeYear})`} source="IRD's 2026 IR3 form and guide (the Question 36 worksheet)" order={report.rental ? IR3_BOXES : IR3_BOXES.filter((box) => box !== "22H")} labels={IR3_BOX_LABELS} result={report.ir3} residualBox="W14" outcomeBox="W16" provisionalBox="39" />
           ) : null}
           {report.ir10 ? <Ir10Card organisationId={organisationId} report={report} ir10={report.ir10} onSaved={reload} /> : (
             <Card title="IR10 financial statements summary">

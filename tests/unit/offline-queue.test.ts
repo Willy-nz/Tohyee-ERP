@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 import { IDBFactory } from "fake-indexeddb";
 import { describe, expect, it } from "vitest";
 import { openOfflineDb } from "@/lib/offline/idb";
-import { blockedBy, bodyToSend, itemsToPrune, newOperationId, openQueue, type QueueItem, type Sender, scopeKey, sendOutcome, unsentForAccount } from "@/lib/offline/queue";
+import { blockedBy, bodyToSend, fetchSender, itemsToPrune, newOperationId, openQueue, type QueueItem, type Sender, scopeKey, sendOutcome, unsentForAccount } from "@/lib/offline/queue";
 
 /*
  * The device's queue: stable operation ids,
@@ -269,5 +269,148 @@ describe("the queue", () => {
     ];
     expect(itemsToPrune(items, "2026-10-28T00:00:00Z").map((item) => item.operationId)).toEqual(["old"]);
     expect(bodyToSend(items[3], items)).toEqual({ a: undefined, organisationId: "o", operationId: "waiting" });
+  });
+});
+
+describe("an item that keeps failing", () => {
+  const file = (label: string) => ({
+    kind: "safety.file",
+    label,
+    farmId: "farm-a",
+    farmName: "Farm A",
+    request: { method: "POST" as const, path: "/api/farming/safety/files", body: { farmId: "farm-a", fileName: label }, files: [{ blob: "file", field: "contentBase64" }] },
+    blobs: { file: new Blob([new Uint8Array([0xff, 0xd8, 0xff])], { type: "image/jpeg" }) },
+  });
+  const mob = (label: string, mobId: string, body: Record<string, unknown>) => ({ kind: "mob.move", label, farmId: "farm-a", farmName: "Farm A", request: { method: "POST" as const, path: `/api/farming/mobs/${mobId}/actions`, body: { action: "move", ...body } } });
+  const failsFor = (...labels: string[]) => server(async (_body, item) => (labels.includes(item.label) ? { outcome: "failed", message: "Something went wrong." } : { outcome: "done", result: { file: { id: "f" } } }));
+  const sentLabels = async (queue: Awaited<ReturnType<typeof fresh>>["queue"], sender: Sender) => {
+    const labels: string[] = [];
+    const report = await queue.sync(async (item, body) => {
+      labels.push(item.label);
+      return sender(item, body);
+    });
+    return { labels, report };
+  };
+
+  it("doesn't hold up the items behind it, and small records go before photos", async () => {
+    const { queue } = await fresh();
+    await queue.add(file("Photo"));
+    await queue.add(reportItem("Treatment"));
+    await queue.add(reportItem("Irrigator stopped"));
+    const { labels, report } = await sentLabels(queue, failsFor("Photo").send);
+    expect(labels).toEqual(["Treatment", "Irrigator stopped", "Photo"]);
+    expect(report).toEqual({ sent: 2, refused: 0, failed: 1, stoppedBecause: "done" });
+    // The first of the small ones failing doesn't either.
+    const { queue: other } = await fresh();
+    await other.add(reportItem("First"));
+    await other.add(reportItem("Second"));
+    expect((await other.sync(failsFor("First").send)).sent).toBe(1);
+    expect(other.items().map((item) => [item.label, item.status, item.failures ?? 0])).toEqual([["First", "waiting", 1], ["Second", "synced", 0]]);
+  });
+
+  it("keeps later records about the same mob or paddock behind it, in order, and sends the rest", async () => {
+    const { queue } = await fresh();
+    await queue.add(mob("12 to A", "12", { toPaddockId: "1" }));
+    await queue.add(mob("12 to B", "12", { toPaddockId: "2" }));
+    await queue.add(mob("13 to B", "13", { toPaddockId: "2" }));
+    await queue.add(mob("14 to C", "14", { toPaddockId: "3" }));
+    expect((await sentLabels(queue, failsFor("12 to A").send)).labels).toEqual(["12 to A", "14 to C"]);
+    // Working again: in the order they were made.
+    expect((await sentLabels(queue, server().send)).labels).toEqual(["12 to A", "12 to B", "13 to B"]);
+  });
+
+  it("stops after two with no answer, so a dropped connection doesn't try everything", async () => {
+    const { queue } = await fresh();
+    for (const label of ["A", "B", "C"]) await queue.add(reportItem(label));
+    const { labels, report } = await sentLabels(queue, async () => ({ outcome: "failed", noAnswer: true, message: "Tohyee didn't answer in time." }));
+    expect(labels).toEqual(["A", "B"]);
+    expect(report.stoppedBecause).toBe("unreachable");
+    // The one not tried goes first next time.
+    expect((await sentLabels(queue, server().send)).labels).toEqual(["C", "A", "B"]);
+  });
+
+  it("needs attention after five failures while others get through; it's kept, tried again hourly with the same id, and let go only by a person", async () => {
+    let time = Date.parse("2026-10-28T09:00:00.000Z");
+    const queue = await openQueue(SCOPE, { factory: new IDBFactory(), now: () => new Date((time += 10)).toISOString(), locks: null, channel: false });
+    const { item: photo } = await queue.add(file("Photo"));
+    const remote = failsFor("Photo");
+    for (let run = 1; run <= 5; run += 1) {
+      expect(queue.items().find((item) => item.label === "Photo")!.status).toBe("waiting");
+      await expect(queue.dismiss(photo.operationId)).rejects.toThrow(/hasn't been sent/);
+      await queue.add(reportItem(`Report ${run}`));
+      await queue.sync(remote.send);
+    }
+    const stuck = () => queue.items().find((item) => item.operationId === photo.operationId)!;
+    expect(stuck()).toMatchObject({ status: "attention", stuck: true, failures: 5, error: "Something went wrong." });
+    expect(queue.unsentCount()).toBe(1);
+    expect(await queue.blob(photo.operationId, "file")).not.toBeNull();
+    const sends = () => remote.seen.filter((body) => body.operationId === photo.operationId).length;
+    await queue.sync(remote.send);
+    expect(sends()).toBe(5);
+    time += 61 * 60_000;
+    await queue.sync(remote.send);
+    expect(sends()).toBe(6);
+    // Tried again by a person, and it goes: the same operation id, so Tohyee finds the first if it did arrive.
+    await queue.retry(photo.operationId);
+    const working = server();
+    await queue.sync(working.send);
+    expect(working.seen.map((body) => body.operationId)).toEqual([photo.operationId]);
+    expect(stuck().status).toBe("synced");
+  });
+
+  it("Tohyee being down for a few minutes puts nothing to a person", async () => {
+    let time = Date.parse("2026-10-28T09:00:00.000Z");
+    const queue = await openQueue(SCOPE, { factory: new IDBFactory(), now: () => new Date((time += 10)).toISOString(), locks: null, channel: false });
+    await queue.add(reportItem());
+    for (let run = 0; run < 10; run += 1) {
+      time += 30_000;
+      await queue.sync(async () => ({ outcome: "failed", message: "Something went wrong." }));
+    }
+    expect(queue.items()[0].status).toBe("waiting");
+    time += 30 * 60_000;
+    await queue.sync(async () => ({ outcome: "failed", message: "Something went wrong." }));
+    expect(queue.items()[0]).toMatchObject({ status: "attention", stuck: true });
+  });
+
+  it("a record that used a photo let go goes without it", async () => {
+    const { queue } = await fresh();
+    const one = (await queue.add(file("One"))).item;
+    const two = (await queue.add(file("Two"))).item;
+    const ref = (index: number, from: string) => ({ path: ["files", String(index), "id"], from, field: ["file", "id"] });
+    await queue.add({ ...reportItem("Report"), request: { ...reportItem().request, body: { files: [{ id: one.operationId }, { id: two.operationId }] }, refs: [ref(0, one.operationId), ref(1, two.operationId)] } });
+    await queue.sync(async (item) => (item.label === "One" ? sendOutcome(400, "That isn't a photo.") : { outcome: "done", result: { file: { id: "file-2" } } }));
+    await queue.dismiss(one.operationId);
+    const remote = server();
+    await queue.sync(remote.send);
+    expect(remote.seen.map((body) => body.files)).toEqual([[{ id: "file-2" }]]);
+  });
+
+  it("one let go while it's being tried again isn't brought back", async () => {
+    let time = Date.parse("2026-10-28T09:00:00.000Z");
+    const queue = await openQueue(SCOPE, { factory: new IDBFactory(), now: () => new Date((time += 10)).toISOString(), locks: null, channel: false });
+    const { item } = await queue.add(file("Photo"));
+    for (let run = 0; run < 5; run += 1) {
+      time += 31 * 60_000;
+      await queue.sync(failsFor("Photo").send);
+    }
+    expect(queue.items()[0].status).toBe("attention");
+    time += 61 * 60_000;
+    await queue.sync(async () => {
+      await queue.dismiss(item.operationId);
+      return { outcome: "failed", message: "Something went wrong." };
+    });
+    expect(queue.items()).toEqual([]);
+  });
+
+  it("gives up waiting for an answer, and tells a server error from no answer", async () => {
+    const { queue } = await fresh();
+    const { item } = await queue.add(reportItem());
+    const never = ((_path: string, init: RequestInit) => new Promise((_resolve, reject) => init.signal!.addEventListener("abort", () => reject(new Error("aborted"))))) as never as typeof fetch;
+    expect(await fetchSender(never, () => 5)(item, {})).toEqual({ outcome: "failed", noAnswer: true, message: "Tohyee didn't answer in time." });
+    const answers = (status: number, body: string) => fetchSender((async () => new Response(body, { status })) as never)(item, {});
+    expect(await answers(500, JSON.stringify({ error: "Something went wrong." }))).toEqual({ outcome: "failed", message: "Something went wrong." });
+    expect(await answers(502, "<html>Bad gateway</html>")).toMatchObject({ outcome: "failed", noAnswer: true });
+    expect(await answers(400, JSON.stringify({ error: "No." }))).toEqual({ outcome: "refused", message: "No." });
+    expect(await fetchSender((async () => { throw new TypeError("offline"); }) as never)(item, {})).toEqual({ outcome: "unreachable" });
   });
 });

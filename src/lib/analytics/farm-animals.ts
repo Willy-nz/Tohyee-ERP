@@ -1,3 +1,4 @@
+import { mobClassSql } from "@/lib/analytics/farm-access";
 import type { TableCopy } from "@/lib/analytics/engine";
 import type { OrgTx } from "@/lib/db/org-transaction";
 
@@ -11,7 +12,7 @@ import type { OrgTx } from "@/lib/db/org-transaction";
 export async function readAnimalTables(tx: OrgTx): Promise<TableCopy[]> {
   const animals = await tx.query<Record<string, string | null>>(
     `select a.id::text, f.name as farm, a.kind, a.tag, a.eid, a.sex, a.breed, a.birth_on::text, d.tag as dam, coalesce(s.tag, a.sire_text) as sire, a.status, a.status_on::text,
-            am.mob_id::text, coalesce(m.name, m.class_code) as mob
+            am.mob_id::text, coalesce(m.name, ${mobClassSql("m")}) as mob
        from animals a join farms f on f.id = a.farm_id
        left join animals d on d.id = a.dam_id left join animals s on s.id = a.sire_id
        left join animal_mobs am on am.animal_id = a.id and am.to_on is null left join mobs m on m.id = am.mob_id
@@ -23,7 +24,7 @@ export async function readAnimalTables(tx: OrgTx): Promise<TableCopy[]> {
       where w.status = 'active' order by w.weighed_on, w.id`,
   );
   const scores = await tx.query<Record<string, string | null>>(
-    `select r.id::text, f.name as farm, r.animal_id::text, a.tag, r.mob_id::text, coalesce(m.name, m.class_code) as mob, coalesce(a.kind, m.kind) as kind,
+    `select r.id::text, f.name as farm, r.animal_id::text, a.tag, r.mob_id::text, coalesce(m.name, ${mobClassSql("m")}) as mob, coalesce(a.kind, m.kind) as kind,
             r.scored_on::text, r.scale, r.score::text, r.head_scored::text, r.source
        from bcs_records r join farms f on f.id = r.farm_id left join animals a on a.id = r.animal_id left join mobs m on m.id = r.mob_id
       where r.status = 'active' order by r.scored_on, r.id`,

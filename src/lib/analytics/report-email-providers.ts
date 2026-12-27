@@ -35,6 +35,8 @@ function headerText(value: unknown, max = 500): string | null {
 }
 /** Messages already dealt with, skipped before they're downloaded. */
 export type SkipMessage = (messageId: string) => boolean;
+/** Which attachments the caller reads, by file name: bills are PDFs and pictures, bank files include OFX and QIF. */
+export type WantedFile = (fileName: string) => boolean;
 export type ImapCredentials = { host: string; port: number; username: string; password: string };
 const GOOGLE = "https://gmail.googleapis.com/gmail/v1/users/me";
 const GRAPH = "https://graph.microsoft.com/v1.0/me";
@@ -366,14 +368,16 @@ export async function listImapFolders(credentials: ImapCredentials): Promise<Mai
 }
 
 type ImapPart = { name: string; size: number; part: string; encodedSize: number; decodedUpperBound: number; encoding: string; exactSize: boolean };
-/** The attachments Tohyee saves from an IMAP message (exported for tests). */
-export function mimeParts(structure: MessageStructureObject | undefined): ImapPart[] {
+/** Analytics report files: what an IMAP read keeps unless its caller asks for other file types. */
+const isReportFile: WantedFile = (name) => /\.(csv|tsv|txt|zip|xlsx)$/i.test(name);
+/** The attachments the caller wants from an IMAP message (exported for tests). */
+export function mimeParts(structure: MessageStructureObject | undefined, wanted: WantedFile = isReportFile): ImapPart[] {
   const parts: ImapPart[] = [];
   let nodes = 0;
   function visit(node: MessageStructureObject, depth: number, path: number[]) {
     if (++nodes > 1000 || depth > 20) throw new ValidationError("The report email has too many MIME parts.");
     const name = node.dispositionParameters?.filename ?? node.parameters?.name;
-    if (name && /\.(csv|tsv|txt|zip|xlsx)$/i.test(name) && !node.childNodes?.length) {
+    if (name && wanted(name) && !node.childNodes?.length) {
       const encodedSize = node.size ?? -1;
       const encoding = node.encoding?.toLowerCase() ?? "7bit";
       const transformedText = ["text/plain", "text/html", "text/x-amp-html"].includes(node.type) &&
@@ -432,7 +436,7 @@ async function readImapAttachment(
   finally { clearTimeout(timeout); content?.destroy(); lock?.release(); await disconnect(client); }
 }
 
-export async function* imapReportMessages(credentials: ImapCredentials, folderId: string, skip: SkipMessage = () => false): AsyncGenerator<ReportMessage> {
+export async function* imapReportMessages(credentials: ImapCredentials, folderId: string, skip: SkipMessage = () => false, wanted: WantedFile = isReportFile): AsyncGenerator<ReportMessage> {
   id(folderId);
   const client = await imapClient(credentials);
   let lock: { release: () => void } | undefined;
@@ -453,7 +457,7 @@ export async function* imapReportMessages(credentials: ImapCredentials, folderId
         const messageId = `${validity}:${message.uid}`;
         if (skip(messageId)) continue;
         yield await oneMessage(messageId, async () => {
-          const attachments = mimeParts(message.bodyStructure).map((part) => ({
+          const attachments = mimeParts(message.bodyStructure, wanted).map((part) => ({
             name: part.name, size: part.size, read: () => readImapAttachment(credentials, folderId, validity, message.uid, part),
           }));
           const sender = message.envelope?.from?.[0];

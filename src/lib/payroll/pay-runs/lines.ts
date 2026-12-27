@@ -186,6 +186,14 @@ export async function setPayRunEmployeeLines(
       [run.id, employeeId, index + 1, line.payItemId, line.quantity, line.rate, line.amount, line.description, line.backPayFor, line.regular, line.source],
     );
   }
+  // The earnings are now a person's, which settles what Tohyee couldn't work out (LTF1-LTF3).
+  if (usual.length === 0) {
+    await tx.query(
+      `update payroll_pay_run_employees set earnings_entry = 'by_hand', earnings_entered_at = now(), earnings_entered_by_email = $3
+        where pay_run_id = $1 and employee_id = $2`,
+      [run.id, employeeId, tx.actor.email],
+    );
+  }
   await updateEmployeeLeave(tx, toDraftRun(run), employeeId);
   await markPrepared(tx, run.id);
   await writeAuditEvent(tx, {

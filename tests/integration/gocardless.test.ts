@@ -109,6 +109,10 @@ async function fakeFetch(input: string, init?: RequestInit): Promise<Response> {
     }
     return Response.json({ payments: payment }, { status: 201 });
   }
+  if (path === "/payments") {
+    const listed = gc.payments.filter((payment) => payment.links.mandate === url.searchParams.get("mandate"));
+    return Response.json({ payments: listed, meta: { cursors: { after: null } } });
+  }
   const action = /^\/payments\/(\w+)\/actions\/(cancel|retry)$/.exec(path);
   if (action) {
     const payment = gc.payments.find((entry) => entry.id === action[1])!;

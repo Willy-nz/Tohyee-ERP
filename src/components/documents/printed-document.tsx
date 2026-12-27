@@ -101,6 +101,12 @@ export function PrintedDocumentView({ organisationId, kind, id }: { organisation
                   <dd style={{ margin: 0 }}>{formatDate(doc.expiryDate)}</dd>
                 </>
               ) : null}
+              {doc.invoiceNumbers.length > 0 ? (
+                <>
+                  <dt>{doc.invoiceNumbers.length === 1 ? "For invoice" : "For invoices"}</dt>
+                  <dd style={{ margin: 0 }}>{doc.invoiceNumbers.join(", ")}</dd>
+                </>
+              ) : null}
               {doc.reference ? (
                 <>
                   <dt>Reference</dt>

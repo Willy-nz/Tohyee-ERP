@@ -18,7 +18,7 @@ export const PUT = route<Context>(async (request, context) => {
   return json({ directDebit });
 });
 
-/** POST: GC6 "Try again" after a failed collection. Bookkeepers and above. */
+/** POST: GC6 "Try again" after a failed collection, or one cancelled in GoCardless (GC11). Bookkeepers and above. */
 export const POST = route<Context>(async (request, context) => {
   const { invoiceId } = await context.params;
   const body = await readJson(request);

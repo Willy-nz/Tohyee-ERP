@@ -375,7 +375,9 @@ describe("annual holidays (HL10-HL16)", () => {
       alternativeHolidays: [{ arose: "2026-10-26", pay: relevantDailyPay(ben, benRate, "2026-12-18")!, hours: "8" }],
     });
     expect(withAlternative.parts.at(-1)).toMatchObject({ kind: "alternative_holidays", amount: "250.00" });
-    expect(withAlternative.total).toBe("9506.19");
+    // The 8% is on it too (LTF4): (66,144.62 + 250.00) × 8% = 5,311.57. Was 9,506.19, without the 20.00.
+    expect(withAlternative.parts.find((part) => part.kind === "eight_percent")!.amount).toBe("5311.57");
+    expect(withAlternative.total).toBe("9526.19");
     // Leaving the public holidays out would have given 5,211.57.
     expect(money(mul(dec("65144.62"), dec("0.08")))).toBe("5211.57");
   });

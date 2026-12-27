@@ -249,6 +249,7 @@ export async function checkInboxMailbox(organisation: OrganisationRecord, actor:
         { host: row.imap_host!, port: 993, username: row.imap_username!, password: decryptSecret(row.imap_password_ciphertext!) },
         row.mail_folder_id,
         skip,
+        isInboxFileName,
       );
     }
     let files = 0;

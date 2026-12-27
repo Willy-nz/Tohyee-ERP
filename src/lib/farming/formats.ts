@@ -18,6 +18,8 @@ export type ShapeFile = { format: "GeoJSON" | "KML" | "KMZ" | "Shapefile"; featu
 const MAX_BYTES = 20 * 1024 * 1024;
 const MAX_UNZIPPED_BYTES = 100 * 1024 * 1024;
 const MAX_FEATURES = 2000;
+/** Holes times points in one shape: 1,000 holes in a 20,000 point shape. */
+const MAX_HOLE_CHECKS = 20_000_000;
 
 // NZTM2000 (EPSG:2193) ------------------------------------------------------------------------------
 
@@ -228,11 +230,13 @@ export function readDbf(bytes: Buffer, encoding: BufferEncoding): Array<Record<s
   const count = bytes.readUInt32LE(4);
   const headerLength = bytes.readUInt16LE(8);
   const recordLength = bytes.readUInt16LE(10);
+  if (recordLength < 1) throw new ValidationError("The shapefile's .dbf file is damaged.");
   const fields: Array<{ name: string; type: string; length: number }> = [];
   for (let offset = 32; offset + 32 <= headerLength && bytes[offset] !== 0x0d; offset += 32) {
     const name = bytes.toString("latin1", offset, offset + 11).replace(/\0.*$/, "").trim();
     fields.push({ name, type: String.fromCharCode(bytes[offset + 11]), length: bytes[offset + 16] });
   }
+  if (fields.reduce((total, field) => total + Math.max(field.length, 1), 1) > recordLength) throw new ValidationError("The shapefile's .dbf file is damaged.");
   const records: Array<Record<string, unknown>> = [];
   for (let index = 0; index < count; index += 1) {
     const start = headerLength + index * recordLength;
@@ -275,6 +279,7 @@ export function readShp(bytes: Buffer): Array<{ type: string; coordinates: numbe
   let offset = 100;
   while (offset + 8 <= bytes.length) {
     const contentLength = bytes.readInt32BE(offset + 4) * 2;
+    if (contentLength < 4) throw new ValidationError("A shape in the .shp file is damaged.");
     const start = offset + 8;
     offset = start + contentLength;
     if (offset > bytes.length) throw new ValidationError("The .shp file is cut short.");
@@ -297,7 +302,10 @@ export function readShp(bytes: Buffer): Array<{ type: string; coordinates: numbe
     // Clockwise rings are outlines; each anticlockwise ring is a hole in the outline that holds it.
     const outlines = rings.filter((ring) => signedArea(ring) < 0).map((ring) => [ring]);
     if (outlines.length === 0) throw new ValidationError("A shape in the .shp file has no outline.");
-    for (const hole of rings.filter((ring) => signedArea(ring) >= 0)) {
+    const holes = rings.filter((ring) => signedArea(ring) >= 0);
+    // Each hole is looked for in every outline, so a shape with a great many of both would take too long.
+    if (holes.length * points > MAX_HOLE_CHECKS) throw new ValidationError("A shape in the shapefile has too many holes. Simplify the shapes first.");
+    for (const hole of holes) {
       const owner = outlines.find((polygon) => inside(hole[0], polygon[0])) ?? outlines[0];
       owner.push(hole);
     }

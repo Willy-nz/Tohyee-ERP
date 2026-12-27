@@ -31,7 +31,7 @@ import type { ActionResult, FarmStocking, LinkableMovement, Mob, MobEvent, MobIm
 import { BOOKKEEPER_ACTIONS, paddockLabel, CREATED_HOW, CREATED_HOW_LABELS, type CreatedHow, gainText, isBirthClass, MOB_ACTION_LABELS, MOB_ACTIONS, MOB_EVENT_LABELS, type MobAction, OFFLINE_ACTIONS } from "@/lib/farming/mob-rules";
 import type { PaddockStatus } from "@/lib/farming/paddock-status";
 import { STOCK_UNIT_SOURCE, type StockUnitFactor } from "@/lib/farming/stock-units";
-import { withheld, withholdingText } from "@/lib/farming/treatment-rules";
+import { saleWarning, withheld, withholdingText } from "@/lib/farming/treatment-rules";
 import { formatDate, todayInBrowser } from "@/lib/format";
 import { classesOf, className, KIND_NAMES, LIVESTOCK_KINDS, type LivestockKind } from "@/lib/livestock/classes";
 import { newOperationId } from "@/lib/offline/queue";
@@ -256,7 +256,7 @@ function MobCard({ organisationId, farmName, mob, mobs, canRecord, canBooks, can
         <dt>Class</dt>
         <dd>
           {term(terms, `kind:${mob.kind}`, mob.kindName)}: {classTerm(terms, mob.kind, mob.classCode, mob.className)}{" "}
-          <InfoTip label="Class">The IRD class the books count this mob in. Selling, buying, deaths, births and class changes here change the livestock head count too, when Livestock is on.</InfoTip>
+          <InfoTip label="Class">The IRD class the books count this mob in. With Livestock on it moves up by itself at the start of each income year. Selling, buying, deaths, births and class changes here change the livestock head count too, when Livestock is on.</InfoTip>
         </dd>
         <dt>Paddock</dt>
         <dd>{mob.paddock ? `${paddockLabel(mob.paddock.name)}, in ${shortDate(mob.paddock.inOn, today)} (${daysAgo(mob.paddock.inOn, today)})` : "Not in a paddock"}</dd>
@@ -1083,7 +1083,7 @@ function MobFlow({ organisationId, farm, flow, mobs, onClose }: Pick<FarmContext
           </dl>
           {target?.inNow ? <Notice tone="info">{target.inNow.mob} is in {target.name} already. Both mobs will be there.</Notice> : null}
           {target?.notSafeUntil ? <Notice tone="warning">{target.name} was sprayed{target.notSafeUntil.product ? ` with ${target.notSafeUntil.product}` : ""} and isn&apos;t safe to graze until {formatDate(target.notSafeUntil.until)}. You can still save the move.</Notice> : null}
-          {flow.kind === "action" && flow.action === "sell" && withheld(mob!.withholding, answers.day).meat ? <Notice tone="warning">{mob!.name} isn&apos;t safe for slaughter until {formatDate(mob!.withholding!.meatSafeOn!)}. Check where they&apos;re going before you send them.</Notice> : null}
+          {flow.kind === "action" && flow.action === "sell" && saleWarning(mob!.name, mob!.withholding, answers.day) ? <Notice tone="warning">{saleWarning(mob!.name, mob!.withholding, answers.day, formatDate)} Check where they&apos;re going before you send them.</Notice> : null}
           {books ? <Notice tone="info">This changes the books&apos; livestock head count too, when Livestock is on.</Notice> : null}
           {flow.kind === "action" && flow.action === "count" ? <Notice tone="warning">A count changes the mob only. If stock died, was sold or was born, record that instead so the books match.</Notice> : null}
         </Step>

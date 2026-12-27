@@ -1,5 +1,6 @@
 "use client";
 
+import { AmountInput } from "@/components/amount-input";
 import { DateInput } from "@/components/date-input";
 import { type FormEvent, useRef, useState } from "react";
 import type { Account } from "@/lib/accounts/service";
@@ -12,6 +13,7 @@ import { convertAtRate, isRateText } from "@/lib/money/fx";
 import { AccountSelect } from "@/components/books";
 import { CustomFieldInputs, startingValues, useCustomFields } from "@/components/custom-fields";
 import { TrackingSelects, useTracking } from "@/components/tracking";
+import { useUnsavedForm } from "@/components/use-unsaved-form";
 import { Button, Field, Notice, ui } from "@/components/ui";
 import type { CustomValues } from "@/lib/custom-fields/values";
 import type { TrackingTags } from "@/lib/tracking/service";
@@ -142,6 +144,9 @@ export function JournalEditor({ organisationId, accounts, mode, original: origin
     }
   }
 
+  // Not the date: after posting, the next journal starts on the date just used.
+  const form = useUnsavedForm({ reference, description, customFields, lines });
+
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
@@ -261,22 +266,20 @@ export function JournalEditor({ organisationId, accounts, mode, original: origin
                   />
                   {currencyOf(line.accountCode) ? (
                     <div className={ui.inlineForm} style={{ marginTop: 6 }}>
-                      <input
+                      <AmountInput negative={false}
                         aria-label={`Line ${index + 1} ${currencyOf(line.accountCode)} amount`}
                         placeholder={`${currencyOf(line.accountCode)} amount`}
-                        inputMode="decimal"
                         className={ui.num}
                         value={line.foreignAmount}
-                        onChange={(event) => updateForeign(line, { foreignAmount: event.target.value })}
+                        onChange={(typed) => updateForeign(line, { foreignAmount: typed })}
                         required
                       />
-                      <input
+                      <AmountInput negative={false}
                         aria-label={`Line ${index + 1} exchange rate`}
                         placeholder="Rate (NZD per 1)"
-                        inputMode="decimal"
                         className={ui.num}
                         value={line.exchangeRate}
-                        onChange={(event) => updateForeign(line, { exchangeRate: event.target.value })}
+                        onChange={(typed) => updateForeign(line, { exchangeRate: typed })}
                         required
                       />
                     </div>
@@ -306,21 +309,19 @@ export function JournalEditor({ organisationId, accounts, mode, original: origin
                   />
                 </td>
                 <td data-label="Debit">
-                  <input
+                  <AmountInput negative={false}
                     aria-label={`Line ${index + 1} debit`}
-                    inputMode="decimal"
                     className={ui.num}
                     value={line.debit}
-                    onChange={(event) => update(line.key, { debit: event.target.value, credit: event.target.value ? "" : line.credit })}
+                    onChange={(typed) => update(line.key, { debit: typed, credit: typed ? "" : line.credit })}
                   />
                 </td>
                 <td data-label="Credit">
-                  <input
+                  <AmountInput negative={false}
                     aria-label={`Line ${index + 1} credit`}
-                    inputMode="decimal"
                     className={ui.num}
                     value={line.credit}
-                    onChange={(event) => update(line.key, { credit: event.target.value, debit: event.target.value ? "" : line.debit })}
+                    onChange={(typed) => update(line.key, { credit: typed, debit: typed ? "" : line.debit })}
                   />
                 </td>
                 <td data-label="">
@@ -362,7 +363,7 @@ export function JournalEditor({ organisationId, accounts, mode, original: origin
           </Button>
         ) : null}
         {onCancel ? (
-          <Button variant="secondary" onClick={onCancel}>
+          <Button variant="secondary" onClick={() => void form.discard(onCancel)}>
             Cancel
           </Button>
         ) : null}

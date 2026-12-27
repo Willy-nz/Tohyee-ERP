@@ -1,5 +1,5 @@
 import { cmp, dec, divide, sub, toFixedString, ZERO_DECIMAL } from "@/lib/money/decimal";
-import { type Withholding, withholdingText } from "@/lib/farming/treatment-rules";
+import { gapsOn, gapsText, type Withholding, withholdingDatesText } from "@/lib/farming/treatment-rules";
 import { className, findClass, KIND_NAMES, LIVESTOCK_CLASSES, LIVESTOCK_KINDS, type LivestockKind } from "@/lib/livestock/classes";
 
 /*
@@ -76,10 +76,13 @@ export function farmMoveName(mobName: string, fromFarmName: string): string {
   return `${mobName.slice(0, Math.max(1, 100 - suffix.length))}${suffix}`.slice(0, 100);
 }
 
-/** The warning before moving animals that are within a withholding period (OPF10): allowed, and it goes with them. */
+/** The warning before moving animals that are within a withholding period, or whose withholding was left blank (OPF10): allowed, and it goes with them. */
 export function farmMoveWarning(withholding: Withholding | null, onDate: string, toFarmName: string, date: (iso: string) => string = (iso) => iso): string | null {
-  const text = withholdingText(withholding, onDate, date);
-  return text ? `These animals are within a withholding period (${text.replace(/^Withholding: /, "").replace(/; /g, ", ")}). It goes with them to ${toFarmName}.` : null;
+  const dates = withholdingDatesText(withholding, onDate, date);
+  const gaps = gapsOn(withholding, onDate);
+  if (!dates && !gaps.length) return null;
+  const parts = [dates ? `These animals are within a withholding period (${dates.replace(/; /g, ", ")}).` : null, gaps.length ? `The withholding wasn't entered for ${gapsText(gaps, date)}, so check the label.` : null].filter(Boolean);
+  return `${parts.join(" ")} It goes with them to ${toFarmName}.`;
 }
 
 /** Kinds NAIT covers. Tohyee doesn't decide whether a move needs recording there (OPF13). */

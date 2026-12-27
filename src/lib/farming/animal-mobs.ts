@@ -54,7 +54,7 @@ export async function animalsOut(tx: OrgTx, input: { animalIds: readonly string[
   }
 }
 
-export async function animalsIn(tx: OrgTx, input: { animalIds: readonly string[]; mobId: string; onDate: string; how: "tagged" | "moved" | "split" | "merged"; eventId: string | null }): Promise<void> {
+export async function animalsIn(tx: OrgTx, input: { animalIds: readonly string[]; mobId: string; onDate: string; how: "tagged" | "moved" | "split" | "merged" | "returned"; eventId: string | null }): Promise<void> {
   for (const animalId of input.animalIds) {
     await tx.query("insert into animal_mobs (animal_id, mob_id, from_on, how_in, in_event_id, created_by_email) values ($1, $2, $3, $4, $5, $6)", [animalId, input.mobId, input.onDate, input.how, input.eventId, tx.actor.email]);
   }
@@ -64,4 +64,44 @@ export async function animalsIn(tx: OrgTx, input: { animalIds: readonly string[]
 export async function taggedIds(tx: OrgTx, mobId: string): Promise<string[]> {
   const rows = await tx.query<{ animal_id: string }>("select animal_id::text from animal_mobs where mob_id = $1 and to_on is null order by animal_id", [mobId]);
   return rows.rows.map((row) => row.animal_id);
+}
+
+export type Returned = { back: string[]; notBack: Array<{ tag: string; why: string }> };
+
+/**
+ * A mob's sale or death is reversed (AN10): the tagged animals that went in
+ * it are on the register again, in the mob they go back into. Back in the
+ * same mob, it's as if they never left; into another, from the day of the
+ * reversal. One that has changed since (it's in a mob, or its status is
+ * from something later) or whose tag or EID is now on another animal is
+ * left as it is, and named.
+ */
+export async function animalsBack(tx: OrgTx, input: { eventId: string; mobId: string; sameMob: boolean; onDate: string; reversalId: string }): Promise<Returned> {
+  const went = await tx.query<{ id: string; tag: string; left_on: string; same: boolean; clash: boolean }>(
+    `select a.id::text, a.tag, am.to_on::text as left_on,
+            (a.status in ('sold', 'dead') and a.status_event_id = am.out_event_id and a.farm_id = m.farm_id
+             and not exists (select 1 from animal_mobs now where now.animal_id = a.id and now.to_on is null)) as same,
+            exists (select 1 from animals b where b.farm_id = a.farm_id and b.id <> a.id and b.status in ('on_farm', 'missing')
+                     and ((b.kind = a.kind and lower(b.tag) = lower(a.tag)) or (a.eid is not null and lower(b.eid) = lower(a.eid)))) as clash
+       from animal_mobs am join animals a on a.id = am.animal_id join mobs m on m.id = am.mob_id
+      where am.out_event_id = $1 and am.how_out in ('sold', 'died') order by a.tag, a.id for update of a`,
+    [input.eventId],
+  );
+  const result: Returned = { back: [], notBack: [] };
+  for (const animal of went.rows) {
+    if (!animal.same || animal.clash) {
+      result.notBack.push({ tag: animal.tag, why: animal.same ? "its tag or EID is on another animal now" : "it has changed since" });
+      continue;
+    }
+    await tx.query("update animals set status = 'on_farm', status_on = null, status_event_id = null where id = $1", [animal.id]);
+    await animalsIn(tx, { animalIds: [animal.id], mobId: input.mobId, onDate: input.sameMob ? animal.left_on : input.onDate, how: "returned", eventId: input.reversalId });
+    result.back.push(animal.tag);
+  }
+  return result;
+}
+
+/** What to say about them, starting with a space; blank when no tagged animals went. */
+export function returnedText({ back, notBack }: Returned): string {
+  const some = (tags: string[]) => `${tags.slice(0, 5).join(", ")}${tags.length > 5 ? ` and ${tags.length - 5} more` : ""}`;
+  return `${back.length ? ` Back on the register: ${some(back)}.` : ""}${notBack.map(({ tag, why }) => ` ${tag} wasn't put back on the register: ${why}.`).slice(0, 5).join("")}`;
 }

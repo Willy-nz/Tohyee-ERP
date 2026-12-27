@@ -1,3 +1,4 @@
+import { mobClassSql } from "@/lib/farming/mob-classes";
 import { writeAuditEvent } from "@/lib/audit";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { NotFoundError, ValidationError } from "@/lib/errors";
@@ -74,7 +75,7 @@ export async function getFarmWater(tx: OrgTx, farmIdInput: unknown): Promise<Far
   const counted = await tx.query<{ kind: string; count: string }>("select kind, count(*)::text as count from farm_map_assets where farm_id = $1 and status = 'active' and kind in ('trough', 'tank', 'bore', 'water_point') group by kind", [farmId]);
   const count = (kind: string) => Number(counted.rows.find((row) => row.kind === kind)?.count ?? 0);
   const pipes = rows.rows.map(toPipe);
-  const mobs = await tx.query<{ kind: string; class_code: string; head: string }>("select kind, class_code, sum(head)::text as head from mobs where farm_id = $1 and status = 'active' group by kind, class_code", [farmId]);
+  const mobs = await tx.query<{ kind: string; class_code: string; head: string }>(`select m.kind, ${mobClassSql("m")} as class_code, sum(m.head)::text as head from mobs m where m.farm_id = $1 and m.status = 'active' group by 1, 2`, [farmId]);
   return {
     stock: stockFromMobs(mobs.rows.map((row) => ({ kind: row.kind, classCode: row.class_code, head: Number(row.head) }))),
     materials: pipeMaterials(pipes),

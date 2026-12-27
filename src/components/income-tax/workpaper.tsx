@@ -11,6 +11,7 @@ import { EXPENSE_TREATMENTS,INCOME_TREATMENTS,TAXPAYER_TYPE_LABELS,TREATMENT_LAB
 import type { IncomeTaxSettings,ReportAccount } from "@/lib/tax/income/service";
 import { TRUST_CLASS_LABELS, TRUST_CLASSES, type TrustClass } from "@/lib/tax/income/trust-return";
 import { TRUST_KIND_LABELS, TRUST_KINDS, type TrustKind } from "@/lib/tax/income/trusts";
+import { provenText } from "@/lib/tax/income/dividend-list";
 import { Status,Supported,negated } from "@/components/income-tax/shared";
 import { LeaveAddBackPanel } from "@/components/income-tax/leave-add-back";
 
@@ -112,7 +113,7 @@ export function Settings({ organisationId, settings, onSaved }: { organisationId
   );
 }
 
-function TreatmentCell({ organisationId, account, onSaved }: { organisationId: string; account: ReportAccount; onSaved: () => void }) {
+function TreatmentCell({ organisationId, incomeYear, account, onSaved }: { organisationId: string; incomeYear: number; account: ReportAccount; onSaved: () => void }) {
   const [treatment, setTreatment] = useState<Treatment>(account.treatment);
   const [percent, setPercent] = useState(account.businessUsePercent ?? "");
   const [error, setError] = useState<string | null>(null);
@@ -120,7 +121,7 @@ function TreatmentCell({ organisationId, account, onSaved }: { organisationId: s
   async function save(next: Treatment, nextPercent: string) {
     try {
       setError(null);
-      await api("/api/income-tax/treatments", { method: "PUT", body: { organisationId, accountId: account.accountId, treatment: next, businessUsePercent: next === "business_use" ? nextPercent : undefined } });
+      await api("/api/income-tax/treatments", { method: "PUT", body: { organisationId, incomeYear, accountId: account.accountId, treatment: next, businessUsePercent: next === "business_use" ? nextPercent : undefined } });
       onSaved();
     } catch (failure) {
       setError(errorMessage(failure));
@@ -195,7 +196,7 @@ export function Workpaper({ organisationId, report, onSaved }: { organisationId:
           : `The ${report.budgetName ?? "overall budget"} for the whole year (nothing's happened yet).`
       }
     >
-      <p className={ui.muted}>Account treatments apply across income years. Use a manual adjustment for a one-year difference. These choices do not change GST returns.</p>
+      <p className={ui.muted}>A treatment changed here applies from the {report.incomeYear} income year on. Earlier years, and later years with their own, keep theirs. Type the average business use for the whole year. These choices don&apos;t change GST returns.</p>
       {report.accounts.some(account => account.treatment === "entertainment_50") ? (
         <Notice tone="info">Check whether the 50% limit applies. If you claimed GST, review the annual entertainment GST debit adjustment separately. Check employee benefits for FBT.</Notice>
       ) : null}
@@ -232,7 +233,7 @@ export function Workpaper({ organisationId, report, onSaved }: { organisationId:
                     <Money value={account.total} />
                   </td>
                   <td data-label="Treatment">
-                    <TreatmentCell key={`${account.accountId}-${account.treatment}-${account.businessUsePercent}`} organisationId={organisationId} account={account} onSaved={onSaved} />
+                    <TreatmentCell key={`${report.incomeYear}-${account.accountId}-${account.treatment}-${account.businessUsePercent}`} organisationId={organisationId} incomeYear={report.incomeYear} account={account} onSaved={onSaved} />
                   </td>
                   <td data-label="Tax adjustment" className={ui.num}>
                     <Money value={account.adjustment} blankZero />
@@ -281,6 +282,33 @@ export function Workpaper({ organisationId, report, onSaved }: { organisationId:
               </td>
             </tr>
           ) : null}
+          {(paper.dividendsAdded ?? "0.00") !== "0.00" ? (
+            <tr>
+              <td>Dividends listed that aren&apos;t in the books</td>
+              <td className={ui.num}>
+                <Money value={paper.dividendsAdded} />
+              </td>
+            </tr>
+          ) : null}
+          {paper.imputationAdded !== "0.00" ? (
+            <tr>
+              <td>
+                Imputation credits on dividends, added to income
+                {report.provenCredits ? <div className={ui.muted}>{provenText(report.provenCredits, formatMoney(report.typed.imputationCredits))}</div> : null}
+              </td>
+              <td className={ui.num}>
+                <Money value={paper.imputationAdded} />
+              </td>
+            </tr>
+          ) : null}
+          {paper.rwtAdded !== "0.00" ? (
+            <tr>
+              <td>RWT on interest and dividends, added to income</td>
+              <td className={ui.num}>
+                <Money value={paper.rwtAdded} />
+              </td>
+            </tr>
+          ) : null}
           <tr className={ui.reportTotal}>
             <td>Taxable income before losses</td>
             <td className={ui.num}>
@@ -317,7 +345,7 @@ export function Workpaper({ organisationId, report, onSaved }: { organisationId:
           ) : null}
           {paper.imputationCredits !== "0.00" ? (
             <tr>
-              <td>Imputation credits received (typed; not below nil)</td>
+              <td>Imputation credits received (not below nil)</td>
               <td className={ui.num}>
                 <Money value={negated(paper.imputationCredits)} />
               </td>
@@ -336,12 +364,12 @@ export function Workpaper({ organisationId, report, onSaved }: { organisationId:
             </td>
           </tr>
           <tr>
-            <td>Loss carried forward{paper.imputationLoss !== "0.00" ? ` (including ${formatMoney(paper.imputationLoss)} from excess imputation credits)` : ""}</td>
+            <td>Loss carried forward{!paper.imputationUnanswered && paper.imputationLoss !== "0.00" ? ` (including ${formatMoney(paper.imputationLoss)} from excess imputation credits)` : ""}</td>
             <td className={ui.num}>
-              <Money value={paper.lossCarriedForward} />
+              {paper.imputationUnanswered ? <span className={ui.muted}>Not known yet</span> : <Money value={paper.lossCarriedForward} />}
             </td>
           </tr>
-          {paper.excessImputationCredits !== "0.00" && paper.imputationLoss === "0.00" ? (
+          {!paper.imputationUnanswered && paper.excessImputationCredits !== "0.00" && paper.imputationLoss === "0.00" ? (
             <tr>
               <td>Excess imputation credits carried forward</td>
               <td className={ui.num}>

@@ -7,7 +7,8 @@ import { add, cmp, dec, type Decimal, isNegative, isPositive, isZero, neg, sub, 
 import { accountTotals, earningsOf, financialYearEndMonth, naturalAmount } from "@/lib/reports/financial";
 import { taxAssetTotals } from "@/lib/tax/income/assets";
 import { allowedBoxes, allowedRoles, defaultBox, defaultRole, IR10_BOX_LABELS, IR10_ROLES, type Ir10Role } from "@/lib/tax/income/ir10-boxes";
-import { incomeYearDates, money, moneyText, type Treatment, type Workpaper } from "@/lib/tax/income/rules";
+import { incomeYearDates, money, moneyText, type Treatment } from "@/lib/tax/income/rules";
+import { type Workpaper } from "@/lib/tax/income/workpaper";
 import { requireId } from "@/lib/validation";
 
 /*
@@ -148,7 +149,7 @@ export async function buildIr10(
   box.set(27, sub(get(11), get(25)));
 
   // Tax adjustments (ITX21): taxable profit before losses brought forward and other income.
-  const taxable = sub(dec(input.workpaper.beforeLosses), dec(input.workpaper.otherIncome));
+  const taxable = sub(dec(input.workpaper.beforeLosses), dec(input.workpaper.outsideBusiness));
   box.set(29, taxable);
   box.set(28, sub(taxable, get(27)));
 

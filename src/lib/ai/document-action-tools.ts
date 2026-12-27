@@ -1,3 +1,21 @@
+import {
+  bankRuleRecord,
+  bankTransactionRecord,
+  billPaymentRecord,
+  creditNoteApplicationRecord,
+  creditNoteRefundRecord,
+  invoicePaymentRecord,
+  overpaymentApplicationRecord,
+  overpaymentRefundRecord,
+  paymentBatchRecord,
+  proposalRowsRecord,
+  RecordFacts,
+  statementLineRecord,
+  supplierCreditNoteApplicationRecord,
+  supplierCreditNoteRefundRecord,
+  transferRecord,
+} from "@/lib/ai/action-records";
+import { isDestructiveTool } from "@/lib/ai/tool-names";
 import { roleAtLeast } from "@/lib/auth/roles";
 import { type AiTool, DATE, type JsonSchema, schema, type ToolContext } from "@/lib/ai/tools";
 import { ID, IDEMPOTENCY, idempotencyKey } from "@/lib/ai/write-tools";
@@ -16,6 +34,7 @@ import { ConflictError, ForbiddenError } from "@/lib/errors";
 import { requestHash } from "@/lib/idempotency";
 import { removeOverpaymentApplication, voidOverpaymentRefund } from "@/lib/invoices/overpayments";
 import { voidPayment } from "@/lib/invoices/payments";
+import { VOID_GST_REASONS } from "@/lib/documents/opening-void";
 import { deleteInvoice, getInvoice, voidInvoice } from "@/lib/invoices/service";
 import { voidPaymentBatch } from "@/lib/payments/batches";
 import { refreshInvoiceLinks } from "@/lib/payments/links";
@@ -49,7 +68,7 @@ export type Action = {
   level: "post" | "full";
   input: Record<string, JsonSchema>;
   required: string[];
-  /** What a confirmation shows: the record it acts on. */
+  /** What a confirmation shows: the record it acts on. Every tool that voids, deletes, removes or the like has one. */
   shows?: (tx: OrgTx, args: Args) => Promise<unknown>;
   act: (tx: OrgTx, args: Args, command: { source: string; idempotencyKey: string }) => Promise<unknown>;
   /** Work done after the transaction, as the screen does (e.g. switching off a voided invoice's payment link). */
@@ -60,8 +79,9 @@ const VOID_DATE = { ...DATE, description: "The date the reversal is posted on." 
 const CONFIRM = { type: "string", description: "From the first call. Left out, nothing changes and the first call shows what it acts on." } as const;
 
 function summary(record: unknown): Record<string, unknown> {
+  if (record instanceof RecordFacts) return record.facts;
   if (!record || typeof record !== "object") return {};
-  const keep = /^(id|status|contactName|total|amountDue|amountPaid|currencyCode|reference|[a-z]+Number|[a-z]+Date)$/;
+  const keep = /^(id|status|kind|name|description|contactName|month|amount|total|amountDue|amountPaid|currencyCode|reference|[a-zA-Z]+Number|[a-z]+Date)$/;
   return Object.fromEntries(Object.entries(record as Record<string, unknown>).filter(([key, value]) => keep.test(key) && (typeof value !== "object" || value === null)));
 }
 
@@ -72,6 +92,8 @@ function needsRole(context: ToolContext, title: string, role: "bookkeeper" | "ad
 export function tool(action: Action): AiTool {
   const role = action.role ?? "bookkeeper";
   const confirms = action.level === "full";
+  // A confirmation, and a person's approval, must say what it acts on.
+  if (confirms && isDestructiveTool(action.name) && !action.shows) throw new Error(`${action.name} doesn't show the record it acts on.`);
   const input: Record<string, JsonSchema> = { ...action.input, idempotencyKey: IDEMPOTENCY, ...(confirms ? { confirmHash: CONFIRM } : {}) };
   const steps = confirms
     ? " First call it without confirmHash: it shows what it acts on and changes nothing. Then call it again with the same arguments, the confirmHash and a new idempotencyKey."
@@ -110,8 +132,14 @@ export function tool(action: Action): AiTool {
   };
 }
 
-const voidDated = (fn: (tx: OrgTx, id: unknown, command: { source: string; idempotencyKey: string; voidDate: unknown }) => Promise<unknown>, key: string) =>
-  (tx: OrgTx, args: Args, command: { source: string; idempotencyKey: string }) => fn(tx, args[key], { ...command, voidDate: args.voidDate });
+const voidDated = (fn: (tx: OrgTx, id: unknown, command: { source: string; idempotencyKey: string; voidDate: unknown; gstReason?: unknown }) => Promise<unknown>, key: string) =>
+  (tx: OrgTx, args: Args, command: { source: string; idempotencyKey: string }) => fn(tx, args[key], { ...command, voidDate: args.voidDate, ...(args.gstReason == null ? {} : { gstReason: args.gstReason }) });
+
+const GST_REASON = {
+  type: "string",
+  enum: [...VOID_GST_REASONS],
+  description: "Only for one brought in from the old system (isOpeningBalance) that has GST: ask the person which. entered_by_mistake changes no GST; supply_cancelled corrects its GST on voidDate.",
+} as const;
 
 export const DOCUMENT_ACTION_TOOLS: AiTool[] = [
   // Voids: an exact reversal on the void date, the record kept and marked voided.
@@ -120,7 +148,7 @@ export const DOCUMENT_ACTION_TOOLS: AiTool[] = [
     title: "Void an invoice",
     description: "Void on an approved invoice: reverses it on voidDate and keeps it, marked voided. Its payments must be voided or removed first, as on the screen; its online payment link is switched off.",
     level: "full",
-    input: { invoiceId: ID("invoice"), voidDate: VOID_DATE },
+    input: { invoiceId: ID("invoice"), voidDate: VOID_DATE, gstReason: GST_REASON },
     required: ["invoiceId", "voidDate"],
     shows: (tx, args) => getInvoice(tx, args.invoiceId),
     act: voidDated(voidInvoice, "invoiceId"),
@@ -135,7 +163,7 @@ export const DOCUMENT_ACTION_TOOLS: AiTool[] = [
     level: "full",
     input: { invoiceId: ID("invoice"), paymentId: ID("payment"), voidDate: VOID_DATE },
     required: ["invoiceId", "paymentId", "voidDate"],
-    shows: (tx, args) => getInvoice(tx, args.invoiceId),
+    shows: invoicePaymentRecord,
     act: (tx, args, command) => voidPayment(tx, args.invoiceId, args.paymentId, { ...command, voidDate: args.voidDate }),
   }),
   tool({
@@ -143,7 +171,7 @@ export const DOCUMENT_ACTION_TOOLS: AiTool[] = [
     title: "Void a bill",
     description: "Void on an approved bill: reverses it on voidDate and keeps it, marked voided. Its payments must be voided or removed first, as on the screen.",
     level: "full",
-    input: { billId: ID("bill"), voidDate: VOID_DATE },
+    input: { billId: ID("bill"), voidDate: VOID_DATE, gstReason: GST_REASON },
     required: ["billId", "voidDate"],
     shows: (tx, args) => getBill(tx, args.billId),
     act: voidDated(voidBill, "billId"),
@@ -155,7 +183,7 @@ export const DOCUMENT_ACTION_TOOLS: AiTool[] = [
     level: "full",
     input: { billId: ID("bill"), paymentId: ID("payment"), voidDate: VOID_DATE },
     required: ["billId", "paymentId", "voidDate"],
-    shows: (tx, args) => getBill(tx, args.billId),
+    shows: billPaymentRecord,
     act: (tx, args, command) => voidSupplierPayment(tx, args.billId, args.paymentId, { ...command, voidDate: args.voidDate }),
   }),
   tool({
@@ -175,7 +203,7 @@ export const DOCUMENT_ACTION_TOOLS: AiTool[] = [
     level: "full",
     input: { creditNoteId: ID("credit note"), applicationId: ID("application"), removalDate: { ...DATE, description: "The date it comes off." } },
     required: ["creditNoteId", "applicationId", "removalDate"],
-    shows: (tx, args) => getCreditNote(tx, args.creditNoteId),
+    shows: creditNoteApplicationRecord,
     act: (tx, args, command) => removeApplication(tx, args.creditNoteId, args.applicationId, { ...command, removalDate: args.removalDate }),
   }),
   tool({
@@ -185,7 +213,7 @@ export const DOCUMENT_ACTION_TOOLS: AiTool[] = [
     level: "full",
     input: { creditNoteId: ID("credit note"), refundId: ID("refund"), voidDate: VOID_DATE },
     required: ["creditNoteId", "refundId", "voidDate"],
-    shows: (tx, args) => getCreditNote(tx, args.creditNoteId),
+    shows: creditNoteRefundRecord,
     act: (tx, args, command) => voidRefund(tx, args.creditNoteId, args.refundId, { ...command, voidDate: args.voidDate }),
   }),
   tool({
@@ -205,7 +233,7 @@ export const DOCUMENT_ACTION_TOOLS: AiTool[] = [
     level: "full",
     input: { creditNoteId: ID("supplier credit note"), applicationId: ID("application"), removalDate: { ...DATE, description: "The date it comes off." } },
     required: ["creditNoteId", "applicationId", "removalDate"],
-    shows: (tx, args) => getSupplierCreditNote(tx, args.creditNoteId),
+    shows: supplierCreditNoteApplicationRecord,
     act: (tx, args, command) => removeSupplierCreditNoteApplication(tx, args.creditNoteId, args.applicationId, { ...command, removalDate: args.removalDate }),
   }),
   tool({
@@ -215,7 +243,7 @@ export const DOCUMENT_ACTION_TOOLS: AiTool[] = [
     level: "full",
     input: { creditNoteId: ID("supplier credit note"), refundId: ID("refund"), voidDate: VOID_DATE },
     required: ["creditNoteId", "refundId", "voidDate"],
-    shows: (tx, args) => getSupplierCreditNote(tx, args.creditNoteId),
+    shows: supplierCreditNoteRefundRecord,
     act: (tx, args, command) => voidSupplierCreditNoteRefund(tx, args.creditNoteId, args.refundId, { ...command, voidDate: args.voidDate }),
   }),
   tool({
@@ -225,6 +253,7 @@ export const DOCUMENT_ACTION_TOOLS: AiTool[] = [
     level: "full",
     input: { paymentId: ID("overpayment"), applicationId: ID("application"), removalDate: { ...DATE, description: "The date it comes off." } },
     required: ["paymentId", "applicationId", "removalDate"],
+    shows: overpaymentApplicationRecord,
     act: (tx, args, command) => removeOverpaymentApplication(tx, args.paymentId, args.applicationId, { ...command, removalDate: args.removalDate }),
   }),
   tool({
@@ -234,6 +263,7 @@ export const DOCUMENT_ACTION_TOOLS: AiTool[] = [
     level: "full",
     input: { paymentId: ID("overpayment"), refundId: ID("refund"), voidDate: VOID_DATE },
     required: ["paymentId", "refundId", "voidDate"],
+    shows: overpaymentRefundRecord,
     act: (tx, args, command) => voidOverpaymentRefund(tx, args.paymentId, args.refundId, { ...command, voidDate: args.voidDate }),
   }),
   tool({
@@ -243,6 +273,7 @@ export const DOCUMENT_ACTION_TOOLS: AiTool[] = [
     level: "full",
     input: { kind: { type: "string", enum: ["customer", "supplier"] }, batchId: ID("payment batch"), voidDate: VOID_DATE },
     required: ["kind", "batchId", "voidDate"],
+    shows: paymentBatchRecord,
     act: (tx, args, command) => voidPaymentBatch(tx, args.kind === "supplier" ? "supplier" : "customer", args.batchId, { ...command, voidDate: args.voidDate }),
   }),
   tool({
@@ -252,6 +283,7 @@ export const DOCUMENT_ACTION_TOOLS: AiTool[] = [
     level: "full",
     input: { bankTransactionId: ID("bank transaction"), voidDate: VOID_DATE },
     required: ["bankTransactionId", "voidDate"],
+    shows: bankTransactionRecord,
     act: voidDated(voidBankTransaction, "bankTransactionId"),
   }),
   tool({
@@ -261,6 +293,7 @@ export const DOCUMENT_ACTION_TOOLS: AiTool[] = [
     level: "full",
     input: { transferId: ID("transfer"), voidDate: VOID_DATE },
     required: ["transferId", "voidDate"],
+    shows: transferRecord,
     act: voidDated(voidTransfer, "transferId"),
   }),
 
@@ -297,6 +330,7 @@ export const DOCUMENT_ACTION_TOOLS: AiTool[] = [
     level: "full",
     input: { ruleId: ID("bank rule") },
     required: ["ruleId"],
+    shows: bankRuleRecord,
     act: async (tx, args) => {
       await deleteBankRule(tx, args.ruleId);
       return { deleted: true, ruleId: String(args.ruleId) };
@@ -311,6 +345,7 @@ export const DOCUMENT_ACTION_TOOLS: AiTool[] = [
     level: "full",
     input: { lineId: ID("statement line"), excluded: { type: "boolean", description: "true to exclude, false to include it again." } },
     required: ["lineId", "excluded"],
+    shows: statementLineRecord,
     act: (tx, args) => setStatementLineExcluded(tx, args.lineId, args.excluded === true),
   }),
   tool({
@@ -320,6 +355,7 @@ export const DOCUMENT_ACTION_TOOLS: AiTool[] = [
     level: "full",
     input: { lineId: ID("statement line") },
     required: ["lineId"],
+    shows: statementLineRecord,
     act: (tx, args, command) => okStatementLine(tx, args.lineId, command),
   }),
   tool({
@@ -333,6 +369,7 @@ export const DOCUMENT_ACTION_TOOLS: AiTool[] = [
       reason: { type: "string", maxLength: 500 },
     },
     required: ["proposalId", "rows"],
+    shows: proposalRowsRecord,
     act: (tx, args) => rejectProposalRows(tx, args.proposalId, { rows: args.rows, reason: args.reason }),
   }),
 

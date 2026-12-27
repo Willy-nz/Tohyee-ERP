@@ -6,7 +6,8 @@ import type { OrgTx } from "@/lib/db/org-transaction";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { assertSameRequest, requestHash } from "@/lib/idempotency";
 import { cmp, dec, parseDecimalInput } from "@/lib/money/decimal";
-import { addPayment, getIncomeTaxYear, type IncomeTaxYear, listPayments, requireIncomeYear, saveIncomeTaxYear, type TaxPayment } from "@/lib/tax/income/service";
+import { addPayment, getIncomeTaxYear, type IncomeTaxYear, listPayments, requireIncomeYear, type TaxPayment } from "@/lib/tax/income/service";
+import { saveIncomeTaxYear } from "@/lib/tax/income/year-save";
 import { optionalId, optionalString, requireArray, requireId, requireIdempotencyKey, requireString } from "@/lib/validation";
 
 /*
