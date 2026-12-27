@@ -24,7 +24,7 @@ export async function fixOutlookIds(organisation: OrganisationRecord, copyId: st
   const old = await withOrganisationTransaction(organisation, ACTOR, (tx) =>
     tx.query<{ id: string; external_id: string }>(
       `select id::text, external_id from private_mail_messages where copy_id = $1 and provider_id is null and provider_id_lost_at is null
-        order by sent_at desc, id desc limit $2`,
+        order by private_mail_messages.sent_at desc, private_mail_messages.id desc limit $2`,
       [copyId, MAX_FIXED_IDS_PER_SYNC],
     ),
   );
@@ -51,7 +51,7 @@ export async function linkCopiedBefore(organisation: OrganisationRecord, copyId:
   return withOrganisationTransaction(organisation, ACTOR, async (tx) => {
     const found = await tx.query<{ id: string; external_id: string; sent_at: string; body: Buffer }>(
       `select id::text, external_id, sent_at::text, body from private_mail_messages
-        where copy_id = $1 and provider_id is null and thread_key = $2 and sent_at = $3 order by id for update`,
+        where copy_id = $1 and provider_id is null and thread_key = $2 and sent_at = $3 order by private_mail_messages.id for update`,
       [copyId, threadKey(keys, mail.threadId), mail.sentAt],
     );
     for (const row of found.rows) {

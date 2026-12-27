@@ -70,7 +70,7 @@ async function loadAnswers(tx: OrgTx): Promise<Answer[]> {
   const found = await tx.query<Answer>(
     `select id::text, period_start::text as start, period_end::text as "end", answer, entry_count as "entryCount", sales_gst::text as "salesGst",
             purchases_gst::text as "purchasesGst", answered_at as "answeredAt", answered_by_email as "answeredByEmail"
-       from gst_gap_answers order by id desc`,
+       from gst_gap_answers order by gst_gap_answers.id desc`,
   );
   return found.rows;
 }

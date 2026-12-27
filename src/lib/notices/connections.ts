@@ -43,7 +43,7 @@ export async function connectionsNeedingAttention(tx: OrgTx, role: Role | null):
 async function booksConnections(tx: OrgTx): Promise<ConnectionNeedingAttention[]> {
   const list: ConnectionNeedingAttention[] = [];
   const shops = await tx.query<{ id: string; platform: SalesPlatform; store_domain: string }>(
-    "select id::text, platform, store_domain from sales_platform_connections where status = 'paused' order by id",
+    "select id::text, platform, store_domain from sales_platform_connections where status = 'paused' order by sales_platform_connections.id",
   );
   for (const shop of shops.rows) {
     list.push({ id: `sales-platform-${shop.id}`, message: `${SALES_PLATFORM_LABELS[shop.platform]} (${shop.store_domain}) has stopped syncing.`, href: "/operations/settings/sales-platforms" });
@@ -68,7 +68,7 @@ async function booksConnections(tx: OrgTx): Promise<ConnectionNeedingAttention[]
   for (const feed of files.rows) {
     list.push({ id: `bank-files-${feed.id}`, message: `Statement files for ${feed.code} ${feed.name} can't be read from their ${feed.kind}.`, href: `/operations/bank-accounts/${feed.account_id}` });
   }
-  const bills = await tx.query<{ id: string; mail_folder_name: string }>("select id::text, mail_folder_name from bill_inbox_mailboxes where last_status = 'failed' order by id");
+  const bills = await tx.query<{ id: string; mail_folder_name: string }>("select id::text, mail_folder_name from bill_inbox_mailboxes where last_status = 'failed' order by bill_inbox_mailboxes.id");
   for (const mailbox of bills.rows) {
     list.push({ id: `bills-mailbox-${mailbox.id}`, message: `The bills inbox can't read its mail folder ${mailbox.mail_folder_name}.`, href: "/operations/bills/inbox" });
   }
@@ -78,7 +78,7 @@ async function booksConnections(tx: OrgTx): Promise<ConnectionNeedingAttention[]
 /** Mailboxes leads come from: the admin whose mailbox it is, and other admins, who can set it up again. */
 async function leadMailboxes(tx: OrgTx, role: Role): Promise<ConnectionNeedingAttention[]> {
   const found = await tx.query<{ id: string; mail_folder_name: string }>(
-    "select id::text, mail_folder_name from crm_lead_mailboxes where last_status = 'failed' and ($1 or owner_user_id::text = $2) order by id",
+    "select id::text, mail_folder_name from crm_lead_mailboxes where last_status = 'failed' and ($1 or owner_user_id::text = $2) order by crm_lead_mailboxes.id",
     [roleAtLeast(role, "admin"), tx.actor.userId],
   );
   return found.rows.map((mailbox) => ({ id: `lead-mailbox-${mailbox.id}`, message: `New leads can't be read from the mail folder ${mailbox.mail_folder_name}.`, href: "/crm/leads" }));
@@ -89,11 +89,11 @@ async function ownMailboxes(tx: OrgTx, on: Modules): Promise<ConnectionNeedingAt
   if (!tx.actor.userId || tx.actor.via) return [];
   const list: ConnectionNeedingAttention[] = [];
   if (on.crm) {
-    const found = await tx.query<{ id: string; email: string }>("select id::text, email from crm_connected_accounts where user_id = $1 and status = 'paused' order by id", [tx.actor.userId]);
+    const found = await tx.query<{ id: string; email: string }>("select id::text, email from crm_connected_accounts where user_id = $1 and status = 'paused' order by crm_connected_accounts.id", [tx.actor.userId]);
     for (const account of found.rows) list.push({ id: `crm-mail-${account.id}`, message: `Your mailbox ${account.email} has stopped syncing with the CRM.`, href: "/crm/mail" });
   }
   if (on.farming) {
-    const found = await tx.query<{ id: string; email: string }>("select id::text, email from farm_mail_accounts where user_id = $1 and farm_calendar and status = 'paused' order by id", [tx.actor.userId]);
+    const found = await tx.query<{ id: string; email: string }>("select id::text, email from farm_mail_accounts where user_id = $1 and farm_calendar and status = 'paused' order by farm_mail_accounts.id", [tx.actor.userId]);
     for (const account of found.rows) list.push({ id: `farm-mail-${account.id}`, message: `Your mailbox ${account.email} has stopped being read for the farm calendar.`, href: "/operations/farming/calendar" });
   }
   return list;
