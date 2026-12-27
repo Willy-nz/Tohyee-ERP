@@ -110,7 +110,12 @@
   (a login that can `CREATE DATABASE`).
 - Pure calculations get unit tests in `tests/unit`. Anything touching SQL
   gets an integration test in `tests/integration` against real PostgreSQL.
-- Accounting behaviour must match a worked example in
-  `docs/ACCOUNTING-EXAMPLES.md`, and the test should cite its ID (e.g. W3).
+- Accounting behaviour must match a worked example in its area's file in
+  `docs/examples/`, and the test should cite its ID (e.g. W3).
+  `docs/ACCOUNTING-EXAMPLES.md` is the index: it says which file has which
+  area and how to find an ID.
+- Add a feature to its area's file in `docs/features/`, not to
+  `docs/FEATURES.md`, which is the index. `tests/unit/docs-index.test.ts`
+  checks both indexes and that no example ID is used in two files.
 - CI runs lint, typecheck, tests and a production build on pull requests and
   pushes to `main`.

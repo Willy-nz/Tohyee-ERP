@@ -14,8 +14,12 @@ The rules for coding agents are in `.github/copilot-instructions.md`. Read it,
 and the docs it lists, before changing anything. The short version:
 
 - One PostgreSQL database per organisation. Don't change the tenancy model.
-- Accounting behaviour needs a worked example in `docs/ACCOUNTING-EXAMPLES.md`
-  and a test before it's built. If there's no example, see the next rule.
+- Accounting behaviour needs a worked example in its area's file in
+  `docs/examples/` (`docs/ACCOUNTING-EXAMPLES.md` is the index) and a test
+  before it's built. If there's no example, see the next rule.
+- What's built is listed in its area's file in `docs/features/`
+  (`docs/FEATURES.md` is the index). Don't add examples or features to the
+  index pages.
 - When a behaviour question has no answer from the owner, follow common New
   Zealand accounting practice (the law, IRD guidance and accounting
   standards first), and mark the worked example "following common practice,
