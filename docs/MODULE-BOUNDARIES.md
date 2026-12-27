@@ -1,4 +1,4 @@
-# Module boundaries: the books and the farm side
+# Module boundaries
 
 Tohyee is one repository and one app. Inside it, the farm side is kept apart from the
 books so a change to accounting can be made and checked without reading farm code.
@@ -21,6 +21,20 @@ was written are listed there as `FARM_CROSSINGS`. That list only gets shorter.
   module offers (AI tools, demo data). They stay until each module registers its own.
 - `private-mail`, `chat`, `reports`, `records`, `signing`, `native`, `client`,
   `ai-workspace`, `analytics`: a handful of files each. These are the ones to untangle.
+
+## Layers
+
+Every folder in `src/lib` is in one of six layers, listed in `scripts/module-layers.mjs`:
+foundations, people and the server, the books' core, accounting, modules, and what goes
+across everything (AI, search, demo data). A part may use its own layer and the ones before
+it, never a later one.
+
+- Something a lower part needs from a higher one is shared code in the wrong place (move it
+  down), or the higher part's job (have it call the lower one, or pass in what's needed).
+- What crossed when this was written is in `scripts/module-crossings.json`. That list only
+  gets shorter: `node scripts/module-layers.mjs` shows it, and `--write` saves it after some
+  are gone. `tests/unit/module-layers.test.ts` fails on a new one.
+- Types don't count, as they're gone once Tohyee is built.
 
 ## Checks
 
