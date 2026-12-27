@@ -1,4 +1,5 @@
 import type { Migration } from "@/lib/db/migrations/types";
+import { newTenantMigrations } from "@/lib/db/migrations/tenant-new";
 import { migration as m0001 } from "@/lib/db/migrations/tenant/0001-tenant-baseline";
 import { migration as m0002 } from "@/lib/db/migrations/tenant/0002-contacts";
 import { migration as m0003 } from "@/lib/db/migrations/tenant/0003-sales-invoices";
@@ -392,9 +393,10 @@ import { migration as m0360 } from "@/lib/db/migrations/tenant/0360-dividends-re
  */
 /**
  * Each migration is its own file in ./tenant/ (decision 1682). This list is
- * the order they run in, which isn't always number order: branches merged at
- * different times. Add a new migration as a new file, then add it to the end
- * of this list. Never edit a released one: tests/unit/migration-files.test.ts
+ * frozen: it's the order they run in, which isn't always number order, as
+ * branches merged at different times. Don't add to it. A new migration is a
+ * new file, then `npx tsx scripts/migration-lists.ts`, which puts it in
+ * tenant-new.ts. Never edit a released one: tests/unit/migration-files.test.ts
  * checks each against the checksum it was released with.
  */
 export const tenantMigrations: readonly Migration[] = [
@@ -731,4 +733,5 @@ export const tenantMigrations: readonly Migration[] = [
   m0358,
   m0359,
   m0360,
+  ...newTenantMigrations,
 ];
