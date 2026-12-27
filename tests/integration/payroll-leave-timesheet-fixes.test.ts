@@ -244,6 +244,30 @@ describeWithDatabase("Leave and timesheets in pay runs (LTF1-LTF9)", () => {
     await expect(approve(covered)).rejects.toThrow("can't tell whether Ordinary time leaves it out");
   });
 
+  it("LTF3: a timesheet corrected after the draft is paid as corrected, and one reopened waits for a person", async () => {
+    const vic = await person("Vic", { start: "2026-10-19", pattern: varies() });
+    await as((tx) => decidePublicHoliday(tx, { employeeId: vic.id, holidayDate: "2026-10-26", otherwiseWorking: false }));
+    const first = await timesheet(vic, "2026-10-26", ["8", "8", "8", "8", "8", "8", "0"]);
+    const run = await draft(vic, "2026-10-26");
+    expect(lines(run)[0]).toEqual(["Ordinary time", "40.00", "1200.00"]);
+    await as((tx) => reopenTimesheet(tx, "owner", first, { reason: "Not Labour Day" }));
+    const open = (await as((tx) => updatePayRunLeave(tx, run.id))).payRun;
+    expect(problem(open)).toContain("timesheets that no longer cover this pay period");
+    const sheet = (await as((tx) => openTimesheet(tx, "owner", { idempotencyKey: key("sheet"), employeeId: vic.id, weekStart: "2026-10-26" }))).timesheet;
+    const hours = Object.fromEntries([1, 2, 3, 4, 5, 6].map((day) => [addDays("2026-10-26", day), "8"]));
+    await as((tx) => saveTimesheetEntries(tx, "owner", sheet.id, { version: sheet.version, rows: [{ hours }] }));
+    await as((tx) => submitTimesheet(tx, "owner", sheet.id, {}));
+    await as((tx) => approveTimesheet(tx, "owner", sheet.id));
+    const after = (await as((tx) => updatePayRunLeave(tx, run.id))).payRun;
+    expect([lines(after), problem(after)]).toEqual([[["Ordinary time", "48.00", "1440.00"]], null]);
+    expect(gross(await approve(after))).toBe("1440.00");
+
+    // An approved timesheet with no hours is no pay, not the usual 40 hours.
+    const wyn = await person("Wyn", { start: "2026-10-19", pattern: varies() });
+    await timesheet(wyn, "2026-10-19", ["0", "0", "0", "0", "0", "0", "0"]);
+    expect(gross(await draft(wyn, "2026-10-19"))).toBe("0.00");
+  });
+
   it("LTF4: the final 8% is on an untaken alternative holiday's pay too, and counts the last week once", async () => {
     const weeks = ["2026-10-05", "2026-10-12", "2026-10-19", "2026-10-26"];
     const ted = await person("Ted", { start: "2026-10-05", finish: "2026-11-06" });

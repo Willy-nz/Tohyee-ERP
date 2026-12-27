@@ -168,6 +168,26 @@ describeWithDatabase("income tax: residential rentals and dividends", () => {
     expect([next.rental!.boxes.F, next.rental!.boxes.I]).toEqual(["1000.00", "1000.00"]);
   });
 
+  it("ITX80 a sale in a later year changes nothing before it, and isn't lost by changing an earlier year", async () => {
+    const org = "rental-sold-later";
+    await createTestOrganisation(owner, org);
+    const settings = await inOrg(org, (tx) => getIncomeTaxSettings(tx));
+    await inOrg(org, (tx) => updateIncomeTaxSettings(tx, { taxpayerType: "individual", agentExtension: false, version: settings.version }));
+    await inOrg(org, (tx) => createAccount(tx, { code: "4150", name: "Rent received", accountType: "other_income" }));
+    await inOrg(org, (tx) => createAccount(tx, { code: "6910", name: "Rental costs", accountType: "expense" }));
+    await book(org, "2025-06-30", { "4150": "30000", "6910": "50000", "4000": "100000" });
+    await book(org, "2026-06-30", { "4150": "40000", "6910": "25000", "4000": "100000" });
+    const flat = { name: "Flat", basis: "individual", lines: [{ accountId: await id("4150", org), kind: "rent" }, { accountId: await id("6910", org), kind: "cost" }] };
+    const { property } = await inOrg(org, (tx) => addRentalProperty(tx, { idempotencyKey: key("r"), incomeYear: 2026, use: "residential_rental", ...flat }));
+    const taxable = async () => [(await report(org, 2026)).workpaper.taxableIncome, (await report(org, 2027)).workpaper.taxableIncome];
+    expect(await taxable()).toEqual(["100000.00", "100000.00"]);
+    const sold = await inOrg(org, (tx) => updateRentalProperty(tx, property.id, { incomeYear: 2028, version: property.version, ...flat, sale: { tax: "bright_line", profit: "0" } }));
+    expect(await taxable()).toEqual(["100000.00", "100000.00"]);
+    const renamed = await inOrg(org, (tx) => updateRentalProperty(tx, property.id, { incomeYear: 2026, version: sold.version, ...flat, name: "Flat 2", sale: null }));
+    expect([renamed.name, renamed.sale]).toEqual(["Flat 2", { incomeYear: 2028, tax: "bright_line", profit: "0.00" }]);
+    expect(await taxable()).toEqual(["100000.00", "100000.00"]);
+  });
+
   it("ITX85 a typed total is settled only when the books prove it, and can be changed", async () => {
     await book(company, "2026-05-31", { "4160": "7200" });
     await save(company, 2027, { imputationCredits: "2800" });

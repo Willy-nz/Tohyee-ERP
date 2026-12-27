@@ -280,6 +280,10 @@ async function saveTaxDetails(tx: OrgTx, context: ToolContext, assetId: string, 
   const current = (await taxDetailsByAsset(tx, [assetId])).get(assetId);
   const saved: Record<string, unknown> = current ? Object.fromEntries(TAX_DETAIL_NAMES.map((name) => [name, current[name]])) : {};
   const sent = pick(input as Record<string, unknown>, TAX_DETAIL_NAMES);
+  // The saved percentage is the latest year's: it isn't written into another year unasked.
+  if ((input as Record<string, unknown>).incomeYear !== undefined && current && sent.businessUsePercent === undefined) {
+    throw new ValidationError("Send businessUsePercent with incomeYear: it's the percentage from that year on.");
+  }
   return setTaxDetails(tx, assetId, { ...saved, ...sent, method: sent.method ?? saved.method, incomeYear: (input as Record<string, unknown>).incomeYear, version });
 }
 

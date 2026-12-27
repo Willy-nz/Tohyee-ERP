@@ -77,7 +77,8 @@ export function propertyFigures(properties: RentalProperty[], incomeYear: number
         interest: totals.interest,
         exemption: property.interestExemption,
         interestDeductible: own && setup.interestDeductible !== null ? dec(setup.interestDeductible) : null,
-        sale: property.sale ? { inThisYear: property.sale.incomeYear === incomeYear, tax: property.sale.tax, profit: dec(property.sale.profit) } : null,
+        // A sale in a later year hasn't happened yet.
+        sale: property.sale && property.sale.incomeYear <= incomeYear ? { inThisYear: property.sale.incomeYear === incomeYear, tax: property.sale.tax, profit: dec(property.sale.profit) } : null,
         transferToPropertyId: property.transferToPropertyId,
       };
     });

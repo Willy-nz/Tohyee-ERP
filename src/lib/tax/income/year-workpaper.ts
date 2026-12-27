@@ -72,7 +72,7 @@ function creditsFor(type: TaxpayerType, typed: IncomeTaxYear, dividends: Dividen
     };
   }
   const credits = dec(typed.imputationCredits);
-  const proven = typed.imputationBasis === null && isPositive(credits) ? provenBasis({ credits, accounts, adjustments }) : null;
+  const proven = typed.imputationBasis === null && isPositive(credits) ? provenBasis({ credits, accounts, adjustments, otherIncome: dec(typed.otherIncome) }) : null;
   return { proven, input: { imputationCredits: credits, imputationBasis: typed.imputationBasis ?? proven?.basis ?? null, taxCredits: dec(typed.taxCredits), rwtNotInIncome } };
 }
 

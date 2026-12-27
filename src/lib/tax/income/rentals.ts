@@ -218,14 +218,19 @@ export async function updateRentalProperty(tx: OrgTx, idInput: unknown, input: I
   if (before.version !== version) throw new ConflictError(`Someone else changed ${before.name}. Reload and try again.`);
   if (incomeYear < before.firstIncomeYear) throw new ValidationError(`${before.name} is worked out from the ${before.firstIncomeYear} income year. To start earlier, remove it and add it to the earlier year.`);
   if (before.sale && before.sale.incomeYear < incomeYear) throw new ValidationError(`${before.name} was sold in the ${before.sale.incomeYear} income year. Change it there.`);
-  const checked = await check(tx, input, incomeYear, id);
+  const asked = await check(tx, input, incomeYear, id);
+  // A sale in a later year stays: it's changed from its own year.
+  const laterSale = before.sale && before.sale.incomeYear > incomeYear ? before.sale : null;
+  if (laterSale && asked.sale) throw new ValidationError(`${before.name} was sold in the ${laterSale.incomeYear} income year. Change it there.`);
+  const checked = laterSale ? { ...asked, sale: { tax: laterSale.tax, profit: laterSale.profit }, transferToPropertyId: before.transferToPropertyId } : asked;
+  const soldYear = laterSale ? laterSale.incomeYear : incomeYear;
   const current: RentalBasis = before.basis === "portfolio" || (before.portfolioFromYear !== null && before.portfolioFromYear <= incomeYear) ? "portfolio" : "individual";
   if (current === "portfolio" && checked.basis === "individual") throw new ValidationError("A property on the portfolio basis can't go back to the individual basis (IRD).");
   const joins = current === "individual" && checked.basis === "portfolio";
   await tx.query(
     `update rental_properties set name = $2, portfolio_from_year = $3, opening_excess = $4::numeric, opening_transferred = $5::numeric, interest_exemption = $6,
        sold_income_year = $7, sale_tax = $8, sale_profit = $9::numeric, transfer_to_property_id = $10, version = version + 1, updated_by_email = $11, updated_at = now() where id = $1`,
-    [id, checked.name, joins ? incomeYear : before.portfolioFromYear, checked.openingExcess, checked.openingTransferred, checked.interestExemption, checked.sale ? incomeYear : null, checked.sale?.tax ?? null, checked.sale?.profit ?? "0", checked.transferToPropertyId, tx.actor.email],
+    [id, checked.name, joins ? incomeYear : before.portfolioFromYear, checked.openingExcess, checked.openingTransferred, checked.interestExemption, checked.sale ? soldYear : null, checked.sale?.tax ?? null, checked.sale?.profit ?? "0", checked.transferToPropertyId, tx.actor.email],
   );
   await saveSetup(tx, id, incomeYear, checked);
   await writeAuditEvent(tx, { eventType: "income_tax.rental_changed", entityType: "rental_property", entityId: id, details: { incomeYear, from: { ...before, years: setupFor(before, incomeYear) }, to: checked } });

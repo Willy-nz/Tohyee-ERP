@@ -14,6 +14,7 @@ import type { ApprovalDocumentType, ApprovalRule } from "@/lib/approvals/types";
 import type { Role } from "@/lib/auth/roles";
 import { COMMAND_LINE_ADMIN } from "@/lib/audit";
 import type { SessionUser } from "@/lib/auth/sessions";
+import { setBillSecondHand } from "@/lib/bills/second-hand";
 import { approveBill, createBill, deleteBill, getBill, updateBill } from "@/lib/bills/service";
 import { getBudget, listBudgets, setBudgetAmounts } from "@/lib/budgets/service";
 import { createContact, type Contact } from "@/lib/contacts/service";
@@ -270,6 +271,8 @@ describeWithDatabase("approval workflows (AW1-AW17)", () => {
     await expect(w.as(mere, (tx) => updateBill(tx, k300.id, { dueDate: "2026-10-25" }))).rejects.toThrow("Withdraw it from approval first.");
     await expect(w.as(mere, (tx) => deleteBill(tx, k300.id))).rejects.toThrow("Withdraw it from approval first.");
     await expect(w.as(ana, (tx) => approveBill(tx, k300.id, { idempotencyKey: key("a") }))).rejects.toThrow("This bill is waiting for approval (rule: Over $1,000).");
+    // Its GST treatment is frozen too.
+    await expect(w.as(ana, (tx) => setBillSecondHand(tx, k300.id, { secondHandGoods: true, sellerAddress: "1 Farm Rd", sellerNotRegistered: true }))).rejects.toThrow("waiting for approval");
     // Submitting again returns the same request.
     expect((await w.submit(mere, "bill", k300.id)).id).toBe(request.id);
     // Tama and Ana are asked (the approvals page and an email each); Jade isn't yet.

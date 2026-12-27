@@ -6,7 +6,7 @@ import type { OrgTx } from "@/lib/db/org-transaction";
 import { listPayments, recordPayment } from "@/lib/invoices/payments";
 import { approveInvoice, createInvoice } from "@/lib/invoices/service";
 import { getOrganisation } from "@/lib/organisations/registry";
-import { checkGoCardless, connectGoCardless, disconnectGoCardless, getGoCardlessStatus, getInvoiceDirectDebit, retryDirectDebit, updateGoCardlessSettings } from "@/lib/payments/gocardless";
+import { checkGoCardless, connectGoCardless, disconnectGoCardless, getGoCardlessStatus, getInvoiceDirectDebit, retryDirectDebit, setInvoiceDirectDebitSkip, updateGoCardlessSettings } from "@/lib/payments/gocardless";
 import { setGoCardlessFetchForTests } from "@/lib/payments/gocardless-client";
 import { createTestOrganisation, createTestUser, describeWithDatabase, inOrganisation, key, startTestServer, type TestServer } from "../helpers/test-server";
 
@@ -151,6 +151,22 @@ describeWithDatabase("direct debit put right after something goes wrong (GC11-GC
     expect(await w.check("2026-10-28")).toMatchObject({ collected: 1, error: null });
     expect(w.statuses()).toEqual([[11500, "cancelled"], [10000, "pending_submission"]]);
     expect((await w.directDebit()).collections[0].notice).toBe("Cancelled because only 100.00 is due now.");
+  });
+
+  it("GC11: a cancellation Tohyee gave up on isn't mistaken for a person's later one", async () => {
+    const w = await setup("MD1");
+    await w.check("2026-10-27");
+    await w.as((tx) => setInvoiceDirectDebitSkip(tx, w.invoiceId, true));
+    setGoCardlessFetchForTests(async (input, init) => (input.endsWith("/actions/cancel") ? problem(500, "down") : fakeFetch(input, init)));
+    await w.check("2026-10-27");
+    setGoCardlessFetchForTests(fakeFetch);
+    await w.as((tx) => setInvoiceDirectDebitSkip(tx, w.invoiceId, false));
+    await w.check("2026-10-27");
+    gc.payments[0].status = "cancelled";
+    await w.check("2026-10-28");
+    await w.check("2026-10-28");
+    expect(w.statuses()).toEqual([[11500, "cancelled"]]);
+    expect(await w.directDebit()).toMatchObject({ canRetry: true });
   });
 
   it("GC12: a revoked token is replaced while a collection is on the way, and a payout from the gap is posted once", async () => {

@@ -52,6 +52,8 @@ type Input = {
   booked: ReadonlySet<string>;
   /** Hours worked on a day partly taken as leave. */
   partDays: ReadonlyMap<string, Decimal>;
+  /** The draft has an Ordinary time line Tohyee worked out before. */
+  hasTimesheetLine: boolean;
 };
 
 /** Approved timesheets cover every day, so they give an hourly employee's hours. */
@@ -200,8 +202,11 @@ export function usualPayLines(input: Input): UsualPay {
   if (pattern.kind !== "fixed") {
     if (!covered) return { lines: null, problems: [] };
     const worked = eachDay(from, to).some((date) => holidayDays.has(date) && isPositive(dec(facts.timesheetHours.get(date) ?? "0")));
-    // Hours on a public holiday have their own line, so they come out of ordinary time once (LTF3).
-    const lines = worked ? [hourlyLine(timesheetHoursLessHolidays(facts, from, to, holidayDays), rate, "From approved timesheets, less public holidays worked")] : null;
+    // Hours on a public holiday have their own line, so they come out of ordinary time once (LTF3). A line already taken
+    // from timesheets follows them when they're corrected, and approved timesheets with no hours are 0, not the usual hours.
+    const hours = timesheetHoursLessHolidays(facts, from, to, holidayDays);
+    const needed = worked || input.hasTimesheetLine || isZero(hours);
+    const lines = needed ? [hourlyLine(hours, rate, worked ? "From approved timesheets, less public holidays worked" : "From approved timesheets")] : null;
     return { lines, problems: timesheetClashes(input) };
   }
   if (covered) return fromTimesheets(input, pattern.days);

@@ -1,3 +1,4 @@
+import { assertNotWaitingForApproval } from "@/lib/approvals/requests";
 import { writeAuditEvent } from "@/lib/audit";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
@@ -82,6 +83,8 @@ export async function setBillSecondHand(
   if (row.status !== "draft") {
     throw new ConflictError("Only a draft bill can be marked as second-hand goods. Void this one and enter it again.");
   }
+  // What an approver was shown can't change under them, GST treatment included.
+  await assertNotWaitingForApproval(tx, "bill", billId, "edited");
   let address: string | null = null;
   if (input.secondHandGoods) {
     if (input.sellerNotRegistered !== true) {

@@ -1,5 +1,6 @@
 import { afterAll, afterEach, beforeAll, expect, it } from "vitest";
 import type { SessionUser } from "@/lib/auth/sessions";
+import { createBankTransaction } from "@/lib/bank/transactions";
 import { approveCreditNote, createCreditNote } from "@/lib/credit-notes/service";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { migration as readAgain } from "@/lib/db/migrations/tenant/0350-read-missed-mail-and-refunds-again";
@@ -147,6 +148,32 @@ describeWithDatabase("Shopify refunds that take a while (SPC59, SPC60)", () => {
     expect(await w.balance("4000")).toBe("20.00");
     await w.as((tx) => tx.query(readAgain.sql));
     expect(await w.orderRetry()).toBe("false");
+  });
+
+  it("SPC60: nor one entered as spend money from the store's clearing account", async () => {
+    const w = await missedBefore();
+    await w.as(async (tx) => {
+      const contactId = (await tx.query<{ id: string }>("select contact_id::text as id from sales_invoices")).rows[0].id;
+      const accountId = (await tx.query<{ id: string }>("select id::text from accounts where code = '1010'")).rows[0].id;
+      await createBankTransaction(tx, {
+        source: "ui",
+        idempotencyKey: key("spend"),
+        kind: "spend",
+        accountId,
+        contactId,
+        date: "2026-10-06",
+        amountsMode: "inclusive",
+        reference: "Refund",
+        lines: [{ description: "Refund", amount: "23.00", accountCode: "4000", taxCode: "GST" }],
+      });
+      await tx.query(readAgain.sql);
+    });
+    expect(await w.balance("4000")).toBe("20.00");
+    w.refundWith([refundTransaction("SUCCESS")]);
+    await w.sync("2026-10-08T00:00:00Z");
+    expect(await w.creditNotes()).toBe(0);
+    expect(await w.balance("4000")).toBe("20.00");
+    expect(await w.lastRefundLog()).toMatchObject({ action: "skipped", message: expect.stringContaining("bank transaction of") });
   });
 
   it("SPC60: a missed refund a person has since entered by hand isn't posted again", async () => {

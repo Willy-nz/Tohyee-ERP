@@ -622,7 +622,11 @@ export async function checkGoCardless(organisation: OrganisationRecord, actor: A
         if (cmp(dec(invoice.amountDue ?? "0"), dec(collection.amount)) < 0) return `only ${invoice.amountDue} is due now`;
         return null;
       });
-      if (!unwanted) continue;
+      if (!unwanted) {
+        // It's wanted again, and it wasn't cancelled: one cancelled from here on is someone else's doing (GC11).
+        await run((tx) => tx.query("update gocardless_collections set cancelling_because = null, updated_at = now() where id = $1 and cancelling_because is not null", [collection.id]));
+        continue;
+      }
       try {
         // Written down first: if the answer is lost, the next check knows the cancellation was Tohyee's (GC11).
         await run((tx) => tx.query("update gocardless_collections set cancelling_because = $2, updated_at = now() where id = $1", [collection.id, unwanted.slice(0, 500)]));

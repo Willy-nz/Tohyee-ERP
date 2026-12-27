@@ -22,9 +22,10 @@ describe("dividends received (ITX83-ITX85, following common practice, not yet re
     expect(money(dividendTotals([over], "individual").imputationCredits)).toBe("3000.00");
   });
 
-  const proof = (accounts: Array<[string, string, ("income" | "expense")?, ("full" | "not_taxable")?]>, credits = "2800", adjustments: Array<[string, string]> = []) =>
+  const proof = (accounts: Array<[string, string, ("income" | "expense")?, ("full" | "not_taxable")?]>, credits = "2800", adjustments: Array<[string, string]> = [], otherIncome = "0") =>
     provenBasis({
       credits: dec(credits),
+      otherIncome: dec(otherIncome),
       accounts: accounts.map(([name, amount, side = "income", treatment = "full"], index) => ({ code: `45${index}0`, name, side, amount: dec(amount), treatment })),
       adjustments: adjustments.map(([description, amount]) => ({ description, amount: dec(amount) })),
     })?.basis ?? null;
@@ -41,5 +42,7 @@ describe("dividends received (ITX83-ITX85, following common practice, not yet re
     expect(proof([["Dividends received", "7200"]], "2800", [["Imputation credits on dividends", "2800"]])).toBeNull();
     expect(proof([["Dividends received", "7200"]], "2800", [["Year-end entry", "2800"]])).toBeNull();
     expect(proof([["Dividends received", "7200"]], "2800", [["Holiday pay", "4000"]])).toBe("net");
+    // Other income typed for the year could already hold the credits.
+    expect(proof([["Dividends received", "7200"]], "2800", [], "2800")).toBeNull();
   });
 });

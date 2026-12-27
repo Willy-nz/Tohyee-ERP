@@ -7510,6 +7510,8 @@ approve. The 60 days are counted back from the day the orders are read.
   approved credit note entered by hand has the same customer and total and
   is dated on or after the invoice, the refund isn't posted: the log says
   "#1001's refund of 23.00 looks like CN-0001, which was entered by hand".
+  The same goes for spend money or a journal of 23.00 out of the account the
+  refund was paid from.
 
 Built. Tests: `tests/integration/shopify-order-history.test.ts` (SPC47-SPC51)
 and `tests/unit/sales-platform-order-history.test.ts`. SPC54-SPC55:
@@ -18462,7 +18464,9 @@ debit authority through GoCardless's page.
   Tohyee doesn't ask again by itself, however many checks run. "Try again"
   makes the next check ask for a new one. Cancellations of Tohyee's own
   (GC8, GC9) and those that come with a cancelled authority (GC7) work as
-  before: after GC8, the new amount is asked for at the same check.
+  before: after GC8, the new amount is asked for at the same check. If
+  Tohyee's own cancellation fails and the invoice is wanted again, a person's
+  later cancellation still counts as theirs.
 - **GC12** (following common practice, not yet reviewed) The access token is
   revoked while 115.00 is on its way. "Replace token" takes a new one for
   the same GoCardless account; one for another account, or for sandbox
@@ -21352,7 +21356,9 @@ book depreciation.
   portfolio nothing is released until every property is sold and every sale
   was taxable: 20,000.00 of rent, 10,000.00 of taxable profit and 35,000.00 of
   deductions release 5,000.00; if one of the two sales wasn't taxable, none.
-  The person types the taxable profit. Bright-line profit goes in box B and
+  A sale changes nothing in the years before it, and changing an earlier
+  year's set-up keeps the sale. The person types the taxable profit.
+  Bright-line profit goes in box B and
   profit under another land rule in C, with depreciation recovered. Losses on
   land sales aren't worked out.
 - **ITX81 Moved to another property.** After a sale that isn't taxable, what's
@@ -21399,8 +21405,8 @@ isn't a close company. Tested in `tests/unit/residential-rental.test.ts` and
   credits are added. 10,000.00 is exactly 28:100, so nothing is. The page says
   what it used, and the answer can be changed. 7,200.05, 6,700.00, an account
   not named as dividends or not counted in full, an "Imputation credits"
-  income account, or an adjustment that could already be the credits proves
-  nothing, and Tohyee keeps asking.
+  income account, any other income typed for the year, or an adjustment that
+  could already be the credits proves nothing, and Tohyee keeps asking.
 
 Tested in `tests/unit/dividend-list.test.ts` and
 `tests/integration/income-tax-rentals.test.ts`.
@@ -27533,6 +27539,9 @@ Tested in `tests/integration/payroll-leave-timesheet-fixes.test.ts`,
     or may not have the holiday in them. The pay run waits, as in LTF1.
   - A timesheet with 8 hours and a holiday record with 4 are refused until
     they agree.
+  - Corrected after the draft was made to Tuesday to Sunday, 48 hours, and
+    Labour Day not worked: Ordinary time follows it, **1,440.00**. While the
+    timesheet is reopened, the pay run waits.
 - **LTF4 The final 8% is on untaken alternative holidays.** Ted works 5 weeks
   from Mon 5 Oct 2026, and 8 hours on Labour Day. Gross earnings are 5 ×
   1,200.00 + 120.00 = 6,120.00. His untaken alternative holiday is paid

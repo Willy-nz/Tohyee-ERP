@@ -34,7 +34,7 @@ import {
 } from "@/lib/sales-platforms/orders";
 import { addedChargeMessage, coveredMessage, isAddedChargeMessage, orderCover } from "@/lib/sales-platforms/order-edits";
 import { SALES_PLATFORM_LABELS, type SalesPlatform, type SyncResult } from "@/lib/sales-platforms/types";
-import { enteredByHandMessage, refundEnteredByHand, refundHasCreditNote } from "@/lib/sales-platforms/refund-recheck";
+import { enteredByHandMessage, refundEnteredByHand, refundHasCreditNote, refundPaidByHand } from "@/lib/sales-platforms/refund-recheck";
 import { restockSent } from "@/lib/sales-platforms/sent-cancelled";
 import { closeHeld, countSent, holdAfterInvoicing, holdLines, refundHeld, saveHeld, takeRefundFromHeld } from "@/lib/sales-platforms/when-sent";
 
@@ -919,7 +919,11 @@ export async function postOrder(tx: OrgTx, context: PostingContext, order: Platf
       await refused(tx, context, "refund", refund.externalId, plan.reason);
       continue;
     }
-    const byHand = earlier && doc.invoice_id ? await refundEnteredByHand(tx, { invoiceId: doc.invoice_id, total: plan.total }) : null;
+    const byHand =
+      earlier && doc.invoice_id
+        ? ((await refundEnteredByHand(tx, { invoiceId: doc.invoice_id, total: plan.total })) ??
+          (refundTarget?.ok && refundTarget.accountCode ? await refundPaidByHand(tx, { invoiceId: doc.invoice_id, accountCode: refundTarget.accountCode, refunded: plan.refunded }) : null))
+        : null;
     if (byHand) {
       await log(tx, context, { action: "skipped", recordKind: "refund", externalId: refund.externalId, message: enteredByHandMessage(order, plan.refunded, byHand) });
       continue;

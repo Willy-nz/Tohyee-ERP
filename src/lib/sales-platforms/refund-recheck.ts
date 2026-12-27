@@ -1,4 +1,5 @@
 import type { OrgTx } from "@/lib/db/org-transaction";
+import { formatDate } from "@/lib/format";
 import type { PlatformOrder } from "@/lib/sales-platforms/connector";
 
 /*
@@ -31,6 +32,29 @@ export async function refundEnteredByHand(tx: OrgTx, input: { invoiceId: string;
   return found.rows[0]?.credit_note_number ?? null;
 }
 
-/** The log's words when a person's credit note already covers the refund. */
-export const enteredByHandMessage = (order: PlatformOrder, refunded: string, creditNoteNumber: string): string =>
-  `${order.name}'s refund of ${refunded} looks like ${creditNoteNumber}, which was entered by hand, so it wasn't posted again. If ${creditNoteNumber} is for something else, enter this refund by hand.`;
+/**
+ * Money a person took out of the account the refund was paid from (spend
+ * money or a journal) that looks like this refund: the same amount, on or
+ * after the invoice's date. In words, or null. Better to leave one refund to
+ * a person than to count it twice.
+ */
+export async function refundPaidByHand(tx: OrgTx, input: { invoiceId: string; accountCode: string; refunded: string }): Promise<string | null> {
+  const found = await tx.query<{ id: string; posting_date: string; bank_transaction: boolean }>(
+    `select j.id::text, j.posting_date::text, exists (select 1 from bank_transactions b where b.journal_id = j.id) as bank_transaction
+       from ledger_journals j
+       join sales_invoices i on i.id = $1 and i.currency_code = $4
+      where j.command_source <> 'sales-platform' and coalesce(j.correction_kind, '') <> 'reversal' and j.posting_date >= i.invoice_date
+        and not exists (select 1 from ledger_journals r where r.related_journal_id = j.id and r.correction_kind = 'reversal')
+        and not exists (select 1 from bank_transactions b where b.journal_id = j.id and b.status = 'voided')
+        and (select sum(l.credit_amount - l.debit_amount) from ledger_journal_lines l join accounts a on a.id = l.account_id
+              where l.journal_id = j.id and a.code = $2) = $3::numeric
+      order by j.posting_date, j.id limit 1`,
+    [input.invoiceId, input.accountCode, input.refunded, tx.baseCurrency],
+  );
+  const row = found.rows[0];
+  return row ? `the ${row.bank_transaction ? "bank transaction" : "journal"} of ${formatDate(row.posting_date)} for the same amount` : null;
+}
+
+/** The log's words when something a person entered already covers the refund. */
+export const enteredByHandMessage = (order: PlatformOrder, refunded: string, entered: string): string =>
+  `${order.name}'s refund of ${refunded} looks like ${entered}, which was entered by hand, so it wasn't posted again. If that's for something else, enter this refund by hand.`;

@@ -709,7 +709,7 @@ async function workOutKept(tx: OrgTx, run: DraftRun, facts: EmployeeFacts, recor
   }
 
   // Usual pay from the usual week.
-  const usual = usualPayLines({ frequency: run.pay_frequency, facts, pattern, rate, from, to, holidayDays, booked: new Set(dayOwner.keys()), partDays });
+  const usual = usualPayLines({ frequency: run.pay_frequency, facts, pattern, rate, from, to, holidayDays, booked: new Set(dayOwner.keys()), partDays, hasTimesheetLine: (await earningsEntry(tx, run.id, facts.id)).hasUsual });
   const usualPay = usual.lines;
   const covered = coveredByTimesheets(facts, rate, from, to);
 
@@ -1025,6 +1025,8 @@ async function problemFor(tx: OrgTx, run: DraftRun, employeeId: string, result: 
       timesheetHours: result.earnings?.timesheetHours ?? null,
     });
     if (check) problems.push(check);
+    // Hours that came from timesheets which no longer cover the period.
+    else if (varies && entry.hasUsual) problems.push(`${name}'s Ordinary time came from timesheets that no longer cover this pay period. Approve them again, or check it under Edit pay and save.`);
   }
   return problems.length > 0 ? problems.join(" ") : null;
 }

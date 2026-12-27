@@ -66,7 +66,10 @@ export function provenBasis(input: {
   credits: Decimal;
   accounts: ReadonlyArray<{ code: string; name: string; side: "income" | "expense"; amount: Decimal; treatment: Treatment }>;
   adjustments: ReadonlyArray<{ description: string; amount: Decimal }>;
+  /** Income typed outside the books: it's one figure, and can hold dividends or their credits. */
+  otherIncome: Decimal;
 }): ProvenBasis | null {
+  if (!isZero(input.otherIncome)) return null;
   const named = input.accounts.filter((account) => account.side === "income" && DIVIDEND_NAME.test(account.name) && !isZero(account.amount));
   if (named.length === 0 || named.some((account) => account.treatment !== "full")) return null;
   if (input.accounts.some((account) => /imputation/i.test(account.name) && !isZero(account.amount))) return null;
