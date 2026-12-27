@@ -26,7 +26,7 @@ import {
 } from "@/lib/expense-claims/service";
 import { correctJournal, getJournal, getJournalDetails } from "@/lib/ledger/journals";
 import { updatePeriodControls } from "@/lib/ledger/period-controls";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { addAttachment, getRecordExtras } from "@/lib/records/extras";
 import { accountTransactions } from "@/lib/reports/account-transactions";
 import { calculateGstReturn, fileGstReturn, getGstReturn } from "@/lib/reports/gst-return";

@@ -5,7 +5,7 @@ import path from "node:path";
 import pg from "pg";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { backUpNow, restoreBackupAsCopy, updateBackupSettings } from "@/lib/backups/service";
-import { migrateEverything } from "@/lib/db/migrations";
+import { migrateEverything } from "@/lib/organisations/migrate";
 import type { Actor } from "@/lib/db/org-transaction";
 import { closeAllPools } from "@/lib/db/pools";
 import { postJournal } from "@/lib/ledger/journals";

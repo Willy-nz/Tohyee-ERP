@@ -110,7 +110,7 @@ export async function register() {
     return;
   }
 
-  const { migrateEverything } = await import("@/lib/db/migrations");
+  const { migrateEverything } = await import("@/lib/organisations/migrate");
   const result = await migrateEverything();
   if (result.core.applied.length > 0) {
     console.log(`[tohyee] Core database migrated: ${result.core.applied.join(", ")}`);
@@ -265,7 +265,7 @@ export async function register() {
   }
 
   if (process.env.TOHYEE_EMAIL_OUTBOX !== "off") {
-    const { startEmailOutbox } = await import("@/lib/email/outbox");
+    const { startEmailOutbox } = await import("@/lib/document-emails/outbox");
     startEmailOutbox();
   }
 

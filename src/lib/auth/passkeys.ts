@@ -9,7 +9,7 @@ import {
   verifyAuthenticationResponse,
   verifyRegistrationResponse,
 } from "@simplewebauthn/server";
-import { revokeUserAiKeys } from "@/lib/ai/tokens";
+import { revokeUserAiKeys } from "@/lib/auth/user-keys";
 import { type AdminActor, writeAdminAuditEvent } from "@/lib/audit";
 import type { AuthContext } from "@/lib/auth/guard";
 import { configuredOrigin, returnOrigin } from "@/lib/auth/origin";

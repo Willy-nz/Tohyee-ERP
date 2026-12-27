@@ -14,7 +14,7 @@ sub,toFixedString,
 toPlainString,
 ZERO_DECIMAL
 } from "@/lib/money/decimal";
-import { requirePayrollAccess } from "@/lib/payroll/access";
+import { requirePayrollAccess } from "@/lib/organisations/payroll-access";
 import type { PayFrequency } from "@/lib/payroll/groups";
 import {
 lineAmount,salaryForPeriod

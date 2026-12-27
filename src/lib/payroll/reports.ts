@@ -1,6 +1,6 @@
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { add, dec, type Decimal, isZero, significantScale, sub, sum, toFixedString } from "@/lib/money/decimal";
-import { requirePayrollAccess } from "@/lib/payroll/access";
+import { requirePayrollAccess } from "@/lib/organisations/payroll-access";
 import { type IrdPaymentFrequency, irdPeriodFromStart } from "@/lib/payroll/ird-due-dates";
 import { irdPaymentFrequency } from "@/lib/payroll/ird-payments";
 import { payRunReference } from "@/lib/payroll/pay-runs";

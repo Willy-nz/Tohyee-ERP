@@ -4,7 +4,7 @@ import { createContact } from "@/lib/contacts/service";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { getInvoice } from "@/lib/invoices/service";
 import { getOrganisation } from "@/lib/organisations/registry";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { listCustomerMatches, rememberCustomerMatch } from "@/lib/sales-platforms/customer-matches";
 import { salesPlatformDiagnostics } from "@/lib/sales-platforms/diagnostics";
 import { connectStore, listConnections, listSyncLog, syncConnection, updateConnectionSettings } from "@/lib/sales-platforms/service";

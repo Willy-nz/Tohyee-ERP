@@ -1,4 +1,5 @@
-import { json, readJson, route, searchParams, withCrm } from "@/lib/api/http";
+import { json, readJson, route, searchParams } from "@/lib/api/http";
+import { withCrm } from "@/lib/crm/http";
 import { createStage, listSalesProcesses, listStages } from "@/lib/crm/stages";
 
 /** The organisation's opportunity stages, archived ones too, in order, and each opportunity record type's sales process (CRMS2, CRMS7). */

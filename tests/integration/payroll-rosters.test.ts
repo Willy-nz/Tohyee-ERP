@@ -22,7 +22,7 @@ import {
 } from "@/lib/payroll/rosters";
 import { COMMAND_LINE_ADMIN } from "@/lib/audit";
 import { updateLocalMailRelay } from "@/lib/email/local-relay";
-import { processOrganisationOutbox } from "@/lib/email/outbox";
+import { processOrganisationOutbox } from "@/lib/document-emails/outbox";
 import { prepareSmtpServer, updateOrganisationEmailSettings } from "@/lib/email/settings";
 import { setSmtpPortForTests } from "@/lib/email/smtp";
 import { getOrganisation } from "@/lib/organisations/registry";

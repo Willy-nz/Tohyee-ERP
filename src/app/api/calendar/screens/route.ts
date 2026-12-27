@@ -1,6 +1,6 @@
 import { json, readJson, requireAuth, route, searchParams } from "@/lib/api/http";
 import { requireOrganisationRole } from "@/lib/auth/guard";
-import { assertDemoAllows } from "@/lib/demo/guard";
+import { assertDemoAllows } from "@/lib/organisations/demo-guard";
 import { parseOrganisationId } from "@/lib/organisations/registry";
 import { createScreen, listScreens } from "@/lib/shared-calendar/screens";
 

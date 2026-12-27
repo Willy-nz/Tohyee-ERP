@@ -19,7 +19,7 @@ import { createOpportunity } from "@/lib/crm/service";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { approveInvoice, createInvoice, voidInvoice } from "@/lib/invoices/service";
 import { postJournal, postJournalBody } from "@/lib/ledger/journals";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { coreQuery } from "@/lib/db/transactions";
 import {
   apiRequest,

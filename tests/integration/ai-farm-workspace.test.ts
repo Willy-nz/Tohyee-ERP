@@ -21,7 +21,7 @@ import { setFarmingEnabled } from "@/lib/farming/paddocks";
 import { headCount, setOpenings, updateLivestockSettings } from "@/lib/livestock/movements";
 import { acceptLivestockSuggestion, declineLivestockSuggestion } from "@/lib/livestock/suggestions";
 import { addSystem } from "@/lib/effluent/setup";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { addCamera } from "@/lib/security-cameras/cameras";
 import { createEmployee } from "@/lib/payroll/employees";
 import { apiRequest, createTestOrganisation, createTestUser, describeWithDatabase, inOrganisation, key, sessionCookieFor, startTestServer, type TestServer } from "../helpers/test-server";

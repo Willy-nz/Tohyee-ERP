@@ -1,4 +1,5 @@
-import { json, readJson, route, searchParams, withCrm } from "@/lib/api/http";
+import { json, readJson, route, searchParams } from "@/lib/api/http";
+import { withCrm } from "@/lib/crm/http";
 import { getLead, updateLead } from "@/lib/crm/leads";
 import { syncedFor } from "@/lib/crm/mail/service";
 import { listActivities, listTasks } from "@/lib/crm/service";

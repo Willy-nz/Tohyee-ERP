@@ -5,7 +5,7 @@ import type { OrgTx } from "@/lib/db/org-transaction";
 import { farmBenchmarks, setExpenseGroup, setYearFigures } from "@/lib/farming/benchmarks";
 import { setFarmingEnabled } from "@/lib/farming/paddocks";
 import { postJournal } from "@/lib/ledger/journals";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { createTestOrganisation, createTestUser, describeWithDatabase, inOrganisation, key, startTestServer, type TestServer } from "../helpers/test-server";
 
 const ORG = "farm-benchmarks";

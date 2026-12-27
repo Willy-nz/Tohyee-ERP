@@ -7,7 +7,7 @@ import { FARMING_TOOLS, LIVESTOCK_TOOLS } from "@/lib/ai/tool-modules";
 import type { SessionUser } from "@/lib/auth/sessions";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { setFarmingEnabled } from "@/lib/farming/paddocks";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { fileGstReturn } from "@/lib/reports/gst-return";
 import { apiRequest, createTestOrganisation, createTestUser, describeWithDatabase, inOrganisation, key, sessionCookieFor, startTestServer, type TestServer } from "../helpers/test-server";
 

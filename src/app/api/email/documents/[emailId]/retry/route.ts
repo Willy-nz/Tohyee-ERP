@@ -1,6 +1,6 @@
 import { json, readJson, route, withOrganisation } from "@/lib/api/http";
-import { retryDocumentEmail } from "@/lib/email/documents";
-import { kickEmailOutbox } from "@/lib/email/outbox";
+import { retryDocumentEmail } from "@/lib/document-emails/documents";
+import { kickEmailOutbox } from "@/lib/document-emails/outbox";
 
 type Context = { params: Promise<{ emailId: string }> };
 

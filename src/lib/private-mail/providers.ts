@@ -1,4 +1,5 @@
-import { type MailProvider, parseAddressList, type Participant, ProviderError } from "@/lib/crm/mail/providers";
+import { parseAddressList, type Participant } from "@/lib/crm/mail/providers";
+import { type MailProvider, ProviderError } from "@/lib/email/oauth-providers";
 import { getJson, GRAPH_FIXED_IDS, htmlToText, listMailFolders, type MailFolder } from "@/lib/farming/mail-providers";
 
 /*

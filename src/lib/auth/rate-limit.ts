@@ -1,4 +1,4 @@
-import { RequestLimiter } from "@/lib/ai/limits";
+import { RequestLimiter } from "@/lib/net/request-limiter";
 import { sessionMetaFrom } from "@/lib/auth/sessions";
 import { TooManyRequestsError } from "@/lib/errors";
 import { addressGroup } from "@/lib/net/address-group";

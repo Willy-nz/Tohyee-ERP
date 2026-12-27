@@ -1,26 +1,15 @@
 import { randomBytes } from "node:crypto";
 import { writeAuditEvent } from "@/lib/audit";
-import { requireCrm } from "@/lib/crm/switch";
+import { requireCrm } from "@/lib/organisations/crm-switch";
+import { mailAppSettingsRow, providerApp } from "@/lib/email/provider-apps";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { type Actor, withOrganisationTransaction } from "@/lib/db/org-transaction";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
-import { isCurrentMember } from "@/lib/organisations/current-member";
 import { listMembers } from "@/lib/organisations/members";
 import type { OrganisationRecord } from "@/lib/organisations/registry";
-import { decryptSecret, encryptSecret, secretsAvailable } from "@/lib/secrets";
+import { encryptSecret, secretsAvailable } from "@/lib/secrets";
 import { UnavailableError } from "@/lib/errors";
-import {
-  authorisationUrl,
-  exchangeCode,
-  GMAIL_SEND_SCOPE,
-  GOOGLE_SCOPES,
-  MICROSOFT_SCOPES,
-  MAIL_PROVIDERS,
-  type MailProvider,
-  mailboxAddress,
-  type ProviderApp,
-  refreshAccess,
-} from "@/lib/crm/mail/providers";
+import { authorisationUrl, exchangeCode, GMAIL_SEND_SCOPE, GOOGLE_SCOPES, MICROSOFT_SCOPES, MAIL_PROVIDERS, type MailProvider, mailboxAddress, type ProviderApp } from "@/lib/email/oauth-providers";
 import { requireOneOf } from "@/lib/validation";
 
 /**
@@ -59,24 +48,8 @@ export type ConnectedAccount = {
   canSend: boolean;
 };
 
-type SettingsRow = {
-  google_client_id: string | null;
-  google_client_secret_ciphertext: string | null;
-  microsoft_client_id: string | null;
-  microsoft_client_secret_ciphertext: string | null;
-  microsoft_tenant: string;
-};
-
-async function settingsRow(tx: OrgTx): Promise<SettingsRow> {
-  const result = await tx.query<SettingsRow>(
-    `select google_client_id, google_client_secret_ciphertext, microsoft_client_id, microsoft_client_secret_ciphertext, microsoft_tenant
-       from crm_mail_settings where id = true`,
-  );
-  return result.rows[0];
-}
-
 export async function getMailSettings(tx: OrgTx): Promise<MailSettings> {
-  const row = await settingsRow(tx);
+  const row = await mailAppSettingsRow(tx);
   return {
     google: { clientId: row.google_client_id, secretSaved: Boolean(row.google_client_secret_ciphertext) },
     microsoft: { clientId: row.microsoft_client_id, secretSaved: Boolean(row.microsoft_client_secret_ciphertext), tenant: row.microsoft_tenant },
@@ -104,7 +77,7 @@ export async function saveMailSettings(
   if (!secretsAvailable()) {
     throw new UnavailableError("The server has no TOHYEE_SECRET_KEY, so it can't store the app's secret. A server admin needs to set it first.");
   }
-  const current = await settingsRow(tx);
+  const current = await mailAppSettingsRow(tx);
   const googleClientId = optionalText(input.googleClientId, "The Google client ID", 300);
   const googleSecret = optionalText(input.googleClientSecret, "The Google client secret", 500);
   const microsoftClientId = optionalText(input.microsoftClientId, "The Microsoft client ID", 300);
@@ -136,34 +109,6 @@ export async function saveMailSettings(
     },
   });
   return getMailSettings(tx);
-}
-
-async function providerApp(tx: OrgTx, provider: MailProvider): Promise<ProviderApp> {
-  const row = await settingsRow(tx);
-  const clientId = provider === "google" ? row.google_client_id : row.microsoft_client_id;
-  const secret = provider === "google" ? row.google_client_secret_ciphertext : row.microsoft_client_secret_ciphertext;
-  if (!clientId || !secret) {
-    throw new ConflictError(`${provider === "google" ? "Google" : "Microsoft"} isn't set up yet. An admin needs to enter the app's client ID and secret first.`);
-  }
-  return { clientId, clientSecret: decryptSecret(secret), tenant: row.microsoft_tenant };
-}
-
-/**
- * The organisation's Microsoft app, for sending documents from a Microsoft
- * 365 or Outlook mailbox (Settings > Email). The same app registration as
- * the CRM's mail sync, but it doesn't need the CRM to be on.
- */
-export async function microsoftApp(tx: OrgTx): Promise<ProviderApp> {
-  return providerApp(tx, "microsoft");
-}
-
-/**
- * The organisation's Google app, for sending documents from a Gmail or
- * Google Workspace mailbox (Settings > Email): the same OAuth client as the
- * CRM's mail sync, without needing the CRM on.
- */
-export async function googleApp(tx: OrgTx): Promise<ProviderApp> {
-  return providerApp(tx, "google");
 }
 
 // ---------------------------------------------------------------------------
@@ -412,64 +357,6 @@ export async function disconnectMemberMail(organisation: OrganisationRecord, use
     }
     return accounts.rows.length;
   });
-}
-
-// ---------------------------------------------------------------------------
-// Using a mailbox elsewhere
-
-type AccountRow = {
-  id: string;
-  provider: MailProvider;
-  email: string;
-  refresh_token_ciphertext: string;
-  access_token_ciphertext: string | null;
-  access_token_expires_at: string | null;
-  status: ConnectedAccount["status"];
-};
-
-/** Why a mailbox isn't read while its owner's access has ended or their login is off. */
-export const OWNER_AWAY = "The person who connected this mailbox can't use this organisation now, so it isn't being read.";
-
-/** Reuses a member's CRM connection without exposing tokens to HTTP callers. */
-export async function reportMailboxToken(
-  organisation: OrganisationRecord,
-  actor: Actor,
-  accountId: string,
-): Promise<{ provider: MailProvider; token: string }> {
-  if (!actor.userId || !(await isCurrentMember(organisation.id, actor.userId))) {
-    throw new ConflictError(`${OWNER_AWAY} Connect another mailbox on CRM › Email and calendar and set this up again.`);
-  }
-  const prepared = await withOrganisationTransaction(organisation, actor, async (tx) => {
-    await requireCrm(tx);
-    const found = await tx.query<AccountRow & { user_id: string }>(
-      `select id, user_id, provider, email, refresh_token_ciphertext, access_token_ciphertext,
-              access_token_expires_at, status from crm_connected_accounts where id = $1`,
-      [accountId],
-    );
-    const account = found.rows[0];
-    if (!account) throw new NotFoundError("Connected mailbox not found.");
-    if (account.user_id !== actor.userId) throw new ForbiddenError("Someone else connects this mailbox now. Set this up again with your own.");
-    if (account.status !== "active") throw new ConflictError("Reconnect this mailbox on CRM › Email and calendar first.");
-    return { account, app: await providerApp(tx, account.provider) };
-  });
-  const { account, app } = prepared;
-  if (account.access_token_ciphertext && account.access_token_expires_at
-      && new Date(account.access_token_expires_at).getTime() > Date.now() + 60_000) {
-    return { provider: account.provider, token: decryptSecret(account.access_token_ciphertext) };
-  }
-  const refreshed = await refreshAccess(account.provider, app, decryptSecret(account.refresh_token_ciphertext));
-  await withOrganisationTransaction(organisation, actor, async (tx) => {
-    await requireCrm(tx);
-    await tx.query(
-      `update crm_connected_accounts set access_token_ciphertext = $3, access_token_expires_at = $4,
-         refresh_token_ciphertext = coalesce($5, refresh_token_ciphertext), updated_at = now()
-       where id = $1 and user_id = $2 and refresh_token_ciphertext = $6`,
-      [account.id, actor.userId, encryptSecret(refreshed.accessToken),
-        new Date(Date.now() + refreshed.expiresInSeconds * 1000).toISOString(),
-        refreshed.refreshToken ? encryptSecret(refreshed.refreshToken) : null, account.refresh_token_ciphertext],
-    );
-  });
-  return { provider: account.provider, token: refreshed.accessToken };
 }
 
 /** "Sync now" for one of the signed-in user's accounts (or any, for an admin). */

@@ -10,7 +10,7 @@ import { closeAnalytics } from "@/lib/analytics/engine";
 import type { SessionUser } from "@/lib/auth/sessions";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { postJournal } from "@/lib/ledger/journals";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { createContact } from "@/lib/contacts/service";
 import { approveCreditNote, createCreditNote } from "@/lib/credit-notes/service";
 import { approveInvoice, createInvoice, voidInvoice } from "@/lib/invoices/service";

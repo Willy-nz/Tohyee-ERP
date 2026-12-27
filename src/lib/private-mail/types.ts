@@ -1,4 +1,4 @@
-import type { MailProvider } from "@/lib/crm/mail/providers";
+import type { MailProvider } from "@/lib/email/oauth-providers";
 
 /*
  * What My mail shows its owner. Browser-safe: no server code. Only

@@ -12,7 +12,7 @@ import * as loginRoute from "@/app/api/auth/login/route";
 import * as sessionRoute from "@/app/api/auth/session/route";
 import * as setupAccountRoute from "@/app/api/auth/setup-account/route";
 import type { SessionUser } from "@/lib/auth/sessions";
-import { setMailFetchForTests } from "@/lib/crm/mail/providers";
+import { setMailFetchForTests } from "@/lib/email/oauth-providers";
 import { saveMailSettings } from "@/lib/crm/mail/service";
 import { coreQuery } from "@/lib/db/transactions";
 import { type OutgoingEmail, setEmailSenderForTests, updateEmailSettings } from "@/lib/email/mailer";

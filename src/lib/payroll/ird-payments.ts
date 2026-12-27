@@ -11,7 +11,7 @@ import { getJournal, parseJournalBody, postJournalBody } from "@/lib/ledger/jour
 import { assertPostingDateAllowed } from "@/lib/ledger/period-controls";
 import { add, cmp, dec, type Decimal, isZero, parseDecimalInput, sub, toFixedString, ZERO_DECIMAL } from "@/lib/money/decimal";
 import { requireAccounting } from "@/lib/organisations/accounting-switch";
-import { requirePayrollAccess } from "@/lib/payroll/access";
+import { requirePayrollAccess } from "@/lib/organisations/payroll-access";
 import { type IrdPaymentFrequency, type IrdPeriod, irdPeriodFromStart, irdPeriodsBetween } from "@/lib/payroll/ird-due-dates";
 import { ESCT_ACCOUNT, KIWISAVER_ACCOUNT, PAYE_ACCOUNT, payRunReference, STUDENT_LOAN_ACCOUNT } from "@/lib/payroll/pay-runs";
 import { asRecord, optionalSource, requireArray, requireIdempotencyKey } from "@/lib/validation";

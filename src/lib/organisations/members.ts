@@ -20,9 +20,9 @@ import {
   startParts,
   untilParts,
 } from "@/lib/organisations/access-window";
-import { disconnectMemberMailboxes, endMemberKeys } from "@/lib/organisations/member-removal";
+import { endMemberKeys } from "@/lib/organisations/member-removal";
 import { getOrganisation, memberAccessCurrentSql } from "@/lib/organisations/registry";
-import { removePayrollAccess, removePayrollAccessOnJoin } from "@/lib/payroll/access";
+import { removePayrollAccess, removePayrollAccessOnJoin } from "@/lib/organisations/payroll-access";
 import { createConfirmEmailUrl } from "@/lib/auth/account-recovery";
 import { holdInvitation, markWaitingEmailed, WAITING_DAYS } from "@/lib/organisations/waiting-members";
 
@@ -516,13 +516,19 @@ export async function sendMemberSetupLink(auth: AuthContext, actorRole: Role, or
  * the login the invitation made when nothing else uses it: no other
  * organisation, never signed in to, not a server admin.
  */
-export async function cancelInvitation(auth: AuthContext, actorRole: Role, organisationId: string, userId: string): Promise<{ loginRemoved: boolean }> {
+export async function cancelInvitation(
+  auth: AuthContext,
+  actorRole: Role,
+  organisationId: string,
+  userId: string,
+  disconnectMailboxes: DisconnectMailboxes,
+): Promise<{ loginRemoved: boolean }> {
   const invitation = await withCoreTransaction(async (client) => {
     const row = await lockInvitation(client, organisationId, userId);
     assertCanManage(actorRole, row.role, null);
     return row;
   });
-  await removeMember(auth, actorRole, organisationId, userId);
+  await removeMember(auth, actorRole, organisationId, userId, disconnectMailboxes);
   return withCoreTransaction(async (client) => {
     const removed = await client.query(
       `delete from users u
@@ -661,11 +667,20 @@ export async function changeMemberRole(
   });
 }
 
+/**
+ * Disconnects the farm and CRM mailboxes of someone who has left:
+ * `disconnectMemberMailboxes` in `src/lib/farming/member-mailboxes.ts`. Those
+ * parts build on this one, so the caller passes it in. It's required, so
+ * nobody can be removed without it.
+ */
+export type DisconnectMailboxes = (organisationId: string, userId: string) => Promise<void>;
+
 export async function removeMember(
   auth: AuthContext,
   actorRole: Role,
   organisationId: string,
   userId: string,
+  disconnectMailboxes: DisconnectMailboxes,
 ): Promise<void> {
   await revokePayrollAccess(auth, actorRole, organisationId, userId, null, "Removed from the organisation");
   // A person's AI agent accounts leave with them (AGT9): their payroll access first, as for the person.
@@ -692,7 +707,7 @@ export async function removeMember(
       details: { userId, role: current, aiKeysRevoked: ended.aiKeys, farmAppKeysRevoked: ended.farmAppKeys, ...(agentsRemoved.rowCount ? { agentAccountsRemoved: agentsRemoved.rowCount } : {}) },
     });
   });
-  await disconnectMemberMailboxes(organisationId, userId);
+  await disconnectMailboxes(organisationId, userId);
 }
 
 // ---------------------------------------------------------------- time-limited access

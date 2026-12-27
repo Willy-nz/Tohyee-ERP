@@ -1,4 +1,5 @@
-import { json, readJson, route, withCrm } from "@/lib/api/http";
+import { json, readJson, route } from "@/lib/api/http";
+import { withCrm } from "@/lib/crm/http";
 import { importLeads } from "@/lib/crm/leads";
 
 /** Imports leads from a CSV or Excel file (`fileName`, `fileBase64`, `idempotencyKey`, and a `campaignId` they came from). */

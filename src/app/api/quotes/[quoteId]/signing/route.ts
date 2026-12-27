@@ -3,7 +3,7 @@ import { getContact } from "@/lib/contacts/service";
 import { getQuote } from "@/lib/quotes/service";
 import { publicOrigin } from "@/lib/auth/origin";
 import { printedDocument } from "@/lib/documents/print";
-import { kickEmailOutbox } from "@/lib/email/outbox";
+import { kickEmailOutbox } from "@/lib/document-emails/outbox";
 import { ConflictError } from "@/lib/errors";
 import { getLogo } from "@/lib/organisations/logo";
 import { parseOrganisationId } from "@/lib/organisations/registry";

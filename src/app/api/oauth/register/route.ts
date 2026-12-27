@@ -1,5 +1,5 @@
 import { limitKeyFor } from "@/lib/auth/rate-limit";
-import { RequestLimiter } from "@/lib/ai/limits";
+import { RequestLimiter } from "@/lib/net/request-limiter";
 import { ClientProblem, registerClient } from "@/lib/ai/oauth/clients";
 import { oauthAddresses } from "@/lib/ai/oauth/config";
 import { oauthErrorResponse, oauthJson } from "@/lib/ai/oauth/http";

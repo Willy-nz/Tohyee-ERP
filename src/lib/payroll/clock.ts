@@ -5,7 +5,7 @@ import { isoDateAt, parseIsoDate } from "@/lib/dates";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { ConflictError, NotFoundError, UnauthorizedError, ValidationError } from "@/lib/errors";
 import { add, cmp, dec, divide, toFixedString } from "@/lib/money/decimal";
-import { requirePayrollAccess } from "@/lib/payroll/access";
+import { requirePayrollAccess } from "@/lib/organisations/payroll-access";
 import { timesheetFirstDay } from "@/lib/payroll/pay-items";
 import { weekStartOf } from "@/lib/payroll/timesheet-split";
 import { requireId, requireString } from "@/lib/validation";

@@ -1,10 +1,10 @@
 import { writeAuditEvent } from "@/lib/audit";
 import { type CrmScope, seesLead } from "@/lib/crm/access";
 import { getLead } from "@/lib/crm/leads";
-import { type MailProvider, type ProviderApp, refreshAccess } from "@/lib/crm/mail/providers";
+import { type MailProvider, type ProviderApp, refreshAccess } from "@/lib/email/oauth-providers";
 import { appForProvider, MICROSOFT_READ_SEND_SCOPES } from "@/lib/crm/mail/service";
 import { createActivity, getOpportunity, getPerson } from "@/lib/crm/service";
-import { requireCrm } from "@/lib/crm/switch";
+import { requireCrm } from "@/lib/organisations/crm-switch";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { GmailSendError, sendViaGmail } from "@/lib/email/google";
 import { EmailMaybeSentError, maybeSentMessage } from "@/lib/email/maybe-sent";

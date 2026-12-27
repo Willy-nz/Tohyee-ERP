@@ -1,4 +1,5 @@
-import { json, readJson, route, searchParams, withCrm } from "@/lib/api/http";
+import { json, readJson, route, searchParams } from "@/lib/api/http";
+import { withCrm } from "@/lib/crm/http";
 import { createSequence, listSequences } from "@/lib/crm/sequences";
 
 /** Sequences: everyone in the CRM sees the ones switched on; admins also see the others. */

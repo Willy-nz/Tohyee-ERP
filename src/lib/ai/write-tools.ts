@@ -4,7 +4,7 @@ import { addForecastCommentary, addGroupCommentary } from "@/lib/commentary/serv
 import { approvalNeededForAi } from "@/lib/approvals/requests";
 import { submitForApproval } from "@/lib/approvals/service";
 import { configuredOrigin } from "@/lib/auth/origin";
-import { kickEmailOutbox } from "@/lib/email/outbox";
+import { kickEmailOutbox } from "@/lib/document-emails/outbox";
 import { randomBytes } from "node:crypto";
 import { linesForEdit, withLineIds } from "@/lib/ai/document-lines";
 import { type AiTool, billSummary, DATE, documentLines, inboxItemSummary, invoiceSummary, type JsonSchema, schema } from "@/lib/ai/tools";

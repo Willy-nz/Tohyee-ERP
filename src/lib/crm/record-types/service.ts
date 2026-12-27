@@ -1,6 +1,6 @@
 import { writeAuditEvent } from "@/lib/audit";
 import { roleAtLeast, type Role } from "@/lib/auth/roles";
-import { crmEnabled, requireCrm } from "@/lib/crm/switch";
+import { crmEnabled, requireCrm } from "@/lib/organisations/crm-switch";
 import type { CustomFieldContext } from "@/lib/custom-fields/service";
 import type { CustomField, CustomValues } from "@/lib/custom-fields/values";
 import type { OrgTx } from "@/lib/db/org-transaction";

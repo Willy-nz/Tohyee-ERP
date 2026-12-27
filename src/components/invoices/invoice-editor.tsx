@@ -40,7 +40,7 @@ import { add, dec, isDecimalString, toFixedString, ZERO_DECIMAL } from "@/lib/mo
 import { convertAtRate, isRateText } from "@/lib/money/fx";
 import { ExchangeRateField, effectiveRate, useLastRate } from "@/components/fx";
 import type { TaxCode } from "@/lib/tax/codes";
-import { codesForSide, unavailableNote } from "@/lib/tax/available-on";
+import { codesForSide, unavailableNote } from "@/lib/tax-available-on";
 import type { CustomerSetup } from "@/lib/customers/service";
 import type { SalespeopleSetup } from "@/lib/salespeople/service";
 import { type CustomFieldSetup, type CustomValues } from "@/lib/custom-fields/values";

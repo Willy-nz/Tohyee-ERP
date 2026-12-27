@@ -19,9 +19,9 @@ import {
 } from "@/lib/analytics/merchant-center-reports";
 import { rebuildShapedTablesForTables, shapesUsing } from "@/lib/analytics/shaped-tables";
 import { type LoadRun, requireAnalytics, RUN_COLUMNS, type RunRow, toRun } from "@/lib/analytics/sources";
-import { authorisationUrl, exchangeCode, googleAccountAddress, type ProviderApp, type Tokens } from "@/lib/crm/mail/providers";
+import { authorisationUrl, exchangeCode, googleAccountAddress, type ProviderApp, type Tokens } from "@/lib/email/oauth-providers";
 import { allPages, freshAccessToken, type GoogleApiError, googleProblem, googleRequest, setGoogleSourceRetryDelaysForTests, SHARED_GOOGLE_ACCOUNT_SQL, withdrawGoogleSignIn } from "@/lib/analytics/google-source";
-import { googleApp } from "@/lib/crm/mail/service";
+import { googleApp } from "@/lib/email/provider-apps";
 import { type Actor, type OrgTx, withOrganisationTransaction } from "@/lib/db/org-transaction";
 import { ConflictError, ForbiddenError, NotFoundError, UnavailableError, ValidationError } from "@/lib/errors";
 import { businessTimeZone, isoDateAt } from "@/lib/dates";

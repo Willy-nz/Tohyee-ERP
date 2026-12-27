@@ -1,6 +1,7 @@
 import { limitKeyFor } from "@/lib/auth/rate-limit";
 import { readJson, route } from "@/lib/api/http";
-import { MCP_FAILED_KEYS_PER_MINUTE, MCP_REQUESTS_PER_MINUTE, RequestLimiter } from "@/lib/ai/limits";
+import { MCP_FAILED_KEYS_PER_MINUTE, MCP_REQUESTS_PER_MINUTE } from "@/lib/ai/limits";
+import { RequestLimiter } from "@/lib/net/request-limiter";
 import { type OrgTx, withOrganisationTransaction } from "@/lib/db/org-transaction";
 import { loadMemberNames } from "@/lib/people/names";
 import { authenticateFarmAppKey, bearerFarmAppKey, type FarmAppIdentity } from "@/lib/farm-apps/keys";

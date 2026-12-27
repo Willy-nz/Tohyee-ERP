@@ -3,7 +3,7 @@ import type { Role } from "@/lib/auth/roles";
 import { withOrganisationTransaction } from "@/lib/db/org-transaction";
 import { coreQuery, type DbClient, withCoreTransaction } from "@/lib/db/transactions";
 import { getOrganisation } from "@/lib/organisations/registry";
-import { removePayrollAccessOnJoin } from "@/lib/payroll/access";
+import { removePayrollAccessOnJoin } from "@/lib/organisations/payroll-access";
 
 /*
  * Invitations that wait for an email address to be confirmed.

@@ -1,4 +1,4 @@
-import { ipv6Groups } from "@/lib/analytics/mail-host";
+import { ipv6Groups } from "@/lib/net/mail-host";
 
 /**
  * What one connection to the internet looks like, for counting tries: an IPv4

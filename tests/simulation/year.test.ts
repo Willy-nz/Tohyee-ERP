@@ -10,7 +10,7 @@ import { createContact } from "@/lib/contacts/service";
 import { refundCreditNote } from "@/lib/credit-notes/refunds";
 import { refundOverpayment } from "@/lib/invoices/overpayments";
 import { createItem } from "@/lib/items/service";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { applyCreditNote } from "@/lib/credit-notes/applications";
 import { approveCreditNote, createCreditNote } from "@/lib/credit-notes/service";
 import type { OrgTx } from "@/lib/db/org-transaction";

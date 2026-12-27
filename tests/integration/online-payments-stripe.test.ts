@@ -13,12 +13,12 @@ import { connectStripe, linkStripeBalance, syncStripe, unlinkStripeBalance } fro
 import { createContact } from "@/lib/contacts/service";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { coreQuery } from "@/lib/db/transactions";
-import { prepareDocumentEmail } from "@/lib/email/documents";
+import { prepareDocumentEmail } from "@/lib/document-emails/documents";
 import { listPayments, recordPayment } from "@/lib/invoices/payments";
 import { approveInvoice, createInvoice, getInvoice } from "@/lib/invoices/service";
 import { getJournal } from "@/lib/ledger/journals";
 import { getOrganisation } from "@/lib/organisations/registry";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import {
   checkOnlinePayments,
   dismissOnlinePaymentNotice,

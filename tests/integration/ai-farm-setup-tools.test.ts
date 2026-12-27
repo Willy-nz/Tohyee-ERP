@@ -8,7 +8,7 @@ import { listMobs } from "@/lib/farming/mobs";
 import { addPaddock, saveFarm, setFarmingEnabled } from "@/lib/farming/paddocks";
 import { listSoilTests } from "@/lib/farming/soil";
 import { listOpenings, updateLivestockSettings } from "@/lib/livestock/movements";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { createTestOrganisation, createTestUser, describeWithDatabase, inOrganisation, startTestServer, type TestServer } from "../helpers/test-server";
 
 const ORG = "ai-farm-setup";

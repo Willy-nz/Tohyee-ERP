@@ -9,7 +9,7 @@ import { recordPayment } from "@/lib/invoices/payments";
 import { approveInvoice, createInvoice } from "@/lib/invoices/service";
 import { getJournal } from "@/lib/ledger/journals";
 import { periodChecklist } from "@/lib/ledger/period-close";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { answerGstGaps, calculateGstReturn, fileGstReturn, getGstReturn, IRD_NOTE_OLD_PURCHASE } from "@/lib/reports/gst-return";
 import type { GstBasis } from "@/lib/tax/categories";
 import { createTestOrganisation, createTestUser, describeWithDatabase, inOrganisation, key, startTestServer, type TestServer } from "../helpers/test-server";

@@ -1,6 +1,6 @@
 import { Readable } from "node:stream";
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
-import { setMailHostResolverForTests } from "@/lib/analytics/mail-host";
+import { setMailHostResolverForTests } from "@/lib/net/mail-host";
 import { setImapFactoryForTests } from "@/lib/analytics/report-email-providers";
 import type { SessionUser } from "@/lib/auth/sessions";
 import { listBankAccounts, listStatementLines } from "@/lib/bank/accounts";

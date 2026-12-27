@@ -10,7 +10,7 @@ import { importStatementFile } from "@/lib/bank/imports";
 import { createBankTransaction, createTransfer } from "@/lib/bank/transactions";
 import { approveExpenseClaim, createExpenseClaim, recordExpenseClaimPayment, submitExpenseClaim } from "@/lib/expense-claims/service";
 import { createFixedAssetType } from "@/lib/fixed-assets/service";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { recordPaymentBatch } from "@/lib/payments/batches";
 import { createTestOrganisation, createTestUser, describeWithDatabase, inOrganisation, key, startTestServer, type TestServer } from "../helpers/test-server";
 

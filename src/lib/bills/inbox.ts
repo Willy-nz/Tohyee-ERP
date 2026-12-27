@@ -7,7 +7,7 @@ import type { OrgTx } from "@/lib/db/org-transaction";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { assertSameRequest, requestHash } from "@/lib/idempotency";
 import { addAttachment } from "@/lib/records/extras";
-import { checkAttachment } from "@/lib/records/file-types";
+import { checkAttachment } from "@/lib/file-types";
 import { optionalId, optionalSource, requireId, requireIdempotencyKey, requireString } from "@/lib/validation";
 
 /**

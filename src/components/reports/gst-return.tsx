@@ -17,19 +17,8 @@ import { api, errorMessage, newIdempotencyKey } from "@/lib/client/api";
 import { formatDate, formatDateTime, todayInBrowser, personName } from "@/lib/format";
 import { cmp, dec, divide, mulDiv, toFixedString } from "@/lib/money/decimal";
 import { addDays } from "@/lib/financial-year";
-import {
-  GST_RETURN_PERIOD_MONTHS,
-  describeGstPeriodSetting,
-  gstBoxNumber,
-  gstPeriodEnd,
-  gstPeriodFitsSetting,
-  type GstPeriodSetting,
-  parseGstPeriod,
-  type GstAdjustment,
-  type GstAdjustmentBox,
-  type GstBoxKey,
-  type GstReturnFigures,
-} from "@/lib/reports/gst-boxes";
+import { describeGstPeriodSetting, gstBoxNumber, gstPeriodEnd, gstPeriodFitsSetting, parseGstPeriod, type GstAdjustment, type GstAdjustmentBox, type GstBoxKey, type GstReturnFigures } from "@/lib/reports/gst-boxes";
+import { GST_RETURN_PERIOD_MONTHS, type GstPeriodSetting } from "@/lib/gst-period";
 import type {
   FiledGstReturn,
   FiledGstReturnSummary,

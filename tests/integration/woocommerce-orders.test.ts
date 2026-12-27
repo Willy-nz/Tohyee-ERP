@@ -8,7 +8,7 @@ import type { OrgTx } from "@/lib/db/org-transaction";
 import { getInvoice } from "@/lib/invoices/service";
 import { createItem } from "@/lib/items/service";
 import { getOrganisation } from "@/lib/organisations/registry";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { setSalesPlatformFetchForTests } from "@/lib/sales-platforms/http";
 import { connectStore, listSyncLog, syncConnection, updateConnectionSettings } from "@/lib/sales-platforms/service";
 import { decryptSecret } from "@/lib/secrets";

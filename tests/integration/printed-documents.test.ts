@@ -10,7 +10,7 @@ import { printedDocument } from "@/lib/documents/print";
 import { renderDocumentPdf } from "@/lib/pdf/documents";
 import { recordPayment } from "@/lib/invoices/payments";
 import { approveInvoice, createInvoice, voidInvoice } from "@/lib/invoices/service";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { acceptQuote, createQuote, finaliseQuote } from "@/lib/quotes/service";
 import {
   apiRequest,

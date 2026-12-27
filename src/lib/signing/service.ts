@@ -9,7 +9,7 @@ import { ConflictError, ForbiddenError, NotFoundError, PayloadTooLargeError, Una
 import { assertSameRequest, requestHash } from "@/lib/idempotency";
 import { getOrganisation } from "@/lib/organisations/registry";
 import { getOrganisationSettings } from "@/lib/organisations/settings";
-import { hasPayrollAccess } from "@/lib/payroll/access";
+import { hasPayrollAccess } from "@/lib/organisations/payroll-access";
 import { buildSignedPdf, checkSignablePdf, sha256Hex } from "@/lib/signing/pdf";
 import {
   allSigned,

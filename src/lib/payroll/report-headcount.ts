@@ -2,7 +2,7 @@ import { parseOptionalIsoDate, todayIsoDate } from "@/lib/dates";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { add, cmp, dec, type Decimal, sum, toFixedString, ZERO_DECIMAL } from "@/lib/money/decimal";
 import { type PatternDay, weekOrdinaryHours } from "@/lib/payroll/leave/work-pattern";
-import { requirePayrollAccess } from "@/lib/payroll/access";
+import { requirePayrollAccess } from "@/lib/organisations/payroll-access";
 import { parseReportFilters, type ReportInput } from "@/lib/payroll/report-common";
 import { assertReportRange, fteFor, monthsBetween, parseStandardWeek, splitToPlaces } from "@/lib/payroll/report-figures";
 import { financialYearStart } from "@/lib/financial-year";

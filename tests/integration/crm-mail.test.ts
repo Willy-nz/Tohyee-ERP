@@ -3,25 +3,14 @@ import * as memberRoute from "@/app/api/organisations/[organisationId]/members/[
 import * as settingsRoute from "@/app/api/crm/mail/settings/route";
 import type { SessionUser } from "@/lib/auth/sessions";
 import { createContact } from "@/lib/contacts/service";
-import { setMailFetchForTests } from "@/lib/crm/mail/providers";
-import {
-  claimState,
-  disconnect,
-  fetchConnection,
-  getMailSettings,
-  listAccounts,
-  reportMailboxToken,
-  saveConnection,
-  saveMailSettings,
-  setVisibility,
-  startConnect,
-  syncedFor,
-} from "@/lib/crm/mail/service";
+import { setMailFetchForTests } from "@/lib/email/oauth-providers";
+import { claimState, disconnect, fetchConnection, getMailSettings, listAccounts, saveConnection, saveMailSettings, setVisibility, startConnect, syncedFor } from "@/lib/crm/mail/service";
+import { reportMailboxToken } from "@/lib/email/mailbox-token";
 import { syncAccount, syncAllMail, syncFrom } from "@/lib/crm/mail/sync";
 import { companyTimeline, createPerson } from "@/lib/crm/service";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { coreQuery } from "@/lib/db/transactions";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { getOrganisation } from "@/lib/organisations/registry";
 import {
   apiRequest,

@@ -1,6 +1,6 @@
 import { json, readJson, route, searchParams, withOrganisation } from "@/lib/api/http";
-import { previewStatementRun, queueStatementRun } from "@/lib/email/documents";
-import { kickEmailOutbox } from "@/lib/email/outbox";
+import { previewStatementRun, queueStatementRun } from "@/lib/document-emails/documents";
+import { kickEmailOutbox } from "@/lib/document-emails/outbox";
 import { statementFromParams } from "@/lib/email/params";
 
 /** GET ?statementKind=&from=&to=&asAt=: every customer with a balance, and where their statement would go. Bookkeepers and above. */

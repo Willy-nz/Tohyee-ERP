@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildTime } from "@/lib/demo/build-time";
-import { assertDemoAllows, demoRefuses } from "@/lib/demo/guard";
+import { assertDemoAllows, demoRefuses } from "@/lib/organisations/demo-guard";
 import { dayOf, demoMonths, demoStart, gstDueDate, gstPeriods, milkSolidsFor, moneyBetween, seasonEnd, seededRandom, seedFor } from "@/lib/demo/plan";
 import { demoFarmEnabled } from "@/lib/demo/switch";
 import type { OrganisationRecord } from "@/lib/organisations/registry";

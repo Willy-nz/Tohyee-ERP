@@ -1,12 +1,12 @@
 import { createHash, randomBytes } from "node:crypto";
-import { RequestLimiter } from "@/lib/ai/limits";
-import { assertPublicMailHost } from "@/lib/analytics/mail-host";
+import { RequestLimiter } from "@/lib/net/request-limiter";
+import { assertPublicMailHost } from "@/lib/net/mail-host";
 import { imapReportMessages, reportMessages } from "@/lib/analytics/report-email-providers";
 import { writeAuditEvent } from "@/lib/audit";
 import { createIntakeLead, optionalCampaign } from "@/lib/crm/leads";
 import { addressGroup } from "@/lib/net/address-group";
-import { reportMailboxToken } from "@/lib/crm/mail/service";
-import { crmEnabled, requireCrm } from "@/lib/crm/switch";
+import { reportMailboxToken } from "@/lib/email/mailbox-token";
+import { crmEnabled, requireCrm } from "@/lib/organisations/crm-switch";
 import { type Actor, assertOrganisationUsable, type OrgTx, withOrganisationTransaction } from "@/lib/db/org-transaction";
 import { coreQuery } from "@/lib/db/transactions";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";

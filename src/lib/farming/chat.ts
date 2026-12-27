@@ -5,7 +5,7 @@ import type { OrgTx } from "@/lib/db/org-transaction";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import { canSeeFarm, requireFarmAccess, visibleFarmIds } from "@/lib/farming/access";
 import { requireFarming } from "@/lib/farming/paddocks";
-import { checkAttachment } from "@/lib/records/file-types";
+import { checkAttachment } from "@/lib/file-types";
 import { optionalString, requireId, requireIdempotencyKey } from "@/lib/validation";
 
 /*

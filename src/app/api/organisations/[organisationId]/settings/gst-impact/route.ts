@@ -1,7 +1,8 @@
 import { json, route, searchParams, withOrganisation } from "@/lib/api/http";
 import { parseIsoDate } from "@/lib/dates";
 import { ValidationError } from "@/lib/errors";
-import { getOrganisationSettings, gstRegistrationImpact } from "@/lib/organisations/settings";
+import { getOrganisationSettings } from "@/lib/organisations/settings";
+import { gstRegistrationImpact } from "@/lib/organisation-settings/update";
 
 type Context = { params: Promise<{ organisationId: string }> };
 

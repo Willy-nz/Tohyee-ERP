@@ -9,7 +9,7 @@ import type { OrgTx } from "@/lib/db/org-transaction";
 import { createInvoice, getInvoice } from "@/lib/invoices/service";
 import { addItemUnit, createItem, type Item } from "@/lib/items/service";
 import { getJournal } from "@/lib/ledger/journals";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { createTrackingValue, getTrackingSetup } from "@/lib/tracking/service";
 import {
   apiRequest,

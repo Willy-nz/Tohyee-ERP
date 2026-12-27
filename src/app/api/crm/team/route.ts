@@ -1,4 +1,5 @@
-import { json, route, searchParams, withCrm } from "@/lib/api/http";
+import { json, route, searchParams } from "@/lib/api/http";
+import { withCrm } from "@/lib/crm/http";
 import { crmEnabled, listTeam } from "@/lib/crm/service";
 
 /** The organisation's members (for owners and assignees) and whether the CRM is on. */

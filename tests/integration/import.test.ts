@@ -23,7 +23,7 @@ import { recordPayment } from "@/lib/invoices/payments";
 import { approveInvoice, createInvoice, getInvoice, listInvoices, voidInvoice } from "@/lib/invoices/service";
 import { correctJournal, getJournal, postJournal } from "@/lib/ledger/journals";
 import { updatePeriodControls } from "@/lib/ledger/period-controls";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { bankReconciliationReport } from "@/lib/reports/bank-reconciliation";
 import { agedPayables } from "@/lib/reports/aged-payables";
 import { agedReceivables } from "@/lib/reports/aged-receivables";

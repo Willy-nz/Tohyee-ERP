@@ -60,7 +60,7 @@ import {
 } from "@/lib/analytics/meta-reports";
 import { rebuildShapedTablesForTables, shapesUsing } from "@/lib/analytics/shaped-tables";
 import { type LoadRun, requireAnalytics, RUN_COLUMNS, type RunRow, toRun } from "@/lib/analytics/sources";
-import { providerFetch } from "@/lib/crm/mail/providers";
+import { providerFetch } from "@/lib/email/oauth-providers";
 import { isoDateAt } from "@/lib/dates";
 import { type Actor, type OrgTx, withOrganisationTransaction } from "@/lib/db/org-transaction";
 import { ConflictError, ForbiddenError, NotFoundError, UnavailableError, ValidationError } from "@/lib/errors";

@@ -14,7 +14,7 @@ import { createExpenseClaim } from "@/lib/expense-claims/service";
 import { approveInvoice, createInvoice, getInvoice, updateInvoice, voidInvoice } from "@/lib/invoices/service";
 import { createItem, updateItem } from "@/lib/items/service";
 import { getJournal } from "@/lib/ledger/journals";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { createPurchaseOrder } from "@/lib/purchase-orders/service";
 import { createQuote } from "@/lib/quotes/service";
 import { createRepeatingBill } from "@/lib/repeating/bills";

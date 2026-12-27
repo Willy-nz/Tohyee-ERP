@@ -1,6 +1,6 @@
 import { requireAuth } from "@/lib/api/http";
 import { ValidationError } from "@/lib/errors";
-import { MAX_ATTACHMENT_BYTES, showsInline } from "@/lib/records/file-types";
+import { MAX_ATTACHMENT_BYTES, showsInline } from "@/lib/file-types";
 
 /** Room for the form fields around a 10 MB file. */
 export const MAX_UPLOAD_REQUEST_BYTES = MAX_ATTACHMENT_BYTES + 64 * 1024;

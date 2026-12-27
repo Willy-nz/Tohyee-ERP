@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import QRCode from "qrcode";
 import { writeAuditEvent } from "@/lib/audit";
-import { RequestLimiter } from "@/lib/ai/limits";
+import { RequestLimiter } from "@/lib/net/request-limiter";
 import { parseIsoDate, todayIsoDate } from "@/lib/dates";
 import { type Actor, assertOrganisationUsable, type OrgTx, withOrganisationTransaction } from "@/lib/db/org-transaction";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";

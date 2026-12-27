@@ -1,6 +1,6 @@
 import { json, readJson, requireAuth, route } from "@/lib/api/http";
 import { requireOrganisationRole } from "@/lib/auth/guard";
-import { assertDemoAllows } from "@/lib/demo/guard";
+import { assertDemoAllows } from "@/lib/organisations/demo-guard";
 import { changeMemberAccess, setMemberAccess } from "@/lib/organisations/members";
 import { parseOrganisationId } from "@/lib/organisations/registry";
 

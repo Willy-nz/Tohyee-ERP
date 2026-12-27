@@ -1,7 +1,7 @@
 import { writeAuditEvent } from "@/lib/audit";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { headerText, splitAddresses } from "@/lib/email/addresses";
-import { checkDailyLimit, requireAccount } from "@/lib/email/documents";
+import { checkDailyLimit, requireAccount } from "@/lib/document-emails/documents";
 import { MAX_SUBJECT_LENGTH } from "@/lib/email/templates";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { formatDate } from "@/lib/format";
@@ -9,7 +9,7 @@ import { assertSameRequest, requestHash } from "@/lib/idempotency";
 import { add, dec, isZero, toFixedString, ZERO_DECIMAL } from "@/lib/money/decimal";
 import { getOrganisationSettings } from "@/lib/organisations/settings";
 import { safeFileName } from "@/lib/pdf/documents";
-import { requirePayrollAccess } from "@/lib/payroll/access";
+import { requirePayrollAccess } from "@/lib/organisations/payroll-access";
 import { maskBankAccount } from "@/lib/payroll/bank-account-number";
 import { type PayFrequency, PAY_FREQUENCY_WORDS } from "@/lib/payroll/groups";
 import { getLeaveSummary } from "@/lib/payroll/leave-reports";

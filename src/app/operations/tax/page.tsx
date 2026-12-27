@@ -11,7 +11,7 @@ import { useWorkspace } from "@/components/workspace";
 import { api, errorMessage, newIdempotencyKey } from "@/lib/client/api";
 import { formatDate, todayInBrowser } from "@/lib/format";
 import { dec, divide, mul, toPlainString } from "@/lib/money/decimal";
-import { AVAILABLE_ON, AVAILABLE_ON_LABELS, type AvailableOn } from "@/lib/tax/available-on";
+import { AVAILABLE_ON, AVAILABLE_ON_LABELS, type AvailableOn } from "@/lib/tax-available-on";
 import { TAX_CATEGORIES, type TaxCategory } from "@/lib/tax/categories";
 import type { TaxCode } from "@/lib/tax/codes";
 

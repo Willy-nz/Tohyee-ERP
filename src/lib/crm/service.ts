@@ -19,7 +19,7 @@ import { add, cmp, dec, type Decimal, toFixedString, ZERO_DECIMAL } from "@/lib/
 import { parseOptionalIsoDate } from "@/lib/dates";
 import { listMembers } from "@/lib/organisations/members";
 import { syncedFor } from "@/lib/crm/mail/service";
-import { crmEnabled, requireCrm, requirePeople } from "@/lib/crm/switch";
+import { crmEnabled, requireCrm, requirePeople } from "@/lib/organisations/crm-switch";
 import { requireAccounting } from "@/lib/organisations/accounting-switch";
 import {
   type ForecastCategory,

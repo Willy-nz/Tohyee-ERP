@@ -4,7 +4,7 @@ import type { OrgTx } from "@/lib/db/org-transaction";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { assertSameRequest, requestHash } from "@/lib/idempotency";
 import { cmp, dec, isPositive, parseDecimalInput, sum, toPlainString } from "@/lib/money/decimal";
-import { requirePayrollAccess } from "@/lib/payroll/access";
+import { requirePayrollAccess } from "@/lib/organisations/payroll-access";
 import { ANNIVERSARY_REGIONS, type AnniversaryRegion } from "@/lib/payroll/leave/public-holiday-dates";
 import { NOT_SUPPORTED } from "@/lib/payroll/leave/rules";
 import { patternDayHours, type PatternDay, type PatternExtra, type WorkPattern } from "@/lib/payroll/leave/work-pattern";

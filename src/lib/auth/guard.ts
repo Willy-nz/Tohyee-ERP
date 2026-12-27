@@ -12,7 +12,7 @@ import { accessRefusal } from "@/lib/organisations/access";
 import { getMembership, type Membership } from "@/lib/organisations/registry";
 import { assertLocalAdminRequest } from "@/lib/server-admin/local";
 import { assertRemoteAllowed } from "@/lib/auth/remote";
-import { ACCOUNT_CHANGED_CODE, ACCOUNT_CHANGED_MESSAGE, EXPECTED_ACCOUNT_HEADER } from "@/lib/offline/account";
+import { ACCOUNT_CHANGED_CODE, ACCOUNT_CHANGED_MESSAGE, EXPECTED_ACCOUNT_HEADER } from "@/lib/auth/expected-account";
 
 export type AuthContext = {
   sessionId: string;

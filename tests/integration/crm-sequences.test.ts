@@ -11,7 +11,7 @@ import { todayIsoDate } from "@/lib/dates";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { coreQuery } from "@/lib/db/transactions";
 import { addDays } from "@/lib/financial-year";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { encryptSecret } from "@/lib/secrets";
 import {
   apiRequest,

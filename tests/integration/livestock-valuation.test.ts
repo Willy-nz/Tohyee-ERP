@@ -6,7 +6,7 @@ import { coreQuery } from "@/lib/db/transactions";
 import { getJournal, postJournal } from "@/lib/ledger/journals";
 import { recordCounts, recordMovement, setAgeingSplit, setOpenings, updateLivestockSettings } from "@/lib/livestock/movements";
 import { approveValuation, incomeYearOf, previewValuation, recordElection, replaceValuation, setRate } from "@/lib/livestock/valuation";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import {
   apiRequest,
   createTestOrganisation,

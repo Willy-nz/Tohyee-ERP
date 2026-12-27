@@ -13,7 +13,7 @@ type Decimal,isPositive,
 isZero,sum,
 toFixedString,ZERO_DECIMAL
 } from "@/lib/money/decimal";
-import { requirePayrollAccess } from "@/lib/payroll/access";
+import { requirePayrollAccess } from "@/lib/organisations/payroll-access";
 import { allocationOn } from "@/lib/payroll/allocations";
 import {
 PAY_ITEM_KIND_ORDER_SQL

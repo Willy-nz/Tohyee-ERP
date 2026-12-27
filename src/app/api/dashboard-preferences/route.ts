@@ -1,5 +1,6 @@
 import { getDashboardPreference, resetDashboardPreference, saveDashboardPreference } from "@/lib/dashboard/preferences";
-import { json, readJson, route, searchParams, withCrm, withOrganisation } from "@/lib/api/http";
+import { json, readJson, route, searchParams, withOrganisation } from "@/lib/api/http";
+import { withCrm } from "@/lib/crm/http";
 import type { AuthContext } from "@/lib/auth/guard";
 import { listDashboards } from "@/lib/analytics/dashboards";
 import { analyticsTileReference, parseAnalyticsTileReference } from "@/lib/dashboard/analytics-tile-reference";

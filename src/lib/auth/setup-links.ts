@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { hostname } from "node:os";
-import { revokeUserAiKeys } from "@/lib/ai/tokens";
+import { revokeUserAiKeys } from "@/lib/auth/user-keys";
 import { endPasskeys } from "@/lib/auth/passkey-end";
 import { type AdminActor, writeAdminAuditEvent } from "@/lib/audit";
 import { configuredOrigin } from "@/lib/auth/origin";

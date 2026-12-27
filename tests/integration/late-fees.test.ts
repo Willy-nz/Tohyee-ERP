@@ -4,7 +4,7 @@ import { createContact } from "@/lib/contacts/service";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { recordPayment, voidPayment } from "@/lib/invoices/payments";
 import { chargeLateFees, getLateFeeSettings, lateFeesDue, runMonthlyLateFees, saveLateFeeSettings, setLateFeeExclusion } from "@/lib/invoices/late-fees";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { addExchangeRates } from "@/lib/fx/rates";
 import { setRateSource } from "@/lib/fx/sources";
 import { approveInvoice, createInvoice, deleteInvoice, getInvoice, voidInvoice } from "@/lib/invoices/service";

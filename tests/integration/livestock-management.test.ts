@@ -4,7 +4,7 @@ import type { OrgTx } from "@/lib/db/org-transaction";
 import { managementReport, setManagementValues } from "@/lib/livestock/management";
 import { recordMovement, setOpenings, updateLivestockSettings } from "@/lib/livestock/movements";
 import { previewValuation, recordElection } from "@/lib/livestock/valuation";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { createTestOrganisation, createTestUser, describeWithDatabase, inOrganisation, key, startTestServer, type TestServer } from "../helpers/test-server";
 
 const ORG = "livestock-management";

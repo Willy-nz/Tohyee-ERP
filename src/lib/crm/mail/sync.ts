@@ -1,7 +1,9 @@
 import { noticeReplies } from "@/lib/crm/replies";
-import { crmEnabled } from "@/lib/crm/switch";
-import { listEvents, type MailProvider, messageBatches, type Participant, type ProviderEvent, type ProviderMessage, refreshAccess } from "@/lib/crm/mail/providers";
-import { appForProvider, type ConnectedAccount, disconnectMemberMail, OWNER_AWAY, SYNC_ACTOR } from "@/lib/crm/mail/service";
+import { crmEnabled } from "@/lib/organisations/crm-switch";
+import { listEvents, messageBatches, type Participant, type ProviderEvent, type ProviderMessage } from "@/lib/crm/mail/providers";
+import { type MailProvider, refreshAccess } from "@/lib/email/oauth-providers";
+import { appForProvider, type ConnectedAccount, disconnectMemberMail, SYNC_ACTOR } from "@/lib/crm/mail/service";
+import { OWNER_AWAY } from "@/lib/email/mailbox-token";
 import { type OrgTx, withOrganisationTransaction } from "@/lib/db/org-transaction";
 import { ConflictError, NotFoundError } from "@/lib/errors";
 import { listOrganisationsForJobs } from "@/lib/organisations/admin";

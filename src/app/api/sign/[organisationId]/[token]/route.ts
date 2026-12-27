@@ -1,5 +1,5 @@
 import { errorResponse, readLimitedBytes } from "@/lib/api/http";
-import { kickEmailOutbox } from "@/lib/email/outbox";
+import { kickEmailOutbox } from "@/lib/document-emails/outbox";
 import { signMeta } from "@/lib/signing/http";
 import { withSigningLink } from "@/lib/signing/public";
 import { publicDecline, publicSendCode, publicSign, publicSigningView, publicVerifyCode } from "@/lib/signing/service";

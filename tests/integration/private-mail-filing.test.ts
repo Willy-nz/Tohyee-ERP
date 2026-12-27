@@ -9,7 +9,7 @@ import * as memberRoute from "@/app/api/organisations/[organisationId]/members/[
 import type { SessionUser } from "@/lib/auth/sessions";
 import { listInbox } from "@/lib/bills/inbox";
 import { createContact } from "@/lib/contacts/service";
-import { setMailFetchForTests } from "@/lib/crm/mail/providers";
+import { setMailFetchForTests } from "@/lib/email/oauth-providers";
 import { saveMailSettings } from "@/lib/crm/mail/service";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { coreQuery } from "@/lib/db/transactions";

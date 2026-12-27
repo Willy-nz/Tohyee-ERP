@@ -5,7 +5,7 @@ import { getJournal, postJournal } from "@/lib/ledger/journals";
 import { recordHighPriced } from "@/lib/livestock/high-priced";
 import { recordMovement, setAgeingSplit, setOpenings, updateLivestockSettings } from "@/lib/livestock/movements";
 import { approveValuation, previewValuation, recordElection, setRate } from "@/lib/livestock/valuation";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { createTestOrganisation, createTestUser, describeWithDatabase, inOrganisation, key, startTestServer, type TestServer } from "../helpers/test-server";
 
 /** Examples LV21-LV26, from IRD OS 25/02. */

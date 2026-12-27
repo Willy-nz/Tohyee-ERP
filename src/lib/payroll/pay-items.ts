@@ -4,7 +4,7 @@ import type { OrgTx } from "@/lib/db/org-transaction";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { assertSameRequest, requestHash } from "@/lib/idempotency";
 import { cmp, dec, parseDecimalInput, toFixedString, toPlainString, ZERO_DECIMAL } from "@/lib/money/decimal";
-import { requirePayrollAccess } from "@/lib/payroll/access";
+import { requirePayrollAccess } from "@/lib/organisations/payroll-access";
 import { type IrdPaymentFrequency, parseIrdPaymentFrequency } from "@/lib/payroll/ird-due-dates";
 import { NOT_SUPPORTED } from "@/lib/payroll/rates";
 import { parseStandardWeek } from "@/lib/payroll/report-figures";

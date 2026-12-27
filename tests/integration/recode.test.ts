@@ -10,7 +10,7 @@ import { createItem } from "@/lib/items/service";
 import { getJournal } from "@/lib/ledger/journals";
 import { updatePeriodControls } from "@/lib/ledger/period-controls";
 import { listRecodes, recodeLine } from "@/lib/ledger/recode";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { profitAndLoss } from "@/lib/reports/financial";
 import { createTrackingValue, getTrackingSetup } from "@/lib/tracking/service";
 import { createTestOrganisation, createTestUser, describeWithDatabase, inOrganisation, key, startTestServer, type TestServer } from "../helpers/test-server";

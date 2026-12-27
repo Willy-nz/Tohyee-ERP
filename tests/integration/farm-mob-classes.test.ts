@@ -8,7 +8,7 @@ import { createMob, getMob, listMobs, mobAction } from "@/lib/farming/mobs";
 import { saveFarm, setFarmingEnabled } from "@/lib/farming/paddocks";
 import { LIVESTOCK_CLASSES } from "@/lib/livestock/classes";
 import { headCount, listMovements, recordMovement, setAgeingSplit, setOpenings, updateLivestockSettings } from "@/lib/livestock/movements";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { createTestOrganisation, createTestUser, describeWithDatabase, inOrganisation, key, startTestServer, type TestServer } from "../helpers/test-server";
 
 /** A mob's class ages with the books, once (MOB6, LV1; following common practice, not yet reviewed). 31 May balance date, two years of books. */

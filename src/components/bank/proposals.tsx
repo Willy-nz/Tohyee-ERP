@@ -28,7 +28,7 @@ import type { ApprovalOutcome, Proposal, ProposalRow, ProposalSummary } from "@/
 import { api, errorMessage, newIdempotencyKey } from "@/lib/client/api";
 import type { Contact } from "@/lib/contacts/service";
 import { formatDate, formatDateTime, formatMoney } from "@/lib/format";
-import { isAvailableOn, type TaxSide } from "@/lib/tax/available-on";
+import { isAvailableOn, type TaxSide } from "@/lib/tax-available-on";
 
 type Message = { tone: "success" | "error" | "warning"; text: string };
 

@@ -9,7 +9,7 @@ import { listActivities } from "@/lib/crm/service";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { coreQuery } from "@/lib/db/transactions";
 import { getOrganisation } from "@/lib/organisations/registry";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { encryptSecret } from "@/lib/secrets";
 import {
   apiRequest,
@@ -26,7 +26,7 @@ import {
 const mocks = vi.hoisted(() => ({
   messages: [] as Array<{ id: string; receivedAt: string | null; from?: string | null; subject?: string | null; preview?: string | null; attachments: [] }>,
 }));
-vi.mock("@/lib/crm/mail/service", async (original) => ({
+vi.mock("@/lib/email/mailbox-token", async (original) => ({
   ...(await original<object>()),
   reportMailboxToken: vi.fn(async () => ({ provider: "google", token: "test-token" })),
 }));

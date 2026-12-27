@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import * as simplefinRoute from "@/app/api/bank-feeds/simplefin/route";
 import * as syncRoute from "@/app/api/bank-feeds/simplefin/sync/route";
 import * as linkRoute from "@/app/api/bank-accounts/[accountId]/simplefin/route";
-import { setMailHostResolverForTests } from "@/lib/analytics/mail-host";
+import { setMailHostResolverForTests } from "@/lib/net/mail-host";
 import type { SessionUser } from "@/lib/auth/sessions";
 import { createBankAccount, getBankAccount, listStatementLines } from "@/lib/bank/accounts";
 import { linkBankFeed } from "@/lib/bank/akahu/settings";

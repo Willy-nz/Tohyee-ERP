@@ -13,7 +13,7 @@ import { listBankAccounts, listStatementLines } from "@/lib/bank/accounts";
 import { checkDueFileFeeds, checkFileFeed, createFolderFeed, createMailboxFeed, deleteFileFeed, feedFiles, listFileFeeds } from "@/lib/bank/file-feeds";
 import { setBankFilesFolder } from "@/lib/bank/file-folders";
 import { deleteImport, importStatementFile, listImports, previewImport } from "@/lib/bank/imports";
-import { setMailHostResolverForTests } from "@/lib/analytics/mail-host";
+import { setMailHostResolverForTests } from "@/lib/net/mail-host";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { coreQuery } from "@/lib/db/transactions";
 import { getOrganisation } from "@/lib/organisations/registry";
@@ -35,7 +35,7 @@ const mocks = vi.hoisted(() => ({
   messages: [] as Array<{ id: string; receivedAt: string | null; senderCheck?: "pass" | "fail" | "unknown"; from?: string; attachments: Array<{ name: string; size: number; read: () => Promise<Buffer> }> }>,
   failToken: false,
 }));
-vi.mock("@/lib/crm/mail/service", async (original) => ({
+vi.mock("@/lib/email/mailbox-token", async (original) => ({
   ...(await original<object>()),
   reportMailboxToken: vi.fn(async () => {
     if (mocks.failToken) throw new Error("Reconnect this mailbox in the CRM: its sign-in has expired.");

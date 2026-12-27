@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkAttachment, cleanFileName, fileTypeLabel, formatFileSize, showsInline } from "@/lib/records/file-types";
+import { checkAttachment, cleanFileName, fileTypeLabel, formatFileSize, showsInline } from "@/lib/file-types";
 
 const bytes = (...parts: (string | number[])[]) =>
   new Uint8Array(parts.flatMap((part) => (typeof part === "string" ? [...Buffer.from(part, "latin1")] : part)));

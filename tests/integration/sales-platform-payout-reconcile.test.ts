@@ -6,7 +6,7 @@ import { importStatementFile } from "@/lib/bank/imports";
 import { reconcileStatementLine } from "@/lib/bank/reconcile";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { getOrganisation } from "@/lib/organisations/registry";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { payoutGuidanceForLine, payoutMatchReport } from "@/lib/sales-platforms/payout-reconcile";
 import { connectStore, disconnectStore, reconnectStore, syncConnection, updateConnectionSettings } from "@/lib/sales-platforms/service";
 import { salesPlatformDiagnostics } from "@/lib/sales-platforms/diagnostics";

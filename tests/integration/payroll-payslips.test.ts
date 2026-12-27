@@ -11,7 +11,7 @@ import * as payslipRoute from "@/app/api/payroll/pay-runs/[payRunId]/payslips/[e
 import * as payslipsRoute from "@/app/api/payroll/pay-runs/[payRunId]/payslips/route";
 import { COMMAND_LINE_ADMIN } from "@/lib/audit";
 import { updateLocalMailRelay } from "@/lib/email/local-relay";
-import { processOrganisationOutbox } from "@/lib/email/outbox";
+import { processOrganisationOutbox } from "@/lib/document-emails/outbox";
 import { setSmtpPortForTests } from "@/lib/email/smtp";
 import { getOrganisation } from "@/lib/organisations/registry";
 import { updateEmployee } from "@/lib/payroll/employees";

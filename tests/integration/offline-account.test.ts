@@ -9,7 +9,7 @@ import type { OrgTx } from "@/lib/db/org-transaction";
 import { coreQuery } from "@/lib/db/transactions";
 import { setMemberFarmAccess } from "@/lib/farming/access";
 import { addPaddock, saveFarm, setFarmingEnabled } from "@/lib/farming/paddocks";
-import { ACCOUNT_CHANGED_CODE, expectedAccountHeaders, sessionCheck } from "@/lib/offline/account";
+import { ACCOUNT_CHANGED_CODE, expectedAccountHeaders, sessionCheck } from "@/lib/auth/expected-account";
 import { fetchSender, openQueue } from "@/lib/offline/queue";
 import { apiRequest, createTestOrganisation, createTestUser, describeWithDatabase, inOrganisation, params, sessionCookieFor, startTestServer, type TestServer } from "../helpers/test-server";
 

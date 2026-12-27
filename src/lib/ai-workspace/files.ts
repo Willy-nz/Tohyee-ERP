@@ -3,7 +3,7 @@ import { checkXlsxArchive, type XlsxLimits } from "@/lib/analytics/xlsx";
 import { writeAuditEvent } from "@/lib/audit";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { NotFoundError, ValidationError } from "@/lib/errors";
-import { checkAttachment } from "@/lib/records/file-types";
+import { checkAttachment } from "@/lib/file-types";
 import { optionalString, requireId, requireString } from "@/lib/validation";
 
 /*

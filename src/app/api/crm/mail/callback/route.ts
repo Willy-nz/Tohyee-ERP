@@ -1,4 +1,4 @@
-import { withCrm } from "@/lib/api/http";
+import { withCrm } from "@/lib/crm/http";
 import { requestOrigin } from "@/lib/crm/mail/origin";
 import { appForProvider, claimConnectState, fetchConnection, organisationFromState, saveConnection } from "@/lib/crm/mail/service";
 

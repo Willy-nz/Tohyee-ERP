@@ -21,11 +21,12 @@ import { formatDate, formatGstNumber } from "@/lib/format";
 import type { PeriodControls } from "@/lib/ledger/period-controls";
 import { CURRENCY_MINOR_UNITS } from "@/lib/money/currency";
 import type { OrganisationSettings } from "@/lib/organisations/settings";
-import { describeGstPeriodSetting, gstPeriodSetting } from "@/lib/reports/gst-boxes";
+import { describeGstPeriodSetting } from "@/lib/reports/gst-boxes";
+import { gstPeriodSetting } from "@/lib/gst-period";
 import { GST_BASES, GST_BASIS_LABELS, type GstBasis } from "@/lib/tax/categories";
 import type { TaxCode } from "@/lib/tax/codes";
-import { codesForSide, unavailableNote } from "@/lib/tax/available-on";
-import type { AffectedGstPeriod } from "@/lib/organisations/settings";
+import { codesForSide, unavailableNote } from "@/lib/tax-available-on";
+import type { AffectedGstPeriod } from "@/lib/organisation-settings/update";
 import { initialRegistrationChoice, registrationChanges, registrationPatch } from "@/lib/tax/registration-choice";
 
 /** The GST filing frequency choices (GP1): "months:endMonth", or "" for not set. */

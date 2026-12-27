@@ -472,7 +472,7 @@ in `audit_events` with who did it. The first owner has it from the start, the
 last current member who has it and can use it (bookkeeper or higher)
 can't lose it, and someone removed from the
 organisation and added again starts without it. Every payroll service calls
-`requirePayrollAccess(tx)` (`src/lib/payroll/access.ts`) first, and payroll
+`requirePayrollAccess(tx)` (`src/lib/organisations/payroll-access.ts`) first, and payroll
 routes use `withPayrollAccess()` (`src/lib/api/http.ts`: bookkeeper and
 payroll access); pay runs and payroll reports do. Audit
 details for payroll never include IRD numbers, bank accounts or pay amounts.
@@ -1766,7 +1766,7 @@ restarts or a second server process never make a date twice. An error is
 kept on the template and that date is tried again next run. No network
 calls.
 
-The email job (`src/lib/email/outbox.ts`, started from
+The email job (`src/lib/document-emails/outbox.ts`, started from
 `src/instrumentation.ts`; `TOHYEE_EMAIL_OUTBOX=off` stops it) sends the
 documents people ask to email, from each organisation's own account
 (`organisation_email_settings`): an SMTP account (password encrypted with
@@ -1796,7 +1796,7 @@ An organisation's SMTP server is checked when it's saved and again before
 each connection (`checkSmtpServer` in `settings.ts`), since
 organisation admins aren't server admins: the port must be 25, 465, 587 or
 2525, and the name is resolved with the IMAP mailboxes' check
-(`analytics/mail-host.ts`) so every address must be on the internet, not
+(`net/mail-host.ts`) so every address must be on the internet, not
 loopback, private or link-local; the connection then goes to an address that
 was checked (TLS still checks the certificate against the name), so a name
 re-pointed in between can't slip through. A server admin can turn on "Allow
@@ -2019,7 +2019,7 @@ run time.
   after 10 minutes (`TOHYEE_ANALYTICS_DATABASE_SECONDS`).
 - **Sales roles**: `sales_rep` and `sales_manager` rank below
   `report_viewer`, so every route guarded by rank refuses them. The CRM's
-  routes use `withCrm` (`src/lib/api/http.ts`), which admits them, and pass a
+  routes use `withCrm` (`src/lib/crm/http.ts`), which admits them, and pass a
   `CrmScope` (`src/lib/crm/access.ts`: whose deals and tasks they see) to the
   CRM services, which filter lists and treat anything outside it as not
   found. Notes and files on a company use `withRecord`; `/api/contacts` and
@@ -2086,7 +2086,7 @@ run time.
   `TOHYEE_REPORT_EMAIL_SCHEDULER=off`). Saved messages are skipped before
   they're downloaded; a message that can't be read is noted and the check
   carries on, and one that keeps failing is tried three times in all. IMAP
-  hosts must resolve to public addresses (`src/lib/analytics/mail-host.ts`),
+  hosts must resolve to public addresses (`src/lib/net/mail-host.ts`),
   checked on save and before each connection. Data files
   go into `email/<mailbox id>/` inside the server-admin-chosen source folder;
   the existing loader discovers them there. CSV, TSV and TXT, and `.xlsx`

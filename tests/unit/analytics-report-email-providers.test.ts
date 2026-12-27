@@ -1,8 +1,8 @@
 import { Readable } from "node:stream";
 import { ImapFlow } from "imapflow";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { setMailHostResolverForTests } from "@/lib/analytics/mail-host";
-import { setMailFetchForTests } from "@/lib/crm/mail/providers";
+import { setMailHostResolverForTests } from "@/lib/net/mail-host";
+import { setMailFetchForTests } from "@/lib/email/oauth-providers";
 import { imapReportMessages, listImapFolders, listReportFolders, reportMessages, setImapFactoryForTests } from "@/lib/analytics/report-email-providers";
 import { MAX_ATTACHMENT_BYTES } from "@/lib/analytics/report-email-files";
 

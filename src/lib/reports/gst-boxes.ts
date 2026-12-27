@@ -16,6 +16,7 @@ import {
   toFixedString,
   ZERO_DECIMAL,
 } from "@/lib/money/decimal";
+import { GST_RETURN_PERIOD_MONTHS, type GstPeriodSetting } from "@/lib/gst-period";
 import { GST_BASIS_LABELS, type GstBasis } from "@/lib/tax/categories";
 
 /**
@@ -23,9 +24,6 @@ import { GST_BASIS_LABELS, type GstBasis } from "@/lib/tax/categories";
  * adjustments. Pure, so it's shared with the browser and unit tested on its
  * own; the documents that feed it are read in `gst-return.ts`.
  */
-
-/** A return covers this many whole calendar months. */
-export const GST_RETURN_PERIOD_MONTHS = [1, 2, 6] as const;
 
 /** The only GST rate handled: standard-rated lines at any other rate are refused. */
 export const GST_STANDARD_RATE = "0.15";
@@ -120,27 +118,7 @@ export function parseGstPeriod(
 // ---------------------------------------------------------------------------
 // The GST period setting (GP1-GP6)
 
-/**
- * How often the organisation files GST, and which months its periods end in
- * (IRD: monthly, two-monthly or six-monthly; two-monthly periods end in odd
- * or even months). `endMonth` is the first month of the year a period ends
- * in: 1 for monthly, 1 (odd) or 2 (even) for two-monthly, and 1-6 for
- * six-monthly (3 is March and September).
- */
-export type GstPeriodSetting = { months: 1 | 2 | 6; endMonth: number };
-
 const FULL_MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-
-/** The setting from any month a period ends in (e.g. two-monthly ending in September is odd months: 1). */
-export function gstPeriodSetting(months: number, anyEndMonth: number): GstPeriodSetting {
-  if (!(GST_RETURN_PERIOD_MONTHS as readonly number[]).includes(months)) {
-    throw new ValidationError("The GST filing frequency is monthly (1), two-monthly (2) or six-monthly (6).");
-  }
-  if (!Number.isInteger(anyEndMonth) || anyEndMonth < 1 || anyEndMonth > 12) {
-    throw new ValidationError("The month a GST period ends in is a month number from 1 to 12.");
-  }
-  return { months: months as GstPeriodSetting["months"], endMonth: ((anyEndMonth - 1) % months) + 1 };
-}
 
 /** "Two-monthly, ending in odd months (January, March, May...)". */
 export function describeGstPeriodSetting(setting: GstPeriodSetting): string {

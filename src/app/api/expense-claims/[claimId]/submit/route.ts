@@ -1,6 +1,6 @@
 import { json, readJson, route, withOrganisation } from "@/lib/api/http";
 import { publicOrigin } from "@/lib/auth/origin";
-import { kickEmailOutbox } from "@/lib/email/outbox";
+import { kickEmailOutbox } from "@/lib/document-emails/outbox";
 import { submitExpenseClaim } from "@/lib/expense-claims/service";
 
 type Context = { params: Promise<{ claimId: string }> };

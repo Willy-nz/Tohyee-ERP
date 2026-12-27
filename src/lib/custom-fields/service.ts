@@ -1,7 +1,7 @@
 import type { AccountClass } from "@/lib/accounts/types";
 import { writeAuditEvent } from "@/lib/audit";
 import { addFieldToLayouts } from "@/lib/crm/record-types/service";
-import { crmEnabled } from "@/lib/crm/switch";
+import { crmEnabled } from "@/lib/organisations/crm-switch";
 import {
   CUSTOM_FIELD_RECORD_LABELS,
   CUSTOM_FIELD_RECORD_NAMES,

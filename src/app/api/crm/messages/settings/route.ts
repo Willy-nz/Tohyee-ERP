@@ -1,4 +1,5 @@
-import { json, readJson, route, searchParams, withCrm } from "@/lib/api/http";
+import { json, readJson, route, searchParams } from "@/lib/api/http";
+import { withCrm } from "@/lib/crm/http";
 import { publicOrigin } from "@/lib/auth/origin";
 import { getSocialStatus, saveSocialSettings } from "@/lib/social/service";
 

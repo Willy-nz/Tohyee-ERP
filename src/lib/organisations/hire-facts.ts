@@ -1,7 +1,7 @@
 import type { OrgTx } from "@/lib/db/org-transaction";
 import type { HireFacts } from "@/lib/organisations/hire-brief";
 import { getOrganisationSettings } from "@/lib/organisations/settings";
-import { hasPayrollAccess } from "@/lib/payroll/access";
+import { hasPayrollAccess } from "@/lib/organisations/payroll-access";
 
 /**
  * The facts a hiring brief is written from: counts and

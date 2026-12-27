@@ -29,7 +29,7 @@ import {
 } from "@/lib/invoices/amounts";
 import { controlAccountCode, GST_ACCOUNT, setBaseLineAmounts, type ControlAccount, type ForeignOption } from "@/lib/invoices/service";
 import { assertForeignLinesSupported, contactCurrency, convertDocumentLines, exchangeRateWithSource, keptRateSource, parseRateInput } from "@/lib/fx/documents";
-import { type AvailableOn, sideRefusal } from "@/lib/tax/available-on";
+import { type AvailableOn, sideRefusal } from "@/lib/tax-available-on";
 import type { TaxCategory } from "@/lib/tax/categories";
 import { getJournal, parseJournalBody, postJournalBody, sameForeign } from "@/lib/ledger/journals";
 import { assertPostingDateAllowed } from "@/lib/ledger/period-controls";

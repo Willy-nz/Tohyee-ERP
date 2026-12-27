@@ -12,7 +12,7 @@ import { approveInvoice, createInvoice, deleteInvoice, getInvoice, updateInvoice
 import { createItem } from "@/lib/items/service";
 import { getJournal } from "@/lib/ledger/journals";
 import { updatePeriodControls } from "@/lib/ledger/period-controls";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { acceptQuote, acceptQuoteAsSalesOrder, createQuote, finaliseQuote, getQuote } from "@/lib/quotes/service";
 import { inventoryValuation } from "@/lib/reports/financial";
 import { calculateGstReturn } from "@/lib/reports/gst-return";

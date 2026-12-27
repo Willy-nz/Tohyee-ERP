@@ -1,6 +1,7 @@
 import { json, readJson, requireAuth, route } from "@/lib/api/http";
 import { requireOrganisationRole } from "@/lib/auth/guard";
-import { assertDemoAllows } from "@/lib/demo/guard";
+import { assertDemoAllows } from "@/lib/organisations/demo-guard";
+import { disconnectMemberMailboxes } from "@/lib/farming/member-mailboxes";
 import { changeMemberRole, removeMember } from "@/lib/organisations/members";
 import { parseOrganisationId } from "@/lib/organisations/registry";
 
@@ -23,6 +24,6 @@ export const DELETE = route<Context>(async (request, context) => {
   const organisationId = parseOrganisationId(params.organisationId);
   const membership = await requireOrganisationRole(auth, organisationId, "admin");
   assertDemoAllows(request, membership.organisation);
-  await removeMember(auth, membership.role, organisationId, params.userId);
+  await removeMember(auth, membership.role, organisationId, params.userId, disconnectMemberMailboxes);
   return json({ ok: true });
 });

@@ -3,7 +3,7 @@ import type { SessionUser } from "@/lib/auth/sessions";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { coreQuery } from "@/lib/db/transactions";
 import { add, dec, divide, mul, sum, toFixedString } from "@/lib/money/decimal";
-import { setPayrollAccess } from "@/lib/payroll/access";
+import { setPayrollAccess } from "@/lib/organisations/payroll-access";
 import { createEmployee } from "@/lib/payroll/employees";
 import { createPayGroup } from "@/lib/payroll/groups";
 import { addDays } from "@/lib/payroll/leave/dates";

@@ -11,7 +11,7 @@ import { getJournal, parseJournalBody, postJournalBody } from "@/lib/ledger/jour
 import { assertPostingDateAllowed } from "@/lib/ledger/period-controls";
 import { add, cmp, dec, isZero, parseDecimalInput, sub, toFixedString, toPlainString, ZERO_DECIMAL } from "@/lib/money/decimal";
 import { requireAccounting } from "@/lib/organisations/accounting-switch";
-import { requirePayrollAccess } from "@/lib/payroll/access";
+import { requirePayrollAccess } from "@/lib/organisations/payroll-access";
 import { payRunReference, WAGES_ACCOUNT } from "@/lib/payroll/pay-runs";
 import { optionalSource, requireIdempotencyKey } from "@/lib/validation";
 

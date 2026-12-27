@@ -12,7 +12,7 @@ import { approveInvoice, createInvoice, getInvoice, voidInvoice } from "@/lib/in
 import { getJournal } from "@/lib/ledger/journals";
 import { listTopBarNotices } from "@/lib/notices/top-bar";
 import { getOrganisation } from "@/lib/organisations/registry";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import {
   checkGoCardless,
   connectGoCardless,

@@ -1,5 +1,5 @@
 import { limitKeyFor } from "@/lib/auth/rate-limit";
-import { RequestLimiter } from "@/lib/ai/limits";
+import { RequestLimiter } from "@/lib/net/request-limiter";
 import { oauthAddresses } from "@/lib/ai/oauth/config";
 import { bearerToken, wwwAuthenticate } from "@/lib/ai/oauth/format";
 import { authenticateOfficeToken, type OfficeIdentity } from "@/lib/ai/oauth/tokens";

@@ -1,7 +1,7 @@
 import { writeAuditEvent } from "@/lib/audit";
 import type { CrmScope } from "@/lib/crm/access";
 import { leadScopeSql } from "@/lib/crm/leads";
-import { requireCrm } from "@/lib/crm/switch";
+import { requireCrm } from "@/lib/organisations/crm-switch";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { optionalString, requireId, requireOneOf } from "@/lib/validation";

@@ -14,7 +14,7 @@ import { approveInvoice, createInvoice } from "@/lib/invoices/service";
 import { createItem } from "@/lib/items/service";
 import { postJournal } from "@/lib/ledger/journals";
 import { abs, add, dec, type Decimal, isNegative, isZero, neg, sub, toFixedString } from "@/lib/money/decimal";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { calculateGstReturn, fileGstReturn } from "@/lib/reports/gst-return";
 import type { DemoContext } from "@/lib/demo/build/context";
 import { DEMO_YEAR_END_MONTH, dayOf, gstDueDate, gstPeriods, inMilk, lastDayOf, milkPriceFor, milkSolidsFor, nextMonth, seasonEnd } from "@/lib/demo/plan";

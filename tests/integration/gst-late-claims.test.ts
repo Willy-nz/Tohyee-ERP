@@ -7,7 +7,7 @@ import { createContact } from "@/lib/contacts/service";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { recordPayment } from "@/lib/invoices/payments";
 import { approveInvoice, createInvoice } from "@/lib/invoices/service";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import {
   calculateGstReturn,
   fileGstReturn,

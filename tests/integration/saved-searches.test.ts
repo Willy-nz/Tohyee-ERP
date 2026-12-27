@@ -16,7 +16,7 @@ import { type OutgoingEmail, setEmailSenderForTests, updateEmailSettings } from 
 import { approveInvoice, createInvoice } from "@/lib/invoices/service";
 import { getOrganisation } from "@/lib/organisations/registry";
 import { sendOrganisationSearchEmails } from "@/lib/saved-searches/emails";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { loadRecordTypes } from "@/lib/saved-searches/org-catalogue";
 import { type HomeSearch, runSearch, type SavedSearch, saveSavedSearch, type SearchResult } from "@/lib/saved-searches/service";
 import { createTrackingValue, getTrackingSetup } from "@/lib/tracking/service";

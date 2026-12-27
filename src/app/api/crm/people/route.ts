@@ -1,4 +1,5 @@
-import { json, readJson, route, searchParams, withCrm } from "@/lib/api/http";
+import { json, readJson, route, searchParams } from "@/lib/api/http";
+import { withCrm } from "@/lib/crm/http";
 import { createPerson, listPeople } from "@/lib/crm/service";
 
 /** People, optionally at one company or matching a search (example CRM2). */

@@ -24,7 +24,7 @@ import { correctJournal, getJournal, getJournalDetails, postJournal } from "@/li
 import { planVoidJournals, voidJournals } from "@/lib/ledger/void-journals";
 import { recodeLine } from "@/lib/ledger/recode";
 import { updatePeriodControls } from "@/lib/ledger/period-controls";
-import { updateOrganisationSettings } from "@/lib/organisations/settings";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { createCustomField } from "@/lib/custom-fields/service";
 import { createTrackingValue, getTrackingSetup, updateTrackingCategory } from "@/lib/tracking/service";
 import { postSpreadMonth, previewSpreadMonth, undoSpreadRun } from "@/lib/spreading/runs";

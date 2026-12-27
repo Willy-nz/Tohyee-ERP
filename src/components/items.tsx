@@ -15,7 +15,7 @@ import type { ItemLineDefaults } from "@/lib/items/lines";
 import { ITEM_TYPE_LABELS, ITEM_TYPES, type ItemType } from "@/lib/items/pricing";
 import type { Item, ItemList } from "@/lib/items/service";
 import type { TaxCode } from "@/lib/tax/codes";
-import { codesForSide, type TaxSide, unavailableNote } from "@/lib/tax/available-on";
+import { codesForSide, type TaxSide, unavailableNote } from "@/lib/tax-available-on";
 
 /**
  * Products and services on screen (examples IT1-IT9): the list hook, the

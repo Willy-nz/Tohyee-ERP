@@ -4,7 +4,7 @@ import type { OrgTx } from "@/lib/db/org-transaction";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { assertSameRequest, requestHash } from "@/lib/idempotency";
 import { cmp, dec, parseDecimalInput } from "@/lib/money/decimal";
-import { AVAILABLE_ON, AVAILABLE_ON_LABELS, type AvailableOn, isAvailableOn, type TaxSide } from "@/lib/tax/available-on";
+import { AVAILABLE_ON, AVAILABLE_ON_LABELS, type AvailableOn, isAvailableOn, type TaxSide } from "@/lib/tax-available-on";
 import { TAX_CATEGORIES, type TaxCategory } from "@/lib/tax/categories";
 import {
   optionalSource,
