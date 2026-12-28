@@ -22,7 +22,7 @@ export type OAuthClient = {
   /**
    * "built_in": Tohyee's own PowerPoint add-in. Its
    * client_id is the address of its metadata document on this server, but
-   * Tohyee knows it without reading it, and only it gets tokens for the
+   * Tohyee knows it without reading it. It only ever gets tokens for the
    * Analytics API for Office.
    */
   source: "registered" | "metadata_document" | "built_in";

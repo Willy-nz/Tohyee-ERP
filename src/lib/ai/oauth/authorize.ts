@@ -5,7 +5,7 @@ import { agentNameFrom } from "@/lib/ai/agent-names";
 import { ensureAgentAccount, listAgentAccounts, parseAgentChoice } from "@/lib/ai/agents";
 import { writeAdminAuditEvent } from "@/lib/audit";
 import { type AiAccessLevel, isAiAccessLevel, roleCeiling } from "@/lib/ai/access-levels";
-import { ClientProblem, type OAuthClient, resolveClient } from "@/lib/ai/oauth/clients";
+import { builtInOfficeClient, ClientProblem, type OAuthClient, resolveClient } from "@/lib/ai/oauth/clients";
 import { oauthAddresses } from "@/lib/ai/oauth/config";
 import {
   AUTHORIZATION_CODE_SECONDS,
@@ -100,11 +100,12 @@ export async function startAuthorization(request: Request): Promise<StartResult>
   if (query.get("code_challenge_method") !== "S256") return back("invalid_request", "PKCE with code_challenge_method=S256 is required.");
   const challenge = query.get("code_challenge");
   if (!validCodeChallenge(challenge)) return back("invalid_request", "A PKCE code_challenge is required.");
-  // Tohyee's PowerPoint add-in gets tokens for the Analytics API for Office, and only it does;
-  // every other app gets tokens for MCP.
-  const office = client.source === "built_in";
-  const audience = office ? addresses.officeResource : addresses.resource;
+  // An app that asks for the read-only Analytics API (by its address, as `resource`) gets tokens for that alone, on the same
+  // terms as Tohyee's PowerPoint add-in: the reports the person can open, and nothing it can change. Every other app gets
+  // tokens for MCP. The add-in never gets anything but the Analytics API.
   const resource = query.get("resource");
+  const office = client.source === "built_in" || (resource !== null && canonicalResource(resource) === canonicalResource(addresses.officeResource));
+  const audience = office ? addresses.officeResource : addresses.resource;
   if (resource !== null && !(office ? canonicalResource(resource) === canonicalResource(audience) : resourceIsOurs(resource, audience))) {
     return back("invalid_target", `Tokens for this app are only for ${audience}.`);
   }
@@ -158,9 +159,9 @@ export type ConsentOrganisation = { id: string; displayName: string; role: Role;
 export type ConsentDetails = {
   /**
    * "connection": an AI app (MCP), for one organisation at a chosen level.
-   * "office": Tohyee's PowerPoint add-in: read-only
-   * Analytics, as the person, in every organisation they can open
-   * Analytics in; nothing to choose.
+   * "office": read-only Analytics, as the person, in every organisation
+   * they can open Analytics in; nothing to choose. Tohyee's PowerPoint
+   * add-in ("built_in"), or another app that asked for the same.
    */
   kind: "connection" | "office";
   appName: string;
@@ -182,7 +183,7 @@ export type ConsentDetails = {
   newAgentName: string;
 };
 
-/** Whether a waiting request is for the PowerPoint add-in: the audience it was kept with is the Analytics API for Office. */
+/** Whether a waiting request is only for reading reports: the audience it was kept with is the Analytics API for Office. */
 async function isOfficeRequest(row: { resource: string }): Promise<boolean> {
   const addresses = await oauthAddresses();
   return addresses !== null && row.resource === addresses.officeResource;
@@ -202,7 +203,7 @@ export async function consentDetails(auth: AuthContext, handle: string, browserC
     appName: row.client_name,
     redirectHost: redirectHost(row.redirect_uri),
     redirectUri: row.redirect_uri,
-    detailsFrom: office ? { kind: "built_in" } : row.source === "metadata_document" ? { kind: "metadata_document", host: redirectHost(row.client_id) } : { kind: "registered" },
+    detailsFrom: row.client_id === (await builtInOfficeClient())?.clientId ? { kind: "built_in" } : row.source === "metadata_document" ? { kind: "metadata_document", host: redirectHost(row.client_id) } : { kind: "registered" },
     loopbackOnly: registered.every(isLoopbackRedirect),
     organisations,
     signedInAs: auth.user.email,
@@ -243,7 +244,7 @@ export async function decideConsent(
   }
   if (body.decision !== "allow") throw new ValidationError("Choose Allow or Don't allow.");
 
-  // The PowerPoint add-in: nothing to choose; read-only Analytics as the person.
+  // Only reading reports: nothing to choose; read-only Analytics as the person.
   const office = row.resource === addresses.officeResource;
   const choices: Array<{ organisationId: string | null; accessLevel: AiAccessLevel }> = office ? [await checkOfficeChoice(auth)] : await checkChoices(auth, body);
   const first = choices[0];
@@ -277,7 +278,7 @@ export async function decideConsent(
   return { redirectTo: backWith({ code }) };
 }
 
-/** Working PowerPoint add-in sign-ins a person has. */
+/** Working sign-ins that only read reports a person has: the PowerPoint add-in's, and other apps'. */
 export async function activeOfficeConnectionCount(userId: string): Promise<number> {
   const result = await coreQuery<{ count: string }>(
     `select count(*)::text as count from ai_access_tokens t
@@ -288,10 +289,10 @@ export async function activeOfficeConnectionCount(userId: string): Promise<numbe
   return Number(result.rows[0].count);
 }
 
-/** The PowerPoint add-in's sign-in: at most MAX_OFFICE_CONNECTIONS working at once (one per computer or browser, usually). */
+/** A sign-in that only reads reports: at most MAX_OFFICE_CONNECTIONS working at once (one per computer or browser, usually). */
 async function checkOfficeChoice(auth: AuthContext): Promise<{ organisationId: null; accessLevel: AiAccessLevel }> {
   if ((await activeOfficeConnectionCount(auth.user.id)) >= MAX_OFFICE_CONNECTIONS) {
-    throw new ConflictError(`You're already signed in to the PowerPoint add-in in ${MAX_OFFICE_CONNECTIONS} places. Sign one out under Your account › Connected apps first.`);
+    throw new ConflictError(`Apps that show your reports are already signed in as you in ${MAX_OFFICE_CONNECTIONS} places. Sign one out under Your account › Connected apps first.`);
   }
   return { organisationId: null, accessLevel: "read" };
 }

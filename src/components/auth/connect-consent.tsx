@@ -4,7 +4,7 @@ import { useState } from "react";
 import { BrandMark } from "@/components/brand-mark";
 import { Button, Field, Notice } from "@/components/ui";
 import { AI_ACCESS_LEVEL_HELP, AI_ACCESS_LEVEL_LABELS, AI_ACCESS_LEVELS, type AiAccessLevel, FULL_ACCESS_CONNECTION_WARNING } from "@/lib/ai/access-levels";
-import { APP_NAME_WARNING, LOOPBACK_WARNING } from "@/lib/ai/oauth/messages";
+import { APP_NAME_WARNING, LOOPBACK_WARNING, REPORTS_APP_WARNING } from "@/lib/ai/oauth/messages";
 import { FARM_STAFF_LEVEL_HELP, FARM_STAFF_LEVEL_LABELS } from "@/lib/ai/farm-staff";
 import { AI_TOOL_SCOPE_HELP, AI_TOOL_SCOPE_LABELS, AI_TOOL_SCOPES, type AiToolScope } from "@/lib/ai/tool-scopes";
 import type { ConsentDetails } from "@/lib/ai/oauth/authorize";
@@ -30,13 +30,15 @@ export function ConnectConsent({ handle, details }: { handle: string; details: C
 }
 
 /**
- * Tohyee's own PowerPoint add-in signing in. Nothing to
+ * An app that only reads reports signing in. Nothing to
  * choose: it reads Analytics as you, in every organisation you can open
- * Analytics in, and can't change anything. It's Tohyee's own app on this
- * server (its details aren't the app's claims), so no name warning; the
- * address it sends you back to is still shown.
+ * Analytics in, and can't change anything. Tohyee's own PowerPoint add-in
+ * is known to this server, so it has no name warning; any other app's name
+ * is its own claim and is shown as such. The address it sends you back to
+ * is always shown.
  */
 function OfficeConsent({ handle, details }: { handle: string; details: ConsentDetails }) {
+  const addIn = details.detailsFrom.kind === "built_in";
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   async function decide(decision: "allow" | "deny") {
@@ -58,12 +60,14 @@ function OfficeConsent({ handle, details }: { handle: string; details: ConsentDe
           Tohyee
         </div>
         <div>
-          <h1 className={styles.title}>Sign in to the PowerPoint add-in</h1>
-          <p className={styles.text}>Tohyee&apos;s PowerPoint add-in wants to show your Analytics reports on slides, as you.</p>
+          <h1 className={styles.title}>{addIn ? "Sign in to the PowerPoint add-in" : "Let an app show your reports"}</h1>
+          <p className={styles.text}>
+            {addIn ? "Tohyee's PowerPoint add-in wants to show your Analytics reports on slides, as you." : "An app wants to read your Analytics reports, as you. Check it's the one you're connecting."}
+          </p>
         </div>
         <dl className={styles.facts}>
-          <dt>App</dt>
-          <dd>{details.appName} (this Tohyee&apos;s own add-in)</dd>
+          <dt>{addIn ? "App" : "The app calls itself"}</dt>
+          <dd>{addIn ? `${details.appName} (this Tohyee's own add-in)` : `“${details.appName}”`}</dd>
           <dt>After you choose, you&apos;ll go back to</dt>
           <dd>
             <span className={styles.host}>{details.redirectHost}</span>
@@ -75,8 +79,10 @@ function OfficeConsent({ handle, details }: { handle: string; details: ConsentDe
         </dl>
         <p className={styles.text}>
           It only reads the Analytics reports you can see (a report viewer only the ones shared with them). It can&apos;t change anything in Tohyee, and can&apos;t see your books
-          outside Analytics. You can sign it out at any time on the slide, or under Your account › Connected apps.
+          outside Analytics. You can sign it out at any time {addIn ? "on the slide, or " : ""}under Your account › Connected apps.
         </p>
+        {addIn ? null : <Notice tone="warning">{REPORTS_APP_WARNING}</Notice>}
+        {!addIn && details.loopbackOnly ? <Notice tone="warning">{LOOPBACK_WARNING}</Notice> : null}
         {error ? <Notice tone="error">{error}</Notice> : null}
         <div className={styles.row}>
           <Button type="button" disabled={busy} onClick={() => void decide("allow")}>

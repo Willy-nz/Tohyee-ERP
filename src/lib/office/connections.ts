@@ -5,9 +5,9 @@ import { NotFoundError } from "@/lib/errors";
 import { requireId } from "@/lib/validation";
 
 /**
- * The PowerPoint add-in's sign-ins, as the person's
- * Connected apps list shows them: one per computer or browser they signed
- * in from. Never includes a token or hash.
+ * The sign-ins that only read reports, as the person's Connected apps
+ * list shows them: the PowerPoint add-in's (one per computer or browser)
+ * and other apps'. Never includes a token or hash.
  */
 export type OfficeConnection = {
   id: string;
@@ -28,7 +28,7 @@ function toConnection(row: Row): OfficeConnection {
   return { id: row.id, name: row.name, createdAt: row.created_at, lastUsedAt: row.last_used_at, expired: row.expired, revokedAt: row.revoked_at };
 }
 
-/** The signed-in person's own PowerPoint add-in sign-ins, working ones first, newest first; at most 50. */
+/** The signed-in person's own report-reading sign-ins, working ones first, newest first; at most 50. */
 export async function listOfficeConnections(auth: AuthContext): Promise<OfficeConnection[]> {
   const result = await coreQuery<Row>(
     `select ${COLUMNS} from ai_access_tokens t
@@ -39,7 +39,7 @@ export async function listOfficeConnections(auth: AuthContext): Promise<OfficeCo
   return result.rows.map(toConnection);
 }
 
-/** Signs one of the person's own PowerPoint add-in sign-ins out, straight away. Twice is fine. */
+/** Signs one of the person's own report-reading sign-ins out, straight away. Twice is fine. */
 export async function disconnectOfficeConnection(auth: AuthContext, idInput: unknown): Promise<OfficeConnection> {
   const id = requireId(idInput, "connectionId");
   return withCoreTransaction(async (client) => {

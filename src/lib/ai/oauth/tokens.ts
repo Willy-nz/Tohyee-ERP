@@ -4,7 +4,7 @@ import { writeAdminAuditEvent } from "@/lib/audit";
 import type { AiAccessLevel } from "@/lib/ai/access-levels";
 import { AI_ACCESS_LEVEL_LABELS } from "@/lib/ai/access-levels";
 import { ensureAgentMembership } from "@/lib/ai/agents";
-import { markClientUsed } from "@/lib/ai/oauth/clients";
+import { builtInOfficeClient, markClientUsed } from "@/lib/ai/oauth/clients";
 import { type OAuthAddresses, oauthAddresses } from "@/lib/ai/oauth/config";
 import {
   ACCESS_TOKEN_PREFIX,
@@ -70,8 +70,9 @@ async function needAddresses(): Promise<OAuthAddresses> {
 
 /**
  * The audience check on the token endpoint (RFC 8707): an AI app's tokens
- * are for MCP, the PowerPoint add-in's for the Analytics API for Office
- *, and a `resource` asked for must be that one.
+ * are for MCP, those of an app that only reads reports (the PowerPoint
+ * add-in's too) for the Analytics API for Office, and a `resource` asked
+ * for must be the one the person allowed.
  */
 function checkResource(form: Form, bound: string, addresses: OAuthAddresses, kind: "connection" | "office" = "connection"): void {
   const expected = kind === "office" ? addresses.officeResource : addresses.resource;
@@ -264,8 +265,10 @@ export async function exchangeCode(form: Form): Promise<TokenAnswer> {
   }
   const { row, email } = outcome;
   if (outcome.kind === "office") {
-    await sendSecurityAlert(email, "you signed in to the PowerPoint add-in", [
-      `"${row.client_name}" was signed in to Tohyee as you. It can read the Analytics reports you can see, in every organisation you belong to, and can't change anything.`,
+    const addIn = row.client_id === (await builtInOfficeClient())?.clientId;
+    if (!addIn) await markClientUsed(row.client_id);
+    await sendSecurityAlert(email, addIn ? "you signed in to the PowerPoint add-in" : "an app was allowed to show your reports", [
+      `"${row.client_name}"${addIn ? "" : ` (sending you back to ${redirectHost(row.redirect_uri)})`} was signed in to Tohyee as you. It can read the Analytics reports you can see, in every organisation you belong to, and can't change anything.`,
       "You can see and sign it out under Your account › Connected apps in Tohyee.",
     ]);
     return outcome.answer;
@@ -284,7 +287,7 @@ export async function exchangeCode(form: Form): Promise<TokenAnswer> {
 }
 
 /**
- * The PowerPoint add-in's code swapped for its connection and first tokens
+ * A code for reading reports (the PowerPoint add-in's, or another app's) swapped for its connection and first tokens
  *: the person's, not one organisation's, always
  * the read level; which organisations it reaches is checked on every request.
  * Inside the exchange's transaction.

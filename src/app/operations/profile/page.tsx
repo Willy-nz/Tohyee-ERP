@@ -226,7 +226,8 @@ type ConnectedApp = { id: string; name: string; createdAt: string; lastUsedAt: s
 
 /**
  * Apps signed in to Tohyee as you that aren't tied to one organisation: the
- * PowerPoint add-in, one row per computer or browser.
+ * PowerPoint add-in, one row per computer or browser, and any other app
+ * allowed to read their reports.
  * AI apps are on each organisation's AI page. Shown once there is one.
  */
 function ConnectedAppsCard() {
@@ -239,14 +240,14 @@ function ConnectedAppsCard() {
   async function end(id: string) {
     try {
       await api("/api/auth/connected-apps", { method: "DELETE", body: { id } });
-      setStatus({ tone: "success", text: "Signed out. The add-in on that computer asks you to sign in again." });
+      setStatus({ tone: "success", text: "Signed out. It asks you to sign in again before it shows any more reports." });
       loaded.reload();
     } catch (caught) {
       setStatus({ tone: "error", text: errorMessage(caught) });
     }
   }
   return (
-    <Card title="Connected apps" description="The PowerPoint add-in signs in as you on each computer or browser you use it in. It only reads Analytics. AI apps are on each organisation's AI page.">
+    <Card title="Connected apps" description="Apps that show your reports, like the PowerPoint add-in on each computer you use it on. They only read Analytics. AI apps are on each organisation's AI page.">
       {status ? <Notice tone={status.tone}>{status.text}</Notice> : null}
       {loaded.error ? <Notice tone="error">{loaded.error}</Notice> : null}
       {working.length ? (

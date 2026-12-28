@@ -16,7 +16,8 @@ import { addPersonNames, loadMemberNames } from "@/lib/people/names";
 /*
  * The Analytics API for Office: what the
  * PowerPoint add-in on a slide reads. Authenticated only by
- * `Authorization: Bearer <access token>` from the add-in's own sign-in;
+ * `Authorization: Bearer <access token>` from a sign-in for reading reports
+ * (the add-in's, or another app's the person allowed);
  * session cookies are ignored (the slide is framed by Office, where a
  * cookie wouldn't be sent anyway), and so are AI keys and AI apps' MCP
  * tokens. It acts as the signed-in person with their role in the

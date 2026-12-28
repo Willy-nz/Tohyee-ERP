@@ -283,22 +283,62 @@ describeWithDatabase("PowerPoint add-in for Analytics", () => {
     expect(row.rows).toEqual([{ kind: "office", organisation_id: null, access_level: "read", resource: OFFICE_RESOURCE }]);
   });
 
-  it("gives the add-in only Office tokens and other apps only MCP tokens", async () => {
+  it("gives the add-in only Office tokens, and its code only to its own page", async () => {
     const { challenge } = pkce();
     // The add-in asking for MCP: refused, back to its own page.
     const asksMcp = await authorize({ response_type: "code", client_id: CLIENT_ID, redirect_uri: REDIRECT, code_challenge: challenge, code_challenge_method: "S256", resource: MCP_RESOURCE });
     expect(new URL(asksMcp.location).searchParams.get("error")).toBe("invalid_target");
     const asksOrigin = await authorize({ response_type: "code", client_id: CLIENT_ID, redirect_uri: REDIRECT, code_challenge: challenge, code_challenge_method: "S256", resource: PUBLIC });
     expect(new URL(asksOrigin.location).searchParams.get("error")).toBe("invalid_target");
-    // Another app asking for the Office API: refused.
-    const registered = await read(
-      await registerRoute.POST(new Request(`${PUBLIC}/api/oauth/register`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ client_name: "Tohyee for PowerPoint", redirect_uris: ["https://evil.example.com/cb"] }) }), noContext),
-    );
-    const other = await authorize({ response_type: "code", client_id: registered.body.client_id, redirect_uri: "https://evil.example.com/cb", code_challenge: challenge, code_challenge_method: "S256", resource: OFFICE_RESOURCE });
-    expect(new URL(other.location).searchParams.get("error")).toBe("invalid_target");
     // Only Tohyee's own page can receive the add-in's code.
     const elsewhere = await authorize({ response_type: "code", client_id: CLIENT_ID, redirect_uri: "https://evil.example.com/cb", code_challenge: challenge, code_challenge_method: "S256", resource: OFFICE_RESOURCE });
     expect(elsewhere.location).toContain("/connect/problem?reason=redirect");
+  });
+
+  it("lets another app read reports when the person allows it, shown as the app it is and with nothing more than the add-in gets", async () => {
+    const redirect = "https://home.example.net:8443/api/reports/signed-in";
+    const register = async () =>
+      (await read(
+        await registerRoute.POST(new Request(`${PUBLIC}/api/oauth/register`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ client_name: "Tohyee for PowerPoint", redirect_uris: [redirect] }) }), noContext),
+      )).body.client_id as string;
+    const id = await register();
+    const { verifier, challenge } = pkce();
+    const ask = { response_type: "code", client_id: id, redirect_uri: redirect, code_challenge: challenge, code_challenge_method: "S256", resource: OFFICE_RESOURCE };
+    const started = await authorize(ask);
+    // It can't pass itself off as the add-in, whatever it calls itself.
+    expect(await consentDetails({ sessionId: "x", user: client }, started.handle!, started.cookie)).toMatchObject({ kind: "office", detailsFrom: { kind: "registered" }, redirectHost: "home.example.net:8443", loopbackOnly: false, agents: [] });
+    const decide = async (handle: string, browser: string, decision: string) =>
+      new URL(((await (await consentRoute.POST(apiRequest(`/api/oauth/requests/${handle}`, { method: "POST", cookie: `${clientCookie}; ${OAUTH_BROWSER_COOKIE}=${browser}`, body: { decision } }), params({ handle }))).json()) as Json).redirectTo as string);
+    const code = (await decide(started.handle!, started.cookie!, "allow")).searchParams.get("code")!;
+    // The code isn't good for MCP.
+    const again = await authorize(ask);
+    const second = (await decide(again.handle!, again.cookie!, "allow")).searchParams.get("code")!;
+    expect((await token({ grant_type: "authorization_code", code: second, client_id: id, redirect_uri: redirect, code_verifier: verifier, resource: MCP_RESOURCE })).body.error).toBe("invalid_target");
+    const answer = await token({ grant_type: "authorization_code", code, client_id: id, redirect_uri: redirect, code_verifier: verifier, resource: OFFICE_RESOURCE });
+    expect(answer.status).toBe(200);
+    const access = answer.body.access_token as string;
+    expect((await mcp(access)).status).toBe(401);
+    // As the person: a report viewer's app sees what's shared with them, runs only its saved tiles, and can't type a question.
+    const reports = await read(await officeReportsRoute.GET(officeGet(`/api/office/reports?organisationId=${ORG}`, { bearer: access }), noContext));
+    expect(reports.body.reports.map((report: Json) => report.id)).toEqual([sharedId]);
+    expect((await officeQueryRoute.POST(officePost("/api/office/query", access, { organisationId: ORG, dashboardId: sharedId, tileId: "regions" }), noContext)).status).toBe(200);
+    expect((await officeQueryRoute.POST(officePost("/api/office/query", access, { organisationId: ORG, dashboardId: privateId, tileId: "regions" }), noContext)).status).toBe(404);
+    expect((await officeQueryRoute.POST(officePost("/api/office/query", access, { organisationId: ORG, query: salesTile("x").query }), noContext)).status).toBeGreaterThanOrEqual(400);
+    // It keeps working through a refresh, isn't cleared out as an unused app, and stops when the person signs it out.
+    await coreQuery("update oauth_clients set created_at = now() - interval '3 days' where client_id = $1", [id]);
+    await register();
+    const next = await token({ grant_type: "refresh_token", refresh_token: answer.body.refresh_token as string, client_id: id, resource: OFFICE_RESOURCE });
+    expect(next.status).toBe(200);
+    expect((await coreQuery("select 1 from oauth_clients where client_id = $1", [id])).rowCount).toBe(1);
+    const mine = await coreQuery<{ id: string }>("select id::text from ai_access_tokens where user_id = $1 and oauth_client_id = $2 and revoked_at is null", [client.id, id]);
+    expect(mine.rows).toHaveLength(1);
+    await connectedAppsRoute.DELETE(apiRequest("/api/auth/connected-apps", { method: "DELETE", cookie: clientCookie, body: { id: mine.rows[0].id } }), noContext);
+    expect((await officeMeRoute.GET(officeGet("/api/office/me", { bearer: next.body.access_token as string }), noContext)).status).toBe(401);
+    // Saying no goes back with no code. An app that doesn't ask for reports still gets the AI app screen.
+    const third = await authorize(ask);
+    expect((await decide(third.handle!, third.cookie!, "deny")).searchParams.get("error")).toBe("access_denied");
+    const plain = await authorize({ ...ask, resource: undefined });
+    expect(await consentDetails({ sessionId: "x", user: owner }, plain.handle!, plain.cookie)).toMatchObject({ kind: "connection" });
   });
 
   it("refuses an MCP token, an AI key and a session at the Office API, and an Office token at MCP", async () => {

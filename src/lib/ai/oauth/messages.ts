@@ -24,5 +24,8 @@ export const APP_NAME_WARNING =
   "Tohyee can't check an app's name: any app can call itself “Claude” or “ChatGPT”. Only allow this if you started connecting this app yourself just now, and the address it sends you back to is one you expect (claude.ai for Claude, chatgpt.com for ChatGPT).";
 
 /** Shown when the app can only send people back to this computer. */
+/** For an app that only reads reports, other than Tohyee's own PowerPoint add-in. */
+export const REPORTS_APP_WARNING =
+  "This isn't one of Tohyee's own apps, and Tohyee can't check its name. Only allow it if you started connecting it yourself just now, and the address it sends you back to is one you expect.";
 export const LOOPBACK_WARNING =
   "This app sends you back to an address on this computer (localhost). Any program running on your computer can use such an address, so only allow it if you're connecting an app on this computer, such as Claude Code, right now.";

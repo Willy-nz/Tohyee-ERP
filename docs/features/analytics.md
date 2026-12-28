@@ -28,6 +28,15 @@ which area.
   account › Connected apps and can be signed out. **Not yet tried in real
   PowerPoint** (Windows, Mac or web): built from Microsoft's docs and tested
   in Chromium with Office.js stubbed.
+- **Reports in other apps.** An app the person allows can show the Analytics
+  reports they can open, on the same terms as the PowerPoint add-in: it
+  reads saved reports and their figures as them (a report viewer only
+  reports shared with them), never a typed question, the tables or the
+  books, and changes nothing. It asks for `<remote>/api/office` when it
+  signs in; the screen says it isn't Tohyee's own app and where it goes
+  back to. It's listed under Your account › Connected apps, where it can be
+  signed out, and the person gets an email when it's allowed. Needs https
+  remote access. There's nothing to switch on.
 - **Analytics, step 1: A module
   switched on per organisation, with its own app at `/analytics`. A server
   admin chooses each organisation's folder on the server (server settings ›

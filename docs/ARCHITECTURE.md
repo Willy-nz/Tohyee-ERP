@@ -351,7 +351,10 @@ re-runs the whole sequence.
   `api()` call goes through `setApiTransport` to `/api/office` with the
   token (anything else refused). Only `/office/powerpoint` may be framed by
   Office's hosts (`src/lib/office/csp.ts`); everything else stays
-  frame-ancestors 'self'.
+  frame-ancestors 'self'. Another app gets the same read-only sign-in by
+  asking for that audience (`resource=<remote>/api/office`) as it signs in:
+  it registers like an AI app does, and the consent screen shows its name
+  as its own claim, with the address it goes back to.
 - AI apps can sign in instead of using a key:
   Tohyee is both the MCP resource server and its own OAuth 2.1
   authorisation server, only on the https remote access address (the
