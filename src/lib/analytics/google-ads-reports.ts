@@ -37,10 +37,10 @@ export const GADS_TABLES: GadsTable[] = [
     table: "google_ads_campaign_days",
     label: "Google Ads by campaign",
     noun: "campaign days",
-    description: `Each campaign's results each day, with its status. ${COMMON}`,
+    description: `Each campaign's results each day, with its status and type. campaign_type "Video (YouTube)" is a video campaign: its ads run on YouTube and Google's video partner sites. Performance Max and Demand Gen campaigns can also show on YouTube among other places, and Google's campaign totals here don't say how much, so don't count them as YouTube spend. ${COMMON}`,
     resource: "campaign",
-    fields: ["segments.date", "campaign.id", "campaign.name", "campaign.status", ...METRIC_FIELDS],
-    columns: [{ name: "date", type: "DATE" }, { name: "campaign_id", type: "VARCHAR" }, { name: "campaign", type: "VARCHAR" }, { name: "campaign_status", type: "VARCHAR" }, ...METRIC_COLUMNS],
+    fields: ["segments.date", "campaign.id", "campaign.name", "campaign.status", ...METRIC_FIELDS, "campaign.advertising_channel_type"],
+    columns: [{ name: "date", type: "DATE" }, { name: "campaign_id", type: "VARCHAR" }, { name: "campaign", type: "VARCHAR" }, { name: "campaign_status", type: "VARCHAR" }, ...METRIC_COLUMNS, { name: "campaign_type", type: "VARCHAR" }],
   },
   {
     table: "google_ads_ad_group_days",
@@ -99,7 +99,7 @@ export function customerId(value: unknown): string | null {
 
 export type GadsRow = {
   segments?: { date?: string };
-  campaign?: { id?: string; name?: string; status?: string };
+  campaign?: { id?: string; name?: string; status?: string; advertisingChannelType?: string };
   adGroup?: { id?: string; name?: string };
   adGroupCriterion?: { keyword?: { text?: string; matchType?: string } };
   metrics?: { costMicros?: string; clicks?: string; impressions?: string; conversions?: number | string; conversionsValue?: number | string };
@@ -127,6 +127,15 @@ export function amount(value: unknown): string {
 const STATUS: Record<string, string> = { ENABLED: "Enabled", PAUSED: "Paused", REMOVED: "Removed" };
 const MATCH: Record<string, string> = { EXACT: "Exact", PHRASE: "Phrase", BROAD: "Broad" };
 
+const CAMPAIGN_TYPES: Record<string, string> = { VIDEO: "Video (YouTube)", MULTI_CHANNEL: "App", UNSPECIFIED: "Unknown" };
+
+/** Google's campaign type in words ("PERFORMANCE_MAX" is "Performance Max"); one Google adds later reads the same way. */
+export function campaignType(value: unknown): string | null {
+  const type = text(value, 60);
+  if (!type) return null;
+  return CAMPAIGN_TYPES[type] ?? type.toLowerCase().split("_").filter(Boolean).map((word) => word[0].toUpperCase() + word.slice(1)).join(" ");
+}
+
 export function gadsRows(table: GadsTable, rows: GadsRow[], currency: string | null): Array<Array<string | null>> {
   const out: Array<Array<string | null>> = [];
   for (const row of rows) {
@@ -134,7 +143,7 @@ export function gadsRows(table: GadsTable, rows: GadsRow[], currency: string | n
     if (!date) continue;
     const metrics = [micros(row.metrics?.costMicros), count(row.metrics?.clicks), count(row.metrics?.impressions), amount(row.metrics?.conversions), amount(row.metrics?.conversionsValue), currency];
     if (table.resource === "campaign") {
-      out.push([date, text(row.campaign?.id, 30), text(row.campaign?.name), STATUS[row.campaign?.status ?? ""] ?? text(row.campaign?.status, 30), ...metrics]);
+      out.push([date, text(row.campaign?.id, 30), text(row.campaign?.name), STATUS[row.campaign?.status ?? ""] ?? text(row.campaign?.status, 30), ...metrics, campaignType(row.campaign?.advertisingChannelType)]);
     } else if (table.resource === "ad_group") {
       out.push([date, text(row.campaign?.name), text(row.adGroup?.id, 30), text(row.adGroup?.name), ...metrics]);
     } else {

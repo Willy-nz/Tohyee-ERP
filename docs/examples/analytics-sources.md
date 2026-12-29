@@ -267,9 +267,55 @@ Nothing posts; spend is in Analytics to set beside Advertising (6000).
   be saved before signing in and stays after disconnecting. Without it,
   listing accounts or loading says "Add the Google Ads developer token
   first". A viewer can't see or change it.
+- **GADS9 Campaign type** (added 30 Dec 2026, following common practice, not
+  yet reviewed). Each campaign day ends with campaign_type. "Pendants NZ", a
+  video campaign, is "Video (YouTube)": its ads run on YouTube and on
+  Google's video partner sites. Others are Search, Shopping, Display,
+  Performance Max, Demand Gen, App and so on; a type Google adds later is
+  shown in the same way. Performance Max and Demand Gen can show ads on
+  YouTube among other places, and the campaign's total doesn't say how much,
+  so they're never called YouTube spend. A table loaded before this gets the
+  column at its next load, and reports saved before it give the same figures.
 
 Tests: `tests/integration/analytics-google-business-ads.test.ts` and
 `tests/unit/analytics-google-business-ads.test.ts`.
+
+## Analytics: YouTube (YT1-YT8; built by Claude 30 Dec 2026, following common practice, not yet reviewed)
+
+Built like Business Profile, for a business's own channel. Nothing posts.
+Made-up figures; Google is a canned fake in the tests, and this has not been
+tried with a real account.
+
+- **YT1 Signing in** through the shared Google address asks for two
+  read-only permissions (`youtube.readonly` and `yt-analytics.readonly`).
+  Unticking either is refused, and nothing is saved. A viewer can't start it.
+- **YT2 Choosing the channel:** the channels the signed-in account owns
+  ("Silver Leaf NZ (@silverleafnz)"); only one of those can be chosen.
+  Choosing another later drops what was loaded.
+- **YT3 Loading:** each load asks for 400 days up to today in Pacific time
+  and replaces both tables together, so loading twice gives the same rows.
+  At 9am on 30 December in New Zealand, today is still 29 December there.
+  YouTube takes 2 to 3 days to finish a day's figures and leaves out days it
+  hasn't finished; Tohyee doesn't show those as 0.
+- **YT4 YouTube by day:** 26 December: 120 views, 190 minutes watched, 95
+  seconds a view on average, 12 likes, 2 comments, 3 shares, 4 subscribers
+  gained and 1 lost.
+- **YT5 YouTube videos:** the newest 1,000 (found among the latest 5,000
+  uploads YouTube lists), each with its total views, likes and comments so
+  far. "Casting a leaf pendant", published 20 December 02:30 UTC, is dated
+  19 December (Pacific), 1:02:03 long (3,723 seconds). Comments YouTube
+  doesn't give are blank, not 0. YouTube's video details don't say whether a
+  video is a Short, so Tohyee doesn't either.
+- **YT6 Problems:** a used-up limit, an API that isn't enabled, a channel the
+  account doesn't own and an account with no channel are each explained; what
+  was loaded before stays.
+- **YT7 Disconnecting** as GBP7.
+- **YT8 Names kept:** new sources and shaped tables can't start with
+  youtube_. If one made earlier does (youtube_mine), connecting is refused
+  and names it, because loading replaces every youtube_ table.
+
+Tests: `tests/integration/analytics-youtube.test.ts` and
+`tests/unit/analytics-youtube.test.ts`.
 
 ## Analytics: a Facebook Page, its Instagram account and Meta ads (META1-META10; built by Claude 31 Oct 2026, following common practice, not yet reviewed)
 

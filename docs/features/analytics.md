@@ -158,6 +158,21 @@ which area.
   Google Cloud, enable the Google Search Console API and add the
   `webmasters.readonly` scope. Tested with a fake Google only; it hasn't
   been tried with a real Search Console property.
+- **Analytics: YouTube** (examples YT1-YT8, tenant migration 0365). In Data sources › Add data source ›
+  YouTube, an admin signs in with the Google account that owns the channel
+  (read-only) and chooses it. Two tables load nightly and by Refresh now:
+  YouTube by day (views, watch time, average view length, likes, comments,
+  shares, subscribers gained and lost, about 13 months) and YouTube videos
+  (the newest 1,000 with their totals so far). Days are Pacific time and the
+  newest 2 to 3 aren't there yet. It doesn't say which videos are Shorts. In
+  the Google app's Cloud project, enable the YouTube Data API v3 and the
+  YouTube Analytics API and add the `youtube.readonly` and
+  `yt-analytics.readonly` scopes. Tested with a fake Google only; not tried
+  with a real account.
+- **Analytics: Google Ads campaign types** (example GADS9). Google Ads by campaign has a
+  campaign type, so video campaigns ("Video (YouTube)") can be told from
+  Search, Shopping and the rest. Performance Max and Demand Gen aren't
+  counted as YouTube. Not tried with a real account.
 - **Analytics: Meta (Facebook and Instagram)** (examples META1-META10, tenant migration 0211). In Data
   sources › Add data source › Meta, an admin first follows **Set up Meta**,
   a guided page: make a free Meta app (type Business), add Facebook Login

@@ -14,7 +14,7 @@ import { ReportEmailsCard } from "@/components/analytics-report-emails";
 import { GoogleAnalyticsCard } from "@/components/analytics-google-analytics";
 import { SearchConsoleCard } from "@/components/analytics-search-console";
 import { MerchantCenterCard } from "@/components/analytics-merchant-center";
-import { BUSINESS_PROFILE, GOOGLE_ADS, GoogleSourceCard } from "@/components/analytics-google-source";
+import { BUSINESS_PROFILE, GOOGLE_ADS, GoogleSourceCard, YOUTUBE } from "@/components/analytics-google-source";
 import { MetaCard } from "@/components/analytics-meta";
 import { useSearchParams } from "next/navigation";
 import type { ColumnKind, InspectedColumn, SourceFile } from "@/lib/analytics/engine";
@@ -88,9 +88,10 @@ export function DataSourcesPage({ organisationId }: { organisationId: string }) 
   const merchantReturned = merchantReturn
     ? { ok: merchantReturn === "connected", message: merchantReturn === "connected" ? "Signed in with Google. Choose the Merchant Center account to load." : (params.get("message") ?? "Connecting didn't work.") }
     : null;
-  // Back from signing in to Business Profile or Google Ads.
+  // Back from signing in to Business Profile, Google Ads or YouTube.
   const profileReturn = params.get("googleBusinessProfile");
   const adsReturn = params.get("googleAds");
+  const youtubeReturn = params.get("youtube");
   const backFrom = (value: string | null, what: string) =>
     value ? { ok: value === "connected", message: value === "connected" ? `Signed in with Google. Choose the ${what} to load.` : (params.get("message") ?? "Connecting didn't work.") } : null;
   // Back from signing in to Meta.
@@ -98,8 +99,8 @@ export function DataSourcesPage({ organisationId }: { organisationId: string }) 
   const metaReturned = metaReturn
     ? { ok: metaReturn === "connected", message: metaReturn === "connected" ? "Signed in with Facebook. Choose the Page to load." : (params.get("message") ?? "Connecting didn't work.") }
     : null;
-  const [tab, setTab] = useState<"sources" | "connect" | "history">(googleReturn || searchReturn || merchantReturn || profileReturn || adsReturn || metaReturn ? "connect" : "sources");
-  const [connector, setConnector] = useState<Connector | null>(googleReturn ? "google-analytics" : searchReturn ? "google-search-console" : merchantReturn ? "google-merchant-center" : profileReturn ? "google-business-profile" : adsReturn ? "google-ads" : metaReturn ? "meta" : null);
+  const [tab, setTab] = useState<"sources" | "connect" | "history">(googleReturn || searchReturn || merchantReturn || profileReturn || adsReturn || youtubeReturn || metaReturn ? "connect" : "sources");
+  const [connector, setConnector] = useState<Connector | null>(googleReturn ? "google-analytics" : searchReturn ? "google-search-console" : merchantReturn ? "google-merchant-center" : profileReturn ? "google-business-profile" : adsReturn ? "google-ads" : youtubeReturn ? "youtube" : metaReturn ? "meta" : null);
   // Counts each choice of a connector card, so choosing the same one again moves the page too.
   const [chosenAt, setChosenAt] = useState(0);
   const setUpStart = useRef<HTMLDivElement>(null);
@@ -149,7 +150,7 @@ export function DataSourcesPage({ organisationId }: { organisationId: string }) 
           This organisation doesn&apos;t have an analytics folder yet. A server admin chooses it on the server computer, in the
           server settings under Analytics folders. Tohyee only reads files in that folder.
         </Notice>
-      ) : tab === "connect" && connector && connector !== "books" && connector !== "google-analytics" && connector !== "google-search-console" && connector !== "google-merchant-center" && connector !== "google-business-profile" && connector !== "google-ads" && connector !== "meta" && connector !== "shopify" && !isDatabaseConnector(connector) && !data.folder.readable ? (
+      ) : tab === "connect" && connector && connector !== "books" && connector !== "google-analytics" && connector !== "google-search-console" && connector !== "google-merchant-center" && connector !== "google-business-profile" && connector !== "google-ads" && connector !== "youtube" && connector !== "meta" && connector !== "shopify" && !isDatabaseConnector(connector) && !data.folder.readable ? (
         <Notice tone="error">Tohyee can&apos;t open this organisation&apos;s analytics folder. A server admin needs to check it still exists.</Notice>
       ) : null}
 
@@ -225,6 +226,8 @@ export function DataSourcesPage({ organisationId }: { organisationId: string }) 
       {tab === "sources" ? <GoogleSourceCard key={`gbp-list-${organisationId}`} spec={BUSINESS_PROFILE} organisationId={organisationId} canManage={data.canManage} onlyIfConnected onChanged={overview.reload} /> : null}
       {tab === "connect" && connector === "google-ads" ? <GoogleSourceCard key={`gads-${organisationId}`} spec={GOOGLE_ADS} organisationId={organisationId} canManage={data.canManage} returned={backFrom(adsReturn, "Google Ads account")} onChanged={overview.reload} /> : null}
       {tab === "sources" ? <GoogleSourceCard key={`gads-list-${organisationId}`} spec={GOOGLE_ADS} organisationId={organisationId} canManage={data.canManage} onlyIfConnected onChanged={overview.reload} /> : null}
+      {tab === "connect" && connector === "youtube" ? <GoogleSourceCard key={`youtube-${organisationId}`} spec={YOUTUBE} organisationId={organisationId} canManage={data.canManage} returned={backFrom(youtubeReturn, "YouTube channel")} onChanged={overview.reload} /> : null}
+      {tab === "sources" ? <GoogleSourceCard key={`youtube-list-${organisationId}`} spec={YOUTUBE} organisationId={organisationId} canManage={data.canManage} onlyIfConnected onChanged={overview.reload} /> : null}
       {tab === "connect" && connector === "meta" ? <MetaCard key={`meta-${organisationId}`} organisationId={organisationId} canManage={data.canManage} returned={metaReturned} onChanged={overview.reload} /> : null}
       {tab === "sources" ? <MetaCard key={`meta-list-${organisationId}`} organisationId={organisationId} canManage={data.canManage} onlyIfConnected onChanged={overview.reload} /> : null}
 

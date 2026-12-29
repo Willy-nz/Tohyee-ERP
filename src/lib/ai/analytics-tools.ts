@@ -44,6 +44,8 @@ import { GMC_LOAD_TABLE_NAME, GMC_TABLES } from "@/lib/analytics/merchant-center
 import { refreshGmc } from "@/lib/analytics/merchant-center";
 import { GBP_LOAD_TABLE_NAME, GBP_TABLES } from "@/lib/analytics/business-profile-reports";
 import { GADS_LOAD_TABLE_NAME, GADS_TABLES } from "@/lib/analytics/google-ads-reports";
+import { YT_LOAD_TABLE_NAME, YT_TABLES } from "@/lib/analytics/youtube-reports";
+import { youtube } from "@/lib/analytics/youtube";
 import { businessProfile } from "@/lib/analytics/business-profile";
 import { googleAds } from "@/lib/analytics/google-ads";
 import { SHOPIFY_TABLES } from "@/lib/analytics/shopify-tables";
@@ -158,6 +160,7 @@ function tableSource(name: string, sources: Map<string, string>, shaped: Map<str
   if (GMC_TABLES.some((table) => table.table === name)) return "Google Merchant Center";
   if (GBP_TABLES.some((table) => table.table === name)) return "Google Business Profile";
   if (GADS_TABLES.some((table) => table.table === name)) return "Google Ads";
+  if (YT_TABLES.some((table) => table.table === name)) return "YouTube";
   if (META_TABLES.some((table) => table.table === name)) return "Meta (Facebook and Instagram)";
   if (name.startsWith("tohyee_farm_")) return "Tohyee farm records";
   if (name.startsWith("tohyee_crm_")) return "Tohyee CRM";
@@ -811,7 +814,7 @@ const REPORT_DATES: JsonSchema = {
   properties: { preset: { type: "string", enum: DATE_PRESETS.map((preset) => preset.value) }, from: DATE, to: DATE },
 };
 
-const BUILT_IN_NAMES: Record<string, string> = { books: "Books and CRM", shopify: "Shopify", ga: "Google Analytics", gsc: "Google Search Console", gmc: "Google Merchant Center", gbp: "Google Business Profile", gads: "Google Ads", meta: "Meta" };
+const BUILT_IN_NAMES: Record<string, string> = { books: "Books and CRM", shopify: "Shopify", ga: "Google Analytics", gsc: "Google Search Console", gmc: "Google Merchant Center", gbp: "Google Business Profile", gads: "Google Ads", youtube: "YouTube", meta: "Meta" };
 
 // --- The tools ---------------------------------------------------------------
 
@@ -1239,7 +1242,7 @@ export const ANALYTICS_WRITE_TOOLS: AiTool[] = [
             continue;
           }
           const key = loadKeyOf(table).tableName;
-          const builtIn: Record<string, string> = { [BOOKS_TABLE_NAME]: "books", [SHOPIFY_LOAD_TABLE_NAME]: "shopify", [GA_LOAD_TABLE_NAME]: "ga", [GSC_LOAD_TABLE_NAME]: "gsc", [GMC_LOAD_TABLE_NAME]: "gmc", [GBP_LOAD_TABLE_NAME]: "gbp", [GADS_LOAD_TABLE_NAME]: "gads", [META_LOAD_TABLE_NAME]: "meta" };
+          const builtIn: Record<string, string> = { [BOOKS_TABLE_NAME]: "books", [SHOPIFY_LOAD_TABLE_NAME]: "shopify", [GA_LOAD_TABLE_NAME]: "ga", [GSC_LOAD_TABLE_NAME]: "gsc", [GMC_LOAD_TABLE_NAME]: "gmc", [GBP_LOAD_TABLE_NAME]: "gbp", [GADS_LOAD_TABLE_NAME]: "gads", [YT_LOAD_TABLE_NAME]: "youtube", [META_LOAD_TABLE_NAME]: "meta" };
           const source = sources.find((entry) => entry.tableName === table);
           const shape = shapes.find((entry) => entry.tableName === table);
           const plan = builtIn[key]
@@ -1279,6 +1282,8 @@ export const ANALYTICS_WRITE_TOOLS: AiTool[] = [
                     ? await businessProfile.refresh(organisation, actor, "manual")
                     : load.kind === "gads"
                     ? await googleAds.refresh(organisation, actor, "manual")
+                    : load.kind === "youtube"
+                    ? await youtube.refresh(organisation, actor, "manual")
                     : load.kind === "meta"
                       ? await refreshMeta(organisation, actor, "manual")
                       : load.kind === "source"
