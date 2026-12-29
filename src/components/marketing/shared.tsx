@@ -11,6 +11,7 @@ import { formatDate, formatMoney } from "@/lib/format";
 import type { Ad } from "@/lib/marketing/ads";
 import type { MarketingCampaign } from "@/lib/marketing/campaigns";
 import { AD_CHANNEL_WORDS, AD_FORMAT_WORDS, AD_STAGE_WORDS, type AdStage } from "@/lib/marketing/rules";
+import type { PostFigures } from "@/lib/marketing/verdicts";
 import styles from "./marketing.module.css";
 
 export const STATUS_WORDS: Record<CampaignStatus, string> = { planned: "Planned", active: "Running", finished: "Finished" };
@@ -27,6 +28,7 @@ export function datesWords(from: string | null, to: string | null): string {
   if (from && to) return from === to ? formatDate(from) : `${formatDate(from)} to ${formatDate(to)}`;
   return from ? `From ${formatDate(from)}` : to ? `Until ${formatDate(to)}` : "No dates yet";
 }
+export const POST_SOURCE_WORDS: Record<PostFigures["source"], string> = { instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok", youtube: "YouTube" };
 export const whole = (value: number) => value.toLocaleString("en-NZ");
 export const moneyIn = (value: string, currency: string) => `${currency ? `${currency} ` : ""}${formatMoney(value)}`;
 export const pictureUrl = (organisationId: string, ad: Pick<Ad, "id" | "pictureId">) => `/api/marketing/ads/${ad.id}/picture?organisationId=${encodeURIComponent(organisationId)}&v=${ad.pictureId}`;
@@ -45,7 +47,7 @@ export function AdCard({ organisationId, ad, showCampaign = true }: { organisati
         {showCampaign && ad.campaignName ? <span className={styles.quiet}>{ad.campaignName}</span> : null}
         {ad.plannedOn ? <span className={styles.quiet}>{formatDate(ad.plannedOn)}</span> : null}
       </span>
-      <StageBadge stage={ad.stage} />
+      {ad.toCheck ? <Badge tone="blue">From AI, to check</Badge> : <StageBadge stage={ad.stage} />}
     </Link>
   );
 }

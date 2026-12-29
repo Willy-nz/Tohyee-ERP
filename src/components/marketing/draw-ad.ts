@@ -71,6 +71,17 @@ export function drawAd(canvas: HTMLCanvasElement, ad: DrawnAd, picture: HTMLImag
   const buttonHeight = button ? small * 2.4 : 0;
   const gap = words && buttonHeight ? small : 0;
   const block = words + gap + buttonHeight;
+  // Finished already, words and all: shown whole, with nothing drawn on it.
+  if (ad.layout === "picture") {
+    ctx.fillStyle = ad.colour;
+    ctx.fillRect(0, 0, width, height);
+    if (picture) {
+      const scale = Math.min(width / picture.naturalWidth, height / picture.naturalHeight);
+      const [w, h] = [picture.naturalWidth * scale, picture.naturalHeight * scale];
+      ctx.drawImage(picture, (width - w) / 2, (height - h) / 2, w, h);
+    }
+    return;
+  }
   let top = height - foot - block;
   let ink = "#FFFFFF";
   ctx.fillStyle = ad.colour;

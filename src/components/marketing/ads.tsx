@@ -1,15 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import { Empty, Notice, PageHeader } from "@/components/ui";
+import { Button, Empty, Notice, PageHeader } from "@/components/ui";
 import { useWorkspace } from "@/components/workspace";
 import { AD_STAGE_WORDS, AD_STAGES } from "@/lib/marketing/rules";
+import { MakeWithAi } from "./ai-brief";
 import { AdCard, NewAdButton, useAds, useCampaigns } from "./shared";
 import styles from "./marketing.module.css";
 
 /** Every ad, in columns by how far along it is. */
 export function Ads({ organisationId }: { organisationId: string }) {
-  const { can } = useWorkspace();
+  const { can, current } = useWorkspace();
+  const [asking, setAsking] = useState(false);
   const loaded = useAds(organisationId);
   const campaigns = useCampaigns(organisationId);
   const [campaignId, setCampaignId] = useState("");
@@ -17,7 +19,8 @@ export function Ads({ organisationId }: { organisationId: string }) {
   const ads = all.filter((ad) => !campaignId || ad.campaignId === campaignId);
   return (
     <>
-      <PageHeader title="Ads" actions={can("bookkeeper") ? <NewAdButton organisationId={organisationId} campaignId={campaignId || null} /> : null} />
+      <PageHeader title="Ads" actions={can("bookkeeper") ? <>{asking ? null : <Button variant="secondary" onClick={() => setAsking(true)}>Make with AI</Button>}<NewAdButton organisationId={organisationId} campaignId={campaignId || null} /></> : null} />
+      {asking ? <MakeWithAi organisation={current?.displayName ?? ""} campaigns={campaigns.data?.campaigns ?? []} onClose={() => setAsking(false)} /> : null}
       {loaded.error ? <Notice tone="error">{loaded.error}</Notice> : null}
       {loaded.data && all.length === 0 ? <Empty picture="photo">No ads yet.</Empty> : null}
       {all.length ? (

@@ -4,7 +4,7 @@ Part of the [feature scope](../FEATURES.md): what "built" means, and which file 
 which area.
 
 - **Marketing** (its own app at `/marketing`, off until an admin turns it on in
-  Settings › Modules; MKT1-MKT9, tenant migration 0364, not yet reviewed):
+  Settings › Modules; MKT1-MKT13, tenant migration 0364, not yet reviewed):
   plan campaigns, make ads, see them on a calendar, and see views and what ads
   cost. Viewers can look; bookkeepers and up can change things.
   - **Campaigns** are the CRM's own campaigns with a plan beside them (goal,
@@ -15,8 +15,14 @@ which area.
     story, wide, or words only for a search ad), drawn as they'll look.
     Download the picture and copy the words. An ad can be marked ready only
     when it has what it needs.
+  - **Calendar:** a month of planned ads. Drag one to another day, or use Move
+    without a mouse.
+  - **What's working:** each ad judged against the organisation's own others,
+    and the posts worth paying to boost. Suggestions only.
+  - **Make with AI:** copies a brief for the person's own AI, which reads the
+    plan and puts ads here to be checked (AI tools: campaigns, ads, pictures
+    and results).
   - **Views** come from what Analytics has already loaded (Facebook, Instagram,
     Google Ads and Google Analytics).
-  - Not built: putting ads up on Meta or Google from Tohyee, AI tools for
-    Marketing, more than one picture in an ad, video, and matching one ad to
+  - Not built: putting ads up, or boosting, from Tohyee, more than one picture in an ad, video, and matching one ad to
     its own figures (only campaigns are matched).

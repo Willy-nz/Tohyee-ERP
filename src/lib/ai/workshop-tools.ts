@@ -3,10 +3,9 @@ import { boundedLimit, CURSOR, limitInput, pageByPosition } from "@/lib/ai/limit
 import { type AiTool, DATE, schema, ToolFileAnswer } from "@/lib/ai/tools";
 import { IDEMPOTENCY, idempotencyKey } from "@/lib/ai/write-tools";
 import { ValidationError } from "@/lib/errors";
-import { aiFileImage } from "@/lib/ai-workspace/files";
+import { givenPicture } from "@/lib/ai/given-picture";
 import type { Role } from "@/lib/auth/roles";
 import type { OrgTx } from "@/lib/db/org-transaction";
-import { publicFetch } from "@/lib/net/public-fetch";
 import { addAttachment, getAttachmentContent, getRecordExtras } from "@/lib/records/extras";
 import { moveJob, workshopSummary } from "@/lib/workshop/board";
 import { BATCH_FINISHES, RATE_BASES, SPLIT_METHODS } from "@/lib/workshop/cost-rules";
@@ -33,18 +32,7 @@ const MAX_PHOTO_BYTES = 5_000_000;
 /** One picture onto one job (WKB12): from a file left for the AI, a public address, or the bytes themselves. */
 async function attachJobPhoto(tx: OrgTx, context: { role: Role; source: string }, args: Record<string, unknown>, key: string) {
   const job = await getJob(tx, args.jobId);
-  const given = [args.uploadId, args.url, args.contentBase64].filter((value) => value !== undefined && value !== null && value !== "").length;
-  if (given !== 1) throw new ValidationError("Give one of uploadId, url, or fileName with contentBase64. Nothing was attached.");
-  let file: { fileName: unknown; content: Uint8Array };
-  if (args.uploadId != null && args.uploadId !== "") {
-    file = await aiFileImage(tx, args.uploadId);
-  } else if (args.url != null && args.url !== "") {
-    file = await pictureAt(args.url, args.fileName);
-  } else {
-    const text = typeof args.contentBase64 === "string" ? args.contentBase64.replace(/\s/g, "") : "";
-    if (text === "" || !/^[A-Za-z0-9+/]*={0,2}$/.test(text)) throw new ValidationError("contentBase64 must be the file's bytes, base64 encoded. Nothing was attached.");
-    file = { fileName: args.fileName, content: new Uint8Array(Buffer.from(text, "base64")) };
-  }
+  const file = await givenPicture(tx, args);
   const result = await addAttachment(tx, context.role, "workshop-job", job.id, { source: context.source, idempotencyKey: key, fileName: file.fileName, content: file.content });
   if (args.forNote === true && result.attachment.contentType.startsWith("image/")) await updateJob(tx, job.id, { notePhotoId: result.attachment.id });
   return {
@@ -53,27 +41,6 @@ async function attachJobPhoto(tx: OrgTx, context: { role: Role; source: string }
     file: { fileId: result.attachment.id, fileName: result.attachment.fileName, contentType: result.attachment.contentType, byteSize: result.attachment.byteSize },
     forNote: args.forNote === true,
   };
-}
-
-const PHOTO_MAX_BYTES = 10 * 1024 * 1024;
-
-/** A JPG or PNG at a public https address (never this server or its network), at most 10 MB. */
-async function pictureAt(urlInput: unknown, nameInput: unknown): Promise<{ fileName: string; content: Uint8Array }> {
-  if (typeof urlInput !== "string" || !/^https:\/\//i.test(urlInput.trim())) throw new ValidationError("url must be an https:// address.");
-  let response: Response;
-  try {
-    response = await publicFetch(urlInput.trim(), { maxBytes: PHOTO_MAX_BYTES, signal: AbortSignal.timeout(20_000) });
-  } catch (error) {
-    throw new ValidationError(`Couldn't fetch the picture: ${error instanceof Error ? error.message : String(error)}`);
-  }
-  if (!response.ok) throw new ValidationError(`Couldn't fetch the picture: the address answered ${response.status}.`);
-  const content = new Uint8Array(await response.arrayBuffer());
-  const png = content.length > 8 && content[0] === 0x89 && content[1] === 0x50 && content[2] === 0x4e && content[3] === 0x47;
-  const jpg = content.length > 3 && content[0] === 0xff && content[1] === 0xd8 && content[2] === 0xff;
-  if (!png && !jpg) throw new ValidationError("That address isn't a JPG or PNG picture.");
-  const extension = png ? ".png" : ".jpg";
-  const named = typeof nameInput === "string" && nameInput.trim() !== "" ? nameInput.trim() : (new URL(urlInput.trim()).pathname.split("/").pop() ?? "").replace(/[^A-Za-z0-9._ -]/g, "") || "photo";
-  return { fileName: /\.(jpe?g|png)$/i.test(named) ? named : `${named.replace(/\.[A-Za-z0-9]+$/, "")}${extension}`, content };
 }
 
 export const WORKSHOP_READ_TOOLS: AiTool[] = [

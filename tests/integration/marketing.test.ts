@@ -16,7 +16,8 @@ import type { SessionUser } from "@/lib/auth/sessions";
 import { campaignReport, listCampaigns, updateCampaign } from "@/lib/crm/campaigns";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { coreQuery } from "@/lib/db/transactions";
-import { saveAd } from "@/lib/marketing/ads";
+import { findAiTool } from "@/lib/ai/catalogue";
+import { type Ad, listAds, saveAd } from "@/lib/marketing/ads";
 import { readCampaignSpend, readMarketingFigures } from "@/lib/marketing/figures";
 import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { getOrganisationSettings } from "@/lib/organisations/settings";
@@ -125,6 +126,7 @@ describeWithDatabase("Marketing (MKT1-MKT9)", () => {
       meta("meta_facebook_daily", [{ date: "2027-04-22", views: "40" }]),
       meta("meta_instagram_posts", [{ date: "2027-04-23", caption: "Paw", link: "https://instagram.example/p/1", views: "80", likes: "9" }, { date: "2027-04-24", caption: "Nose", link: "javascript:1", views: "90", likes: "4" }]),
       meta("meta_ads_daily", [ads("2027-04-10", "11", "Old name", "50.10", "1000", "10"), ads("2027-04-25", "11", "Mum sale", "100.20", "2000", "30"), ads("2027-04-25", "12", "Other", "9.99", "10", "0")]),
+      meta("meta_ads_by_ad_daily", [{ ...ads("2027-04-25", "11", "Mum sale", "100.20", "900", "30"), ad_id: "a1", ad: "Fern", results: "3.00", result_type: "Purchase" }]),
     ], "failed");
     const google = GADS_TABLES[0];
     await replaceTableSet(ORG, "google_ads_", [table(google.table, gadsTableColumns(google), [{ date: "2027-04-26", campaign_id: "77", campaign: "Search", cost: "20.00", clicks: "5", impressions: "300", currency: "NZD" }])], "failed");
@@ -140,6 +142,9 @@ describeWithDatabase("Marketing (MKT1-MKT9)", () => {
     expect(figures.days[0]).toEqual({ date: "2027-04-22", instagram: 30, facebook: 40 });
     expect(figures.days[1]).toEqual({ date: "2027-04-23" });
     expect(figures.posts.map((post) => [post.words, post.views, post.link])).toEqual([["Nose", 90, null], ["Paw", 80, "https://instagram.example/p/1"]]);
+    // By ad for Meta, by campaign for Google; both shown under 1,000 times.
+    expect(figures.ads.map((row) => [row.name, row.verdict, row.cost])).toEqual([["Fern", "early", "3.34"], ["Search", "early", "4.00"]]);
+    expect(figures.boost).toEqual([]);
     expect(figures.paid.map((row) => [row.source, row.name, row.spend, row.clicks])).toEqual([["meta", "Mum sale", "100.20", 30], ["google", "Search", "20.00", 5], ["meta", "Other", "9.99", 0]]);
 
     // The campaign's own: 50.10 + 100.20 + 20.00 = 170.30 of 300.00.
@@ -157,10 +162,33 @@ describeWithDatabase("Marketing (MKT1-MKT9)", () => {
     expect((await readCampaignSpend(ORG, true, [{ source: "google", id: "77" }])).totals[0].spend).toBe("20.00");
   });
 
+  it("MKT12 an AI makes an ad to check, can't call it ready, and a retry makes no second one", async () => {
+    const context = { role: "bookkeeper", source: "ai-7" } as never;
+    const use = (name: string, args: Record<string, unknown>, as2 = context) => as((tx) => findAiTool(name)!.run(tx, args, as2)) as Promise<{ ad: Ad & { adId: string; stillNeeds: string[]; hasPicture: boolean } }>;
+    const fields = { name: "From AI", channel: "tiktok", format: "story", layout: "picture", campaignId, idempotencyKey: "ai-ad-0000001" };
+    const made = await use("create_marketing_ad", fields);
+    expect(made.ad).toMatchObject({ stage: "draft", toCheck: true, stillNeeds: ["a picture"], campaignName: "Mother's Day" });
+    expect((await use("create_marketing_ad", fields)).ad.adId).toBe(made.ad.adId);
+    const pictured = await use("set_marketing_ad_picture", { adId: made.ad.adId, fileName: "paw.png", contentBase64: PNG.toString("base64") });
+    expect(pictured.ad).toMatchObject({ hasPicture: true, stillNeeds: [] });
+    await expect(as((tx) => saveAd(tx, made.ad.adId, { stage: "ready" }, { key: "x" }))).rejects.toThrow(/person marks an ad ready/);
+    await expect(use("create_marketing_ad", fields, { role: "viewer", source: "ai-7" } as never)).rejects.toThrow(/bookkeepers and up/);
+    // A person marks it ready; if the AI changes it after that, it's to check again.
+    expect(await as((tx) => saveAd(tx, made.ad.adId, { stage: "ready" }))).toMatchObject({ stage: "ready", toCheck: false });
+    expect((await use("update_marketing_ad", { adId: made.ad.adId, body: "New words" })).ad).toMatchObject({ stage: "draft", toCheck: true, body: "New words" });
+    // MKT13: moved on the calendar, only its day changes.
+    const now = await as((tx) => listAds(tx)).then((all) => all.find((ad) => ad.id === made.ad.adId)!);
+    const moved = await adRoute.PATCH(await send(owner, "PATCH", `/api/marketing/ads/${now.id}`, { plannedOn: "2027-04-27", version: now.version }), params({ adId: now.id }));
+    expect((await moved.json()).ad).toMatchObject({ plannedOn: "2027-04-27", body: "New words", stage: "draft" });
+    expect((await adRoute.PATCH(await send(owner, "PATCH", `/api/marketing/ads/${now.id}`, { plannedOn: null, version: now.version }), params({ adId: now.id }))).status).toBe(409);
+    const results = (await as((tx) => findAiTool("get_marketing_results")!.run(tx, { days: 7 }, context))) as { analyticsOn: boolean };
+    expect(results.analyticsOn).toBe(true);
+  });
+
   it("removing an ad takes its picture; turning Marketing off keeps the rest", async () => {
     const removed = await adRoute.DELETE(apiRequest(`/api/marketing/ads/${adId}?organisationId=${ORG}`, { method: "DELETE", cookie: await sessionCookieFor(owner) }), params({ adId }));
     expect(removed.status).toBe(200);
-    expect((await as((tx) => tx.query("select 1 from marketing_ad_pictures"))).rowCount).toBe(0);
+    expect((await as((tx) => tx.query("select 1 from marketing_ad_pictures where ad_id = $1", [adId]))).rowCount).toBe(0);
     await settingsRoute.PATCH(await send(owner, "PATCH", "/api/marketing/settings", { enabled: false }), none);
     await expect(as((tx) => updateCampaign(tx, campaignId, { name: "No" }))).rejects.toThrow(/so is Marketing/);
     await settingsRoute.PATCH(await send(owner, "PATCH", "/api/marketing/settings", { enabled: true }), none);

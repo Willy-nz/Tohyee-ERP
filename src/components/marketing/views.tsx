@@ -8,11 +8,11 @@ import { formatDate, formatMoney } from "@/lib/format";
 import type { MarketingFigures, ViewSource } from "@/lib/marketing/figures";
 import { PAID_SOURCE_WORDS, VIEW_PERIODS, type ViewPeriod } from "@/lib/marketing/rules";
 import { cmp, dec, divide, toFixedString } from "@/lib/money/decimal";
-import { whole } from "./shared";
+import { POST_SOURCE_WORDS, whole } from "./shared";
 import styles from "./marketing.module.css";
 
-const SOURCE_WORDS: Record<ViewSource, string> = { instagram: "Instagram views", facebook: "Facebook views", website: "Website page views" };
-const SOURCE_NAMES: Record<ViewSource, string> = { instagram: "Instagram", facebook: "Facebook", website: "Website" };
+const SOURCE_WORDS: Record<ViewSource, string> = { instagram: "Instagram views", facebook: "Facebook views", youtube: "YouTube views", website: "Website page views" };
+const SOURCE_NAMES: Record<ViewSource, string> = { instagram: "Instagram", facebook: "Facebook", youtube: "YouTube", website: "Website" };
 
 /** Each place's views, against the same number of days before. */
 export function ViewTotals({ figures }: { figures: MarketingFigures }) {
@@ -82,7 +82,7 @@ export function Views({ organisationId }: { organisationId: string }) {
                       return (
                         <tr key={index}>
                           <td>{post.link ? <a href={post.link} target="_blank" rel="noreferrer">{words}</a> : words}</td>
-                          <td>{SOURCE_NAMES[post.source]}</td>
+                          <td>{POST_SOURCE_WORDS[post.source]}</td>
                           <td>{formatDate(post.date)}</td>
                           <td className={ui.num}>{whole(post.views)}</td>
                           <td className={ui.num}>{whole(post.reactions)}</td>

@@ -28,7 +28,7 @@ create table marketing_campaign_plans (
 
 -- A paid campaign on Meta or Google counts towards one campaign here, so its spend is never counted twice.
 create table marketing_paid_links (
-  source text not null check (source in ('meta', 'google')),
+  source text not null check (source in ('meta', 'google', 'tiktok')),
   paid_campaign_id text not null check (length(paid_campaign_id) between 1 and 100),
   campaign_id bigint not null references crm_campaigns(id) on delete cascade,
   linked_by_email text not null,
@@ -41,7 +41,7 @@ create table marketing_ads (
   id bigserial primary key,
   campaign_id bigint references crm_campaigns(id) on delete set null,
   name text not null check (length(name) between 1 and 100),
-  channel text not null check (channel in ('instagram', 'facebook', 'google', 'other')),
+  channel text not null check (channel in ('instagram', 'facebook', 'tiktok', 'youtube', 'google', 'other')),
   format text not null check (format in ('square', 'tall', 'story', 'wide', 'words')),
   stage text not null default 'idea' check (stage in ('idea', 'draft', 'ready')),
   headline text not null default '' check (length(headline) <= 200),
@@ -49,9 +49,12 @@ create table marketing_ads (
   button text not null default '' check (length(button) <= 30),
   link text not null default '' check (length(link) <= 500),
   note text not null default '' check (length(note) <= 2000),
-  layout text not null default 'photo' check (layout in ('photo', 'band', 'plain')),
+  layout text not null default 'photo' check (layout in ('photo', 'band', 'plain', 'picture')),
   colour text not null default '#1F5FAE' check (colour ~ '^#[0-9A-Fa-f]{6}$'),
   planned_on date,
+  made_by_ai boolean not null default false,
+  -- An AI's retry finds the ad it already made.
+  operation_key text unique,
   version integer not null default 1,
   created_by_email text not null,
   created_at timestamptz not null default now(),

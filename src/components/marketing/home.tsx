@@ -7,6 +7,8 @@ import { useWorkspace } from "@/components/workspace";
 import { todayInBrowser } from "@/lib/format";
 import type { MarketingFigures } from "@/lib/marketing/figures";
 import { AdCard, datesWords, NewAdButton, StatusBadge, useAds, useCampaigns } from "./shared";
+import { VERDICT_WORDS } from "@/lib/marketing/verdicts";
+import { BoostList } from "./working";
 import { ViewTotals } from "./views";
 import styles from "./marketing.module.css";
 
@@ -28,6 +30,15 @@ export function MarketingHome({ organisationId }: { organisationId: string }) {
       <Card title="Views, last 28 days" href="/marketing/views">
         {figures.error ? <Notice tone="error">{figures.error}</Notice> : figures.data ? <ViewTotals figures={figures.data.figures} /> : <p role="status">Loading…</p>}
       </Card>
+      {figures.data && (figures.data.figures.boost.length || figures.data.figures.ads.some((ad) => ad.verdict === "well" || ad.verdict === "costly")) ? (
+        <Card title="What's working" href="/marketing/working">
+          {figures.data.figures.boost.length ? <><h3 className={styles.small}>Worth boosting</h3><BoostList posts={figures.data.figures.boost} /></> : null}
+          {(["well", "costly"] as const).map((verdict) => {
+            const names = figures.data!.figures.ads.filter((ad) => ad.verdict === verdict).slice(0, 3).map((ad) => ad.name);
+            return names.length ? <p key={verdict}><strong>{VERDICT_WORDS[verdict]}:</strong> {names.join(", ")}</p> : null;
+          })}
+        </Card>
+      ) : null}
       <div className={styles.columns}>
         <Card title="Campaigns" href="/marketing/campaigns">
           {campaigns.data && now.length === 0 ? (

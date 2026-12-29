@@ -81,7 +81,7 @@ const ROUTES: Array<[string, IllustratedIconName]> = [
   ["/crm/forecasts", "analytics"],
   ["/crm/teams", "team"], ["/crm/reassign", "reassign"], ["/crm/duplicates", "duplicates"],
   ["/crm/record-types", "form"], ["/crm/stages", "pipeline"], ["/crm/dashboard", "analytics"], ["/crm", "crm"],
-  ["/marketing/campaigns", "checklist"], ["/marketing/ads", "photo"], ["/marketing/calendar", "calendar"], ["/marketing/views", "analytics"], ["/marketing", "marketing"],
+  ["/marketing/campaigns", "checklist"], ["/marketing/ads", "photo"], ["/marketing/calendar", "calendar"], ["/marketing/working", "inspect"], ["/marketing/views", "analytics"], ["/marketing", "marketing"],
   ["/analytics/sources", "documents"], ["/analytics/shaping", "funnel"], ["/analytics", "analytics"],
   ["/chat", "chat"],
   ["/get-tohyee", "phone"],

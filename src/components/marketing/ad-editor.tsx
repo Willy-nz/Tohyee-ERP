@@ -133,7 +133,7 @@ function Form({ organisationId, ad, said, onSaved }: { organisationId: string; a
   const needs = adNeeds({ ...form, hasPicture: pictureId !== null });
   const left = (value: string, limit: number) => `${value.trim().length} of ${limit} letters`;
   return (
-    <form onSubmit={save}>
+    <form onSubmit={save} className={styles.form}>
       <PageHeader title={ad.name} actions={edit ? <Button type="submit" disabled={busy !== null}>{busy === "save" ? "Saving…" : "Save"}</Button> : null} />
       <FormError error={error} />
       {message ? <Notice tone="success">{message}</Notice> : null}
@@ -141,8 +141,10 @@ function Form({ organisationId, ad, said, onSaved }: { organisationId: string; a
         <div className={ui.stack}>
           <Card title="Words and picture">
             <div className={ui.stack}>
-              <Field label={words ? "Headline" : "Big words on the picture"} hint={words ? left(form.headline, SEARCH_AD_LIMITS.headline) : undefined}><textarea rows={2} value={form.headline} onChange={set("headline")} maxLength={200} placeholder="Their paw print, always with you" /></Field>
-              {!words ? <Field label="Button on the picture"><input value={form.button} onChange={set("button")} maxLength={30} placeholder="Shop now" /></Field> : null}
+              {ad.toCheck ? <Notice>Your AI made or changed this. Check the words, the picture and anything it says about the product before you use it.</Notice> : null}
+              {ad.toCheck && ad.note ? <p className={ui.muted}>It said: {ad.note}</p> : null}
+              {words || form.layout !== "picture" ? <Field label={words ? "Headline" : "Big words on the picture"} hint={words ? left(form.headline, SEARCH_AD_LIMITS.headline) : undefined}><textarea rows={2} value={form.headline} onChange={set("headline")} maxLength={200} placeholder="Their paw print, always with you" /></Field> : null}
+              {!words && form.layout !== "picture" ? <Field label="Button on the picture"><input value={form.button} onChange={set("button")} maxLength={30} placeholder="Shop now" /></Field> : null}
               <Field label={words ? "Description" : "Words with the post"} hint={words ? left(form.body, SEARCH_AD_LIMITS.body) : undefined}><textarea rows={words ? 3 : 6} value={form.body} onChange={set("body")} maxLength={2200} /></Field>
               <Field label="Link"><input value={form.link} onChange={set("link")} maxLength={500} inputMode="url" placeholder="https://" /></Field>
               {!words ? (
@@ -190,7 +192,7 @@ function Form({ organisationId, ad, said, onSaved }: { organisationId: string; a
             <Button variant="secondary" disabled={busy !== null || !(form.body.trim() || form.link.trim() || (words && form.headline.trim()))} onClick={copy}>Copy words</Button>
             {edit ? <Button variant="danger" disabled={busy !== null} onClick={() => void remove()}>Remove</Button> : null}
           </div>
-          <p className={ui.muted}>Tohyee doesn&apos;t post it for you. Download it, then put it up in Instagram, Facebook or Google.</p>
+          <p className={ui.muted}>Tohyee doesn&apos;t post it for you. Download it, then put it up yourself.</p>
         </section>
       </fieldset>
     </form>

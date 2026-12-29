@@ -3,6 +3,7 @@ import { writeAuditEvent } from "@/lib/audit";
 import { type DatedTableCopy, dropTablesWithPrefix, mergeTableWindows, tablesWithPrefix } from "@/lib/analytics/engine";
 import {
   META_ADS_CHUNK_DAYS,
+  META_AD_FIELDS,
   META_ADS_FIELDS,
   META_ADS_HISTORY_MONTHS,
   META_ADS_PERMISSION,
@@ -779,29 +780,36 @@ async function readInstagram(row: ConnectionRow, today: string, window: MetaWind
   };
 }
 
-/** Ads: by campaign and day, a month a question, paged. Days are the ad account's own. */
+/** Ads: by campaign and day, then by ad and day, a month a question, paged. Days are the ad account's own. */
 async function readAds(row: ConnectionRow, today: string, window: MetaWindow): Promise<PartResult> {
   const token = decryptSecret(row.user_token_ciphertext);
-  const rows: Array<Array<string | null>> = [];
   const changingFrom = metaAddDays(today, -META_ADS_SETTLE_DAYS);
-  for (const chunk of metaChunks(window.from, window.to, META_ADS_CHUNK_DAYS)) {
-    const entries = await metaReadAllPages<MetaAdsRow>((after) =>
-      graph(
-        graphUrl(`${row.ad_account_id}/insights`, {
-          level: "campaign",
-          time_increment: "1",
-          time_range: JSON.stringify({ since: chunk.from, until: chunk.to }),
-          fields: META_ADS_FIELDS.join(","),
-          limit: "500",
-          access_token: token,
-          ...(after ? { after } : {}),
-        }),
-        "the ad account",
-      ),
-    );
-    for (const entry of entries) rows.push(metaAdsRow(entry, changingFrom));
+  const tables: DatedTableCopy[] = [];
+  for (const { table, level, fields } of [
+    { table: "meta_ads_daily", level: "campaign", fields: META_ADS_FIELDS },
+    { table: "meta_ads_by_ad_daily", level: "ad", fields: META_AD_FIELDS },
+  ] as const) {
+    const rows: Array<Array<string | null>> = [];
+    for (const chunk of metaChunks(window.from, window.to, META_ADS_CHUNK_DAYS)) {
+      const entries = await metaReadAllPages<MetaAdsRow>((after) =>
+        graph(
+          graphUrl(`${row.ad_account_id}/insights`, {
+            level,
+            time_increment: "1",
+            time_range: JSON.stringify({ since: chunk.from, until: chunk.to }),
+            fields: fields.join(","),
+            limit: "500",
+            access_token: token,
+            ...(after ? { after } : {}),
+          }),
+          "the ad account",
+        ),
+      );
+      for (const entry of entries) rows.push(metaAdsRow(entry, changingFrom, table));
+    }
+    tables.push(dated(table, rows, window.from, window.to));
   }
-  return { tables: [dated("meta_ads_daily", rows, window.from, window.to)], through: window.to };
+  return { tables, through: window.to };
 }
 
 const PART_NAME: Record<MetaPart, string> = { facebook: "Facebook Page", instagram: "Instagram", ads: "Ads" };

@@ -1,8 +1,8 @@
 /** Marketing's words and sizes, for the server and the screens (browser-safe). */
 
-export const AD_CHANNELS = ["instagram", "facebook", "google", "other"] as const;
+export const AD_CHANNELS = ["instagram", "facebook", "tiktok", "youtube", "google", "other"] as const;
 export type AdChannel = (typeof AD_CHANNELS)[number];
-export const AD_CHANNEL_WORDS: Record<AdChannel, string> = { instagram: "Instagram", facebook: "Facebook", google: "Google", other: "Somewhere else" };
+export const AD_CHANNEL_WORDS: Record<AdChannel, string> = { instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok", youtube: "YouTube", google: "Google", other: "Somewhere else" };
 
 export const AD_FORMATS = ["square", "tall", "story", "wide", "words"] as const;
 export type AdFormat = (typeof AD_FORMATS)[number];
@@ -20,16 +20,16 @@ export const AD_STAGES = ["idea", "draft", "ready"] as const;
 export type AdStage = (typeof AD_STAGES)[number];
 export const AD_STAGE_WORDS: Record<AdStage, string> = { idea: "Idea", draft: "Being made", ready: "Ready to use" };
 
-export const AD_LAYOUTS = ["photo", "band", "plain"] as const;
+export const AD_LAYOUTS = ["photo", "band", "plain", "picture"] as const;
 export type AdLayout = (typeof AD_LAYOUTS)[number];
-export const AD_LAYOUT_WORDS: Record<AdLayout, string> = { photo: "Words over the picture", band: "Picture above, words below", plain: "Colour, no picture" };
+export const AD_LAYOUT_WORDS: Record<AdLayout, string> = { photo: "Words over the picture", band: "Picture above, words below", plain: "Colour, no picture", picture: "Just the picture" };
 
 /** Google's lengths for one search ad headline and description. */
 export const SEARCH_AD_LIMITS = { headline: 30, body: 90 } as const;
 
-export const PAID_SOURCES = ["meta", "google"] as const;
+export const PAID_SOURCES = ["meta", "google", "tiktok"] as const;
 export type PaidSource = (typeof PAID_SOURCES)[number];
-export const PAID_SOURCE_WORDS: Record<PaidSource, string> = { meta: "Facebook and Instagram", google: "Google Ads" };
+export const PAID_SOURCE_WORDS: Record<PaidSource, string> = { meta: "Facebook and Instagram", google: "Google Ads", tiktok: "TikTok" };
 
 export const VIEW_PERIODS = [7, 28, 90] as const;
 export type ViewPeriod = (typeof VIEW_PERIODS)[number];
@@ -37,7 +37,8 @@ export type ViewPeriod = (typeof VIEW_PERIODS)[number];
 /** What a made ad still needs before it can be used, in words; empty when nothing. */
 export function adNeeds(ad: { format: AdFormat; layout: AdLayout; headline: string; body: string; hasPicture: boolean }): string[] {
   const needs: string[] = [];
-  if (!ad.headline.trim()) needs.push("a headline");
+  // A finished picture already has its words on it.
+  if (!ad.headline.trim() && (ad.format === "words" || ad.layout !== "picture")) needs.push("a headline");
   if (ad.format === "words") {
     if (!ad.body.trim()) needs.push("a description");
     if (ad.headline.trim().length > SEARCH_AD_LIMITS.headline) needs.push(`a headline of ${SEARCH_AD_LIMITS.headline} letters or fewer`);

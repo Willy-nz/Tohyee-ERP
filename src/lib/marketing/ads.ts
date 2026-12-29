@@ -28,13 +28,15 @@ export type Ad = {
   layout: AdLayout;
   colour: string;
   plannedOn: string | null;
+  /** An AI made or changed it, and nobody has marked it ready yet. */
+  toCheck: boolean;
   /** Its picture; changes when the picture does. */
   pictureId: string | null;
   version: number;
 };
 
 const SELECT = `select a.id::text, a.campaign_id::text as "campaignId", c.name as "campaignName", a.name, a.channel, a.format, a.stage, a.headline, a.body, a.button, a.link, a.note,
-    a.layout, a.colour, a.planned_on::text as "plannedOn", p.id::text as "pictureId", a.version
+    a.layout, a.colour, a.planned_on::text as "plannedOn", a.made_by_ai and a.stage <> 'ready' as "toCheck", p.id::text as "pictureId", a.version
   from marketing_ads a left join crm_campaigns c on c.id = a.campaign_id left join marketing_ad_pictures p on p.ad_id = a.id`;
 
 export async function listAds(tx: OrgTx, filter: { campaignId?: unknown } = {}): Promise<Ad[]> {
@@ -49,7 +51,7 @@ export async function getAd(tx: OrgTx, idInput: unknown): Promise<Ad> {
   return ad;
 }
 
-const NEW: Omit<Ad, "id" | "campaignName" | "pictureId" | "version" | "name"> = {
+const NEW: Omit<Ad, "id" | "campaignName" | "pictureId" | "version" | "name" | "toCheck"> = {
   campaignId: null, channel: "instagram", format: "square", stage: "idea", headline: "", body: "", button: "", link: "", note: "", layout: "photo", colour: "#1F5FAE", plannedOn: null,
 };
 
@@ -67,9 +69,14 @@ function linkOf(input: unknown): string {
   return address;
 }
 
-/** Makes an ad (no id) or changes one: only what's sent changes. `version` is the one being changed, so two people can't undo each other's work. */
-export async function saveAd(tx: OrgTx, idInput: unknown, input: Record<string, unknown>): Promise<Ad> {
+/** Makes an ad (no id) or changes one: only what's sent changes. `version` is the one being changed, so two people can't undo each other's work. `ai`: an AI is making it, and can't call it ready. */
+export async function saveAd(tx: OrgTx, idInput: unknown, input: Record<string, unknown>, ai: { key: string } | null = null): Promise<Ad> {
   await requireMarketing(tx);
+  if (ai && input.stage === "ready") throw new ValidationError("A person marks an ad ready, once they've looked at it. Use draft.");
+  if (ai && idInput === null) {
+    const again = await tx.query<{ id: string }>("select id::text from marketing_ads where operation_key = $1", [ai.key]);
+    if (again.rows[0]) return getAd(tx, again.rows[0].id);
+  }
   const now = idInput === null ? null : await getAd(tx, idInput);
   if (now && input.version !== undefined && input.version !== now.version) throw new ConflictError("Someone changed this ad since you opened it. Open it again to see their changes.");
   const was = now ?? { ...NEW, name: "", pictureId: null };
@@ -102,13 +109,13 @@ export async function saveAd(tx: OrgTx, idInput: unknown, input: Record<string, 
   const saved = now
     ? await tx.query<{ id: string }>(
         `update marketing_ads set campaign_id = $1, name = $2, channel = $3, format = $4, stage = $5, headline = $6, body = $7, button = $8, link = $9, note = $10, layout = $11, colour = $12,
-                planned_on = $13, version = version + 1, updated_at = now() where id = $14 and version = $15 returning id::text`,
-        [...values, now.id, now.version],
+                planned_on = $13, made_by_ai = made_by_ai or $16, version = version + 1, updated_at = now() where id = $14 and version = $15 returning id::text`,
+        [...values, now.id, now.version, ai !== null],
       )
     : await tx.query<{ id: string }>(
-        `insert into marketing_ads (campaign_id, name, channel, format, stage, headline, body, button, link, note, layout, colour, planned_on, created_by_email)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) returning id::text`,
-        [...values, tx.actor.email],
+        `insert into marketing_ads (campaign_id, name, channel, format, stage, headline, body, button, link, note, layout, colour, planned_on, created_by_email, made_by_ai, operation_key)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16) returning id::text`,
+        [...values, tx.actor.email, ai !== null, ai?.key ?? null],
       );
   if (!saved.rows[0]) throw new ConflictError("Someone changed this ad since you opened it. Open it again to see their changes.");
   await writeAuditEvent(tx, { eventType: now ? "marketing.ad_changed" : "marketing.ad_made", entityType: "marketing_ad", entityId: saved.rows[0].id, details: next });

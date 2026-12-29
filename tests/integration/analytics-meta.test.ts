@@ -183,6 +183,11 @@ describeWithDatabase("analytics: Meta (Facebook Page, Instagram and ads)", () =>
         rows.push({ campaign_id: "120200000000001", campaign_name: "Spring fern prints", account_currency: "NZD", spend: "12.34", impressions: "2150", reach: "1600", clicks: "41", inline_link_clicks: "30", results: [{ indicator: "actions:link_click", values: [{ value: "30" }] }], date_start: d, date_stop: d });
         rows.push({ campaign_id: "120200000000002", campaign_name: "Christmas gift guide", account_currency: "NZD", spend: "5.5", impressions: "800", reach: "700", clicks: "9", inline_link_clicks: "6", date_start: d, date_stop: d });
       }
+      // The same two campaigns by ad: the first has two ads that share its day.
+      if (q.get("level") === "ad") {
+        const byAd = rows.flatMap((row) => (row.campaign_id === "120200000000001" ? [{ ...row, ad_id: "9001", ad_name: "Fern video", spend: "10.00" }, { ...row, ad_id: "9002", ad_name: "Fern photo", spend: "2.34" }] : [{ ...row, ad_id: "9003", ad_name: "Gift guide" }]));
+        return reply({ data: byAd });
+      }
       // Two pages of rows.
       const half = Math.ceil(rows.length / 2);
       return q.get("after") === "a2" ? reply({ data: rows.slice(half) }) : reply({ data: rows.slice(0, half), ...(rows.length > half ? { paging: { cursors: { after: "a2" }, next: "x" } } : {}) });
@@ -355,6 +360,13 @@ describeWithDatabase("analytics: Meta (Facebook Page, Instagram and ads)", () =>
     expect(await queryAnalytics(ORG, "select currency, spend::varchar as spend, results::varchar as results, result_type from meta_ads_daily where date = '2026-11-01' order by campaign")).toEqual([
       { currency: "NZD", spend: "5.50", results: null, result_type: null },
       { currency: "NZD", spend: "12.34", results: "30.00", result_type: "Link click" },
+    ]);
+    // The same spend by ad (META10).
+    expect(await scalar("select sum(spend)::varchar from meta_ads_by_ad_daily")).toBe("124.88");
+    expect(await queryAnalytics(ORG, "select campaign, ad, spend::varchar as spend from meta_ads_by_ad_daily where date = '2026-11-01' order by ad_id")).toEqual([
+      { campaign: "Spring fern prints", ad: "Fern video", spend: "10.00" },
+      { campaign: "Spring fern prints", ad: "Fern photo", spend: "2.34" },
+      { campaign: "Christmas gift guide", ad: "Gift guide", spend: "5.50" },
     ]);
     expect((await as(owner, (tx) => getMetaStatus(tx, true, NOW))).connection).toMatchObject({ facebookLoadedThrough: "2026-10-31", instagramLoadedThrough: "2026-10-31", adsLoadedThrough: "2026-11-01" });
     // A CSV source can't take the prefix.
