@@ -187,6 +187,20 @@ which area.
   followers over time, reach and engagement by week, top posts and, with
   ads, spend against clicks. Read-only; tested with a fake Meta only, not
   yet tried with a real Meta account.
+- **Analytics: TikTok ads** (examples TTK1-TTK9, tenant migration 0366). In
+  Data sources › Add data source › TikTok ads, an admin follows **Set up
+  TikTok**: register as a TikTok developer, make an app with only Reporting
+  and Read Ad Account Information ticked, paste the return address it shows,
+  wait for TikTok to approve both, and save the App ID and Secret (stored
+  encrypted). Then **Connect TikTok** and choose the ad account. One table,
+  `tiktok_ads_daily`: each ad each day in the account's currency and time
+  zone, with campaign, ad group, spend, impressions, clicks, conversions and
+  video views. 13 months the first time, then the new days and the last 32
+  again ("may still change"), nightly or by Refresh now. A failed load keeps
+  the last data and says why. **Check setup** says what to fix. Read only.
+  Not built: views of the account's own unpaid videos, which TikTok gives only
+  after a separate application. Tested with a fake TikTok only, not tried with
+  a real account.
 - **Analytics: safe report editing** (tenant migration 0178). While a report is being edited, every change (adding,
   changing, moving, duplicating or removing tiles, pasting a format, the
   theme, dates, slicers, name and description) goes into a draft that only

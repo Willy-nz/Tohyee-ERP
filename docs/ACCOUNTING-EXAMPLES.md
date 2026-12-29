@@ -43,7 +43,7 @@ against a real PostgreSQL database.
 | --- | --- | --- |
 | AI connections | [examples/ai.md](examples/ai.md) | AIF, AIW, CEL, SWS, AIA, AIH, AGT |
 | Analytics | [examples/analytics.md](examples/analytics.md) | AB, BM, MD, FS, RL, CF, TI, QC, PIC, PBG, DTX, APS |
-| Analytics: Google and Meta data | [examples/analytics-sources.md](examples/analytics-sources.md) | GA, GSC, GMC, GBP, GADS, META |
+| Analytics: Google, Meta and TikTok data | [examples/analytics-sources.md](examples/analytics-sources.md) | GA, GSC, GMC, GBP, GADS, META, TTK |
 | Approval workflows | [examples/approvals.md](examples/approvals.md) | AW |
 | Bank feeds and statement files | [examples/bank-feeds.md](examples/bank-feeds.md) | BK, BF, SF, ST, PP, WI, SEC |
 | Bank reconciliation | [examples/bank.md](examples/bank.md) | BK, AIB, BB, BCP, RC, BR, FXB, MU, BKF, LATE |

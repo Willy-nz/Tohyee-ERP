@@ -20,6 +20,7 @@ import { isGmcTable } from "@/lib/analytics/merchant-center-reports";
 import { isGbpTable } from "@/lib/analytics/business-profile-reports";
 import { isGadsTable } from "@/lib/analytics/google-ads-reports";
 import { isMetaTable } from "@/lib/analytics/meta-reports";
+import { isTikTokTable } from "@/lib/analytics/tiktok-reports";
 import { isShopifyTable } from "@/lib/analytics/shopify-tables";
 import { type DatabaseEngine, parseRowLimit } from "@/lib/analytics/databases/config";
 import { connectionSecret, getConnection, parseQuerySpec, readSourceRows, settingsOf, sourceLabel } from "@/lib/analytics/databases/connections";
@@ -248,6 +249,7 @@ function parseSourceInput(input: Record<string, unknown>, current?: AnalyticsSou
   if (!current && isGbpTable(tableName)) throw new ValidationError("Table names starting with google_business_profile_ are kept for Google Business Profile.");
   if (!current && isGadsTable(tableName)) throw new ValidationError("Table names starting with google_ads_ are kept for Google Ads.");
   if (!current && isMetaTable(tableName)) throw new ValidationError("Table names starting with meta_ are kept for Meta (Facebook and Instagram).");
+  if (!current && isTikTokTable(tableName)) throw new ValidationError("Table names starting with tiktok_ are kept for TikTok ads.");
   if (!current && isShopifyTable(tableName)) throw new ValidationError("Table names starting with shopify_ are kept for Shopify.");
   const fileName = input.fileName === undefined && current ? current.fileName : typeof input.fileName === "string" ? input.fileName.trim() : "";
   if (!fileName || fileName.length > 500) throw new ValidationError("Choose the file.");
@@ -285,6 +287,7 @@ async function parseDatabaseSourceInput(tx: OrgTx, input: Record<string, unknown
   if (!current && isGbpTable(tableName)) throw new ValidationError("Table names starting with google_business_profile_ are kept for Google Business Profile.");
   if (!current && isGadsTable(tableName)) throw new ValidationError("Table names starting with google_ads_ are kept for Google Ads.");
   if (!current && isMetaTable(tableName)) throw new ValidationError("Table names starting with meta_ are kept for Meta (Facebook and Instagram).");
+  if (!current && isTikTokTable(tableName)) throw new ValidationError("Table names starting with tiktok_ are kept for TikTok ads.");
   if (!current && isShopifyTable(tableName)) throw new ValidationError("Table names starting with shopify_ are kept for Shopify.");
   if (current && input.connectionId !== undefined && String(input.connectionId) !== current.database?.connectionId) {
     throw new ValidationError("A source's database connection can't change. Set up a new source instead.");

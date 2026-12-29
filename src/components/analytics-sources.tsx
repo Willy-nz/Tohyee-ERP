@@ -16,6 +16,7 @@ import { SearchConsoleCard } from "@/components/analytics-search-console";
 import { MerchantCenterCard } from "@/components/analytics-merchant-center";
 import { BUSINESS_PROFILE, GOOGLE_ADS, GoogleSourceCard } from "@/components/analytics-google-source";
 import { MetaCard } from "@/components/analytics-meta";
+import { TikTokCard } from "@/components/analytics-tiktok";
 import { useSearchParams } from "next/navigation";
 import type { ColumnKind, InspectedColumn, SourceFile } from "@/lib/analytics/engine";
 import { tableLabel } from "@/lib/analytics/labels";
@@ -98,8 +99,11 @@ export function DataSourcesPage({ organisationId }: { organisationId: string }) 
   const metaReturned = metaReturn
     ? { ok: metaReturn === "connected", message: metaReturn === "connected" ? "Signed in with Facebook. Choose the Page to load." : (params.get("message") ?? "Connecting didn't work.") }
     : null;
-  const [tab, setTab] = useState<"sources" | "connect" | "history">(googleReturn || searchReturn || merchantReturn || profileReturn || adsReturn || metaReturn ? "connect" : "sources");
-  const [connector, setConnector] = useState<Connector | null>(googleReturn ? "google-analytics" : searchReturn ? "google-search-console" : merchantReturn ? "google-merchant-center" : profileReturn ? "google-business-profile" : adsReturn ? "google-ads" : metaReturn ? "meta" : null);
+  // Back from signing in to TikTok.
+  const tiktokReturn = params.get("tiktok");
+  const tiktokReturned = tiktokReturn ? { ok: tiktokReturn === "connected", message: tiktokReturn === "connected" ? "Signed in at TikTok. Choose the ad account to load." : (params.get("message") ?? "Connecting didn't work.") } : null;
+  const [tab, setTab] = useState<"sources" | "connect" | "history">(googleReturn || searchReturn || merchantReturn || profileReturn || adsReturn || metaReturn || tiktokReturn ? "connect" : "sources");
+  const [connector, setConnector] = useState<Connector | null>(googleReturn ? "google-analytics" : searchReturn ? "google-search-console" : merchantReturn ? "google-merchant-center" : profileReturn ? "google-business-profile" : adsReturn ? "google-ads" : metaReturn ? "meta" : tiktokReturn ? "tiktok" : null);
   // Counts each choice of a connector card, so choosing the same one again moves the page too.
   const [chosenAt, setChosenAt] = useState(0);
   const setUpStart = useRef<HTMLDivElement>(null);
@@ -149,7 +153,7 @@ export function DataSourcesPage({ organisationId }: { organisationId: string }) 
           This organisation doesn&apos;t have an analytics folder yet. A server admin chooses it on the server computer, in the
           server settings under Analytics folders. Tohyee only reads files in that folder.
         </Notice>
-      ) : tab === "connect" && connector && connector !== "books" && connector !== "google-analytics" && connector !== "google-search-console" && connector !== "google-merchant-center" && connector !== "google-business-profile" && connector !== "google-ads" && connector !== "meta" && connector !== "shopify" && !isDatabaseConnector(connector) && !data.folder.readable ? (
+      ) : tab === "connect" && connector && connector !== "books" && connector !== "google-analytics" && connector !== "google-search-console" && connector !== "google-merchant-center" && connector !== "google-business-profile" && connector !== "google-ads" && connector !== "meta" && connector !== "tiktok" && connector !== "shopify" && !isDatabaseConnector(connector) && !data.folder.readable ? (
         <Notice tone="error">Tohyee can&apos;t open this organisation&apos;s analytics folder. A server admin needs to check it still exists.</Notice>
       ) : null}
 
@@ -226,6 +230,8 @@ export function DataSourcesPage({ organisationId }: { organisationId: string }) 
       {tab === "connect" && connector === "google-ads" ? <GoogleSourceCard key={`gads-${organisationId}`} spec={GOOGLE_ADS} organisationId={organisationId} canManage={data.canManage} returned={backFrom(adsReturn, "Google Ads account")} onChanged={overview.reload} /> : null}
       {tab === "sources" ? <GoogleSourceCard key={`gads-list-${organisationId}`} spec={GOOGLE_ADS} organisationId={organisationId} canManage={data.canManage} onlyIfConnected onChanged={overview.reload} /> : null}
       {tab === "connect" && connector === "meta" ? <MetaCard key={`meta-${organisationId}`} organisationId={organisationId} canManage={data.canManage} returned={metaReturned} onChanged={overview.reload} /> : null}
+      {tab === "connect" && connector === "tiktok" ? <TikTokCard key={`tiktok-${organisationId}`} organisationId={organisationId} canManage={data.canManage} returned={tiktokReturned} onChanged={overview.reload} /> : null}
+      {tab === "sources" ? <TikTokCard key={`tiktok-list-${organisationId}`} organisationId={organisationId} canManage={data.canManage} onlyIfConnected onChanged={overview.reload} /> : null}
       {tab === "sources" ? <MetaCard key={`meta-list-${organisationId}`} organisationId={organisationId} canManage={data.canManage} onlyIfConnected onChanged={overview.reload} /> : null}
 
       {tab === "connect" && connector === "email" && data.canManage ? <ReportEmailsCard key={organisationId} organisationId={organisationId} folderChosen={data.folder.chosen && data.folder.readable} onChanged={overview.reload} /> : null}
