@@ -209,6 +209,16 @@ export const META_TABLES: MetaTable[] = [
     columns: [date, c("campaign_id", "VARCHAR"), c("campaign", "VARCHAR"), c("currency", "VARCHAR"), c("spend", "DECIMAL(18,2)"), c("impressions"), c("reach"), c("clicks"), c("link_clicks"), c("results", "DECIMAL(18,2)"), c("result_type", "VARCHAR"), changing],
     dated: "day",
   },
+  {
+    table: "meta_ads_by_ad_daily",
+    part: "ads",
+    label: "Meta ads by ad and day",
+    noun: "ad days",
+    description:
+      "Each ad each day, with its campaign, in the ad account's currency and time zone: spend, impressions, reach, clicks, link clicks and results, as in the campaign table. An ad with nothing shown that day isn't listed. Use one table or the other, not both added together. The last 7 days may still change.",
+    columns: [date, c("campaign_id", "VARCHAR"), c("campaign", "VARCHAR"), c("ad_id", "VARCHAR"), c("ad", "VARCHAR"), c("currency", "VARCHAR"), c("spend", "DECIMAL(18,2)"), c("impressions"), c("reach"), c("clicks"), c("link_clicks"), c("results", "DECIMAL(18,2)"), c("result_type", "VARCHAR"), changing],
+    dated: "day",
+  },
 ];
 
 /** Whether a table is one of Meta's own. */
@@ -606,7 +616,12 @@ export function metaInstagramPostRow(media: MetaMedia, insights: MetaInsight[] |
 
 export const META_ADS_FIELDS = ["campaign_id", "campaign_name", "account_currency", "spend", "impressions", "reach", "clicks", "inline_link_clicks", "results", "date_start", "date_stop"];
 
+/** The same for each ad. */
+export const META_AD_FIELDS = ["ad_id", "ad_name", ...META_ADS_FIELDS];
+
 export type MetaAdsRow = {
+  ad_id?: string;
+  ad_name?: string;
   campaign_id?: string;
   campaign_name?: string;
   account_currency?: string;
@@ -626,10 +641,10 @@ export function metaResultType(indicator: string | undefined): string | null {
   return last ? `${last.charAt(0).toUpperCase()}${last.slice(1)}`.slice(0, 100) : null;
 }
 
-/** One campaign-day of Ads Insights as a row of `meta_ads_daily`, amounts exact in the account's currency. */
-export function metaAdsRow(row: MetaAdsRow, changingFrom: string): Array<string | null> {
+/** One campaign-day (or ad-day) of Ads Insights as a row of its table, amounts exact in the account's currency. */
+export function metaAdsRow(row: MetaAdsRow, changingFrom: string, table: "meta_ads_daily" | "meta_ads_by_ad_daily" = "meta_ads_daily"): Array<string | null> {
   const day = row.date_start;
-  if (typeof day !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(day) || typeof row.campaign_id !== "string") throw new ValidationError("Meta sent an ads row Tohyee can't read.");
+  if (typeof day !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(day) || typeof row.campaign_id !== "string" || (table === "meta_ads_by_ad_daily" && typeof row.ad_id !== "string")) throw new ValidationError("Meta sent an ads row Tohyee can't read.");
   const result = Array.isArray(row.results) ? row.results[0] : undefined;
   let results: string | null = null;
   if (result && Array.isArray(result.values)) {
@@ -641,6 +656,8 @@ export function metaAdsRow(row: MetaAdsRow, changingFrom: string): Array<string 
     date: day,
     campaign_id: row.campaign_id.slice(0, 100),
     campaign: typeof row.campaign_name === "string" ? row.campaign_name.slice(0, 300) : null,
+    ad_id: typeof row.ad_id === "string" ? row.ad_id.slice(0, 100) : null,
+    ad: typeof row.ad_name === "string" ? row.ad_name.slice(0, 300) : null,
     currency: typeof row.account_currency === "string" ? row.account_currency.slice(0, 10) : null,
     spend: metaMoney(row.spend ?? "0"),
     impressions: metaCount(row.impressions),
@@ -651,7 +668,7 @@ export function metaAdsRow(row: MetaAdsRow, changingFrom: string): Array<string 
     result_type: metaResultType(result?.indicator),
     may_still_change: String(day >= changingFrom),
   };
-  return metaTable("meta_ads_daily").columns.map((column) => values[column.name] ?? null);
+  return metaTable(table).columns.map((column) => values[column.name] ?? null);
 }
 
 // Meta's errors ------------------------------------------------------------------------------

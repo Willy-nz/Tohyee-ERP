@@ -158,6 +158,21 @@ which area.
   Google Cloud, enable the Google Search Console API and add the
   `webmasters.readonly` scope. Tested with a fake Google only; it hasn't
   been tried with a real Search Console property.
+- **Analytics: YouTube** (examples YT1-YT8, tenant migration 0365). In Data sources › Add data source ›
+  YouTube, an admin signs in with the Google account that owns the channel
+  (read-only) and chooses it. Two tables load nightly and by Refresh now:
+  YouTube by day (views, watch time, average view length, likes, comments,
+  shares, subscribers gained and lost, about 13 months) and YouTube videos
+  (the newest 1,000 with their totals so far). Days are Pacific time and the
+  newest 2 to 3 aren't there yet. It doesn't say which videos are Shorts. In
+  the Google app's Cloud project, enable the YouTube Data API v3 and the
+  YouTube Analytics API and add the `youtube.readonly` and
+  `yt-analytics.readonly` scopes. Tested with a fake Google only; not tried
+  with a real account.
+- **Analytics: Google Ads campaign types** (example GADS9). Google Ads by campaign has a
+  campaign type, so video campaigns ("Video (YouTube)") can be told from
+  Search, Shopping and the rest. Performance Max and Demand Gen aren't
+  counted as YouTube. Not tried with a real account.
 - **Analytics: Meta (Facebook and Instagram)** (examples META1-META10, tenant migration 0211). In Data
   sources › Add data source › Meta, an admin first follows **Set up Meta**,
   a guided page: make a free Meta app (type Business), add Facebook Login
@@ -187,6 +202,20 @@ which area.
   followers over time, reach and engagement by week, top posts and, with
   ads, spend against clicks. Read-only; tested with a fake Meta only, not
   yet tried with a real Meta account.
+- **Analytics: TikTok ads** (examples TTK1-TTK9, tenant migration 0366). In
+  Data sources › Add data source › TikTok ads, an admin follows **Set up
+  TikTok**: register as a TikTok developer, make an app with only Reporting
+  and Read Ad Account Information ticked, paste the return address it shows,
+  wait for TikTok to approve both, and save the App ID and Secret (stored
+  encrypted). Then **Connect TikTok** and choose the ad account. One table,
+  `tiktok_ads_daily`: each ad each day in the account's currency and time
+  zone, with campaign, ad group, spend, impressions, clicks, conversions and
+  video views. 13 months the first time, then the new days and the last 32
+  again ("may still change"), nightly or by Refresh now. A failed load keeps
+  the last data and says why. **Check setup** says what to fix. Read only.
+  Not built: views of the account's own unpaid videos, which TikTok gives only
+  after a separate application. Tested with a fake TikTok only, not tried with
+  a real account.
 - **Analytics: safe report editing** (tenant migration 0178). While a report is being edited, every change (adding,
   changing, moving, duplicating or removing tiles, pasting a format, the
   theme, dates, slicers, name and description) goes into a draft that only

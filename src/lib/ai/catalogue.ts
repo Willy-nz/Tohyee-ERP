@@ -22,6 +22,7 @@ import { CAMERA_READ_TOOLS, SAFETY_READ_TOOLS } from "@/lib/ai/safety-camera-too
 import { FULL_READ_TOOLS, FULL_WRITE_TOOLS } from "@/lib/ai/full-tools";
 import { MIXED_USE_READ_TOOLS, MIXED_USE_WRITE_TOOLS } from "@/lib/ai/mixed-use-tools";
 import { PHOTO_READ_TOOLS, PHOTO_WRITE_TOOLS } from "@/lib/ai/photo-tools";
+import { MARKETING_READ_TOOLS, MARKETING_WRITE_TOOLS } from "@/lib/ai/marketing-tools";
 import { REPORT_READ_TOOLS, REPORT_WRITE_TOOLS } from "@/lib/ai/report-tools";
 import { SALES_PLATFORM_READ_TOOLS } from "@/lib/ai/sales-platform-tools";
 import { SIGNING_READ_TOOLS } from "@/lib/ai/signing-tools";
@@ -65,6 +66,7 @@ export const AI_TOOLS: readonly AiTool[] = [
   ...TEAM_CHAT_READ_TOOLS,
   ...SOCIAL_MESSAGE_READ_TOOLS,
   ...CRM_READ_TOOLS,
+  ...MARKETING_READ_TOOLS,
   ...WRITE_TOOLS,
   ...REPORT_WRITE_TOOLS,
   ...BANK_WRITE_TOOLS,
@@ -89,6 +91,7 @@ export const AI_TOOLS: readonly AiTool[] = [
   ...SPREADING_ACTION_TOOLS,
   ...TEAM_CHAT_WRITE_TOOLS,
   ...CRM_WRITE_TOOLS,
+  ...MARKETING_WRITE_TOOLS,
 ];
 
 export function findAiTool(name: unknown): AiTool | null {

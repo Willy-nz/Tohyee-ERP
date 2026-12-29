@@ -43,7 +43,7 @@ against a real PostgreSQL database.
 | --- | --- | --- |
 | AI connections | [examples/ai.md](examples/ai.md) | AIF, AIW, CEL, SWS, AIA, AIH, AGT |
 | Analytics | [examples/analytics.md](examples/analytics.md) | AB, BM, MD, FS, RL, CF, TI, QC, PIC, PBG, DTX, APS |
-| Analytics: Google and Meta data | [examples/analytics-sources.md](examples/analytics-sources.md) | GA, GSC, GMC, GBP, GADS, META |
+| Analytics: Google, Meta and TikTok data | [examples/analytics-sources.md](examples/analytics-sources.md) | GA, GSC, GMC, GBP, GADS, META, TTK |
 | Approval workflows | [examples/approvals.md](examples/approvals.md) | AW |
 | Bank feeds and statement files | [examples/bank-feeds.md](examples/bank-feeds.md) | BK, BF, SF, ST, PP, WI, SEC |
 | Bank reconciliation | [examples/bank.md](examples/bank.md) | BK, AIB, BB, BCP, RC, BR, FXB, MU, BKF, LATE |
@@ -72,6 +72,7 @@ against a real PostgreSQL database.
 | IRD documents and account files | [examples/ird-documents.md](examples/ird-documents.md) | ITX, ITX-IMP |
 | Ledger: journals, rounding, locked periods and corrections | [examples/ledger.md](examples/ledger.md) | R, L, C, RCD, MJD, D, VJ, VP, JL, MSL, AJV, AJC |
 | Livestock and its tax values | [examples/livestock.md](examples/livestock.md) | LV, RAT |
+| Marketing | [examples/marketing.md](examples/marketing.md) | MKT |
 | Multi-currency and exchange rates | [examples/multi-currency.md](examples/multi-currency.md) | F, MC, FX |
 | My mail | [examples/private-mail.md](examples/private-mail.md) | PM |
 | Notes, files and history | [examples/records.md](examples/records.md) | NF |

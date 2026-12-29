@@ -35,6 +35,8 @@ export type OrganisationSettings = {
   farmingEnabled: boolean;
   /** Workshop: made-to-order jobs from kit to casting to sending; turned on in Modules. */
   workshopEnabled: boolean;
+  /** Marketing (MKT1). */
+  marketingEnabled: boolean;
   /** Chat (TCH1): one chat for the whole organisation, its own app; turned on in Modules. */
   chatEnabled: boolean;
   /** Whether stock may go below zero (ST9-ST12); off by default. */
@@ -86,6 +88,7 @@ export async function getOrganisationSettings(tx: OrgTx): Promise<OrganisationSe
     livestock_enabled: boolean;
     farming_enabled: boolean;
     workshop_enabled: boolean;
+    marketing_enabled: boolean;
     chat_enabled: boolean;
     allow_negative_stock: boolean;
     foreign_trade: boolean;
@@ -109,6 +112,7 @@ export async function getOrganisationSettings(tx: OrgTx): Promise<OrganisationSe
             coalesce((select enabled from livestock_settings where id = true), false) as livestock_enabled,
             coalesce((select enabled from farming_settings where id = true), false) as farming_enabled,
             coalesce((select enabled from workshop_settings where id = true), false) as workshop_enabled,
+            coalesce((select enabled from marketing_settings where id = true), false) as marketing_enabled,
             coalesce((select enabled from team_chat_settings where id = true), false) as chat_enabled,
             exists (select 1 from ledger_journals) as has_postings
        from organisation_settings where id = true`,
@@ -133,6 +137,7 @@ export async function getOrganisationSettings(tx: OrgTx): Promise<OrganisationSe
     livestockEnabled: row.livestock_enabled,
     farmingEnabled: row.farming_enabled,
     workshopEnabled: row.workshop_enabled,
+    marketingEnabled: row.marketing_enabled,
     chatEnabled: row.chat_enabled,
     allowNegativeStock: row.allow_negative_stock,
     foreignTrade: row.foreign_trade,

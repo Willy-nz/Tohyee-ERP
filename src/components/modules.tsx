@@ -28,6 +28,8 @@ export type Modules = {
   farming?: boolean;
   /** Workshop: made-to-order jobs; needs Accounting. */
   workshop?: boolean;
+  /** Marketing (MKT1): its own app. */
+  marketing?: boolean;
   /** Accounting (MOD2): false only when it's been turned off; left out means on. */
   accounting?: boolean;
   /** Payroll (PAO1): in Accounting's menus while Accounting is on, its own app while it's off. Left out means on. */
@@ -74,6 +76,7 @@ export function useModules(organisationId: string | null): Modules | null {
     farming: settings.data.settings.accountingEnabled && settings.data.settings.farmingEnabled,
     workshop: settings.data.settings.accountingEnabled && settings.data.settings.workshopEnabled,
     chat: settings.data.settings.chatEnabled === true,
+    marketing: settings.data.settings.marketingEnabled === true,
   };
 }
 
@@ -191,6 +194,20 @@ export function ModulesCard({ organisationId }: { organisationId: string }) {
     setError(null);
     try {
       await api("/api/workshop/settings", { method: "PATCH", body: { organisationId, enabled: !on } });
+      settings.reload();
+      window.dispatchEvent(new Event(CHANGED));
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setBusy(null);
+    }
+  }
+  const marketingOn = current?.marketingEnabled === true;
+  async function toggleMarketing(on: boolean) {
+    setBusy("marketing");
+    setError(null);
+    try {
+      await api("/api/marketing/settings", { method: "PATCH", body: { organisationId, enabled: !on } });
       settings.reload();
       window.dispatchEvent(new Event(CHANGED));
     } catch (caught) {
@@ -381,6 +398,25 @@ export function ModulesCard({ organisationId }: { organisationId: string }) {
               <td className={ui.num}>
                 <Button variant={chatOn ? "secondary" : "primary"} size="small" disabled={!current || busy !== null} onClick={() => void toggleChat(chatOn)}>
                   {busy === "chat" ? "Saving…" : chatOn ? "Turn off Chat" : "Turn on Chat"}
+                </Button>
+              </td>
+            </tr>
+            <tr>
+              <td>
+                <span className={ui.moduleIdentity}><IllustratedIcon name="marketing" size={32} /><strong>Marketing</strong></span>
+                <div className={ui.muted}>
+                  Plan campaigns and their budgets, make ads, see them on a calendar, and see your views and what ads cost. Its own app. Views and costs come from Analytics.
+                </div>
+                {marketingOn ? (
+                  <div className={ui.actions}>
+                    <Link href="/marketing">Open Marketing</Link>
+                  </div>
+                ) : null}
+              </td>
+              <td>{marketingOn ? <Badge tone="green">On</Badge> : <Badge>Off</Badge>}</td>
+              <td className={ui.num}>
+                <Button variant={marketingOn ? "secondary" : "primary"} size="small" disabled={!current || busy !== null} onClick={() => void toggleMarketing(marketingOn)}>
+                  {busy === "marketing" ? "Saving…" : marketingOn ? "Turn off Marketing" : "Turn on Marketing"}
                 </Button>
               </td>
             </tr>

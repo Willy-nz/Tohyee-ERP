@@ -44,6 +44,8 @@ import { GMC_LOAD_TABLE_NAME, GMC_TABLES } from "@/lib/analytics/merchant-center
 import { refreshGmc } from "@/lib/analytics/merchant-center";
 import { GBP_LOAD_TABLE_NAME, GBP_TABLES } from "@/lib/analytics/business-profile-reports";
 import { GADS_LOAD_TABLE_NAME, GADS_TABLES } from "@/lib/analytics/google-ads-reports";
+import { YT_LOAD_TABLE_NAME, YT_TABLES } from "@/lib/analytics/youtube-reports";
+import { youtube } from "@/lib/analytics/youtube";
 import { businessProfile } from "@/lib/analytics/business-profile";
 import { googleAds } from "@/lib/analytics/google-ads";
 import { SHOPIFY_TABLES } from "@/lib/analytics/shopify-tables";
@@ -59,6 +61,8 @@ import { refreshGsc } from "@/lib/analytics/search-console";
 import { GSC_LOAD_TABLE_NAME } from "@/lib/analytics/search-console-reports";
 import { runShapedTableAndDependents } from "@/lib/analytics/shaped-tables";
 import { refreshShopify } from "@/lib/analytics/shopify";
+import { refreshTikTok } from "@/lib/analytics/tiktok";
+import { TIKTOK_LOAD_TABLE_NAME, TIKTOK_SOURCE_NAME, TIKTOK_TABLES } from "@/lib/analytics/tiktok-reports";
 import { SHOPIFY_LOAD_TABLE_NAME } from "@/lib/analytics/shopify-tables";
 import { TIME_PERIODS } from "@/lib/analytics/time-intelligence";
 import type { OrgRunner, OrgTx } from "@/lib/db/org-transaction";
@@ -158,7 +162,9 @@ function tableSource(name: string, sources: Map<string, string>, shaped: Map<str
   if (GMC_TABLES.some((table) => table.table === name)) return "Google Merchant Center";
   if (GBP_TABLES.some((table) => table.table === name)) return "Google Business Profile";
   if (GADS_TABLES.some((table) => table.table === name)) return "Google Ads";
+  if (YT_TABLES.some((table) => table.table === name)) return "YouTube";
   if (META_TABLES.some((table) => table.table === name)) return "Meta (Facebook and Instagram)";
+  if (TIKTOK_TABLES.some((table) => table.table === name)) return TIKTOK_SOURCE_NAME;
   if (name.startsWith("tohyee_farm_")) return "Tohyee farm records";
   if (name.startsWith("tohyee_crm_")) return "Tohyee CRM";
   if (name.startsWith("tohyee_ai_")) return "A table an AI connection made (save_dataset); copied with the books";
@@ -811,7 +817,7 @@ const REPORT_DATES: JsonSchema = {
   properties: { preset: { type: "string", enum: DATE_PRESETS.map((preset) => preset.value) }, from: DATE, to: DATE },
 };
 
-const BUILT_IN_NAMES: Record<string, string> = { books: "Books and CRM", shopify: "Shopify", ga: "Google Analytics", gsc: "Google Search Console", gmc: "Google Merchant Center", gbp: "Google Business Profile", gads: "Google Ads", meta: "Meta" };
+const BUILT_IN_NAMES: Record<string, string> = { books: "Books and CRM", shopify: "Shopify", ga: "Google Analytics", gsc: "Google Search Console", gmc: "Google Merchant Center", gbp: "Google Business Profile", gads: "Google Ads", youtube: "YouTube", meta: "Meta", tiktok: TIKTOK_SOURCE_NAME };
 
 // --- The tools ---------------------------------------------------------------
 
@@ -825,7 +831,7 @@ export const ANALYTICS_READ_TOOLS: AiTool[] = [
     name: "list_analytics_tables",
     title: "List Analytics tables and their fields",
     description:
-      "The tables this person can use in Analytics (the books, CRM, Shopify, Google Analytics, Search Console, Meta, loaded files, databases and prepared tables), where each comes from, its fields with types, and its saved values. The first page also has a guide to building tiles. Read this before asking questions or laying out a report.",
+      "The tables this person can use in Analytics (the books, CRM, Shopify, Google Analytics, Search Console, Meta, TikTok ads, loaded files, databases and prepared tables), where each comes from, its fields with types, and its saved values. The first page also has a guide to building tiles. Read this before asking questions or laying out a report.",
     level: "read",
     inputSchema: schema({
       table: FIELD("Only this table."),
@@ -1239,7 +1245,7 @@ export const ANALYTICS_WRITE_TOOLS: AiTool[] = [
             continue;
           }
           const key = loadKeyOf(table).tableName;
-          const builtIn: Record<string, string> = { [BOOKS_TABLE_NAME]: "books", [SHOPIFY_LOAD_TABLE_NAME]: "shopify", [GA_LOAD_TABLE_NAME]: "ga", [GSC_LOAD_TABLE_NAME]: "gsc", [GMC_LOAD_TABLE_NAME]: "gmc", [GBP_LOAD_TABLE_NAME]: "gbp", [GADS_LOAD_TABLE_NAME]: "gads", [META_LOAD_TABLE_NAME]: "meta" };
+          const builtIn: Record<string, string> = { [BOOKS_TABLE_NAME]: "books", [SHOPIFY_LOAD_TABLE_NAME]: "shopify", [GA_LOAD_TABLE_NAME]: "ga", [GSC_LOAD_TABLE_NAME]: "gsc", [GMC_LOAD_TABLE_NAME]: "gmc", [GBP_LOAD_TABLE_NAME]: "gbp", [GADS_LOAD_TABLE_NAME]: "gads", [YT_LOAD_TABLE_NAME]: "youtube", [META_LOAD_TABLE_NAME]: "meta", [TIKTOK_LOAD_TABLE_NAME]: "tiktok" };
           const source = sources.find((entry) => entry.tableName === table);
           const shape = shapes.find((entry) => entry.tableName === table);
           const plan = builtIn[key]
@@ -1279,8 +1285,12 @@ export const ANALYTICS_WRITE_TOOLS: AiTool[] = [
                     ? await businessProfile.refresh(organisation, actor, "manual")
                     : load.kind === "gads"
                     ? await googleAds.refresh(organisation, actor, "manual")
+                    : load.kind === "youtube"
+                    ? await youtube.refresh(organisation, actor, "manual")
                     : load.kind === "meta"
                       ? await refreshMeta(organisation, actor, "manual")
+                      : load.kind === "tiktok"
+                      ? await refreshTikTok(organisation, actor, "manual")
                       : load.kind === "source"
                         ? await runLoad(organisation, actor, load.id!, "manual")
                         : await runShapedTableAndDependents(organisation, actor, load.id!);

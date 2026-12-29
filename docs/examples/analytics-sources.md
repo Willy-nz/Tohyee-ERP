@@ -1,4 +1,4 @@
-# Worked examples: Analytics: Google and Meta data
+# Worked examples: Analytics: Google, Meta and TikTok data
 
 Part of the [worked examples](../ACCOUNTING-EXAMPLES.md): how they work, and
 which file has which area.
@@ -267,9 +267,55 @@ Nothing posts; spend is in Analytics to set beside Advertising (6000).
   be saved before signing in and stays after disconnecting. Without it,
   listing accounts or loading says "Add the Google Ads developer token
   first". A viewer can't see or change it.
+- **GADS9 Campaign type** (added 30 Dec 2026, following common practice, not
+  yet reviewed). Each campaign day ends with campaign_type. "Pendants NZ", a
+  video campaign, is "Video (YouTube)": its ads run on YouTube and on
+  Google's video partner sites. Others are Search, Shopping, Display,
+  Performance Max, Demand Gen, App and so on; a type Google adds later is
+  shown in the same way. Performance Max and Demand Gen can show ads on
+  YouTube among other places, and the campaign's total doesn't say how much,
+  so they're never called YouTube spend. A table loaded before this gets the
+  column at its next load, and reports saved before it give the same figures.
 
 Tests: `tests/integration/analytics-google-business-ads.test.ts` and
 `tests/unit/analytics-google-business-ads.test.ts`.
+
+## Analytics: YouTube (YT1-YT8; built by Claude 30 Dec 2026, following common practice, not yet reviewed)
+
+Built like Business Profile, for a business's own channel. Nothing posts.
+Made-up figures; Google is a canned fake in the tests, and this has not been
+tried with a real account.
+
+- **YT1 Signing in** through the shared Google address asks for two
+  read-only permissions (`youtube.readonly` and `yt-analytics.readonly`).
+  Unticking either is refused, and nothing is saved. A viewer can't start it.
+- **YT2 Choosing the channel:** the channels the signed-in account owns
+  ("Silver Leaf NZ (@silverleafnz)"); only one of those can be chosen.
+  Choosing another later drops what was loaded.
+- **YT3 Loading:** each load asks for 400 days up to today in Pacific time
+  and replaces both tables together, so loading twice gives the same rows.
+  At 9am on 30 December in New Zealand, today is still 29 December there.
+  YouTube takes 2 to 3 days to finish a day's figures and leaves out days it
+  hasn't finished; Tohyee doesn't show those as 0.
+- **YT4 YouTube by day:** 26 December: 120 views, 190 minutes watched, 95
+  seconds a view on average, 12 likes, 2 comments, 3 shares, 4 subscribers
+  gained and 1 lost.
+- **YT5 YouTube videos:** the newest 1,000 (found among the latest 5,000
+  uploads YouTube lists), each with its total views, likes and comments so
+  far. "Casting a leaf pendant", published 20 December 02:30 UTC, is dated
+  19 December (Pacific), 1:02:03 long (3,723 seconds). Comments YouTube
+  doesn't give are blank, not 0. YouTube's video details don't say whether a
+  video is a Short, so Tohyee doesn't either.
+- **YT6 Problems:** a used-up limit, an API that isn't enabled, a channel the
+  account doesn't own and an account with no channel are each explained; what
+  was loaded before stays.
+- **YT7 Disconnecting** as GBP7.
+- **YT8 Names kept:** new sources and shaped tables can't start with
+  youtube_. If one made earlier does (youtube_mine), connecting is refused
+  and names it, because loading replaces every youtube_ table.
+
+Tests: `tests/integration/analytics-youtube.test.ts` and
+`tests/unit/analytics-youtube.test.ts`.
 
 ## Analytics: a Facebook Page, its Instagram account and Meta ads (META1-META10; built by Claude 31 Oct 2026, following common practice, not yet reviewed)
 
@@ -358,3 +404,48 @@ Tests: `tests/integration/analytics-meta.test.ts` (META1-META10) and
 `tests/unit/analytics-meta.test.ts` (sign-in address, days and windows,
 paging, figures, errors, the freshness line and the Social media
 template).
+
+## Analytics: TikTok ads (TTK1-TTK9; built by Claude 30 Dec 2026, following common practice, not yet reviewed)
+
+Not accounting: what the business's own ads on TikTok cost and did, for
+Analytics. Nothing posts. Made-up figures: "Silver Leaf ads" in NZD, Auckland
+time, 28 October to 2 November 2026. TikTok is a canned fake in the tests; not
+tried with a real account.
+
+- **TTK1 Signing in.** An admin saves the organisation's own TikTok app (App
+  ID and Secret), then signs in at TikTok, which sends the browser back to
+  `/api/analytics/tiktok/callback`. The Secret and the token are stored
+  encrypted. An app without Reporting ticked, one that can't read the ad
+  account's details, or a sign-in that shares no ad account is refused and
+  nothing is stored. Each sign-in works once, for 15 minutes, for the admin
+  who started it. If another source already uses a table starting `tiktok_`,
+  connecting is refused, so it can't be replaced or deleted.
+- **TTK2 Choosing** one of the ad accounts TikTok lists. Another one deletes
+  what's loaded and starts from the beginning.
+- **TTK3 The first load.** At 9am on 1 November in Auckland (31 October in
+  UTC) it asks for 1 October 2025 to 1 November 2026, in 14 questions of at
+  most 30 days, TikTok's limit.
+- **TTK4 A day's figures.** On 30 October "Ring video": NZD 12.34, 2,150
+  impressions, 41 clicks, 3 conversions, 1,900 video views; "Gift guide":
+  5.50, 800, 9, 0, and no video views sent (blank, not 0). "Paused" had
+  nothing and isn't loaded. Five days cost 5 x (12.34 + 5.50) = 89.20. Spend
+  of "12.345" is refused, not rounded. Deleted ads are asked for too, so what
+  they cost stays.
+- **TTK5 The next day** asks for 30 September to 2 November: TikTok counts a
+  conversion up to 32 days later. 30 October goes from 3 conversions to 4, and
+  no day is doubled (12 rows). If pages of an answer don't add up to the total
+  TikTok gave, it's read again.
+- **TTK6 Refusals.** TikTok answers HTTP 200 with a code. 40100 (its limit) is
+  waited out, three times; after that, or for any other code, the load fails,
+  says why, and the 12 rows stay as they were.
+- **TTK7 Access withdrawn.** Code 40105: loading stops, the card asks to
+  connect again and nightly loads skip it. Connecting again keeps the ad
+  account and the days loaded.
+- **TTK8 Check setup** goes through the server key, app, sign-in, permissions
+  and ad account. An app with Ads Management (number 2) gets a warning:
+  Tohyee doesn't need it or use it.
+- **TTK9 Disconnecting** deletes the sign-in and the tables and asks TikTok to
+  end the token. The saved app and the load history stay. Viewers can't.
+
+Tests: `tests/integration/analytics-tiktok.test.ts` and
+`tests/unit/analytics-tiktok.test.ts`.

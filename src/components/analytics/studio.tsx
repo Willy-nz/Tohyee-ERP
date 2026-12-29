@@ -5,7 +5,7 @@ import { IllustratedIcon, type IllustratedIconName } from "@/components/illustra
 import { Field } from "@/components/ui";
 import styles from "./studio.module.css";
 
-export type Connector = "books" | "csv" | "excel" | "email" | "sqlserver" | "postgres" | "mysql" | "google-analytics" | "google-search-console" | "google-merchant-center" | "google-business-profile" | "google-ads" | "meta" | "shopify";
+export type Connector = "books" | "csv" | "excel" | "email" | "sqlserver" | "postgres" | "mysql" | "google-analytics" | "google-search-console" | "google-merchant-center" | "google-business-profile" | "google-ads" | "youtube" | "meta" | "tiktok" | "shopify";
 
 /** The connectors that read an external database. */
 export function isDatabaseConnector(connector: Connector | null): connector is "sqlserver" | "postgres" | "mysql" {
@@ -25,8 +25,10 @@ const connectors: { id: Connector; icon: IllustratedIconName; title: string; des
   { id: "google-merchant-center", icon: "price", title: "Google Merchant Center", description: "Your products as Google Shopping has them: approved or not, their problems, price and stock as Google sees them, and clicks and impressions by product. Read only; loaded nightly or on demand." },
   { id: "google-business-profile", icon: "location", title: "Google Business Profile", description: "Your Google listing on Search and Maps: views, calls, directions and website clicks by day, reviews and replies, and what people searched for. Read only; needs Google's approval of your Google Cloud project." },
   { id: "google-ads", icon: "coins", title: "Google Ads", description: "Spend, clicks, impressions and conversions by campaign, ad group and keyword each day. Read only; needs Google Ads API access for your Google Cloud project." },
+  { id: "youtube", icon: "social", title: "YouTube", description: "Your own channel: views, watch time, likes, comments, shares and subscribers by day, and each video's totals. Read only; loaded nightly or on demand." },
   { id: "shopify", icon: "shop", title: "Shopify", description: "Orders, stock, shop stats, discounts, gift cards and shipments from your connected Shopify stores. Tohyee's own copy; loaded nightly or on demand." },
   { id: "meta", icon: "social", title: "Meta (Facebook and Instagram)", description: "A Facebook Page and its Instagram account: followers, reach, views and engagement by day, each post's figures, and optionally ad spend and results by campaign. Read only; loaded nightly or on demand." },
+  { id: "tiktok", icon: "social", title: "TikTok ads", description: "Spend, impressions, clicks, conversions and video views by campaign, ad group and ad each day. Read only; needs TikTok's approval of your own developer app." },
 ];
 
 export function ConnectorPicker({ selected, onSelect }: { selected: Connector | null; onSelect: (connector: Connector) => void }) {

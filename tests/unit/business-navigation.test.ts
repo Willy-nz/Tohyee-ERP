@@ -31,7 +31,7 @@ test("display grouping cannot restore filtered links or lose new sections", () =
 });
 
 test("icons are decorative and leave the accessible name to the link; line icons adapt to the theme", () => {
-  expect(Object.values(businessMarks).sort((a, b) => a - b)).toEqual(Array.from({ length: 80 }, (_, i) => i));
+  expect(Object.values(businessMarks).sort((a, b) => a - b)).toEqual(Array.from({ length: 81 }, (_, i) => i));
   for (const name of Object.keys(businessMarks) as BusinessMark[]) {
     const html = renderToStaticMarkup(createElement(BusinessIcon, { name }));
     expect(html).toContain('aria-hidden="true"');

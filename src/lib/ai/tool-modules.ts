@@ -4,6 +4,7 @@ import { CRM_TOOLS } from "@/lib/ai/tool-modules/crm";
 import { FARMING_TOOLS } from "@/lib/ai/tool-modules/farming";
 import { LIVESTOCK_TOOLS } from "@/lib/ai/tool-modules/livestock";
 import { TRACKING_TOOLS } from "@/lib/ai/tool-modules/tracking";
+import { MARKETING_TOOLS } from "@/lib/ai/tool-modules/marketing";
 import { WORKSHOP_TOOLS } from "@/lib/ai/tool-modules/workshop";
 import type { OrgTx } from "@/lib/db/org-transaction";
 
@@ -45,9 +46,11 @@ export type ToolModules = {
   chat?: boolean;
   /** The CRM: its own module. Left out means off. */
   crm?: boolean;
+  /** Marketing: its own app. Left out means off. */
+  marketing?: boolean;
 };
 
-export type ToolGroupKey = "accounting" | "farming" | "livestock" | "tracking" | "analytics" | "chat" | "crm" | "workshop";
+export type ToolGroupKey = "accounting" | "farming" | "livestock" | "tracking" | "analytics" | "chat" | "crm" | "marketing" | "workshop";
 
 type ToolGroup = {
   key: ToolGroupKey;
@@ -125,6 +128,12 @@ const GROUPS: readonly ToolGroup[] = [
     tools: CRM_TOOLS,
     hiddenBecause: (modules) => (modules.crm ? null : "The CRM is turned off for this organisation (Settings › Modules)."),
   },
+  {
+    key: "marketing",
+    label: "Marketing (campaigns, making ads, views and what ads cost)",
+    tools: MARKETING_TOOLS,
+    hiddenBecause: (modules) => (modules.marketing ? null : "Marketing is turned off for this organisation (Settings › Modules)."),
+  },
 ];
 
 const ACCOUNTING_GROUP: ToolGroup = {
@@ -168,6 +177,7 @@ type ModuleRow = {
   analytics_enabled: boolean;
   chat_enabled?: boolean;
   crm_enabled?: boolean;
+  marketing_enabled?: boolean;
 };
 
 /** The switches from organisation_settings, as useModules (the menus) reads them: Farming and Livestock need Accounting. */
@@ -183,6 +193,7 @@ export function toolModulesFrom(row: ModuleRow): ToolModules {
     analytics: row.analytics_enabled === true,
     chat: row.chat_enabled === true,
     crm: row.crm_enabled === true,
+    marketing: row.marketing_enabled === true,
   };
 }
 
@@ -192,7 +203,8 @@ export async function loadToolModules(tx: OrgTx): Promise<ToolModules> {
             coalesce((select enabled from livestock_settings where id = true), false) as livestock_enabled,
             coalesce((select enabled from farming_settings where id = true), false) as farming_enabled,
             coalesce((select enabled from workshop_settings where id = true), false) as workshop_enabled,
-            coalesce((select enabled from team_chat_settings where id = true), false) as chat_enabled
+            coalesce((select enabled from team_chat_settings where id = true), false) as chat_enabled,
+            coalesce((select enabled from marketing_settings where id = true), false) as marketing_enabled
        from organisation_settings where id = true`,
   );
   const row = result.rows[0];

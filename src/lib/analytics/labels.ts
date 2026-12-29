@@ -3,7 +3,9 @@ import { GSC_TABLES } from "@/lib/analytics/search-console-reports";
 import { GMC_TABLES } from "@/lib/analytics/merchant-center-reports";
 import { GBP_TABLES } from "@/lib/analytics/business-profile-reports";
 import { GADS_TABLES } from "@/lib/analytics/google-ads-reports";
+import { YT_TABLES } from "@/lib/analytics/youtube-reports";
 import { META_TABLES } from "@/lib/analytics/meta-reports";
+import { TIKTOK_TABLES } from "@/lib/analytics/tiktok-reports";
 import { SHOPIFY_TABLES } from "@/lib/analytics/shopify-tables";
 import type { Measure } from "@/lib/analytics/query";
 
@@ -58,9 +60,11 @@ const TABLES: Record<string, TableText> = {
   ...Object.fromEntries(GA_REPORTS.map((report) => [report.table, { label: report.label, noun: report.noun, description: report.description }])),
   // Google Search Console.
   ...Object.fromEntries(GSC_TABLES.map((table) => [table.table, { label: table.label, noun: table.noun, description: table.description }])),
-  ...Object.fromEntries([...GMC_TABLES, ...GBP_TABLES, ...GADS_TABLES].map((table) => [table.table, { label: table.label, noun: table.noun, description: table.description }])),
+  ...Object.fromEntries([...GMC_TABLES, ...GBP_TABLES, ...GADS_TABLES, ...YT_TABLES].map((table) => [table.table, { label: table.label, noun: table.noun, description: table.description }])),
   // Meta.
   ...Object.fromEntries(META_TABLES.map((table) => [table.table, { label: table.label, noun: table.noun, description: table.description }])),
+  // TikTok.
+  ...Object.fromEntries(TIKTOK_TABLES.map((table) => [table.table, { label: table.label, noun: table.noun, description: table.description }])),
   // Shopify.
   ...Object.fromEntries(SHOPIFY_TABLES.map((table) => [table.table, { label: table.label, noun: table.noun, description: table.description }])),
 };

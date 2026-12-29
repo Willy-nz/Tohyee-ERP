@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { gbpDailyQuery, gbpDayRows, gbpMonths, gbpReviewRows, gbpSearchTermRows, gbpSpans } from "@/lib/analytics/business-profile-reports";
-import { amount, customerId, GADS_TABLES, gadsQuery, gadsRows, micros } from "@/lib/analytics/google-ads-reports";
+import { amount, campaignType, customerId, GADS_TABLES, gadsQuery, gadsRows, micros } from "@/lib/analytics/google-ads-reports";
 
 /** Examples GBP3-GBP5 and GADS3-GADS5 in docs/ACCOUNTING-EXAMPLES.md (following common practice, not yet reviewed). Made-up figures. */
 describe("Business Profile rows", () => {
@@ -51,6 +51,22 @@ describe("Business Profile rows", () => {
 });
 
 describe("Google Ads rows", () => {
+  it("GADS9 campaign types in words; only video campaigns are called YouTube", () => {
+    expect(["VIDEO", "SEARCH", "SHOPPING", "DISPLAY", "PERFORMANCE_MAX", "DEMAND_GEN", "MULTI_CHANNEL", "LOCAL_SERVICES", "SOMETHING_NEW"].map(campaignType)).toEqual([
+      "Video (YouTube)",
+      "Search",
+      "Shopping",
+      "Display",
+      "Performance Max",
+      "Demand Gen",
+      "App",
+      "Local Services",
+      "Something New",
+    ]);
+    expect(campaignType(undefined)).toBeNull();
+    expect(GADS_TABLES[0].columns.at(-1)).toEqual({ name: "campaign_type", type: "VARCHAR" });
+  });
+
   it("GADS3 exact money from millionths, and conversions read as written", () => {
     expect(micros("12345678")).toBe("12.35");
     expect(micros("bad")).toBe("0.00");
@@ -65,11 +81,11 @@ describe("Google Ads rows", () => {
   it("GADS4 asks each table for days with impressions, and turns rows into columns", () => {
     const campaign = GADS_TABLES[0];
     expect(gadsQuery(campaign, "2025-10-12", "2026-11-16")).toBe(
-      "SELECT segments.date, campaign.id, campaign.name, campaign.status, metrics.cost_micros, metrics.clicks, metrics.impressions, metrics.conversions, metrics.conversions_value FROM campaign WHERE segments.date BETWEEN '2025-10-12' AND '2026-11-16' AND metrics.impressions > 0",
+      "SELECT segments.date, campaign.id, campaign.name, campaign.status, metrics.cost_micros, metrics.clicks, metrics.impressions, metrics.conversions, metrics.conversions_value, campaign.advertising_channel_type FROM campaign WHERE segments.date BETWEEN '2025-10-12' AND '2026-11-16' AND metrics.impressions > 0",
     );
     expect(() => gadsQuery(campaign, "2025-10-12' OR 1=1 --", "2026-11-16")).toThrow();
-    expect(gadsRows(campaign, [{ segments: { date: "2026-11-14" }, campaign: { id: "111", name: "Pendants NZ", status: "ENABLED" }, metrics: { costMicros: "4560000", clicks: "9", impressions: "300", conversions: 1, conversionsValue: 89 } }], "NZD")).toEqual([
-      ["2026-11-14", "111", "Pendants NZ", "Enabled", "4.56", "9", "300", "1.00", "89.00", "NZD"],
+    expect(gadsRows(campaign, [{ segments: { date: "2026-11-14" }, campaign: { id: "111", name: "Pendants NZ", status: "ENABLED", advertisingChannelType: "SEARCH" }, metrics: { costMicros: "4560000", clicks: "9", impressions: "300", conversions: 1, conversionsValue: 89 } }], "NZD")).toEqual([
+      ["2026-11-14", "111", "Pendants NZ", "Enabled", "4.56", "9", "300", "1.00", "89.00", "NZD", "Search"],
     ]);
     expect(gadsRows(GADS_TABLES[2], [{ segments: { date: "2026-11-14" }, campaign: { name: "Pendants NZ" }, adGroup: { name: "Necklaces" }, adGroupCriterion: { keyword: { text: "pendant necklace", matchType: "PHRASE" } }, metrics: { clicks: "3" } }], "NZD")).toEqual([
       ["2026-11-14", "Pendants NZ", "Necklaces", "pendant necklace", "Phrase", "0.00", "3", "0", "0.00", "0.00", "NZD"],
