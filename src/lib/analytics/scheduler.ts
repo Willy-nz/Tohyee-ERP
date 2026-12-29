@@ -21,6 +21,8 @@ import { YT_LOAD_TABLE_NAME } from "@/lib/analytics/youtube-reports";
 import { GSC_LOAD_TABLE_NAME } from "@/lib/analytics/search-console-reports";
 import { metaLoadsNightly, refreshMeta } from "@/lib/analytics/meta";
 import { META_LOAD_TABLE_NAME } from "@/lib/analytics/meta-reports";
+import { refreshTikTok, tiktokLoadsNightly } from "@/lib/analytics/tiktok";
+import { TIKTOK_LOAD_TABLE_NAME } from "@/lib/analytics/tiktok-reports";
 import { refreshShopify, shopifyLoadsNightly } from "@/lib/analytics/shopify";
 import { SHOPIFY_LOAD_TABLE_NAME } from "@/lib/analytics/shopify-tables";
 import { getOrganisation } from "@/lib/organisations/registry";
@@ -63,6 +65,7 @@ const GBP_DUE = "google-business-profile";
 const GADS_DUE = "google-ads";
 const YT_DUE = "youtube";
 const META_DUE = "meta";
+const TIKTOK_DUE = "tiktok";
 const SHOPIFY_DUE = "shopify";
 let running = false;
 
@@ -154,6 +157,15 @@ export async function runDueLoads(now = new Date()): Promise<LoadRun[]> {
               );
               if (loadDue(now, meta.rows.map((run) => ({ status: run.status, trigger: run.trigger, startedAt: new Date(run.started_at) })))) due.push(META_DUE);
             }
+            // TikTok ads: nightly too, only the new and changing days.
+            if (await tiktokLoadsNightly(tx)) {
+              const tiktok = await tx.query<{ status: string; trigger: string; started_at: Date }>(
+                `select status, trigger, started_at from analytics_load_runs
+                  where source_id is null and table_name = $1 and started_at > now() - interval '2 days'`,
+                [TIKTOK_LOAD_TABLE_NAME],
+              );
+              if (loadDue(now, tiktok.rows.map((run) => ({ status: run.status, trigger: run.trigger, startedAt: new Date(run.started_at) })))) due.push(TIKTOK_DUE);
+            }
             // Shopify: Tohyee's own copy, nightly once a store is connected.
             if (await shopifyLoadsNightly(tx)) {
               const shopify = await tx.query<{ status: string; trigger: string; started_at: Date }>(
@@ -195,6 +207,8 @@ export async function runDueLoads(now = new Date()): Promise<LoadRun[]> {
                     ? await youtube.refresh(organisation, SCHEDULE_ACTOR, "schedule")
                     : sourceId === META_DUE
                       ? await refreshMeta(organisation, SCHEDULE_ACTOR, "schedule")
+                      : sourceId === TIKTOK_DUE
+                      ? await refreshTikTok(organisation, SCHEDULE_ACTOR, "schedule")
                       : sourceId === SHOPIFY_DUE
                         ? await refreshShopify(organisation, SCHEDULE_ACTOR, "schedule")
                         : await runLoad(organisation, SCHEDULE_ACTOR, sourceId, "schedule");

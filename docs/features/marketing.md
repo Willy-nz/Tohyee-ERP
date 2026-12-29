@@ -9,7 +9,7 @@ which area.
   cost. Viewers can look; bookkeepers and up can change things.
   - **Campaigns** are the CRM's own campaigns with a plan beside them (goal,
     who it's for, what it says), so there's one list in both apps. Ticking the
-    paid campaigns on Meta or Google that are part of one shows its spend
+    paid campaigns on Meta, Google or TikTok that are part of one shows its spend
     against its budget.
   - **Ads:** words, a picture, a layout, a colour and a shape (square, tall,
     story, wide, or words only for a search ad), drawn as they'll look.
@@ -23,6 +23,9 @@ which area.
     plan and puts ads here to be checked (AI tools: campaigns, ads, pictures
     and results).
   - **Views** come from what Analytics has already loaded (Facebook, Instagram,
-    TikTok, YouTube, Google Ads and Google Analytics).
-  - Not built: putting ads up, or boosting, from Tohyee, more than one picture in an ad, video, and matching one ad to
-    its own figures (only campaigns are matched).
+    YouTube, Google Ads, TikTok ads and Google Analytics). YouTube ads are
+    bought through Google Ads, so they show there, marked "Video (YouTube)".
+  - Not built: putting ads up or boosting from Tohyee, more than one picture in
+    an ad, video, views of the organisation's own unpaid TikTok videos (TikTok
+    gives that to few apps), and matching one ad to its own figures (only
+    campaigns are matched).

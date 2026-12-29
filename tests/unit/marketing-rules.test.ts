@@ -30,7 +30,7 @@ describe("Marketing's rules", () => {
     expect(postsToBoost([...usual, post("seen, not liked", 300, 5)])).toEqual([]);
     expect(postsToBoost([...usual.slice(1), post("star", 300, 30)])).toEqual([]);
     // Another place's posts don't count towards the five.
-    expect(postsToBoost([...usual, post("star", 300, 30, "tiktok")])).toEqual([]);
+    expect(postsToBoost([...usual, post("star", 300, 30, "youtube")])).toEqual([]);
   });
 
   it("MKT12 the brief for an AI names the campaign and says not to make things up", () => {

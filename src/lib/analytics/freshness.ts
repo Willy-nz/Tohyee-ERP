@@ -9,6 +9,7 @@ import { GADS_LOAD_TABLE_NAME, GADS_SOURCE_NAME, GADS_TABLE_PREFIX } from "@/lib
 import { YT_LOAD_TABLE_NAME, YT_SOURCE_NAME, YT_TABLES } from "@/lib/analytics/youtube-reports";
 import { META_LOAD_TABLE_NAME, META_SOURCE_NAME, META_TABLE_PREFIX, metaTableChanges } from "@/lib/analytics/meta-reports";
 import { quoteIdentifier } from "@/lib/analytics/query";
+import { TIKTOK_LOAD_TABLE_NAME, TIKTOK_SOURCE_NAME, TIKTOK_TABLE_PREFIX, tiktokTableChanges } from "@/lib/analytics/tiktok-reports";
 import { SHOPIFY_LOAD_TABLE_NAME, SHOPIFY_SOURCE_NAME, SHOPIFY_TABLE_PREFIX } from "@/lib/analytics/shopify-tables";
 
 /**
@@ -36,7 +37,7 @@ export type SourceFreshness = {
   running: boolean;
   /** The latest date in the data the tiles go by (their date fields), when they have one. */
   dataThrough: string | null;
-  /** The first day Google or Meta may still change (Search Console; Meta); left out for other sources. */
+  /** The first day Google, Meta or TikTok may still change (Search Console; Meta; TikTok); left out for other sources. */
   mayChangeFrom?: string | null;
 };
 
@@ -57,6 +58,7 @@ export function loadKeyOf(table: string): { tableName: string; sourceless: boole
   // By name, not prefix: someone may have made a table called youtube_something before YouTube could be connected.
   if (YT_TABLES.some((entry) => entry.table === table)) return { tableName: YT_LOAD_TABLE_NAME, sourceless: true };
   if (table.startsWith(META_TABLE_PREFIX)) return { tableName: META_LOAD_TABLE_NAME, sourceless: true };
+  if (table.startsWith(TIKTOK_TABLE_PREFIX)) return { tableName: TIKTOK_LOAD_TABLE_NAME, sourceless: true };
   if (table.startsWith(SHOPIFY_TABLE_PREFIX)) return { tableName: SHOPIFY_LOAD_TABLE_NAME, sourceless: true };
   return { tableName: table, sourceless: false };
 }
@@ -95,7 +97,7 @@ export async function reportLoadFacts(tx: OrgTx, dashboard: Dashboard): Promise<
     );
     const latest = runs.rows[0];
     const good = runs.rows.find((run) => run.status === "ok" && run.finished_at);
-    const fallbackName = key === BOOKS_TABLE_NAME ? BOOKS_SOURCE_NAME : key === GA_LOAD_TABLE_NAME ? GA_SOURCE_NAME : key === GSC_LOAD_TABLE_NAME ? GSC_SOURCE_NAME : key === GMC_LOAD_TABLE_NAME ? GMC_SOURCE_NAME : key === GBP_LOAD_TABLE_NAME ? GBP_SOURCE_NAME : key === GADS_LOAD_TABLE_NAME ? GADS_SOURCE_NAME : key === YT_LOAD_TABLE_NAME ? YT_SOURCE_NAME : key === META_LOAD_TABLE_NAME ? META_SOURCE_NAME : key === SHOPIFY_LOAD_TABLE_NAME ? SHOPIFY_SOURCE_NAME : key;
+    const fallbackName = key === BOOKS_TABLE_NAME ? BOOKS_SOURCE_NAME : key === GA_LOAD_TABLE_NAME ? GA_SOURCE_NAME : key === GSC_LOAD_TABLE_NAME ? GSC_SOURCE_NAME : key === GMC_LOAD_TABLE_NAME ? GMC_SOURCE_NAME : key === GBP_LOAD_TABLE_NAME ? GBP_SOURCE_NAME : key === GADS_LOAD_TABLE_NAME ? GADS_SOURCE_NAME : key === YT_LOAD_TABLE_NAME ? YT_SOURCE_NAME : key === META_LOAD_TABLE_NAME ? META_SOURCE_NAME : key === TIKTOK_LOAD_TABLE_NAME ? TIKTOK_SOURCE_NAME : key === SHOPIFY_LOAD_TABLE_NAME ? SHOPIFY_SOURCE_NAME : key;
     facts.push({
       key,
       name: (good ?? latest)?.source_name ?? fallbackName,
@@ -127,9 +129,9 @@ export function dataThroughSql(table: string, fields: string[]): string | null {
   return `select cast(${latest.length === 1 ? latest[0] : `greatest(${latest.join(", ")})`} as VARCHAR) as through from ${quoteIdentifier(table)}`;
 }
 
-/** The SQL for the first day of a Search Console or Meta table that may still change (DuckDB), or null for other tables. */
+/** The SQL for the first day of a Search Console, Meta or TikTok table that may still change (DuckDB), or null for other tables. */
 export function mayChangeSql(table: string): string | null {
-  if (!table.startsWith(GSC_TABLE_PREFIX) && !metaTableChanges(table)) return null;
+  if (!table.startsWith(GSC_TABLE_PREFIX) && !metaTableChanges(table) && !tiktokTableChanges(table)) return null;
   return `select cast(min(${quoteIdentifier("date")}) as VARCHAR) as changing from ${quoteIdentifier(table)} where ${quoteIdentifier("may_still_change")}`;
 }
 

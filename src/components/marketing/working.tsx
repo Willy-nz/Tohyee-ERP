@@ -76,7 +76,7 @@ export function Working({ organisationId }: { organisationId: string }) {
       {figures?.analyticsOn ? (
         <>
           <Card title="Worth boosting" actions={<InfoTip label="How these are picked">Posts seen at least one and a half times as often as your middle post in the same place over 90 days, and liked at least as readily. A place needs {ENOUGH_POSTS} posts first. Tohyee doesn&apos;t boost them or spend anything.</InfoTip>}>
-            {figures.boost.length ? <BoostList posts={figures.boost} /> : <p className={ui.muted}>{figures.posts.length ? "No post stands out in these days." : <>No posts loaded. Connect Facebook, Instagram, TikTok or YouTube in <Link href="/analytics/sources">Analytics › Data sources</Link>.</>}</p>}
+            {figures.boost.length ? <BoostList posts={figures.boost} /> : <p className={ui.muted}>{figures.posts.length ? "No post stands out in these days." : <>No posts loaded. Connect Facebook, Instagram or YouTube in <Link href="/analytics/sources">Analytics › Data sources</Link>.</>}</p>}
           </Card>
           <Card title="Your ads" actions={<InfoTip label="How ads are judged">Each is compared with your own others in the same place, on what a click cost, or what a result cost when they all count the same thing. Three quarters of your average or less is doing well; one and a half times or more is costing more. Under {whole(FAIR_GO_VIEWS)} times shown is too early to say. Google Ads is by campaign. It can&apos;t see profit, so check before you stop one.</InfoTip>}>
             {figures.ads.length ? <AdVerdicts ads={figures.ads} /> : <p className={ui.muted}>No paid ads in these days.</p>}

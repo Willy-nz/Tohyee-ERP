@@ -28,7 +28,7 @@ export function datesWords(from: string | null, to: string | null): string {
   if (from && to) return from === to ? formatDate(from) : `${formatDate(from)} to ${formatDate(to)}`;
   return from ? `From ${formatDate(from)}` : to ? `Until ${formatDate(to)}` : "No dates yet";
 }
-export const POST_SOURCE_WORDS: Record<PostFigures["source"], string> = { instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok", youtube: "YouTube" };
+export const POST_SOURCE_WORDS: Record<PostFigures["source"], string> = { instagram: "Instagram", facebook: "Facebook", youtube: "YouTube" };
 export const whole = (value: number) => value.toLocaleString("en-NZ");
 export const moneyIn = (value: string, currency: string) => `${currency ? `${currency} ` : ""}${formatMoney(value)}`;
 export const pictureUrl = (organisationId: string, ad: Pick<Ad, "id" | "pictureId">) => `/api/marketing/ads/${ad.id}/picture?organisationId=${encodeURIComponent(organisationId)}&v=${ad.pictureId}`;

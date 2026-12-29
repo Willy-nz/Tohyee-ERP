@@ -56,7 +56,7 @@ export function judgeAds(ads: AdFigures[]): JudgedAd[] {
   return judged.sort((a, b) => order.indexOf(a.verdict) - order.indexOf(b.verdict) || cmp(dec(b.spend), dec(a.spend)));
 }
 
-export type PostFigures = { source: "instagram" | "facebook" | "tiktok" | "youtube"; date: string; words: string; link: string | null; views: number; reactions: number };
+export type PostFigures = { source: "instagram" | "facebook" | "youtube"; date: string; words: string; link: string | null; views: number; reactions: number };
 export type Boost = PostFigures & { timesUsual: string };
 /** Fewer posts than this in one place aren't enough to say what's usual. */
 export const ENOUGH_POSTS = 5;

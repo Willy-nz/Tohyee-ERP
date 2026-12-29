@@ -12,6 +12,7 @@ import * as viewsRoute from "@/app/api/marketing/views/route";
 import { closeAnalytics, replaceTableSet } from "@/lib/analytics/engine";
 import { GADS_TABLES, gadsTableColumns } from "@/lib/analytics/google-ads-reports";
 import { metaTable, metaTableColumns } from "@/lib/analytics/meta-reports";
+import { TIKTOK_TABLES } from "@/lib/analytics/tiktok-reports";
 import { YT_TABLES } from "@/lib/analytics/youtube-reports";
 import type { SessionUser } from "@/lib/auth/sessions";
 import { campaignReport, listCampaigns, updateCampaign } from "@/lib/crm/campaigns";
@@ -132,6 +133,8 @@ describeWithDatabase("Marketing (MKT1-MKT9)", () => {
     const google = GADS_TABLES[0];
     await replaceTableSet(ORG, "google_ads_", [table(google.table, gadsTableColumns(google), [{ date: "2027-04-26", campaign_id: "77", campaign: "Search", cost: "20.00", clicks: "5", impressions: "300", currency: "NZD", campaign_type: "Video (YouTube)" }])], "failed");
 
+    const tiktok = TIKTOK_TABLES[0];
+    await replaceTableSet(ORG, "tiktok_", [table(tiktok.table, tiktok.columns, [{ date: "2027-04-27", campaign_id: "88", campaign: "Clips", ad_group_id: "8", ad_group: "All", ad_id: "k1", ad: "Bench", currency: "NZD", spend: "6.00", impressions: "200", clicks: "4", conversions: "1", video_views: "150", may_still_change: "true" }])], "failed");
     const video = (name: string, visibility: string, views: string) => ({ date: "2027-04-23", video_id: name, title: name, link: `https://youtube.example/${name}`, visibility, views, likes: "1" });
     await replaceTableSet(ORG, "youtube_", YT_TABLES.map((entry) => table(entry.table, entry.columns, entry.table === "youtube_videos" ? [video("Bench tour", "Public", "70"), video("Draft cut", "Unlisted", "500")] : [{ date: "2027-04-22", views: "12" }])), "failed");
 
@@ -148,9 +151,9 @@ describeWithDatabase("Marketing (MKT1-MKT9)", () => {
     expect(figures.days[1]).toEqual({ date: "2027-04-23" });
     expect(figures.posts.map((post) => [post.words, post.views, post.link])).toEqual([["Nose", 90, null], ["Paw", 80, "https://instagram.example/p/1"], ["Bench tour", 70, "https://youtube.example/Bench tour"]]);
     // By ad for Meta, by campaign for Google; both shown under 1,000 times.
-    expect(figures.ads.map((row) => [row.name, row.campaign, row.verdict, row.cost])).toEqual([["Fern", "Mum sale", "early", "3.34"], ["Search", "Video (YouTube)", "early", "4.00"]]);
+    expect(figures.ads.map((row) => [row.name, row.campaign, row.verdict, row.cost])).toEqual([["Fern", "Mum sale", "early", "3.34"], ["Search", "Video (YouTube)", "early", "4.00"], ["Bench", "Clips", "early", "1.50"]]);
     expect(figures.boost).toEqual([]);
-    expect(figures.paid.map((row) => [row.source, row.name, row.spend, row.clicks])).toEqual([["meta", "Mum sale", "100.20", 30], ["google", "Search", "20.00", 5], ["meta", "Other", "9.99", 0]]);
+    expect(figures.paid.map((row) => [row.source, row.name, row.spend, row.clicks])).toEqual([["meta", "Mum sale", "100.20", 30], ["google", "Search", "20.00", 5], ["meta", "Other", "9.99", 0], ["tiktok", "Clips", "6.00", 4]]);
 
     // The campaign's own: 50.10 + 100.20 + 20.00 = 170.30 of 300.00.
     const link = async (id: string, paid: unknown) => campaignRoute.PATCH(await send(owner, "PATCH", `/api/marketing/campaigns/${id}`, { paid }), params({ campaignId: id }));

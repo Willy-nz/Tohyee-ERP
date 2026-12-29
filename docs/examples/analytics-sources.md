@@ -1,4 +1,4 @@
-# Worked examples: Analytics: Google and Meta data
+# Worked examples: Analytics: Google, Meta and TikTok data
 
 Part of the [worked examples](../ACCOUNTING-EXAMPLES.md): how they work, and
 which file has which area.
@@ -404,3 +404,48 @@ Tests: `tests/integration/analytics-meta.test.ts` (META1-META10) and
 `tests/unit/analytics-meta.test.ts` (sign-in address, days and windows,
 paging, figures, errors, the freshness line and the Social media
 template).
+
+## Analytics: TikTok ads (TTK1-TTK9; built by Claude 30 Dec 2026, following common practice, not yet reviewed)
+
+Not accounting: what the business's own ads on TikTok cost and did, for
+Analytics. Nothing posts. Made-up figures: "Silver Leaf ads" in NZD, Auckland
+time, 28 October to 2 November 2026. TikTok is a canned fake in the tests; not
+tried with a real account.
+
+- **TTK1 Signing in.** An admin saves the organisation's own TikTok app (App
+  ID and Secret), then signs in at TikTok, which sends the browser back to
+  `/api/analytics/tiktok/callback`. The Secret and the token are stored
+  encrypted. An app without Reporting ticked, one that can't read the ad
+  account's details, or a sign-in that shares no ad account is refused and
+  nothing is stored. Each sign-in works once, for 15 minutes, for the admin
+  who started it. If another source already uses a table starting `tiktok_`,
+  connecting is refused, so it can't be replaced or deleted.
+- **TTK2 Choosing** one of the ad accounts TikTok lists. Another one deletes
+  what's loaded and starts from the beginning.
+- **TTK3 The first load.** At 9am on 1 November in Auckland (31 October in
+  UTC) it asks for 1 October 2025 to 1 November 2026, in 14 questions of at
+  most 30 days, TikTok's limit.
+- **TTK4 A day's figures.** On 30 October "Ring video": NZD 12.34, 2,150
+  impressions, 41 clicks, 3 conversions, 1,900 video views; "Gift guide":
+  5.50, 800, 9, 0, and no video views sent (blank, not 0). "Paused" had
+  nothing and isn't loaded. Five days cost 5 x (12.34 + 5.50) = 89.20. Spend
+  of "12.345" is refused, not rounded. Deleted ads are asked for too, so what
+  they cost stays.
+- **TTK5 The next day** asks for 30 September to 2 November: TikTok counts a
+  conversion up to 32 days later. 30 October goes from 3 conversions to 4, and
+  no day is doubled (12 rows). If pages of an answer don't add up to the total
+  TikTok gave, it's read again.
+- **TTK6 Refusals.** TikTok answers HTTP 200 with a code. 40100 (its limit) is
+  waited out, three times; after that, or for any other code, the load fails,
+  says why, and the 12 rows stay as they were.
+- **TTK7 Access withdrawn.** Code 40105: loading stops, the card asks to
+  connect again and nightly loads skip it. Connecting again keeps the ad
+  account and the days loaded.
+- **TTK8 Check setup** goes through the server key, app, sign-in, permissions
+  and ad account. An app with Ads Management (number 2) gets a warning:
+  Tohyee doesn't need it or use it.
+- **TTK9 Disconnecting** deletes the sign-in and the tables and asks TikTok to
+  end the token. The saved app and the load history stay. Viewers can't.
+
+Tests: `tests/integration/analytics-tiktok.test.ts` and
+`tests/unit/analytics-tiktok.test.ts`.

@@ -34,7 +34,6 @@ const VIEW_TABLES: Record<ViewSource, string> = { instagram: "meta_instagram_dai
 const POST_TABLES: Record<PostFigures["source"], { table: string; words: string; reactions: string; only?: string }> = {
   instagram: { table: "meta_instagram_posts", words: "caption", reactions: "likes" },
   facebook: { table: "meta_facebook_posts", words: "message", reactions: "reactions" },
-  tiktok: { table: "tiktok_videos", words: "title", reactions: "likes" },
   youtube: { table: "youtube_videos", words: "title", reactions: "likes", only: "visibility = 'Public'" },
 };
 const PAID_TABLES: Record<PaidSource, { table: string; spend: string; clicks: string }> = {
