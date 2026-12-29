@@ -6,7 +6,7 @@ import { requireId, requireOneOf } from "@/lib/validation";
 import { listBatches, receiveBatch, sendPieceToday } from "@/lib/workshop/batches";
 import { costingAccounts, workInProgress } from "@/lib/workshop/costs";
 import { getJob, type Job, listJobs, recordJobStage, requireJobRole, requireJobs, undoJobStage } from "@/lib/workshop/jobs";
-import { byUrgency, RECORDED_STAGES, type RecordedStage, SLOW_AFTER_DAYS, type Stage, STAGE_WORDS, STAGES, type UrgencyLevel } from "@/lib/workshop/rules";
+import { byUrgency, RECORDED_STAGES, type RecordedStage, SLOW_AFTER_DAYS, type Stage, STAGE_WORDS, STAGES, type UrgencyLevel, WAITING_WORDS } from "@/lib/workshop/rules";
 
 export { SLOW_AFTER_DAYS };
 
@@ -162,5 +162,31 @@ export async function workshopSummary(tx: OrgTx, input: { today?: string } = {})
       .map((batch) => ({ batchId: batch.id, kind: batch.kind, sentOn: batch.sentOn, days: Math.max(daysBetween(batch.sentOn, today), 0), pieces: batch.pieces, back: batch.back }))
       .sort((a, b) => b.days - a.days),
     workInProgress: costing ? (await workInProgress(tx, { asAt: today })).onJobs : null,
+  };
+}
+
+export type ScreenJob = { what: string; waiting: string; dueOn: string | null; level: UrgencyLevel };
+const SCREEN_JOBS = 8;
+
+/**
+ * What a job is, for a screen people walk past (SC10): the shop's own name
+ * for the product. A job typed in by hand, or one whose words have the
+ * customer's name in them, only says whether it's a piece or a kit.
+ */
+export function jobOnScreen(job: Pick<Job, "source" | "description" | "contactName" | "kind" | "metal">): string {
+  const words = (text: string) => text.toLowerCase().split(/[^\p{L}\p{N}]+/u);
+  const said = new Set(words(job.description));
+  const named = words(job.contactName ?? "").some((word) => word.length > 1 && said.has(word));
+  if (job.source === "order" && !named) return job.description.slice(0, 120);
+  const kind = job.kind === "kit" ? "Kit" : "Piece";
+  return job.metal ? `${kind}, ${job.metal}` : kind;
+}
+
+/** Workshop for a calendar screen (SC10): how many jobs wait at each stage, and the most pressing ones. Look only. */
+export async function workshopForScreen(tx: OrgTx, input: { today?: string } = {}): Promise<{ stages: Array<{ waiting: string; jobs: number }>; next: ScreenJob[] }> {
+  const jobs = await listJobs(tx, { state: "open", today: input.today ?? todayIsoDate() });
+  return {
+    stages: STAGES.map((stage) => ({ waiting: WAITING_WORDS[stage], jobs: jobs.filter((job) => job.waitingOn === stage).length })).filter((entry) => entry.jobs > 0),
+    next: [...jobs].sort(byUrgency).slice(0, SCREEN_JOBS).map((job) => ({ what: jobOnScreen(job), waiting: job.waitingOn ? WAITING_WORDS[job.waitingOn] : "", dueOn: job.dueOn, level: job.urgency.level })),
   };
 }

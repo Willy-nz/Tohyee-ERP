@@ -39,7 +39,7 @@ export function CalendarScreens({ organisationId }: { organisationId: string }) 
   const list = screens.data?.screens ?? [];
   return (
     <Card title="Screens">
-      <Notice>Anyone who can see the screen sees every event. It never gets customers&apos; names or money.</Notice>
+      <Notice>Anyone who can see the screen sees every event. With Workshop on, it also gets how jobs are going, but never customers&apos; names or money.</Notice>
       {error ? <Notice tone="error">{error}</Notice> : null}
       {screens.error ? <Notice tone="error">{screens.error}</Notice> : null}
       {made ? (

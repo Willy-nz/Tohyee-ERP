@@ -3,7 +3,7 @@
 Part of the [worked examples](../ACCOUNTING-EXAMPLES.md): how they work, and
 which file has which area.
 
-## The shared calendar and its screens (SC1-SC9; built by Claude 24 Dec 2026: one calendar for family and business that everyone in the organisation sees, and that the home screen changes too, is the owner's; the details follow common practice, not yet reviewed)
+## The shared calendar and its screens (SC1-SC10; built by Claude 24 Dec 2026: one calendar for family and business that everyone in the organisation sees, and that the home screen changes too, is the owner's; the details follow common practice, not yet reviewed)
 
 Nothing here posts to the ledger.
 
@@ -33,7 +33,16 @@ Nothing here posts to the ledger.
   signed-in browser's cookie doesn't work there.
 - **SC8 What a screen is sent.** Events, how many jobs are due each day, and
   counts (orders to send; jobs open, due today, late, away and finished this
-  week; kits out). Never a job's description, a customer or money.
+  week; kits out). Never a customer or money, or a job's own words (SC10 says
+  what it does get).
 - **SC9 When a key stops:** at once when it's stopped, when its person leaves
   the organisation, or when their password or two-step sign-in is reset. If
   their role drops to viewer it can still look but not change.
+- **SC10 Workshop on a screen** (the owner's, 29 Dec 2026: a summary in the
+  kitchen, look only; jobs are moved in Tohyee). How many open jobs wait at
+  each stage, and the 8 most pressing, in the board's order: what it is, what
+  it's waiting on, its due day and how pressing it is. An order's job says the
+  shop's product name, "Paw pendant - Sterling silver". A job typed in as
+  "Necklace for Mrs Private", or whose words have its customer's name in them,
+  says only "Piece" (and its metal). No order numbers, names, notes, photos or
+  money.

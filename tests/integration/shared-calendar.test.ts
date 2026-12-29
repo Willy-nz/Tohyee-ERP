@@ -11,6 +11,7 @@ import { coreQuery, withCoreTransaction } from "@/lib/db/transactions";
 import { revokeUserAiKeys } from "@/lib/auth/user-keys";
 import { todayIsoDate } from "@/lib/dates";
 import type { OrgTx } from "@/lib/db/org-transaction";
+import { jobOnScreen } from "@/lib/workshop/board";
 import { addJob, updateJobSettings } from "@/lib/workshop/jobs";
 import { apiRequest, createTestOrganisation, createTestUser, describeWithDatabase, inOrganisation, sessionCookieFor, startTestServer, type TestServer } from "../helpers/test-server";
 
@@ -19,7 +20,7 @@ const OTHER = "calendar-other";
 type Json = Record<string, unknown>;
 type Handler = (request: Request, context: { params: Promise<never> }) => Promise<Response>;
 
-/** The shared calendar and its screens (SC1-SC9; not yet reviewed). */
+/** The shared calendar and its screens (SC1-SC10; not yet reviewed). */
 describeWithDatabase("the shared calendar", () => {
   let server: TestServer;
   let owner: SessionUser;
@@ -106,6 +107,18 @@ describeWithDatabase("the shared calendar", () => {
     const summary = await screen(screenSummaryRoute.GET, key, "/api/screens/v1/summary");
     expect(summary.body).toMatchObject({ ordersToSend: 0, workshop: { open: 1, dueToday: 1, late: 0 } });
     expect(JSON.stringify([calendar.body, summary.body])).not.toContain("Private");
+    // SC10: a job typed in by hand only says what kind it is.
+    expect(summary.body).toMatchObject({ workshop: { stages: [{ jobs: 1 }], next: [{ what: "Piece", dueOn: today }] } });
+    expect(Object.keys((summary.body.workshop as { next: Json[] }).next[0]).sort()).toEqual(["dueOn", "level", "waiting", "what"]);
+  });
+
+  it("SC10 says the shop's product name, unless the customer's name is in it", () => {
+    const job = { source: "order", kind: "piece", metal: "sterling silver", contactName: "Ana Made-Up", description: "Paw pendant - Sterling silver" } as const;
+    expect(jobOnScreen(job)).toBe("Paw pendant - Sterling silver");
+    expect(jobOnScreen({ ...job, description: "Paw pendant for ANA" })).toBe("Piece, sterling silver");
+    expect(jobOnScreen({ ...job, source: "typed" })).toBe("Piece, sterling silver");
+    expect(jobOnScreen({ ...job, source: "ai", kind: "kit", metal: null })).toBe("Kit");
+    expect(jobOnScreen({ ...job, contactName: null })).toBe("Paw pendant - Sterling silver");
   });
 
   it("SC6, SC7 a screen and Tohyee change the same calendar, and history says which screen", async () => {
