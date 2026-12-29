@@ -72,6 +72,7 @@ against a real PostgreSQL database.
 | IRD documents and account files | [examples/ird-documents.md](examples/ird-documents.md) | ITX, ITX-IMP |
 | Ledger: journals, rounding, locked periods and corrections | [examples/ledger.md](examples/ledger.md) | R, L, C, RCD, MJD, D, VJ, VP, JL, MSL, AJV, AJC |
 | Livestock and its tax values | [examples/livestock.md](examples/livestock.md) | LV, RAT |
+| Marketing | [examples/marketing.md](examples/marketing.md) | MKT |
 | Multi-currency and exchange rates | [examples/multi-currency.md](examples/multi-currency.md) | F, MC, FX |
 | My mail | [examples/private-mail.md](examples/private-mail.md) | PM |
 | Notes, files and history | [examples/records.md](examples/records.md) | NF |

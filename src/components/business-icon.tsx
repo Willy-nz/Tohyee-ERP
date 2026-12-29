@@ -82,6 +82,7 @@ export const businessMarks = {
   "sensors": 77,
   "workshop": 78,
   "contacts": 79,
+  "marketing": 80,
 } as const;
 
 export type BusinessMark = keyof typeof businessMarks;

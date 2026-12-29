@@ -9,6 +9,7 @@ import { CHAT_MENUS } from "@/components/navigation/chat";
 import { CRM_MENUS } from "@/components/navigation/crm";
 import { FARM_MENUS } from "@/components/navigation/farm";
 import { ALL_SETTINGS_HREF, SALES_PLATFORMS_HREF } from "@/components/navigation/links";
+import { MARKETING_MENUS } from "@/components/navigation/marketing";
 import { NEW_ACTIONS } from "@/components/navigation/new-actions";
 import { PAYROLL_MENU } from "@/components/navigation/payroll";
 import { PURCHASES_MENU } from "@/components/navigation/purchases";
@@ -18,10 +19,10 @@ import { SETTINGS, SETTINGS_MENU } from "@/components/navigation/settings";
 import { TAX_MENU } from "@/components/navigation/tax";
 import { WORKSHOP_MENU } from "@/components/navigation/workshop";
 
-export { ALL_SETTINGS_HREF, ANALYTICS_MENUS, CHAT_MENUS, CRM_MENUS, FARM_MENUS, NEW_ACTIONS, SALES_PLATFORMS_HREF, SETTINGS };
+export { ALL_SETTINGS_HREF, ANALYTICS_MENUS, CHAT_MENUS, CRM_MENUS, FARM_MENUS, MARKETING_MENUS, NEW_ACTIONS, SALES_PLATFORMS_HREF, SETTINGS };
 
 /** An optional module a menu or link belongs to (example MOD1); shown only while it's on. Accounting counts as on unless it's been turned off (MOD2). */
-export type ModuleKey = "accounting" | "payroll" | "crm" | "reporting" | "notForProfit" | "analytics" | "gst" | "livestock" | "farming" | "workshop";
+export type ModuleKey = "accounting" | "payroll" | "crm" | "reporting" | "notForProfit" | "analytics" | "gst" | "livestock" | "farming" | "workshop" | "marketing";
 /** `section`: the sub-heading the link sits under inside its column; links of a section are kept together. */
 export type MenuLink = {
   href: string; label: string; minRole?: Role; module?: ModuleKey; section?: string;
@@ -95,7 +96,7 @@ export const AREAS: Record<string, string[]> = {
 };
 
 /** Home pages whose menu is current on that page only, not the pages under it. */
-const EXACT_AREAS = new Set(["/operations", "/crm", "/analytics", "/operations/farm", "/chat"]);
+const EXACT_AREAS = new Set(["/operations", "/crm", "/analytics", "/marketing", "/operations/farm", "/chat"]);
 
 export function inArea(pathname: string, menu: Menu): boolean {
   return (menu.area ?? AREAS[menu.label] ?? []).some((path) =>
@@ -212,7 +213,7 @@ export function visibleMenus(app: AppKey, access: Access): Menu[] {
       .map((menu) => ({ ...menu, groups: filterGroups(menu.groups, access).map((group) => ({ ...group, links: group.links.filter((link) => farmWorkLink(link.href)) })).filter((group) => group.links.length > 0) }))
       .filter((menu) => menu.href || menu.groups.length > 0);
   }
-  return (app === "crm" ? CRM_MENUS : app === "analytics" ? ANALYTICS_MENUS : app === "farm" ? FARM_MENUS : MENUS)
+  return (app === "crm" ? CRM_MENUS : app === "analytics" ? ANALYTICS_MENUS : app === "marketing" ? MARKETING_MENUS : app === "farm" ? FARM_MENUS : MENUS)
     .filter((menu) => moduleOn(menu.module, access.modules) && (!menu.minRole || access.can(menu.minRole)))
     .map((menu) => ({ ...menu, groups: filterGroups(menu.groups, access) }))
     // A dropdown left with nothing in it isn't shown.

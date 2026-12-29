@@ -24,7 +24,7 @@ export const LAYERS = [
   {
     name: "Modules",
     folders: [
-      "analytics", "camera-postbox", "chat", "commentary", "consolidation", "crm", "document-emails", "effluent", "farm-apps", "farming", "livestock", "payroll", "private-mail", "projects", "rd", "safety",
+      "analytics", "camera-postbox", "chat", "commentary", "consolidation", "crm", "document-emails", "effluent", "farm-apps", "farming", "livestock", "marketing", "payroll", "private-mail", "projects", "rd", "safety",
       "sales-platforms", "saved-searches", "security-cameras", "shared-calendar", "work-photos", "signing", "social", "spreading", "virtual-fencing", "weather", "workshop",
     ],
   },

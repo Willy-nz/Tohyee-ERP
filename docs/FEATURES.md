@@ -45,6 +45,7 @@ What isn't built yet, on purpose, and what's next, in rough order:
 | Income tax | [features/income-tax.md](features/income-tax.md) |
 | Ledger: journals, rounding, locked periods and corrections | [features/ledger.md](features/ledger.md) |
 | Livestock and its tax values | [features/livestock.md](features/livestock.md) |
+| Marketing | [features/marketing.md](features/marketing.md) |
 | Multi-currency and exchange rates | [features/multi-currency.md](features/multi-currency.md) |
 | My mail | [features/private-mail.md](features/private-mail.md) |
 | Notes, files and history | [features/records.md](features/records.md) |

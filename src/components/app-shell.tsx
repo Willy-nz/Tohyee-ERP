@@ -812,7 +812,7 @@ function Shell({ app: layoutApp, children, warnings }: { app: AppKey; children: 
   const salesAway = salesRole && app !== "crm" && app !== "chat" && !pathname.startsWith("/operations/profile");
   // Farm staff have the field-work pages only; the server refuses them everything else anyway.
   const farmWorker = current?.role === "farm_worker";
-  const business = (app === "accounting" || app === "crm" || app === "analytics")
+  const business = (app === "accounting" || app === "crm" || app === "marketing" || app === "analytics")
     && !farmWorker && !(pathname === "/operations" && modules?.farming !== false);
   const brand = useBusinessBrand(farmWorker ? null : current?.id ?? null);
   const farmAway = farmWorker && !(layoutApp === "accounting" && farmWorkAllowsPath(pathname));
@@ -852,6 +852,7 @@ function Shell({ app: layoutApp, children, warnings }: { app: AppKey; children: 
         ...(app !== "farm" && !reportViewer && modules?.farming && modules.accounting !== false ? [{ href: "/operations/farm", label: "Farm", group: "Apps" }] : []),
         ...(app !== "payroll" && !reportViewer && !farmWorker && modules?.accounting === false && modules.payroll === true ? [{ href: "/operations/payroll/pay-runs", label: "Payroll", group: "Apps" }] : []),
         ...(app !== "crm" && modules?.crm ? [{ href: "/crm", label: "CRM", group: "Apps" }] : []),
+        ...(app !== "marketing" && modules?.marketing && !reportViewer && !farmWorker ? [{ href: "/marketing", label: "Marketing", group: "Apps" }] : []),
         ...(app !== "analytics" && modules?.analytics ? [{ href: "/analytics", label: "Analytics", group: "Apps" }] : []),
         ...(app !== "chat" && modules?.chat && !reportViewer && !farmWorker ? [{ href: "/chat", label: "Chat", group: "Apps" }] : []),
       ]),
@@ -916,7 +917,7 @@ function Shell({ app: layoutApp, children, warnings }: { app: AppKey; children: 
       </a>
       <header className={styles.topbar} data-print="hide">
         <div className={styles.topRow}>
-          <Link href={app === "crm" ? "/crm" : app === "analytics" ? "/analytics" : app === "chat" ? "/chat" : app === "payroll" ? "/operations/payroll/pay-runs" : app === "farm" || farmWorker ? "/operations/farm" : "/operations"} className={styles.brand} aria-label="Tohyee home">
+          <Link href={app === "crm" ? "/crm" : app === "marketing" ? "/marketing" : app === "analytics" ? "/analytics" : app === "chat" ? "/chat" : app === "payroll" ? "/operations/payroll/pay-runs" : app === "farm" || farmWorker ? "/operations/farm" : "/operations"} className={styles.brand} aria-label="Tohyee home">
             <BrandMark size={26} className={styles.brandMark} />
             <span className={styles.brandText}>Tohyee</span>
           </Link>

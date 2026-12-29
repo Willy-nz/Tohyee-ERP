@@ -3,6 +3,7 @@ import { type CrmScope, seesLead } from "@/lib/crm/access";
 import { getLead, optionalCampaign } from "@/lib/crm/leads";
 import { getOpportunity, getPerson } from "@/lib/crm/service";
 import { requireCrm } from "@/lib/organisations/crm-switch";
+import { requireCampaigns } from "@/lib/organisations/marketing-switch";
 import { parseOptionalIsoDate } from "@/lib/dates";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
@@ -144,7 +145,7 @@ async function assertNameFree(tx: OrgTx, name: string, id: string | null): Promi
 }
 
 export async function createCampaign(tx: OrgTx, input: CampaignInput): Promise<Campaign> {
-  await requireCrm(tx);
+  await requireCampaigns(tx);
   const v = campaignValues(input, null);
   await assertNameFree(tx, v.name, null);
   const id = (
@@ -159,7 +160,7 @@ export async function createCampaign(tx: OrgTx, input: CampaignInput): Promise<C
 }
 
 export async function updateCampaign(tx: OrgTx, idInput: unknown, input: CampaignInput): Promise<Campaign> {
-  await requireCrm(tx);
+  await requireCampaigns(tx);
   const current = await getCampaign(tx, idInput);
   const v = campaignValues(input, current);
   await assertNameFree(tx, v.name, current.id);

@@ -6,6 +6,7 @@ import { CHAT_COVERAGE } from "@/lib/ai/screen-coverage/chat";
 import { CRM_COVERAGE } from "@/lib/ai/screen-coverage/crm";
 import { FARMING_COVERAGE } from "@/lib/ai/screen-coverage/farming";
 import { LIVESTOCK_COVERAGE } from "@/lib/ai/screen-coverage/livestock";
+import { MARKETING_COVERAGE } from "@/lib/ai/screen-coverage/marketing";
 import { PAYROLL_COVERAGE } from "@/lib/ai/screen-coverage/payroll";
 import { PEOPLE_COVERAGE } from "@/lib/ai/screen-coverage/people";
 import { PROJECTS_COVERAGE } from "@/lib/ai/screen-coverage/projects";
@@ -35,6 +36,7 @@ export const SCREEN_COVERAGE: Record<string, ScreenCoverage> = {
   ...CRM_COVERAGE,
   ...FARMING_COVERAGE,
   ...LIVESTOCK_COVERAGE,
+  ...MARKETING_COVERAGE,
   ...PAYROLL_COVERAGE,
   ...PEOPLE_COVERAGE,
   ...PROJECTS_COVERAGE,

@@ -8,8 +8,8 @@ import { IllustratedIcon } from "@/components/illustrated-icon";
 import type { Modules } from "@/components/modules";
 import styles from "./app-shell.module.css";
 
-/** Tohyee's apps, each with its own top bar: Accounting (with Tax), Payroll (only while Accounting is off), Farm, the CRM, Analytics and Chat. */
-export type AppKey = "accounting" | "payroll" | "farm" | "crm" | "analytics" | "chat";
+/** Tohyee's apps, each with its own top bar: Accounting (with Tax), Payroll (only while Accounting is off), Farm, the CRM, Marketing, Analytics and Chat. */
+export type AppKey = "accounting" | "payroll" | "farm" | "crm" | "marketing" | "analytics" | "chat";
 
 function LauncherIcon({ app }: { app: AppKey }) {
   return <IllustratedIcon name={app} size={28} />;
@@ -20,6 +20,7 @@ const APPS: Array<{ key: AppKey; label: string; href: string }> = [
   { key: "payroll", label: "Payroll", href: "/operations/payroll/pay-runs" },
   { key: "farm", label: "Farm", href: "/operations/farm" },
   { key: "crm", label: "CRM", href: "/crm" },
+  { key: "marketing", label: "Marketing", href: "/marketing" },
   { key: "analytics", label: "Analytics", href: "/analytics" },
   { key: "chat", label: "Chat", href: "/chat" },
 ];
@@ -41,6 +42,7 @@ export function availableApps(modules: Modules | null, reportViewer = false, far
       (app.key !== "payroll" || (modules?.accounting === false && modules.payroll === true)) &&
       (app.key !== "farm" || (modules?.farming === true && modules.accounting !== false)) &&
       (app.key !== "crm" || modules?.crm === true) &&
+      (app.key !== "marketing" || modules?.marketing === true) &&
       (app.key !== "analytics" || modules?.analytics === true) &&
       // Chat while it's on (TCH1); viewers and sales roles too.
       (app.key !== "chat" || modules?.chat === true),

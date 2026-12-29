@@ -1,0 +1,169 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { afterAll, beforeAll, expect, it } from "vitest";
+import * as adRoute from "@/app/api/marketing/ads/[adId]/route";
+import * as adsRoute from "@/app/api/marketing/ads/route";
+import * as pictureRoute from "@/app/api/marketing/ads/[adId]/picture/route";
+import * as campaignRoute from "@/app/api/marketing/campaigns/[campaignId]/route";
+import * as campaignsRoute from "@/app/api/marketing/campaigns/route";
+import * as settingsRoute from "@/app/api/marketing/settings/route";
+import * as viewsRoute from "@/app/api/marketing/views/route";
+import { closeAnalytics, replaceTableSet } from "@/lib/analytics/engine";
+import { GADS_TABLES, gadsTableColumns } from "@/lib/analytics/google-ads-reports";
+import { metaTable, metaTableColumns } from "@/lib/analytics/meta-reports";
+import type { SessionUser } from "@/lib/auth/sessions";
+import { campaignReport, listCampaigns, updateCampaign } from "@/lib/crm/campaigns";
+import type { OrgTx } from "@/lib/db/org-transaction";
+import { coreQuery } from "@/lib/db/transactions";
+import { saveAd } from "@/lib/marketing/ads";
+import { readCampaignSpend, readMarketingFigures } from "@/lib/marketing/figures";
+import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
+import { getOrganisationSettings } from "@/lib/organisations/settings";
+import { apiRequest, createTestOrganisation, createTestUser, describeWithDatabase, inOrganisation, params, sessionCookieFor, startTestServer, type TestServer } from "../helpers/test-server";
+
+const ORG = "marketing";
+const none = undefined as unknown;
+const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+
+/** A table's rows from what each says by column name; the rest are empty. */
+const table = (name: string, columns: Array<{ name: string; type: string }>, rows: Array<Record<string, string>>) => ({ name, columns, rows: rows.map((row) => columns.map((column) => row[column.name] ?? null)) });
+
+describeWithDatabase("Marketing (MKT1-MKT9)", () => {
+  let server: TestServer;
+  let owner: SessionUser;
+  let viewer: SessionUser;
+  let root = "";
+  let campaignId = "";
+  let adId = "";
+  const saved = process.env.TOHYEE_ANALYTICS_DIR;
+  const as = <T>(work: (tx: OrgTx) => Promise<T>) => inOrganisation(ORG, { userId: owner.id, email: owner.email }, work);
+  const send = async (who: SessionUser, method: string, where: string, body: Record<string, unknown>) => apiRequest(where, { method, cookie: await sessionCookieFor(who), body: { organisationId: ORG, ...body } });
+  const look = async (who: SessionUser, where: string) => apiRequest(`${where}${where.includes("?") ? "&" : "?"}organisationId=${ORG}`, { cookie: await sessionCookieFor(who) });
+
+  beforeAll(async () => {
+    root = fs.mkdtempSync(path.join(os.tmpdir(), "tohyee-marketing-"));
+    process.env.TOHYEE_ANALYTICS_DIR = root;
+    server = await startTestServer();
+    owner = await createTestUser("owner@example.com", { serverAdmin: true });
+    await createTestOrganisation(owner, ORG);
+    viewer = await createTestUser("viewer@example.com");
+    await coreQuery("insert into organisation_members (organisation_id, user_id, role) values ($1, $2, 'viewer')", [ORG, viewer.id]);
+  });
+  afterAll(async () => {
+    await closeAnalytics(ORG);
+    if (saved === undefined) delete process.env.TOHYEE_ANALYTICS_DIR;
+    else process.env.TOHYEE_ANALYTICS_DIR = saved;
+    fs.rmSync(root, { recursive: true, force: true });
+    await server?.teardown();
+  });
+
+  it("MKT1 is off until an admin turns it on", async () => {
+    expect((await campaignsRoute.GET(await look(owner, "/api/marketing/campaigns"), none)).status).toBe(409);
+    expect((await settingsRoute.PATCH(await send(viewer, "PATCH", "/api/marketing/settings", { enabled: true }), none)).status).toBe(403);
+    expect((await settingsRoute.PATCH(await send(owner, "PATCH", "/api/marketing/settings", { enabled: true }), none)).status).toBe(200);
+    expect((await as((tx) => getOrganisationSettings(tx))).marketingEnabled).toBe(true);
+  });
+
+  it("MKT2 plans a campaign that's also the CRM's, and only what's sent changes", async () => {
+    const made = await campaignsRoute.POST(await send(owner, "POST", "/api/marketing/campaigns", { name: "Mother's Day", goal: "20 orders", audience: "Kit buyers", budget: "300", startDate: "2027-04-19", endDate: "2027-05-09" }), none);
+    expect(made.status).toBe(201);
+    const { campaign } = await made.json();
+    campaignId = campaign.id;
+    expect(campaign).toMatchObject({ name: "Mother's Day", status: "planned", goal: "20 orders", audience: "Kit buyers", message: null, budget: "300.00", ads: 0, paid: [] });
+    expect((await as((tx) => listCampaigns(tx))).map((entry) => [entry.name, entry.kind])).toEqual([["Mother's Day", "advert"]]);
+    const changed = await campaignRoute.PATCH(await send(owner, "PATCH", `/api/marketing/campaigns/${campaignId}`, { message: "Wear their paw print", status: "active" }), params({ campaignId }));
+    expect((await changed.json()).campaign).toMatchObject({ goal: "20 orders", message: "Wear their paw print", status: "active", budget: "300.00" });
+    // The CRM is off, but the campaign can still be changed; with both off it can't.
+    expect((await campaignRoute.PATCH(await send(viewer, "PATCH", `/api/marketing/campaigns/${campaignId}`, { goal: "No" }), params({ campaignId }))).status).toBe(403);
+    expect((await as((tx) => campaignReport(tx, campaignId))).leads.sourced).toBe(0);
+  });
+
+  it("MKT4 MKT5 makes an ad, and it's only ready when it has what it needs", async () => {
+    const made = await (await adsRoute.POST(await send(owner, "POST", "/api/marketing/ads", { name: "Paw post", campaignId, plannedOn: "2027-04-20" }), none)).json();
+    adId = made.ad.id;
+    expect(made.ad).toMatchObject({ channel: "instagram", format: "square", stage: "idea", campaignName: "Mother's Day", pictureId: null, version: 1 });
+    const patch = async (body: Record<string, unknown>, who = owner) => adRoute.PATCH(await send(who, "PATCH", `/api/marketing/ads/${adId}`, body), params({ adId }));
+    const early = await patch({ stage: "ready" });
+    expect([early.status, (await early.json()).error]).toEqual([400, "Before it's ready it needs a headline and a picture."]);
+    const worded = await (await patch({ version: 1, headline: "Always with you", link: "shop.example/paws", colour: "#aabbcc" })).json();
+    expect(worded.ad).toMatchObject({ headline: "Always with you", link: "https://shop.example/paws", colour: "#AABBCC", version: 2 });
+    expect((await patch({ version: 1, headline: "Older" })).status).toBe(409);
+    for (const bad of [{ link: "javascript:alert(1)" }, { colour: "red" }, { format: "huge" }, { plannedOn: "soon" }]) expect((await patch(bad)).status, JSON.stringify(bad)).toBe(400);
+    expect((await patch({ headline: "No" }, viewer)).status).toBe(403);
+  });
+
+  it("MKT6 keeps one picture for an ad, JPG or PNG", async () => {
+    const add = async (name: string, content: Buffer) => {
+      const form = new FormData();
+      form.set("organisationId", ORG);
+      form.set("file", new File([new Uint8Array(content)], name));
+      const request = new Request(`http://localhost/api/marketing/ads/${adId}/picture`, { method: "POST", body: form, headers: { cookie: await sessionCookieFor(owner), origin: "http://localhost" } });
+      return pictureRoute.POST(request, params({ adId }));
+    };
+    expect((await add("notes.pdf", Buffer.from("%PDF-1.4\n%%EOF"))).status).toBe(400);
+    const first = await (await add("paw.png", PNG)).json();
+    const second = await (await add("paw2.png", PNG)).json();
+    expect(second.ad.pictureId).not.toBe(first.ad.pictureId);
+    expect((await as((tx) => tx.query("select 1 from marketing_ad_pictures"))).rowCount).toBe(1);
+    const shown = await pictureRoute.GET(await look(viewer, `/api/marketing/ads/${adId}/picture`), params({ adId }));
+    expect([shown.headers.get("content-type"), Buffer.from(await shown.arrayBuffer()).equals(PNG)]).toEqual(["image/png", true]);
+    expect((await as((tx) => saveAd(tx, adId, { stage: "ready" }))).stage).toBe("ready");
+  });
+
+  it("MKT7 MKT8 MKT9 adds up views and ad spend from what Analytics loaded", async () => {
+    const nothing = await (await viewsRoute.GET(await look(viewer, "/api/marketing/views"), none)).json();
+    expect(nothing.figures).toMatchObject({ analyticsOn: false, views: [], paid: [] });
+    await as((tx) => updateOrganisationSettings(tx, { analyticsEnabled: true }));
+    expect((await (await viewsRoute.GET(await look(viewer, "/api/marketing/views?days=7"), none)).json()).figures).toMatchObject({ analyticsOn: true, views: [], days: [] });
+    expect((await viewsRoute.GET(await look(viewer, "/api/marketing/views?days=8"), none)).status).toBe(400);
+
+    const meta = (name: string, rows: Array<Record<string, string>>) => table(name, metaTableColumns(metaTable(name)), rows);
+    const ads = (date: string, id: string, campaign: string, spend: string, shown: string, clicks: string) => ({ date, campaign_id: id, campaign, currency: "NZD", spend, impressions: shown, clicks: "99", link_clicks: clicks });
+    await replaceTableSet(ORG, "meta_", [
+      meta("meta_instagram_daily", [{ date: "2027-04-01", views: "5" }, { date: "2027-04-15", views: "100" }, { date: "2027-04-22", views: "30" }, { date: "2027-04-28", views: "120" }, { date: "2027-04-29", views: "999" }]),
+      meta("meta_facebook_daily", [{ date: "2027-04-22", views: "40" }]),
+      meta("meta_instagram_posts", [{ date: "2027-04-23", caption: "Paw", link: "https://instagram.example/p/1", views: "80", likes: "9" }, { date: "2027-04-24", caption: "Nose", link: "javascript:1", views: "90", likes: "4" }]),
+      meta("meta_ads_daily", [ads("2027-04-10", "11", "Old name", "50.10", "1000", "10"), ads("2027-04-25", "11", "Mum sale", "100.20", "2000", "30"), ads("2027-04-25", "12", "Other", "9.99", "10", "0")]),
+    ], "failed");
+    const google = GADS_TABLES[0];
+    await replaceTableSet(ORG, "google_ads_", [table(google.table, gadsTableColumns(google), [{ date: "2027-04-26", campaign_id: "77", campaign: "Search", cost: "20.00", clicks: "5", impressions: "300", currency: "NZD" }])], "failed");
+
+    // 7 days to 28 April (today isn't over): Instagram 30 + 120 = 150 against 100 the 7 days before.
+    const figures = await readMarketingFigures(ORG, true, 7, "2027-04-29");
+    expect([figures.from, figures.to, figures.days.length]).toEqual(["2027-04-22", "2027-04-28", 7]);
+    expect(figures.views).toEqual([
+      { source: "instagram", views: 150, before: 100, loadedTo: "2027-04-29" },
+      // Loaded only from the 22nd, so there's nothing fair to compare with.
+      { source: "facebook", views: 40, before: null, loadedTo: "2027-04-22" },
+    ]);
+    expect(figures.days[0]).toEqual({ date: "2027-04-22", instagram: 30, facebook: 40 });
+    expect(figures.days[1]).toEqual({ date: "2027-04-23" });
+    expect(figures.posts.map((post) => [post.words, post.views, post.link])).toEqual([["Nose", 90, null], ["Paw", 80, "https://instagram.example/p/1"]]);
+    expect(figures.paid.map((row) => [row.source, row.name, row.spend, row.clicks])).toEqual([["meta", "Mum sale", "100.20", 30], ["google", "Search", "20.00", 5], ["meta", "Other", "9.99", 0]]);
+
+    // The campaign's own: 50.10 + 100.20 + 20.00 = 170.30 of 300.00.
+    const link = async (id: string, paid: unknown) => campaignRoute.PATCH(await send(owner, "PATCH", `/api/marketing/campaigns/${id}`, { paid }), params({ campaignId: id }));
+    expect((await link(campaignId, [{ source: "meta", id: "11" }, { source: "google", id: "77" }])).status).toBe(200);
+    const detail = await (await campaignRoute.GET(await look(viewer, `/api/marketing/campaigns/${campaignId}`), params({ campaignId }))).json();
+    expect(detail.spend.totals).toEqual([{ currency: "NZD", spend: "170.30", views: 3300, clicks: 45 }]);
+    expect(detail.ads).toHaveLength(1);
+    // A paid campaign counts once: another campaign can't take it, and the refusal changes nothing.
+    const other = (await (await campaignsRoute.POST(await send(owner, "POST", "/api/marketing/campaigns", { name: "Winter" }), none)).json()).campaign.id;
+    const refused = await link(other, [{ source: "meta", id: "12" }, { source: "meta", id: "11" }]);
+    expect([refused.status, (await refused.json()).error]).toEqual([409, "That paid campaign already counts towards Mother's Day. Untick it there first."]);
+    expect((await as((tx) => tx.query("select 1 from marketing_paid_links"))).rowCount).toBe(2);
+    expect((await link(campaignId, [{ source: "google", id: "77" }])).status).toBe(200);
+    expect((await readCampaignSpend(ORG, true, [{ source: "google", id: "77" }])).totals[0].spend).toBe("20.00");
+  });
+
+  it("removing an ad takes its picture; turning Marketing off keeps the rest", async () => {
+    const removed = await adRoute.DELETE(apiRequest(`/api/marketing/ads/${adId}?organisationId=${ORG}`, { method: "DELETE", cookie: await sessionCookieFor(owner) }), params({ adId }));
+    expect(removed.status).toBe(200);
+    expect((await as((tx) => tx.query("select 1 from marketing_ad_pictures"))).rowCount).toBe(0);
+    await settingsRoute.PATCH(await send(owner, "PATCH", "/api/marketing/settings", { enabled: false }), none);
+    await expect(as((tx) => updateCampaign(tx, campaignId, { name: "No" }))).rejects.toThrow(/so is Marketing/);
+    await settingsRoute.PATCH(await send(owner, "PATCH", "/api/marketing/settings", { enabled: true }), none);
+    expect((await (await campaignsRoute.GET(await look(viewer, "/api/marketing/campaigns"), none)).json()).campaigns.map((entry: { name: string }) => entry.name).sort()).toEqual(["Mother's Day", "Winter"]);
+  });
+});
