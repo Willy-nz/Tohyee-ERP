@@ -11,7 +11,7 @@ export async function GET(request: Request, context: Context): Promise<Response>
   try {
     const meta = await signMeta(request);
     const file = await withSigningLink(organisationId, token, (tx, found) => publicDocument(tx, found, request.headers.get("x-signing-session"), meta));
-    if (!file) return new Response(JSON.stringify({ error: "This signing link isn't working." }), { status: 404, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+    if (!file) return new Response(JSON.stringify({ error: "This signing link isn't working." }), { status: 404, headers: { "content-type": "application/json", "cache-control": "no-store", "x-robots-tag": "noindex", "referrer-policy": "no-referrer" } });
     return pdfResponse(file, new URL(request.url).searchParams.get("download") === "true");
   } catch (error) {
     return errorResponse(error);

@@ -19,6 +19,7 @@ export function pdfResponse(file: { fileName: string; content: Buffer | Uint8Arr
       "cache-control": "private, no-store",
       "x-content-type-options": "nosniff",
       "referrer-policy": "no-referrer",
+      "content-security-policy": "frame-ancestors 'self'",
     },
   });
 }
