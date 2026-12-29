@@ -3,6 +3,7 @@ import { claimGoogleState, fetchGaSignIn, googleStateProduct, saveGaSignIn } fro
 import { fetchGmcSignIn, saveGmcSignIn } from "@/lib/analytics/merchant-center";
 import { businessProfile } from "@/lib/analytics/business-profile";
 import { googleAds } from "@/lib/analytics/google-ads";
+import { youtube } from "@/lib/analytics/youtube";
 import { fetchGscSignIn, saveGscSignIn } from "@/lib/analytics/search-console";
 import { requestOrigin } from "@/lib/crm/mail/origin";
 import { organisationFromState } from "@/lib/crm/mail/service";
@@ -31,12 +32,13 @@ export async function GET(request: Request): Promise<Response> {
     if (started === "merchant_center") key = "googleMerchantCenter";
     if (started === "business_profile") key = "googleBusinessProfile";
     if (started === "google_ads") key = "googleAds";
+    if (started === "youtube") key = "youtube";
     const { app, product } = await withOrganisation(request, organisationId, "admin", (tx) => claimGoogleState(tx, state!));
     if (providerError) return back({ status: "error", message: `Signing in didn't finish: ${providerError}` });
     const code = url.searchParams.get("code");
     if (!code) return back({ status: "error", message: "Signing in didn't return a code. Try connecting again." });
-    if (product === "business_profile" || product === "google_ads") {
-      const source = product === "business_profile" ? businessProfile : googleAds;
+    if (product === "business_profile" || product === "google_ads" || product === "youtube") {
+      const source = product === "business_profile" ? businessProfile : product === "youtube" ? youtube : googleAds;
       const signIn = await source.fetchSignIn(app, code, origin);
       await withOrganisation(request, organisationId, "admin", async (tx) => {
         await source.saveSignIn(tx, signIn);

@@ -10,8 +10,9 @@ import * as adsRoute from "@/app/api/analytics/google/google-ads/route";
 import * as adsListRoute from "@/app/api/analytics/google/google-ads/accounts/route";
 import * as adsLoadRoute from "@/app/api/analytics/google/google-ads/load/route";
 import * as adsTokenRoute from "@/app/api/analytics/google/google-ads/developer-token/route";
-import { closeAnalytics, listTables, queryAnalytics } from "@/lib/analytics/engine";
+import { closeAnalytics, listTables, queryAnalytics, replaceTableSet } from "@/lib/analytics/engine";
 import { setGoogleSourceRetryDelaysForTests } from "@/lib/analytics/google-source";
+import { GADS_TABLES } from "@/lib/analytics/google-ads-reports";
 import type { SessionUser } from "@/lib/auth/sessions";
 import { setMailFetchForTests } from "@/lib/email/oauth-providers";
 import { saveMailSettings } from "@/lib/crm/mail/service";
@@ -75,7 +76,7 @@ describeWithDatabase("analytics: Google Business Profile and Google Ads", () => 
         return reply({ results: [customer === "9990001111" ? { customer: { id: "9990001111", descriptiveName: "Agency manager", manager: true } } : { customer: { id: "1234567890", descriptiveName: "Old test account", currencyCode: "AUD", manager: false } }] });
       }
       if (query.includes("FROM campaign")) {
-        return reply({ results: [{ segments: { date: "2026-11-14" }, campaign: { id: "777", name: "Pendants NZ", status: "ENABLED" }, metrics: { costMicros: "12340000", clicks: "9", impressions: "300", conversions: 1, conversionsValue: 89 } }] });
+        return reply({ results: [{ segments: { date: "2026-11-14" }, campaign: { id: "777", name: "Pendants NZ", status: "ENABLED", advertisingChannelType: "VIDEO" }, metrics: { costMicros: "12340000", clicks: "9", impressions: "300", conversions: 1, conversionsValue: 89 } }] });
       }
       return reply({ results: [] });
     }
@@ -166,6 +167,11 @@ describeWithDatabase("analytics: Google Business Profile and Google Ads", () => 
     ]);
     expect(calls.filter((call) => call.url.includes("googleads.googleapis.com")).every((call) => call.headers["developer-token"] === "dev-TOKEN_abc123")).toBe(true);
     await adsRoute.PATCH(apiRequest("/api/analytics/google/google-ads", { method: "PATCH", cookie: ownerCookie, body: { organisationId: ORG, customerId: "5550001111" } }), noContext);
+    // GADS9: a table loaded before campaign_type existed; the next load adds it and an older question gives the same answer.
+    const older = GADS_TABLES[0].columns.filter((column) => column.name !== "campaign_type");
+    await replaceTableSet(ORG, "google_ads_", [{ name: "google_ads_campaign_days", columns: older, rows: [["2026-11-14", "777", "Pendants NZ", "Enabled", "12.34", "9", "300", "1.00", "89.00", "NZD"]] }], "Couldn't set up");
+    const savedQuestion = "select campaign, sum(cost)::varchar as cost from google_ads_campaign_days group by campaign";
+    const before = await queryAnalytics(ORG, savedQuestion);
     calls = [];
     const { run } = (await (await adsLoadRoute.POST(apiRequest("/api/analytics/google/google-ads/load", { method: "POST", cookie: ownerCookie, body: { organisationId: ORG } }), noContext)).json()) as { run: Json };
     expect(run).toMatchObject({ status: "ok", sourceName: "Google Ads", fileName: "Glenmore ads" });
@@ -173,9 +179,10 @@ describeWithDatabase("analytics: Google Business Profile and Google Ads", () => 
     expect(searches).toHaveLength(3);
     expect(searches.every((call) => call.headers["login-customer-id"] === "9990001111" && call.url.includes("/v26/"))).toBe(true);
     expect(searches.every((call) => call.headers["developer-token"] === "dev-TOKEN_abc123")).toBe(true);
-    expect(await queryAnalytics(ORG, "select campaign, cost::varchar as cost, clicks::int as clicks, conversion_value::varchar as value, currency from google_ads_campaign_days")).toEqual([
-      { campaign: "Pendants NZ", cost: "12.34", clicks: 9, value: "89.00", currency: "NZD" },
+    expect(await queryAnalytics(ORG, "select campaign, cost::varchar as cost, clicks::int as clicks, conversion_value::varchar as value, currency, campaign_type from google_ads_campaign_days")).toEqual([
+      { campaign: "Pendants NZ", cost: "12.34", clicks: 9, value: "89.00", currency: "NZD", campaign_type: "Video (YouTube)" },
     ]);
+    expect(await queryAnalytics(ORG, savedQuestion)).toEqual(before);
   });
 
   it("GADS7/GBP7: disconnecting deletes the sign-in and tables; the shared Google account's sign-in isn't withdrawn while another source uses it", async () => {

@@ -11,19 +11,21 @@ import type { OrganisationRecord } from "@/lib/organisations/registry";
 import { decryptSecret, encryptSecret, secretsAvailable } from "@/lib/secrets";
 
 /*
- * What Google Merchant Center, Business Profile and Ads share as Analytics
+ * What Google Merchant Center, Business Profile, Ads and YouTube share as Analytics
  * sources: asking Google with retries, keeping the
  * sign-in's access token fresh, and reading every page of a list. Each
  * source has its own connection table with the same token columns.
  */
 
-export type GoogleSourceTable = "analytics_merchant_center_connections" | "analytics_business_profile_connections" | "analytics_google_ads_connections";
+export type GoogleSourceTable = "analytics_merchant_center_connections" | "analytics_business_profile_connections" | "analytics_google_ads_connections" | "analytics_youtube_connections";
 
 export class GoogleApiError extends Error {
   constructor(
     readonly status: number,
     readonly reason: string | null,
     readonly detail: string,
+    /** The older style of reason some Google APIs send (YouTube's "quotaExceeded"). */
+    readonly reasons: string[] = [],
   ) {
     super(detail);
   }
@@ -79,13 +81,13 @@ export async function googleRequest<T>(
       return parsed as T;
     }
     const body = Array.isArray(parsed) ? parsed[0] : parsed;
-    const failure = (body as { error?: { message?: string; status?: string; details?: Array<{ reason?: string; errors?: Array<{ errorCode?: Record<string, string> }> }> } } | null)?.error;
+    const failure = (body as { error?: { message?: string; status?: string; errors?: Array<{ reason?: string }>; details?: Array<{ reason?: string; errors?: Array<{ errorCode?: Record<string, string> }> }> } } | null)?.error;
     const reason =
       failure?.details?.find((entry) => typeof entry?.reason === "string")?.reason ??
       failure?.details?.flatMap((entry) => entry.errors ?? []).map((entry) => Object.values(entry.errorCode ?? {})[0])[0] ??
       failure?.status ??
       null;
-    const error = new GoogleApiError(response.status, reason ?? null, typeof failure?.message === "string" ? failure.message : textBody.slice(0, 300));
+    const error = new GoogleApiError(response.status, reason ?? null, typeof failure?.message === "string" ? failure.message : textBody.slice(0, 300), (failure?.errors ?? []).flatMap((entry) => (typeof entry?.reason === "string" ? [entry.reason] : [])));
     if ((response.status === 429 || response.status === 500 || response.status === 503) && attempt < retryDelaysMs.length) {
       await new Promise((resolve) => setTimeout(resolve, retryDelaysMs[attempt]));
       continue;
@@ -181,11 +183,12 @@ export const SHARED_GOOGLE_ACCOUNT_SQL = `select 1 from analytics_google_connect
   union all select 1 from analytics_search_console_connections where google_email = $1
   union all select 1 from analytics_merchant_center_connections where google_email = $1
   union all select 1 from analytics_business_profile_connections where google_email = $1
-  union all select 1 from analytics_google_ads_connections where google_email = $1`;
+  union all select 1 from analytics_google_ads_connections where google_email = $1
+  union all select 1 from analytics_youtube_connections where google_email = $1`;
 
 // A whole source --------------------------------------------------------------------------------
 // Connecting, the saved choice, loading, nightly loads and disconnecting, the same for each of
-// Merchant Center, Business Profile and Google Ads; each says what it chooses and how it loads.
+// Merchant Center, Business Profile, Google Ads and YouTube; each says what it chooses and how it loads.
 
 
 /** The columns every source's connection table has. */
@@ -201,7 +204,8 @@ export type GoogleSourceSpec<C> = {
   name: string;
   /** The extra connection columns to read, after the shared ones. */
   columns: string[];
-  scope: string;
+  /** The permission it asks for, or every one it needs. */
+  scope: string | string[];
   scopeRefused: string;
   prefix: string;
   loadTableName: string;
@@ -221,6 +225,7 @@ export type GoogleSourceSpec<C> = {
 const SHARED_COLUMNS = "google_email, refresh_token_ciphertext, access_token_ciphertext, access_token_expires_at, reload_daily, needs_reconnect, connected_by_email, connected_at";
 
 export function googleSource<C>(spec: GoogleSourceSpec<C>) {
+  const scopes = [spec.scope].flat();
   const reconnectMessage = `Google no longer accepts this ${spec.name} sign-in (it ran out or was withdrawn). An admin needs to connect again. While the organisation's Google app is in Testing, Google ends sign-ins after 7 days.`;
   const read = async (tx: OrgTx, lock = false): Promise<SourceRow | null> => {
     const result = await tx.query<SourceRow>(`select ${SHARED_COLUMNS}, ${spec.columns.join(", ")} from ${spec.table} where id = true${lock ? " for update" : ""}`);
@@ -269,13 +274,14 @@ export function googleSource<C>(spec: GoogleSourceSpec<C>) {
       if (!secretsAvailable()) throw new UnavailableError("The server has no TOHYEE_SECRET_KEY, so it can't store Google's sign-in.");
       const app = await googleApp(tx);
       const state = await newGoogleState(tx, spec.product);
-      return { url: authorisationUrl("google", app, redirectUri(origin), state, ["openid", "https://www.googleapis.com/auth/userinfo.email", spec.scope]) };
+      return { url: authorisationUrl("google", app, redirectUri(origin), state, ["openid", "https://www.googleapis.com/auth/userinfo.email", ...scopes]) };
     },
     /** Exchanges the code and finds the Google account's address (network, no transaction). */
     async fetchSignIn(app: ProviderApp, code: string, origin: string): Promise<{ tokens: Tokens; email: string }> {
       const tokens = await exchangeCode("google", app, code, redirectUri(origin));
       if (!tokens.refreshToken) throw new ValidationError("The sign-in didn't allow offline access, so Tohyee can't load every night. Try connecting again.");
-      if (tokens.scope && !new Set(tokens.scope.split(/\s+/)).has(spec.scope)) throw new ValidationError(spec.scopeRefused);
+      const granted = tokens.scope ? new Set(tokens.scope.split(/\s+/)) : null;
+      if (granted && !scopes.every((scope) => granted.has(scope))) throw new ValidationError(spec.scopeRefused);
       return { tokens, email: (await googleAccountAddress(tokens.accessToken)).toLowerCase() };
     },
     /** Stores the sign-in (tokens encrypted). Connecting again keeps the choice and settings. */

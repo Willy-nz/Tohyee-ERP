@@ -8,6 +8,7 @@ import { useApiData } from "@/components/hooks";
 import { Badge, Button, Card, Field, Notice, ui } from "@/components/ui";
 import type { GadsAccount, GadsChoice } from "@/lib/analytics/google-ads";
 import type { GbpChoice, GbpLocation } from "@/lib/analytics/business-profile";
+import type { YtChannel, YtChoice } from "@/lib/analytics/youtube";
 import type { SourceStatus } from "@/lib/analytics/google-source";
 import { tableDescription, tableLabel } from "@/lib/analytics/labels";
 import type { LoadRun } from "@/lib/analytics/sources";
@@ -37,7 +38,7 @@ function rows(value: string | null): string {
   return value === null ? "" : Number(value).toLocaleString("en-NZ");
 }
 
-function cloudHelp(api: string, scope: string, approval: ReactNode) {
+function cloudHelp(api: string, scopes: string[], approval: ReactNode, readOnly = false) {
   return function Help(origin: string, callbackPath: string) {
     return (
       <details style={{ overflowWrap: "anywhere" }}>
@@ -47,11 +48,17 @@ function cloudHelp(api: string, scope: string, approval: ReactNode) {
             Tohyee signs in with the Google app saved under <Link href="/operations/settings/email">Settings › Email</Link>, returning to the same address as Google
             Analytics: <code style={{ wordBreak: "break-all" }}>{origin}{callbackPath}</code>.
           </li>
-          <li>{approval}</li>
+          {approval ? <li>{approval}</li> : null}
           <li>In the same Google Cloud project, enable the <strong>{api}</strong> (APIs &amp; Services › Library).</li>
           <li>
-            On the consent screen (Google Auth Platform › Data access), add the scope <code style={{ wordBreak: "break-all" }}>{scope}</code>. Google has no read-only kind of
-            it; Tohyee only ever reads.
+            On the consent screen (Google Auth Platform › Data access), add the {scopes.length === 1 ? "scope" : "scopes"}{" "}
+            {scopes.map((scope, index) => (
+              <span key={scope}>
+                {index ? " and " : ""}
+                <code style={{ wordBreak: "break-all" }}>{scope}</code>
+              </span>
+            ))}
+            . {readOnly ? "Both are read-only." : "Google has no read-only kind of it; Tohyee only ever reads."}
           </li>
           <li>While the app&apos;s publishing status is <strong>Testing</strong>, Google ends each sign-in after 7 days and you&apos;ll need to connect again.</li>
         </ol>
@@ -77,7 +84,7 @@ export const BUSINESS_PROFILE: Spec<GbpChoice> = {
   current: (connection) => connection.locationName,
   cloud: cloudHelp(
     "Business Profile Performance API, My Business Account Management API, My Business Business Information API and Google My Business API",
-    "https://www.googleapis.com/auth/business.manage",
+    ["https://www.googleapis.com/auth/business.manage"],
     <>
       Google lets only approved projects use the Business Profile APIs. Request access for the Google Cloud project with Google&apos;s Business Profile API access form; Google
       says it reviews requests within 14 days. Until then, loading is refused.
@@ -106,7 +113,7 @@ export const GOOGLE_ADS: Spec<GadsChoice> = {
   current: (connection) => connection.customerId,
   cloud: cloudHelp(
     "Google Ads API",
-    "https://www.googleapis.com/auth/adwords",
+    ["https://www.googleapis.com/auth/adwords"],
     <>
       Google answers only requests with a <strong>developer token</strong>. Get one from a Google Ads manager account (Admin › API Center), then save it below. A new token reaches only
       test accounts: apply for <strong>Basic access</strong> in the same API Center. Until Google approves it, loading is refused.
@@ -114,6 +121,25 @@ export const GOOGLE_ADS: Spec<GadsChoice> = {
   ),
   notConnected: <>Not connected. An admin saves the developer token, then signs in with a Google account that can see the ads account.</>,
   setup: (organisationId) => <GadsDeveloperToken organisationId={organisationId} />,
+};
+
+/** YouTube in Analytics › Data sources. */
+export const YOUTUBE: Spec<YtChoice> = {
+  api: "/api/analytics/google/youtube",
+  title: "YouTube",
+  description: "The business's own channel: views, watch time, likes, comments, shares and subscribers by day, and each video's totals. Paid ads on YouTube come in with Google Ads.",
+  chosen: (connection) => connection.channelTitle,
+  list: {
+    path: "channels",
+    key: "channels",
+    option: ((entry: YtChannel) => ({ value: entry.channelId, label: entry.handle ? `${entry.title} (${entry.handle})` : entry.title })) as (entry: never) => Option,
+    noun: "YouTube channel",
+    empty: "This Google account doesn't own a YouTube channel. Disconnect, then sign in with one that does.",
+  },
+  field: "channelId",
+  current: (connection) => connection.channelId,
+  cloud: cloudHelp("YouTube Data API v3 and YouTube Analytics API", ["https://www.googleapis.com/auth/youtube.readonly", "https://www.googleapis.com/auth/yt-analytics.readonly"], null, true),
+  notConnected: <>Not connected. An admin signs in with the Google account that owns the channel.</>,
 };
 
 /** The Google Ads developer token (GADS8): saved encrypted, never shown again. Admins only. */

@@ -6,6 +6,7 @@ import { GSC_LOAD_TABLE_NAME, GSC_SOURCE_NAME, GSC_TABLE_PREFIX } from "@/lib/an
 import { GMC_LOAD_TABLE_NAME, GMC_SOURCE_NAME, GMC_TABLE_PREFIX } from "@/lib/analytics/merchant-center-reports";
 import { GBP_LOAD_TABLE_NAME, GBP_SOURCE_NAME, GBP_TABLE_PREFIX } from "@/lib/analytics/business-profile-reports";
 import { GADS_LOAD_TABLE_NAME, GADS_SOURCE_NAME, GADS_TABLE_PREFIX } from "@/lib/analytics/google-ads-reports";
+import { YT_LOAD_TABLE_NAME, YT_SOURCE_NAME, YT_TABLES } from "@/lib/analytics/youtube-reports";
 import { META_LOAD_TABLE_NAME, META_SOURCE_NAME, META_TABLE_PREFIX, metaTableChanges } from "@/lib/analytics/meta-reports";
 import { quoteIdentifier } from "@/lib/analytics/query";
 import { SHOPIFY_LOAD_TABLE_NAME, SHOPIFY_SOURCE_NAME, SHOPIFY_TABLE_PREFIX } from "@/lib/analytics/shopify-tables";
@@ -53,6 +54,8 @@ export function loadKeyOf(table: string): { tableName: string; sourceless: boole
   if (table.startsWith(GMC_TABLE_PREFIX)) return { tableName: GMC_LOAD_TABLE_NAME, sourceless: true };
   if (table.startsWith(GBP_TABLE_PREFIX)) return { tableName: GBP_LOAD_TABLE_NAME, sourceless: true };
   if (table.startsWith(GADS_TABLE_PREFIX)) return { tableName: GADS_LOAD_TABLE_NAME, sourceless: true };
+  // By name, not prefix: someone may have made a table called youtube_something before YouTube could be connected.
+  if (YT_TABLES.some((entry) => entry.table === table)) return { tableName: YT_LOAD_TABLE_NAME, sourceless: true };
   if (table.startsWith(META_TABLE_PREFIX)) return { tableName: META_LOAD_TABLE_NAME, sourceless: true };
   if (table.startsWith(SHOPIFY_TABLE_PREFIX)) return { tableName: SHOPIFY_LOAD_TABLE_NAME, sourceless: true };
   return { tableName: table, sourceless: false };
@@ -92,7 +95,7 @@ export async function reportLoadFacts(tx: OrgTx, dashboard: Dashboard): Promise<
     );
     const latest = runs.rows[0];
     const good = runs.rows.find((run) => run.status === "ok" && run.finished_at);
-    const fallbackName = key === BOOKS_TABLE_NAME ? BOOKS_SOURCE_NAME : key === GA_LOAD_TABLE_NAME ? GA_SOURCE_NAME : key === GSC_LOAD_TABLE_NAME ? GSC_SOURCE_NAME : key === GMC_LOAD_TABLE_NAME ? GMC_SOURCE_NAME : key === GBP_LOAD_TABLE_NAME ? GBP_SOURCE_NAME : key === GADS_LOAD_TABLE_NAME ? GADS_SOURCE_NAME : key === META_LOAD_TABLE_NAME ? META_SOURCE_NAME : key === SHOPIFY_LOAD_TABLE_NAME ? SHOPIFY_SOURCE_NAME : key;
+    const fallbackName = key === BOOKS_TABLE_NAME ? BOOKS_SOURCE_NAME : key === GA_LOAD_TABLE_NAME ? GA_SOURCE_NAME : key === GSC_LOAD_TABLE_NAME ? GSC_SOURCE_NAME : key === GMC_LOAD_TABLE_NAME ? GMC_SOURCE_NAME : key === GBP_LOAD_TABLE_NAME ? GBP_SOURCE_NAME : key === GADS_LOAD_TABLE_NAME ? GADS_SOURCE_NAME : key === YT_LOAD_TABLE_NAME ? YT_SOURCE_NAME : key === META_LOAD_TABLE_NAME ? META_SOURCE_NAME : key === SHOPIFY_LOAD_TABLE_NAME ? SHOPIFY_SOURCE_NAME : key;
     facts.push({
       key,
       name: (good ?? latest)?.source_name ?? fallbackName,

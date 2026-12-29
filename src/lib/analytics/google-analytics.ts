@@ -139,7 +139,7 @@ export async function startGaConnect(tx: OrgTx, origin: string): Promise<{ url: 
 }
 
 /** Which connection a Google sign-in is for: Google Analytics, or Google Search Console. They share the return address. */
-export type GoogleProduct = "analytics" | "search_console" | "merchant_center" | "business_profile" | "google_ads";
+export type GoogleProduct = "analytics" | "search_console" | "merchant_center" | "business_profile" | "google_ads" | "youtube";
 
 /**
  * Checks a sign-in's state (unused, under 15 minutes old, the same admin)
