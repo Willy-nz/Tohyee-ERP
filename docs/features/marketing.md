@@ -23,6 +23,6 @@ which area.
     plan and puts ads here to be checked (AI tools: campaigns, ads, pictures
     and results).
   - **Views** come from what Analytics has already loaded (Facebook, Instagram,
-    Google Ads and Google Analytics).
+    TikTok, YouTube, Google Ads and Google Analytics).
   - Not built: putting ads up, or boosting, from Tohyee, more than one picture in an ad, video, and matching one ad to
     its own figures (only campaigns are matched).

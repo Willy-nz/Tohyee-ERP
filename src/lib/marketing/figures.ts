@@ -9,7 +9,7 @@ import { add, cmp, dec, toFixedString, ZERO_DECIMAL } from "@/lib/money/decimal"
 
 /**
  * Views and ad spend (MKT7-MKT11), read from what Analytics has already loaded
- * from Facebook, Instagram, Google Ads and Google Analytics. Marketing has no
+ * from Facebook, Instagram, TikTok, YouTube, Google Ads and Google Analytics. Marketing has no
  * connections of its own. What isn't connected is left out, never shown as 0.
  * Reach isn't added up across days: the same person would count twice.
  */
