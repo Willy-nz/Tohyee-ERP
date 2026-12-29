@@ -25,17 +25,17 @@ export type MarketingFigures = {
   days: Array<{ date: string } & Partial<Record<ViewSource, number>>>;
   posts: PostFigures[];
   paid: PaidCampaign[];
-  /** Each ad, judged; Google's are by campaign. */
+  /** Each ad, judged; Google's are by campaign, with the campaign's kind as its `campaign`. */
   ads: JudgedAd[];
   boost: Boost[];
 };
 
 const VIEW_TABLES: Record<ViewSource, string> = { instagram: "meta_instagram_daily", facebook: "meta_facebook_daily", youtube: "youtube_daily", website: "google_analytics_daily" };
-const POST_TABLES: Record<PostFigures["source"], { table: string; words: string; reactions: string }> = {
+const POST_TABLES: Record<PostFigures["source"], { table: string; words: string; reactions: string; only?: string }> = {
   instagram: { table: "meta_instagram_posts", words: "caption", reactions: "likes" },
   facebook: { table: "meta_facebook_posts", words: "message", reactions: "reactions" },
   tiktok: { table: "tiktok_videos", words: "title", reactions: "likes" },
-  youtube: { table: "youtube_videos", words: "title", reactions: "likes" },
+  youtube: { table: "youtube_videos", words: "title", reactions: "likes", only: "visibility = 'Public'" },
 };
 const PAID_TABLES: Record<PaidSource, { table: string; spend: string; clicks: string }> = {
   meta: { table: "meta_ads_daily", spend: "spend", clicks: "link_clicks" },
@@ -94,7 +94,7 @@ export async function readMarketingFigures(organisationId: string, on: boolean, 
     if (!tables.has(spec.table)) continue;
     const rows = await queryAnalytics(
       organisationId,
-      `select "date"::varchar as date, ${spec.words} as words, link, views::varchar as views, ${spec.reactions}::varchar as reactions from ${spec.table} where "date" between date '${usualFrom}' and date '${to}' and views is not null order by "date" desc limit 1000`,
+      `select "date"::varchar as date, ${spec.words} as words, link, views::varchar as views, ${spec.reactions}::varchar as reactions from ${spec.table} where "date" between date '${usualFrom}' and date '${to}' and views is not null ${spec.only ? `and ${spec.only}` : ""} order by "date" desc limit 1000`,
     );
     posts.push(...rows.map((row) => ({ source, date: String(row.date), words: String(row.words ?? "").slice(0, 300), link: /^https:\/\//.test(String(row.link)) ? String(row.link) : null, views: count(row.views), reactions: count(row.reactions) })));
   }
@@ -102,10 +102,13 @@ export async function readMarketingFigures(organisationId: string, on: boolean, 
   figures.boost = postsToBoost(posts).filter((post) => post.date >= from);
   const ads: AdFigures[] = [];
   for (const [source, spec] of Object.entries(AD_TABLES) as Array<[PaidSource, (typeof AD_TABLES)[PaidSource]]>) {
-    if (!tables.has(spec.table)) continue;
+    const columns = tables.get(spec.table);
+    if (!columns) continue;
+    // What kind of Google campaign it is (YouTube, Search and so on), once a load has brought that in.
+    const campaign = source === "google" && columns.some((column) => column.name === "campaign_type") ? "campaign_type" : spec.campaign;
     const rows = await queryAnalytics(
       organisationId,
-      `select ${spec.id} as id, arg_max(${spec.name}, "date") as name, arg_max(${spec.campaign}::varchar, "date") as campaign, coalesce(currency, '') as currency, sum(${spec.spend})::decimal(38, 2)::varchar as spend,
+      `select ${spec.id} as id, arg_max(${spec.name}, "date") as name, arg_max(${campaign}::varchar, "date") as campaign, coalesce(currency, '') as currency, sum(${spec.spend})::decimal(38, 2)::varchar as spend,
               sum(impressions)::varchar as views, sum(${spec.clicks})::varchar as clicks, sum(${spec.results})::decimal(38, 2)::varchar as results,
               case when count(distinct ${spec.resultType}) = 1 then min(${spec.resultType}) end as result_type
          from ${spec.table} where "date" between date '${from}' and date '${to}' group by ${spec.id}, coalesce(currency, '')`,

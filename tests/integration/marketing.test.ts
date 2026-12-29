@@ -12,6 +12,7 @@ import * as viewsRoute from "@/app/api/marketing/views/route";
 import { closeAnalytics, replaceTableSet } from "@/lib/analytics/engine";
 import { GADS_TABLES, gadsTableColumns } from "@/lib/analytics/google-ads-reports";
 import { metaTable, metaTableColumns } from "@/lib/analytics/meta-reports";
+import { YT_TABLES } from "@/lib/analytics/youtube-reports";
 import type { SessionUser } from "@/lib/auth/sessions";
 import { campaignReport, listCampaigns, updateCampaign } from "@/lib/crm/campaigns";
 import type { OrgTx } from "@/lib/db/org-transaction";
@@ -129,7 +130,10 @@ describeWithDatabase("Marketing (MKT1-MKT9)", () => {
       meta("meta_ads_by_ad_daily", [{ ...ads("2027-04-25", "11", "Mum sale", "100.20", "900", "30"), ad_id: "a1", ad: "Fern", results: "3.00", result_type: "Purchase" }]),
     ], "failed");
     const google = GADS_TABLES[0];
-    await replaceTableSet(ORG, "google_ads_", [table(google.table, gadsTableColumns(google), [{ date: "2027-04-26", campaign_id: "77", campaign: "Search", cost: "20.00", clicks: "5", impressions: "300", currency: "NZD" }])], "failed");
+    await replaceTableSet(ORG, "google_ads_", [table(google.table, gadsTableColumns(google), [{ date: "2027-04-26", campaign_id: "77", campaign: "Search", cost: "20.00", clicks: "5", impressions: "300", currency: "NZD", campaign_type: "Video (YouTube)" }])], "failed");
+
+    const video = (name: string, visibility: string, views: string) => ({ date: "2027-04-23", video_id: name, title: name, link: `https://youtube.example/${name}`, visibility, views, likes: "1" });
+    await replaceTableSet(ORG, "youtube_", YT_TABLES.map((entry) => table(entry.table, entry.columns, entry.table === "youtube_videos" ? [video("Bench tour", "Public", "70"), video("Draft cut", "Unlisted", "500")] : [{ date: "2027-04-22", views: "12" }])), "failed");
 
     // 7 days to 28 April (today isn't over): Instagram 30 + 120 = 150 against 100 the 7 days before.
     const figures = await readMarketingFigures(ORG, true, 7, "2027-04-29");
@@ -138,12 +142,13 @@ describeWithDatabase("Marketing (MKT1-MKT9)", () => {
       { source: "instagram", views: 150, before: 100, loadedTo: "2027-04-29" },
       // Loaded only from the 22nd, so there's nothing fair to compare with.
       { source: "facebook", views: 40, before: null, loadedTo: "2027-04-22" },
+      { source: "youtube", views: 12, before: null, loadedTo: "2027-04-22" },
     ]);
-    expect(figures.days[0]).toEqual({ date: "2027-04-22", instagram: 30, facebook: 40 });
+    expect(figures.days[0]).toEqual({ date: "2027-04-22", instagram: 30, facebook: 40, youtube: 12 });
     expect(figures.days[1]).toEqual({ date: "2027-04-23" });
-    expect(figures.posts.map((post) => [post.words, post.views, post.link])).toEqual([["Nose", 90, null], ["Paw", 80, "https://instagram.example/p/1"]]);
+    expect(figures.posts.map((post) => [post.words, post.views, post.link])).toEqual([["Nose", 90, null], ["Paw", 80, "https://instagram.example/p/1"], ["Bench tour", 70, "https://youtube.example/Bench tour"]]);
     // By ad for Meta, by campaign for Google; both shown under 1,000 times.
-    expect(figures.ads.map((row) => [row.name, row.verdict, row.cost])).toEqual([["Fern", "early", "3.34"], ["Search", "early", "4.00"]]);
+    expect(figures.ads.map((row) => [row.name, row.campaign, row.verdict, row.cost])).toEqual([["Fern", "Mum sale", "early", "3.34"], ["Search", "Video (YouTube)", "early", "4.00"]]);
     expect(figures.boost).toEqual([]);
     expect(figures.paid.map((row) => [row.source, row.name, row.spend, row.clicks])).toEqual([["meta", "Mum sale", "100.20", 30], ["google", "Search", "20.00", 5], ["meta", "Other", "9.99", 0]]);
 
