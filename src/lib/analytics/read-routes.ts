@@ -19,7 +19,7 @@ import { FILTER_OPS } from "@/lib/analytics/filters";
 import { combineFreshness, dataThroughSql, mayChangeSql, reportLoadFacts, tileDateFields } from "@/lib/analytics/freshness";
 import { imagesInUse, readDashboardImage } from "@/lib/analytics/images";
 import { loadModel } from "@/lib/analytics/model";
-import { reportPages, tilePage } from "@/lib/analytics/pages";
+import { MAX_TILES, reportPages, tilePage } from "@/lib/analytics/pages";
 import { applyChoice, draftParameterValues, parameterValues, parseChoice } from "@/lib/analytics/parameters";
 import type { DashboardFilters, Filter, QueryDates, TileQuery } from "@/lib/analytics/query";
 import { effectiveDates } from "@/lib/analytics/report-filters";
@@ -328,7 +328,7 @@ export function queryRead(run: OrganisationRunner, options: { savedOnly?: boolea
       await requireAnalyticsTable(tx, (body.query as { table?: unknown } | undefined)?.table);
       // A question being built (viewers and up, who can ask any question): the other tiles are the ones sent, as drawn.
       if (view) {
-        const tiles = (Array.isArray(body.viewTiles) ? body.viewTiles : []).slice(0, 40) as Parameters<typeof viewQuery>[0];
+        const tiles = (Array.isArray(body.viewTiles) ? body.viewTiles : []).slice(0, MAX_TILES) as Parameters<typeof viewQuery>[0];
         const viewed = viewQuery(tiles, { id: String(body.tileId ?? "draft"), title: "This tile", query: body.query as TileQuery, drill: body.viewDrill as TileDrill | undefined }, view);
         return { organisationId: tx.organisationId, query: { tile: { query: viewed.query }, filters: { ...filters, dates, view: [...viewed.where, ...extraFilters(body.where)], parameters: draftParameterValues(rawParameters) }, totals: body.totals === true }, fields: await loadModel(tx) };
       }
