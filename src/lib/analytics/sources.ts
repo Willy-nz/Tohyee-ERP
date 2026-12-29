@@ -23,6 +23,7 @@ import { isYtTable } from "@/lib/analytics/youtube-reports";
 import { isMetaTable } from "@/lib/analytics/meta-reports";
 import { isTikTokTable } from "@/lib/analytics/tiktok-reports";
 import { isShopifyTable } from "@/lib/analytics/shopify-tables";
+import { isWorkPhotosTable } from "@/lib/analytics/work-photos-tables";
 import { type DatabaseEngine, parseRowLimit } from "@/lib/analytics/databases/config";
 import { connectionSecret, getConnection, parseQuerySpec, readSourceRows, settingsOf, sourceLabel } from "@/lib/analytics/databases/connections";
 import { rebuildShapedTablesForTable, shapesUsing } from "@/lib/analytics/shaped-tables";
@@ -253,6 +254,7 @@ function parseSourceInput(input: Record<string, unknown>, current?: AnalyticsSou
   if (!current && isMetaTable(tableName)) throw new ValidationError("Table names starting with meta_ are kept for Meta (Facebook and Instagram).");
   if (!current && isTikTokTable(tableName)) throw new ValidationError("Table names starting with tiktok_ are kept for TikTok ads.");
   if (!current && isShopifyTable(tableName)) throw new ValidationError("Table names starting with shopify_ are kept for Shopify.");
+  if (!current && isWorkPhotosTable(tableName)) throw new ValidationError("Table names starting with booboohome_ are kept for the work photos.");
   const fileName = input.fileName === undefined && current ? current.fileName : typeof input.fileName === "string" ? input.fileName.trim() : "";
   if (!fileName || fileName.length > 500) throw new ValidationError("Choose the file.");
   const sheetInput = input.sheetName === undefined ? (current && current.fileName === fileName ? current.sheetName : null) : input.sheetName;
@@ -292,6 +294,7 @@ async function parseDatabaseSourceInput(tx: OrgTx, input: Record<string, unknown
   if (!current && isMetaTable(tableName)) throw new ValidationError("Table names starting with meta_ are kept for Meta (Facebook and Instagram).");
   if (!current && isTikTokTable(tableName)) throw new ValidationError("Table names starting with tiktok_ are kept for TikTok ads.");
   if (!current && isShopifyTable(tableName)) throw new ValidationError("Table names starting with shopify_ are kept for Shopify.");
+  if (!current && isWorkPhotosTable(tableName)) throw new ValidationError("Table names starting with booboohome_ are kept for the work photos.");
   if (current && input.connectionId !== undefined && String(input.connectionId) !== current.database?.connectionId) {
     throw new ValidationError("A source's database connection can't change. Set up a new source instead.");
   }

@@ -67,6 +67,8 @@ export const ALWAYS_OFFERED: readonly string[] = [
   "get_organisation_directory",
   "list_ai_uploads",
   "read_ai_upload",
+  "list_work_photos",
+  "get_work_photo",
   "list_datasets",
   "query_dataset",
   "list_ai_dashboards",

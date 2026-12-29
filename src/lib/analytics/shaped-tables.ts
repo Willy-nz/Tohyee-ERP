@@ -8,6 +8,7 @@ import { isYtTable } from "@/lib/analytics/youtube-reports";
 import { isMetaTable } from "@/lib/analytics/meta-reports";
 import { isTikTokTable } from "@/lib/analytics/tiktok-reports";
 import { isShopifyTable } from "@/lib/analytics/shopify-tables";
+import { isWorkPhotosTable } from "@/lib/analytics/work-photos-tables";
 import type { Actor, OrgTx } from "@/lib/db/org-transaction";
 import { withOrganisationTransaction } from "@/lib/db/org-transaction";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
@@ -180,8 +181,8 @@ async function validateDefinition(
   if (!name || name.length > 100) throw new ValidationError("Give the shaped table a name (up to 100 characters).");
   const tableName = input.tableName === undefined && current ? current.tableName : typeof input.tableName === "string" ? input.tableName : "";
   if (current && tableName !== current.tableName) throw new ValidationError("A shaped table's output name can't change.");
-  if (!/^[a-z][a-z0-9_]{0,62}$/.test(tableName) || tableName.startsWith("tohyee_") || tableName.startsWith("_tohyee") || isGaTable(tableName) || isGscTable(tableName) || isGmcTable(tableName) || isGbpTable(tableName) || isGadsTable(tableName) || (!current && isYtTable(tableName)) || isMetaTable(tableName) || (!current && isTikTokTable(tableName)) || isShopifyTable(tableName)) {
-    throw new ValidationError("The output table name must start with a letter, use lower-case letters, digits and _, and not start with tohyee_, google_analytics_, google_search_console_, google_merchant_center_, google_business_profile_, google_ads_, youtube_, meta_, tiktok_ or shopify_.");
+  if (!/^[a-z][a-z0-9_]{0,62}$/.test(tableName) || tableName.startsWith("tohyee_") || tableName.startsWith("_tohyee") || isGaTable(tableName) || isGscTable(tableName) || isGmcTable(tableName) || isGbpTable(tableName) || isGadsTable(tableName) || (!current && isYtTable(tableName)) || isMetaTable(tableName) || (!current && isTikTokTable(tableName)) || isShopifyTable(tableName) || isWorkPhotosTable(tableName)) {
+    throw new ValidationError("The output table name must start with a letter, use lower-case letters, digits and _, and not start with tohyee_, google_analytics_, google_search_console_, google_merchant_center_, google_business_profile_, google_ads_, youtube_, meta_, tiktok_, shopify_ or booboohome_.");
   }
   const baseTable = input.baseTable === undefined && current ? current.baseTable : typeof input.baseTable === "string" ? input.baseTable : "";
   const steps = parseShapeSteps(input.steps === undefined && current ? current.steps : input.steps);

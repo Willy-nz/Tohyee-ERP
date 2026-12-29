@@ -137,3 +137,40 @@ export async function workPhotoFile(target: WorkPhotoTarget, id: string, size: W
   if (size === "original") headers.set("content-disposition", `${shows && !options.download ? "inline" : "attachment"}${name ? `; filename*=UTF-8''${name}` : ""}`);
   return new Response(response.body, { status: response.status, headers });
 }
+
+/** The most one picture may be: what a report's image and a look by an AI allow. */
+const MAX_PICTURE_BYTES = 5 * 1024 * 1024;
+export type WorkPhotoPicture = { fileName: string; contentType: "image/jpeg"; content: Buffer };
+
+/** The name a photo has in BooBooHome, from its first byte's headers. */
+async function nameOf(target: WorkPhotoTarget, id: string): Promise<string> {
+  const response = await ask(target, `${id}/${PATHS.original}`, { range: "bytes=0-0" });
+  await response.body?.cancel();
+  const sent = /filename\*=UTF-8''([A-Za-z0-9%._~!$&+^`|-]+)$/.exec(response.headers.get("content-disposition") ?? "")?.[1];
+  try {
+    return (sent ? decodeURIComponent(sent) : "work photo").slice(0, 200);
+  } catch {
+    return "work photo";
+  }
+}
+
+/**
+ * One picture to keep: on a report, on a job, or for an AI to look at (WPH8,
+ * WPH9). It's BooBooHome's screen-sized JPEG (1,920 pixels at most), which
+ * never says where the photo was taken. A video gives its preview picture,
+ * when it has one.
+ */
+export async function workPhotoPicture(target: WorkPhotoTarget, idInput: unknown): Promise<WorkPhotoPicture> {
+  const id = parseWorkPhotoId(idInput);
+  const response = await workPhotoFile(target, id, "large", { range: null, download: false }).catch((error: unknown) => {
+    if (error instanceof NotFoundError) throw new NotFoundError("There's no picture to use. It's a video without a preview picture, or it isn't in BooBooHome's Work folder any more.");
+    throw error;
+  });
+  const content = await readLimitedBytes(response, MAX_PICTURE_BYTES, "That picture");
+  if (!(content[0] === 0xff && content[1] === 0xd8 && content[2] === 0xff)) throw new UnavailableError("BooBooHome didn't send a picture for that one.");
+  const name = (await nameOf(target, id)).replace(/\.[A-Za-z0-9]{1,5}$/, "").replace(/[^\p{L}\p{N}._ ()-]+/gu, " ").trim();
+  return { fileName: `${name.slice(0, 120) || "work photo"}.jpg`, contentType: "image/jpeg", content };
+}
+
+/** Where the list carries on from after this item. */
+export const afterWorkPhoto = (photo: Pick<WorkPhoto, "id" | "takenAt">) => `${new Date(photo.takenAt).getTime()}_${photo.id}`;

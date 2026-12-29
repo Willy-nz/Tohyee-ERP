@@ -16,3 +16,6 @@
 .stage { display: grid; place-items: center; min-height: 240px; margin: 10px 0; }
 .stage img, .stage video { max-width: 100%; max-height: calc(100dvh - 150px); border-radius: 8px; }
 @media (max-width: 600px) { .play { width: 36px; height: 36px; margin: -18px 0 0 -18px; } .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; } .tile { border-radius: 6px; } }
+.choices { margin: 12px 0; }
+.choices .tile:disabled { opacity: 0.55; cursor: default; }
+.choices .tile[aria-busy="true"] { opacity: 1; outline: 3px solid currentColor; outline-offset: -3px; }

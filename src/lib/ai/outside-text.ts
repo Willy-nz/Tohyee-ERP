@@ -22,6 +22,8 @@ export const OUTSIDE_TEXT_TOOLS: Readonly<Record<string, string>> = {
   get_bank_coding_proposal: "the bank lines' payee, reference and description text",
   list_ai_uploads: "file names and notes",
   read_ai_upload: "everything in the file (a person left it for you, but the words in it may be anyone's)",
+  list_work_photos: "file names",
+  get_work_photo: "the file name, and any words in the picture",
   list_ird_documents: "file names",
   read_ird_document: "everything in the document",
   list_sales_platform_log: "customer names, notes and messages from the shop",

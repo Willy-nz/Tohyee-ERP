@@ -1,5 +1,6 @@
 "use client";
 
+import { WorkPhotoPicker } from "@/components/work-photo-picker";
 import { useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { ColourInput } from "@/components/analytics/colour-input";
 import { Button, Field, ui } from "@/components/ui";
@@ -140,6 +141,9 @@ export function PageTabs({
               <Field label="Background picture" hint="A JPG or PNG up to 5 MB. It covers the page, behind the tiles.">
                 <input type="file" accept="image/png,image/jpeg,image/webp" disabled={uploading} onChange={(event) => void uploadPicture(event.target.files?.[0])} />
               </Field>
+            ) : null}
+            {pictures && onUpdate ? (
+              <WorkPhotoPicker {...pictures} disabled={uploading} onPicked={(picked) => onUpdate({ ...page, picture: { id: picked.id, dim: page.picture?.dim ?? 50 } })} />
             ) : null}
             {pictures && page.picture ? (
               <Field label="Fade the picture" hint="More fade keeps charts and words easier to read.">
