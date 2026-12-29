@@ -86,7 +86,7 @@ export const AREAS: Record<string, string[]> = {
   ],
   Purchases: ["/operations/purchases", "/operations/bills", "/operations/purchase-orders", "/operations/repeating-bills", "/operations/supplier-credit-notes", "/operations/supplier-payments", "/operations/expense-claims"],
   Payroll: ["/operations/payroll"],
-  Workshop: ["/operations/workshop"],
+  Workshop: ["/operations/workshop", "/operations/work-photos"],
   Banking: ["/operations/bank-accounts", "/operations/bank-rules", "/operations/exchange-rates", "/operations/fx-revaluation"],
   Reports: ["/operations/reports", "/operations/budgets", "/operations/project-reports"],
   Accounting: ["/operations/accounts", "/operations/ledger-journals", "/operations/inventory", "/operations/fixed-assets", "/operations/livestock", "/operations/period-close", "/operations/spreading"],

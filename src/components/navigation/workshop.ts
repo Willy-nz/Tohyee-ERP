@@ -13,6 +13,7 @@ export const WORKSHOP_MENU: Menu = {
         { href: "/operations/workshop/board", label: "Board" },
         { href: "/operations/workshop/jobs", label: "Job list" },
         { href: "/operations/calendar", label: "Shared calendar" },
+        { href: "/operations/work-photos", label: "Work photos" },
         { href: "/operations/workshop/photos", label: "Photos & files" },
       ],
     },

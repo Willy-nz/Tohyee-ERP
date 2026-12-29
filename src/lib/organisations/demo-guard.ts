@@ -35,6 +35,7 @@ const REFUSED: RegExp[] = [
   // MetService forecasts: the demo farm saves, tests and fetches with no key.
   /^\/api\/farming\/weather\/(key|test|refresh)$/,
   /^\/api\/sales-platforms\//,
+  /^\/api\/work-photos\//,
   /^\/api\/organisations\/[^/]+\/analytics\/report-emails(\/|$)/,
   /^\/api\/organisations\/[^/]+\/(members|handover)(\/|$)/,
   /^\/api\/analytics\/(google|connections)(\/|$)/,

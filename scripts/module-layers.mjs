@@ -25,7 +25,7 @@ export const LAYERS = [
     name: "Modules",
     folders: [
       "analytics", "camera-postbox", "chat", "commentary", "consolidation", "crm", "document-emails", "effluent", "farm-apps", "farming", "livestock", "payroll", "private-mail", "projects", "rd", "safety",
-      "sales-platforms", "saved-searches", "security-cameras", "shared-calendar", "signing", "social", "spreading", "virtual-fencing", "weather", "workshop",
+      "sales-platforms", "saved-searches", "security-cameras", "shared-calendar", "work-photos", "signing", "social", "spreading", "virtual-fencing", "weather", "workshop",
     ],
   },
   { name: "Across everything", folders: ["ai", "ai-workspace", "client", "dashboard", "demo", "native", "notices", "office", "offline", "search"] },

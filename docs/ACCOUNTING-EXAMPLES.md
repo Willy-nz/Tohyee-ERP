@@ -93,5 +93,6 @@ against a real PostgreSQL database.
 | Spreading: prepayments and accruals | [examples/spreading.md](examples/spreading.md) | SW |
 | Stock | [examples/stock.md](examples/stock.md) | W, LDC, ST, TR |
 | Tracking categories and custom fields | [examples/tracking-and-custom-fields.md](examples/tracking-and-custom-fields.md) | TC, CS, CF |
+| Work photos | [examples/work-photos.md](examples/work-photos.md) | WPH |
 | Workshop | [examples/workshop.md](examples/workshop.md) | WK, WKS, WKB, WKD, WKR, WKL, WKN, WKE, WKF, WKI, WKC |
 | Year end and period close | [examples/year-end.md](examples/year-end.md) | TB, YE, PC, BC |

@@ -65,6 +65,7 @@ What isn't built yet, on purpose, and what's next, in rough order:
 | Stock | [features/stock.md](features/stock.md) |
 | The look, menus, search and Home | [features/navigation-and-home.md](features/navigation-and-home.md) |
 | Tracking categories and custom fields | [features/tracking-and-custom-fields.md](features/tracking-and-custom-fields.md) |
+| Work photos | [features/work-photos.md](features/work-photos.md) |
 | Workshop | [features/workshop.md](features/workshop.md) |
 | Year end and period close | [features/year-end.md](features/year-end.md) |
 
