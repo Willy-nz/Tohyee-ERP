@@ -4,6 +4,7 @@ import { AI_TOOLS } from "@/lib/ai/catalogue";
 import { mcpServerFor } from "@/lib/ai/mcp-server";
 import { isDestructiveTool } from "@/lib/ai/tool-names";
 import { type AiTokenIdentity, authenticateAiToken, createAiToken } from "@/lib/ai/tokens";
+import { setMarketingEnabled } from "@/lib/organisations/marketing-switch";
 import type { SessionUser } from "@/lib/auth/sessions";
 import { createBankAccount, listBankAccounts, listStatementLines } from "@/lib/bank/accounts";
 import { importStatementFile } from "@/lib/bank/imports";
@@ -212,6 +213,9 @@ describeWithDatabase("an AI's request names what it acts on", () => {
     await as((tx) => updateOrganisationSettings(tx, { advancedFeatures: true }));
     const setup = await call("create_custom_field_section", { record: "contact", name: "Pet details", idempotencyKey: key("sec") });
     add("delete_custom_field_section", { sectionId: (setup.sections as Json[]).find((entry) => entry.name === "Pet details")!.id }, "Pet details");
+    await as((tx) => setMarketingEnabled(tx, true));
+    const paws = (await call("create_marketing_ad", { name: "Paw story", channel: "tiktok", idempotencyKey: key("paw") })).ad as Json;
+    add("discard_marketing_ad", { adId: paws.adId }, "Paw story");
     await as((tx) => saveAiApprovalSettings(tx, { required: true }));
   }, 300_000);
   afterAll(async () => {

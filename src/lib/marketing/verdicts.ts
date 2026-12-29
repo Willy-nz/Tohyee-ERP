@@ -9,7 +9,7 @@ import type { PaidSource } from "@/lib/marketing/rules";
 
 export type AdFigures = { source: PaidSource; id: string; name: string; campaign: string | null; currency: string; spend: string; views: number; clicks: number; results: string | null; resultType: string | null };
 export type Verdict = "well" | "usual" | "costly" | "early" | "alone";
-export type JudgedAd = AdFigures & { verdict: Verdict; /** What each click or result cost, and which it was judged on. */ cost: string | null; judgedOn: "click" | "result" };
+export type JudgedAd = AdFigures & { verdict: Verdict; /** What each click or result cost, and which it was judged on. */ cost: string | null; judgedOn: "click" | "result"; /** What the group's cost on average, all together. */ average: string | null };
 export const VERDICT_WORDS: Record<Verdict, string> = { well: "Doing well", usual: "About usual", costly: "Costing more", early: "Too early to say", alone: "Nothing to compare with" };
 
 /** Shown fewer times than this, an ad hasn't had a fair go. */
@@ -49,7 +49,7 @@ export function judgeAds(ads: AdFigures[]): JudgedAd[] {
               : cmp(mul(cost, dec("4")), mul(average, dec("3"))) <= 0
                 ? "well"
                 : "usual";
-      return { ...ad, verdict, cost: cost ? toFixedString(cost, 2) : null, judgedOn: onResults ? "result" : "click" };
+      return { ...ad, verdict, cost: cost ? toFixedString(cost, 2) : null, judgedOn: onResults ? "result" : "click", average: average && group.length > 1 ? toFixedString(average, 2) : null };
     });
   });
   const order: Verdict[] = ["well", "costly", "usual", "early", "alone"];

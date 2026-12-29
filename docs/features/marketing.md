@@ -4,9 +4,13 @@ Part of the [feature scope](../FEATURES.md): what "built" means, and which file 
 which area.
 
 - **Marketing** (its own app at `/marketing`, off until an admin turns it on in
-  Settings › Modules; MKT1-MKT13, tenant migration 0364, not yet reviewed):
+  Settings › Modules; MKT1-MKT17, tenant migrations 0364 and 0367, not yet reviewed):
   plan campaigns, make ads, see them on a calendar, and see views and what ads
   cost. Viewers can look; bookkeepers and up can change things.
+  - **Home** starts with what to do: ads to put up today, to check, and to
+    finish.
+  - **Your brand:** notes on how it sounds and what's on offer, which an AI
+    reads before it makes anything. New ads start in the organisation's colour.
   - **Campaigns** are the CRM's own campaigns with a plan beside them (goal,
     who it's for, what it says), so there's one list in both apps. Ticking the
     paid campaigns on Meta, Google or TikTok that are part of one shows its spend
@@ -14,14 +18,18 @@ which area.
   - **Ads:** words, a picture, a layout, a colour and a shape (square, tall,
     story, wide, or words only for a search ad), drawn as they'll look.
     Download the picture and copy the words. An ad can be marked ready only
-    when it has what it needs.
+    when it has what it needs: a search ad takes several headlines and
+    descriptions, as Google asks. Make another like it copies one, picture and
+    all.
   - **Calendar:** a month of planned ads. Drag one to another day, or use Move
     without a mouse.
   - **What's working:** each ad judged against the organisation's own others,
     and the posts worth paying to boost. Suggestions only.
-  - **Make with AI:** copies a brief for the person's own AI, which reads the
-    plan and puts ads here to be checked (AI tools: campaigns, ads, pictures
-    and results).
+  - **Make with AI:** copies a request for the person's own AI: make ads, plan
+    a campaign with them, or say what to change. It starts from
+    `get_marketing_overview`, and can plan several ads at once, copy one, look
+    at pictures and discard its own. A person checks them, and only a person
+    marks one ready.
   - **Views** come from what Analytics has already loaded (Facebook, Instagram,
     YouTube, Google Ads, TikTok ads and Google Analytics). YouTube ads are
     bought through Google Ads, so they show there, marked "Video (YouTube)".

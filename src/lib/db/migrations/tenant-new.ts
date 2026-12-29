@@ -6,6 +6,7 @@ import { migration as m0363 } from "@/lib/db/migrations/tenant/0363-work-photo-l
 import { migration as m0364 } from "@/lib/db/migrations/tenant/0364-marketing";
 import { migration as m0365 } from "@/lib/db/migrations/tenant/0365-analytics-youtube";
 import { migration as m0366 } from "@/lib/db/migrations/tenant/0366-analytics-tiktok";
+import { migration as m0367 } from "@/lib/db/migrations/tenant/0367-marketing-brand";
 
 /** The migrations added since the list in tenant.ts was frozen, in number order. */
 export const newTenantMigrations: readonly Migration[] = [
@@ -15,4 +16,5 @@ export const newTenantMigrations: readonly Migration[] = [
   m0364,
   m0365,
   m0366,
+  m0367,
 ];

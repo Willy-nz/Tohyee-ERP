@@ -46,7 +46,7 @@ export function AdVerdicts({ ads }: { ads: JudgedAd[] }) {
               <td className={ui.num}>{whole(ad.views)}</td>
               <td className={ui.num}>{whole(ad.clicks)}</td>
               <td className={ui.num}>{ad.results === null ? "–" : <>{whole(Number(ad.results))}{ad.resultType ? <div className={styles.quiet}>{ad.resultType}</div> : null}</>}</td>
-              <td className={ui.num}>{ad.cost ? <>{ad.currency} {formatMoney(ad.cost)}<div className={styles.quiet}>a {ad.judgedOn}</div></> : "–"}</td>
+              <td className={ui.num}>{ad.cost ? <>{ad.currency} {formatMoney(ad.cost)}<div className={styles.quiet}>a {ad.judgedOn}{ad.average ? `, usually ${formatMoney(ad.average)}` : ""}</div></> : "–"}</td>
             </tr>
           ))}
         </tbody>
