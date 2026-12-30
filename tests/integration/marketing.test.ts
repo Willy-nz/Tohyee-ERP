@@ -13,6 +13,7 @@ import * as settingsRoute from "@/app/api/marketing/settings/route";
 import * as viewsRoute from "@/app/api/marketing/views/route";
 import { closeAnalytics, replaceTableSet } from "@/lib/analytics/engine";
 import { GADS_TABLES, gadsTableColumns } from "@/lib/analytics/google-ads-reports";
+import { GA_REPORTS, gaTableColumns } from "@/lib/analytics/google-analytics-reports";
 import { metaTable, metaTableColumns } from "@/lib/analytics/meta-reports";
 import { TIKTOK_TABLES } from "@/lib/analytics/tiktok-reports";
 import { YT_TABLES } from "@/lib/analytics/youtube-reports";
@@ -139,6 +140,8 @@ describeWithDatabase("Marketing (MKT1-MKT9)", () => {
 
     const tiktok = TIKTOK_TABLES[0];
     await replaceTableSet(ORG, "tiktok_", [table(tiktok.table, tiktok.columns, [{ date: "2027-04-27", campaign_id: "88", campaign: "Clips", ad_group_id: "8", ad_group: "All", ad_id: "k1", ad: "Bench", currency: "NZD", spend: "6.00", impressions: "200", clicks: "4", conversions: "1", video_views: "150", may_still_change: "true" }])], "failed");
+    const website = GA_REPORTS.find((report) => report.table === "google_analytics_daily")!;
+    await replaceTableSet(ORG, "google_analytics_", [table(website.table, gaTableColumns(website), [{ date: "2027-04-22", page_views: "55" }])], "failed");
     const video = (name: string, visibility: string, views: string) => ({ date: "2027-04-23", video_id: name, title: name, link: `https://youtube.example/${name}`, visibility, views, likes: "1" });
     await replaceTableSet(ORG, "youtube_", YT_TABLES.map((entry) => table(entry.table, entry.columns, entry.table === "youtube_videos" ? [video("Bench tour", "Public", "70"), video("Draft cut", "Unlisted", "500")] : [{ date: "2027-04-22", views: "12" }])), "failed");
 
@@ -150,8 +153,9 @@ describeWithDatabase("Marketing (MKT1-MKT9)", () => {
       // Loaded only from the 22nd, so there's nothing fair to compare with.
       { source: "facebook", views: 40, before: null, loadedTo: "2027-04-22" },
       { source: "youtube", views: 12, before: null, loadedTo: "2027-04-22" },
+      { source: "website", views: 55, before: null, loadedTo: "2027-04-22" },
     ]);
-    expect(figures.days[0]).toEqual({ date: "2027-04-22", instagram: 30, facebook: 40, youtube: 12 });
+    expect(figures.days[0]).toEqual({ date: "2027-04-22", instagram: 30, facebook: 40, youtube: 12, website: 55 });
     expect(figures.days[1]).toEqual({ date: "2027-04-23" });
     expect(figures.posts.map((post) => [post.words, post.views, post.link])).toEqual([["Nose", 90, null], ["Paw", 80, "https://instagram.example/p/1"], ["Bench tour", 70, "https://youtube.example/Bench tour"]]);
     // By ad for Meta, by campaign for Google; both shown under 1,000 times.

@@ -30,7 +30,12 @@ export type MarketingFigures = {
   boost: Boost[];
 };
 
-const VIEW_TABLES: Record<ViewSource, string> = { instagram: "meta_instagram_daily", facebook: "meta_facebook_daily", youtube: "youtube_daily", website: "google_analytics_daily" };
+const VIEW_TABLES: Record<ViewSource, { table: string; views: string }> = {
+  instagram: { table: "meta_instagram_daily", views: "views" },
+  facebook: { table: "meta_facebook_daily", views: "views" },
+  youtube: { table: "youtube_daily", views: "views" },
+  website: { table: "google_analytics_daily", views: "page_views" },
+};
 const POST_TABLES: Record<PostFigures["source"], { table: string; words: string; reactions: string; only?: string }> = {
   instagram: { table: "meta_instagram_posts", words: "caption", reactions: "likes" },
   facebook: { table: "meta_facebook_posts", words: "message", reactions: "reactions" },
@@ -69,10 +74,10 @@ export async function readMarketingFigures(organisationId: string, on: boolean, 
   if (!on) return figures;
   const tables = await listTables(organisationId);
   const byDay = new Map<string, Partial<Record<ViewSource, number>>>();
-  for (const [source, table] of Object.entries(VIEW_TABLES) as Array<[ViewSource, string]>) {
+  for (const [source, { table, views }] of Object.entries(VIEW_TABLES) as Array<[ViewSource, (typeof VIEW_TABLES)[ViewSource]]>) {
     if (!tables.has(table)) continue;
     const earlier = shift(from, -days);
-    const rows = await queryAnalytics(organisationId, `select "date"::varchar as date, sum(views)::varchar as views from ${table} where "date" between date '${earlier}' and date '${to}' and views is not null group by 1 order by 1`);
+    const rows = await queryAnalytics(organisationId, `select "date"::varchar as date, sum(${views})::varchar as views from ${table} where "date" between date '${earlier}' and date '${to}' and ${views} is not null group by 1 order by 1`);
     const edges = (await queryAnalytics(organisationId, `select min("date")::varchar as first, max("date")::varchar as last from ${table}`))[0];
     if (!edges?.last) continue;
     const inside = rows.filter((row) => String(row.date) >= from);
