@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from "vitest";
 import * as pauseRoute from "@/app/api/admin/remote-access/pause/route";
 import * as loginRoute from "@/app/api/auth/login/route";
+import * as setupAccountRoute from "@/app/api/auth/setup-account/route";
 import { assertRemoteAllowed } from "@/lib/auth/remote";
 import { failureSource, forgetRemotePauseCache, noteRemoteFailure, PAUSE_AFTER_FAILURES, PAUSE_MIN_SOURCES, remotePausedUntil, remotePauseStatus, resumeRemoteAccess } from "@/lib/auth/remote-pause";
 import type { SessionUser } from "@/lib/auth/sessions";
@@ -125,6 +126,13 @@ describeWithDatabase("pausing remote access when someone is guessing", () => {
     expect(((await response.json()) as { error: string }).error).toContain("paused until");
     const last = await coreQuery<{ outcome: string }>("select outcome from sign_in_events order by id desc limit 1");
     expect(last.rows[0].outcome).toBe("refused");
+  });
+
+  it("a setup link can't be looked up through remote access while paused, and still can on the local network", async () => {
+    await fail(PAUSE_AFTER_FAILURES);
+    const ask = (from: Request) => setupAccountRoute.GET(new Request("http://tohyee.test/api/auth/setup-account?token=anything", { headers: from.headers }), noContext);
+    expect((await ask(remote())).status).toBe(403);
+    expect((await ask(local())).status).not.toBe(403);
   });
 
   it("a server admin can resume it on the server computer; pausing again the same day lasts twice as long", async () => {

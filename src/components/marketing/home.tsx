@@ -41,7 +41,7 @@ export function MarketingHome({ organisationId }: { organisationId: string }) {
             <li><Link href="/marketing/brand">Say how your brand sounds</Link>, so ads sound like you.</li>
             <li><Link href="/marketing/campaigns">Plan a campaign</Link>: who it&apos;s for, what it says and the dates.</li>
             <li>Make its ads yourself, or with your AI.</li>
-            <li><Link href="/analytics/sources">Connect Facebook, Instagram or Google</Link> to see what&apos;s working.</li>
+            {figures.data?.figures.views.length ? null : <li><Link href="/analytics/sources">Connect Facebook, Instagram or Google</Link> to see what&apos;s working.</li>}
           </ol>
         </Card>
       ) : null}

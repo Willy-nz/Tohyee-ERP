@@ -9,6 +9,7 @@ import { sessionCookieHeader, sessionMetaFrom } from "@/lib/auth/sessions";
 /** GET `?token=`: whether a setup link still works, and whose login it's for. */
 export const GET = route(async (request) => {
   assertSignInRate(request);
+  await assertRemoteAllowed(request.headers);
   return json(await readSetupLink(searchParams(request).get("token")));
 });
 

@@ -12,17 +12,41 @@ function escape(text: string): string {
   return text.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 }
 
+function safeThankYouUrl(value: string | null): string | null {
+  if (!value || /[\r\n]/.test(value)) return null;
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === "https:" ? parsed.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
 /** A plain page for a browser that posted the form, or JSON for a script. */
 function answer(request: Request, status: number, message: string, thankYouUrl: string | null = null): Response {
-  const headers: Record<string, string> = { "access-control-allow-origin": "*", "cache-control": "no-store" };
+  const headers: Record<string, string> = {
+    // On the redirect too: a script on the website that posts the form can't read the answer without it.
+    "access-control-allow-origin": "*",
+    "cache-control": "no-store",
+    "x-content-type-options": "nosniff",
+    "referrer-policy": "no-referrer",
+  };
   if ((request.headers.get("accept") ?? "").includes("application/json")) {
     return new Response(JSON.stringify(status < 300 ? { ok: true } : { error: message }), { status, headers: { ...headers, "content-type": "application/json" } });
   }
-  if (status < 300 && thankYouUrl && thankYouUrl.startsWith("https://")) return new Response(null, { status: 303, headers: { ...headers, location: thankYouUrl } });
+  const safeRedirect = status < 300 ? safeThankYouUrl(thankYouUrl) : null;
+  if (safeRedirect) return new Response(null, { status: 303, headers: { ...headers, location: safeRedirect } });
   const page = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escape(
     status < 300 ? "Thank you" : "Not sent",
   )}</title></head><body style="font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;padding:0 1rem"><p>${escape(message)}</p></body></html>`;
-  return new Response(page, { status, headers: { ...headers, "content-type": "text/html; charset=utf-8" } });
+  return new Response(page, {
+    status,
+    headers: {
+      ...headers,
+      "content-type": "text/html; charset=utf-8",
+      "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; sandbox",
+    },
+  });
 }
 
 async function readFields(request: Request): Promise<Record<string, string> | null> {

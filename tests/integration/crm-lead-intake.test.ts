@@ -156,8 +156,11 @@ describeWithDatabase("CRM leads from a web form and from email", () => {
     expect([json.status, await json.json()]).toEqual([200, { ok: true }]);
     const redirected = await post(new URLSearchParams({ name: "Tama", email: "tama@example.nz" }).toString(), { address: "198.51.100.4" });
     expect([redirected.status, redirected.headers.get("location")]).toEqual([303, "https://www.keapets.nz/thanks"]);
+    // A script on the website can still follow it.
+    expect(redirected.headers.get("access-control-allow-origin")).toBe("*");
     const bad = await post(new URLSearchParams({ name: "Bad", email: "not-an-email" }).toString(), { address: "198.51.100.5" });
     expect(bad.status).toBe(400);
+    expect(bad.headers.get("content-security-policy")).toMatch(/default-src 'none'.*sandbox/);
     const statuses: number[] = [];
     for (let index = 0; index <= FORM_PER_ADDRESS; index += 1) {
       statuses.push((await post(new URLSearchParams({ name: `Flood ${index}`, email: `flood${index}@example.nz` }).toString(), { address: "198.51.100.9" })).status);
