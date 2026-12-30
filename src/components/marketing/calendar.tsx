@@ -140,7 +140,7 @@ export function MarketingCalendar({ organisationId }: { organisationId: string }
             >
               <span className={styles.between}>
                 <span className={styles.dayNumber}><span className={styles.dayWord}>{DAYS[(new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7]} </span>{Number(date.slice(8))}</span>
-                {here(date, formatDate(date))}
+                {held ? here(date, formatDate(date)) : edit ? <NewAdButton organisationId={organisationId} plannedOn={date} day={formatDate(date)} /> : null}
               </span>
               {planned.map(chip)}
             </div>

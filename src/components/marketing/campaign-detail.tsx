@@ -13,6 +13,7 @@ import type { MarketingCampaign, PaidLink } from "@/lib/marketing/campaigns";
 import type { CampaignSpend } from "@/lib/marketing/figures";
 import { PAID_SOURCE_WORDS } from "@/lib/marketing/rules";
 import { cmp, dec, sub, toFixedString } from "@/lib/money/decimal";
+import { AskAiButton } from "./ai-brief";
 import { CampaignForm } from "./campaign-form";
 import { AdCard, datesWords, moneyIn, NewAdButton, StatusBadge, whole } from "./shared";
 import styles from "./marketing.module.css";
@@ -46,7 +47,7 @@ export function CampaignDetail({ organisationId, campaignId }: { organisationId:
         )}
       </Card>
       <Spend key={JSON.stringify(campaign.paid)} organisationId={organisationId} detail={loaded.data} canEdit={edit} onChanged={loaded.reload} />
-      <Card title="Ads" actions={edit ? <NewAdButton organisationId={organisationId} campaignId={campaign.id} plannedOn={campaign.startDate} colour={ads[0]?.colour} size="small" /> : null}>
+      <Card title="Ads" actions={edit ? <><AskAiButton organisationId={organisationId} campaignId={campaign.id} size="small" /><NewAdButton organisationId={organisationId} campaignId={campaign.id} plannedOn={campaign.startDate} colour={ads[0]?.colour} size="small" /></> : null}>
         {ads.length === 0 ? <p className={ui.muted}>No ads yet.</p> : null}
         <div className={styles.cards}>{ads.map((ad) => <AdCard key={ad.id} organisationId={organisationId} ad={ad} showCampaign={false} />)}</div>
       </Card>
@@ -91,7 +92,7 @@ function Spend({ organisationId, detail, canEdit, onChanged }: { organisationId:
         {spend.totals.length ? <Stat label="Clicks" value={whole(spend.totals.reduce((sum, entry) => sum + entry.clicks, 0))} /> : null}
       </div>
       {latest ? <p className={ui.muted}>Figures up to {formatDate(latest)}. The last few days can still change.</p> : null}
-      {!detail.analyticsOn ? <p className={ui.muted}>Turn on Analytics to bring in what ads cost.</p> : choices.length === 0 ? <p className={ui.muted}>No paid campaigns loaded yet. Connect Meta or Google Ads in <Link href="/analytics/sources">Analytics › Data sources</Link>.</p> : null}
+      {!detail.analyticsOn ? <p className={ui.muted}>Turn on Analytics to bring in what ads cost.</p> : choices.length === 0 ? <p className={ui.muted}>No paid campaigns loaded yet. Connect Meta, Google Ads or TikTok in <Link href="/analytics/sources">Analytics › Data sources</Link>.</p> : null}
       {choosing ? (
         <fieldset className={styles.choices}>
           <legend>Which paid campaigns are part of this?</legend>

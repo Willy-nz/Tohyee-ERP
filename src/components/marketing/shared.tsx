@@ -53,7 +53,7 @@ export function AdCard({ organisationId, ad, showCampaign = true }: { organisati
 }
 
 /** Makes an ad and opens it. */
-export function NewAdButton({ organisationId, campaignId = null, plannedOn = null, colour, variant = "primary", size = "normal" }: { organisationId: string; campaignId?: string | null; plannedOn?: string | null; colour?: string; variant?: "primary" | "secondary"; size?: "normal" | "small" }) {
+export function NewAdButton({ organisationId, campaignId = null, plannedOn = null, colour, day, variant = "primary", size = "normal" }: { organisationId: string; /** On a calendar day: a small +, naming the day. */ day?: string; campaignId?: string | null; plannedOn?: string | null; colour?: string; variant?: "primary" | "secondary"; size?: "normal" | "small" }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -70,7 +70,7 @@ export function NewAdButton({ organisationId, campaignId = null, plannedOn = nul
   }
   return (
     <>
-      <Button variant={variant} size={size} disabled={busy} onClick={() => void make()}>{busy ? "Making…" : "New ad"}</Button>
+      {day ? <button type="button" className={styles.plus} disabled={busy} aria-label={`New ad on ${day}`} title="New ad" onClick={() => void make()}>+</button> : <Button variant={variant} size={size} disabled={busy} onClick={() => void make()}>{busy ? "Making…" : "New ad"}</Button>}
       {error ? <Notice tone="error">{error}</Notice> : null}
     </>
   );

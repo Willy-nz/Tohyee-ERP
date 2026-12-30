@@ -5,6 +5,8 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import * as adRoute from "@/app/api/marketing/ads/[adId]/route";
 import * as adsRoute from "@/app/api/marketing/ads/route";
 import * as pictureRoute from "@/app/api/marketing/ads/[adId]/picture/route";
+import * as copyRoute from "@/app/api/marketing/ads/[adId]/copy/route";
+import * as brandRoute from "@/app/api/marketing/brand/route";
 import * as campaignRoute from "@/app/api/marketing/campaigns/[campaignId]/route";
 import * as campaignsRoute from "@/app/api/marketing/campaigns/route";
 import * as settingsRoute from "@/app/api/marketing/settings/route";
@@ -18,6 +20,8 @@ import type { SessionUser } from "@/lib/auth/sessions";
 import { campaignReport, listCampaigns, updateCampaign } from "@/lib/crm/campaigns";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { coreQuery } from "@/lib/db/transactions";
+import type { ToolFileAnswer } from "@/lib/ai/tools";
+import { saveBrand } from "@/lib/organisations/brand";
 import { findAiTool } from "@/lib/ai/catalogue";
 import { type Ad, listAds, saveAd } from "@/lib/marketing/ads";
 import { readCampaignSpend, readMarketingFigures } from "@/lib/marketing/figures";
@@ -189,8 +193,57 @@ describeWithDatabase("Marketing (MKT1-MKT9)", () => {
     const moved = await adRoute.PATCH(await send(owner, "PATCH", `/api/marketing/ads/${now.id}`, { plannedOn: "2027-04-27", version: now.version }), params({ adId: now.id }));
     expect((await moved.json()).ad).toMatchObject({ plannedOn: "2027-04-27", body: "New words", stage: "draft" });
     expect((await adRoute.PATCH(await send(owner, "PATCH", `/api/marketing/ads/${now.id}`, { plannedOn: null, version: now.version }), params({ adId: now.id }))).status).toBe(409);
+    // Moving a ready one isn't changing it, so it stays ready.
+    await as((tx) => saveAd(tx, now.id, { stage: "ready" }));
+    expect((await use("update_marketing_ad", { adId: now.id, plannedOn: "2027-05-01" })).ad).toMatchObject({ stage: "ready", plannedOn: "2027-05-01", toCheck: false });
     const results = (await as((tx) => findAiTool("get_marketing_results")!.run(tx, { days: 7 }, context))) as { analyticsOn: boolean };
     expect(results.analyticsOn).toBe(true);
+  });
+
+  it("MKT12 MKT14 MKT17 an AI sees it all, plans several, copies, and only discards its own", async () => {
+    const context = { role: "bookkeeper", source: "ai-7" } as never;
+    const use = <T>(name: string, args: Record<string, unknown>) => as((tx) => findAiTool(name)!.run(tx, args, context)) as Promise<T>;
+    type Made = { adId: string; name: string; format: string; colour: string; stage: string; hasPicture: boolean; plannedOn: string | null; toCheck: boolean };
+    await as((tx) => saveBrand(tx, "#aa3355"));
+    expect((await brandRoute.PATCH(await send(viewer, "PATCH", "/api/marketing/brand", { notes: "No" }), none)).status).toBe(403);
+    await use("update_marketing_brand", { notes: "Warm and plain." });
+    expect((await (await brandRoute.GET(await look(viewer, "/api/marketing/brand"), none)).json()).brand).toEqual({ colour: "#aa3355", notes: "Warm and plain." });
+
+    const batch = { ads: [{ name: "Idea one", channel: "tiktok", stage: "idea", campaignId, plannedOn: "2027-05-02" }, { name: "Search", channel: "google" }], idempotencyKey: "ai-batch-00001" };
+    const { ads } = await use<{ ads: Made[] }>("create_marketing_ads", batch);
+    expect(ads.map((ad) => [ad.name, ad.format, ad.colour, ad.stage, ad.toCheck])).toEqual([["Idea one", "story", "#AA3355", "idea", true], ["Search", "words", "#AA3355", "draft", true]]);
+    expect((await use<{ ads: Made[] }>("create_marketing_ads", batch)).ads.map((ad) => ad.adId)).toEqual(ads.map((ad) => ad.adId));
+    // One bad ad and none are made.
+    const count = async () => (await as((tx) => listAds(tx))).length;
+    const before = await count();
+    await expect(use("create_marketing_ads", { ads: [{ name: "Fine", channel: "other" }, { name: "Bad", channel: "radio" }] })).rejects.toThrow(/channel/);
+    expect(await count()).toBe(before);
+
+    const { ad } = await use<{ ad: Made }>("create_marketing_ad", { name: "Square", channel: "instagram", headline: "Paws", campaignId, fileName: "paw.png", contentBase64: PNG.toString("base64"), idempotencyKey: "ai-square-0001" });
+    expect(ad).toMatchObject({ format: "square", hasPicture: true });
+    const copy = { adId: ad.adId, format: "story", idempotencyKey: "ai-copy-00001" };
+    const copied = (await use<{ ad: Made }>("copy_marketing_ad", copy)).ad;
+    expect(copied).toMatchObject({ name: "Square (copy)", format: "story", hasPicture: true, plannedOn: null });
+    expect((await use<{ ad: Made }>("copy_marketing_ad", copy)).ad.adId).toBe(copied.adId);
+    const picture = await use<ToolFileAnswer>("get_marketing_ad_picture", { adId: copied.adId });
+    expect([picture.file.contentType, picture.file.content.equals(PNG)]).toEqual(["image/png", true]);
+    const byHand = (await (await copyRoute.POST(await send(owner, "POST", `/api/marketing/ads/${ad.adId}/copy`, {}), params({ adId: ad.adId }))).json()).ad;
+    expect(byHand).toMatchObject({ toCheck: false, stage: "draft", campaignId });
+    await expect(use("discard_marketing_ad", { adId: byHand.id })).rejects.toThrow(/person has to remove it/);
+    // It shows what it would discard first, and does nothing until it's called again.
+    const first = await use<{ preview: boolean; actsOn: { name: string }; confirmHash: string }>("discard_marketing_ad", { adId: copied.adId });
+    expect([first.preview, first.actsOn.name, await count()]).toEqual([true, "Square (copy)", before + 3]);
+    await use("discard_marketing_ad", { adId: copied.adId, confirmHash: first.confirmHash });
+    expect(await count()).toBe(before + 2);
+
+    const overview = await use<{ brand: { notes: string }; campaigns: Array<{ name: string }>; toCheckByAPerson: { count: number } }>("get_marketing_overview", {});
+    expect([overview.brand.notes, overview.campaigns.map((one) => one.name).sort(), overview.toCheckByAPerson.count]).toEqual(["Warm and plain.", ["Mother's Day", "Winter"], 3]);
+    expect((await use<{ ads: Made[] }>("list_marketing_ads", { toCheck: true, from: "2027-05-01", to: "2027-05-31" })).ads.map((one) => one.name)).toEqual(["Idea one"]);
+    // MKT9: 300.00 less Google's 20.00; then Meta's Mum sale, 150.30, as well.
+    type Detail = { budgetLeft: string; paidChoices: Array<{ source: string; id: string }>; ads: Made[] };
+    expect((await use<Detail>("get_marketing_campaign", { campaignId })).budgetLeft).toBe("280.00");
+    await use("update_marketing_campaign", { campaignId, paid: [{ source: "google", id: "77" }, { source: "meta", id: "11" }] });
+    expect((await use<Detail>("get_marketing_campaign", { campaignId })).budgetLeft).toBe("129.70");
   });
 
   it("removing an ad takes its picture; turning Marketing off keeps the rest", async () => {

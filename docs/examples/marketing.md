@@ -17,8 +17,7 @@ Nothing here posts to the books.
 - **MKT4 Planned days.** An ad planned for 20 Apr shows on that day. The
   calendar's weeks start on Monday.
 - **MKT5 Ready means ready.** A square ad with no headline or picture can't be
-  marked ready: it needs "a headline and a picture". A search ad needs a
-  headline of at most 30 letters and a description of at most 90. There's no
+  marked ready: it needs "a headline and a picture". There's no
   "posted" mark, as Tohyee can't see that; the figures show what ran.
 - **MKT6 What's shown is what's downloaded.** A square ad downloads at 1080 ×
   1080, tall 1080 × 1350, story 1080 × 1920, wide 1200 × 628. A new picture
@@ -49,7 +48,21 @@ Nothing here posts to the books.
   posts in a place isn't enough to say. Tohyee never boosts or spends.
 - **MKT12 Ads from an AI.** The person's own AI, connected to Tohyee, reads the
   plan and makes ads here. They're marked to check until a person marks them
-  ready, which an AI can't do. If it changes an ad that was ready, it has to be
-  checked again. The same retry never makes an ad twice.
+  ready, which an AI can't do. If it changes what a ready ad says or looks like,
+  it has to be checked again; moving its day doesn't. The same retry never makes
+  an ad twice. Asked for several at once, all are made or none are. It can only
+  discard an ad an AI made that nobody has marked ready.
 - **MKT13 Moving an ad.** On the calendar an ad is dragged from 20 Apr to 27 Apr,
   or to "No day yet". If someone changed it meanwhile, it goes back and says so.
+- **MKT14 What an AI should know.** "Warm and plain." saved in Your brand is what
+  every AI reads first. The organisation's colour is #AA3355, so a new ad starts
+  in it.
+- **MKT15 Search ads.** Google asks for 3 to 15 headlines of at most 30 letters
+  and 2 to 4 descriptions of at most 90, and chooses which to show together.
+  They're typed one to a line. Two headlines and one description isn't ready.
+- **MKT16 What to do next.** On 20 Apr: an ad an AI made is to check; a ready one
+  planned for 20 Apr is to put up; one being made for 1 Apr or 27 Apr is to
+  finish. One for 28 Apr isn't listed yet, and no ad is listed twice.
+- **MKT17 Another like it.** Copying "Square" makes "Square (copy)" with the same
+  words, look, campaign and picture, being made, with no day. "Square" is left
+  as it is.

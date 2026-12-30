@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { nextAds } from "@/lib/marketing/next";
+import type { Ad } from "@/lib/marketing/ads";
 import { aiBrief } from "@/components/marketing/ai-brief";
 import { inkOn, wrapWords } from "@/components/marketing/draw-ad";
 import { MARKETING_MENUS, visibleMenus } from "@/components/navigation";
@@ -34,9 +36,21 @@ describe("Marketing's rules", () => {
   });
 
   it("MKT12 the brief for an AI names the campaign and says not to make things up", () => {
-    const brief = aiBrief("Fern Studio", { name: "Mother's Day" }, "tiktok", "3", " Muddy paws ");
-    for (const part of ['organisation "Fern Studio"', "3 different ads for TikTok", '"Mother\'s Day"', "My idea: Muddy paws", "create_marketing_ad", "ask me"]) expect(brief).toContain(part);
-    expect(aiBrief("Fern Studio", null, "instagram", "1", "")).not.toMatch(/campaign's plan|My idea/);
+    const ask = { organisation: "Fern Studio", job: "ads" as const, campaign: { name: "Mother's Day" }, channel: "tiktok" as const, count: "3", idea: " Muddy paws " };
+    for (const part of ['organisation "Fern Studio"', "get_marketing_overview", "3 different ads for TikTok", '"Mother\'s Day"', "My idea: Muddy paws", "ask me"]) expect(aiBrief(ask)).toContain(part);
+    expect(aiBrief({ ...ask, campaign: null, idea: "" })).not.toMatch(/campaign "|My idea/);
+    expect(aiBrief({ ...ask, job: "review" })).toMatch(/Don't change anything until I say so/);
+    expect(aiBrief({ ...ask, job: "plan" })).toMatch(/a few questions at a time/);
+  });
+
+  it("MKT16 says what to do next, each ad once", () => {
+    const one = (id: string, more: Partial<Ad>) => ({ id, stage: "draft", plannedOn: null, toCheck: false, ...more }) as Ad;
+    const ads = [
+      one("ai", { toCheck: true, plannedOn: "2027-04-20" }), one("today", { stage: "ready", plannedOn: "2027-04-20" }), one("later", { stage: "ready", plannedOn: "2027-04-21" }),
+      one("late", { plannedOn: "2027-04-01" }), one("week", { plannedOn: "2027-04-27" }), one("next", { plannedOn: "2027-04-28" }), one("loose", {}),
+    ];
+    const ids = Object.fromEntries(Object.entries(nextAds(ads, "2027-04-20")).map(([name, list]) => [name, list.map((ad) => ad.id)]));
+    expect(ids).toEqual({ check: ["ai"], putUp: ["today"], finish: ["late", "week"] });
   });
 
   it("MKT5 says what an ad still needs before it's ready", () => {
@@ -44,9 +58,11 @@ describe("Marketing's rules", () => {
     expect(adNeeds(ad)).toEqual(["a headline", "a picture"]);
     expect(adNeeds({ ...ad, layout: "plain", headline: "Paws" })).toEqual([]);
     expect([adNeeds({ ...ad, layout: "picture" }), adNeeds({ ...ad, layout: "picture", hasPicture: true })]).toEqual([["a picture"], []]);
-    const search = { ...ad, format: "words" as const, headline: "x".repeat(31), body: "y".repeat(91) };
-    expect(adNeeds(search)).toEqual(["a headline of 30 letters or fewer", "a description of 90 letters or fewer"]);
-    expect(adNeeds({ ...search, headline: "x".repeat(30), body: "y".repeat(90) })).toEqual([]);
+    // MKT15: a search ad takes several of each, one to a line.
+    const search = { ...ad, format: "words" as const, headline: `One\n${"x".repeat(31)}`, body: "y".repeat(91) };
+    expect(adNeeds(search)).toEqual(["at least 3 headlines", "headlines of 30 letters or fewer", "at least 2 descriptions", "descriptions of 90 letters or fewer"]);
+    expect(adNeeds({ ...search, headline: `One\n\nTwo\n${"x".repeat(30)}`, body: `${"y".repeat(90)}\nMore` })).toEqual([]);
+    expect(adNeeds({ ...search, headline: Array(16).fill("Paws").join("\n"), body: "a\nb" })).toEqual(["at most 15 headlines"]);
   });
 
   it("MKT4 lays a month out in weeks from Monday", () => {
@@ -69,7 +85,7 @@ describe("Marketing's rules", () => {
     const can = () => true;
     expect(availableApps({ ...modules, marketing: true })).toContain("marketing");
     expect(availableApps(modules)).not.toContain("marketing");
-    expect(visibleMenus("marketing", { can, modules: { ...modules, marketing: true } }).map((menu) => menu.label)).toEqual(["Home", "Campaigns", "Ads", "Calendar", "What's working", "Views"]);
+    expect(visibleMenus("marketing", { can, modules: { ...modules, marketing: true } }).map((menu) => menu.label)).toEqual(["Home", "Campaigns", "Ads", "Calendar", "What's working", "Views", "Your brand"]);
     expect(visibleMenus("marketing", { can, modules })).toEqual([]);
     for (const menu of MARKETING_MENUS) expect(iconForDestination(menu.href!), menu.href).toBeDefined();
   });

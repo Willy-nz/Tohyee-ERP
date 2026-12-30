@@ -7,6 +7,8 @@ export const MARKETING_COVERAGE: Record<string, ScreenCoverage> = {
   "PATCH /api/marketing/campaigns/[campaignId]": {"tool": "update_marketing_campaign"},
   "POST /api/marketing/ads": {"tool": "create_marketing_ad"},
   "PATCH /api/marketing/ads/[adId]": {"tool": "update_marketing_ad"},
-  "DELETE /api/marketing/ads/[adId]": {"person": "Removing an ad can't be undone, and it takes its picture with it."},
+  "DELETE /api/marketing/ads/[adId]": {"tool": "discard_marketing_ad"},
+  "POST /api/marketing/ads/[adId]/copy": {"tool": "copy_marketing_ad"},
+  "PATCH /api/marketing/brand": {"tool": "update_marketing_brand"},
   "POST /api/marketing/ads/[adId]/picture": {"tool": "set_marketing_ad_picture"},
 };

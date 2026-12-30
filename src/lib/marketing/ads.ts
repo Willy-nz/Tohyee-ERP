@@ -4,7 +4,8 @@ import { parseOptionalIsoDate } from "@/lib/dates";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { checkAttachment } from "@/lib/file-types";
-import { AD_CHANNELS, AD_FORMATS, AD_LAYOUTS, AD_STAGES, type AdChannel, type AdFormat, type AdLayout, adNeeds, type AdStage } from "@/lib/marketing/rules";
+import { AD_CHANNELS, AD_FORMATS, AD_LAYOUTS, AD_STAGES, type AdChannel, type AdFormat, type AdLayout, adNeeds, type AdStage, USUAL_FORMAT } from "@/lib/marketing/rules";
+import { readBrand } from "@/lib/organisations/brand";
 import { requireMarketing } from "@/lib/organisations/marketing-switch";
 import { optionalId, optionalString, requireId, requireOneOf, requireString } from "@/lib/validation";
 
@@ -39,9 +40,23 @@ const SELECT = `select a.id::text, a.campaign_id::text as "campaignId", c.name a
     a.layout, a.colour, a.planned_on::text as "plannedOn", a.made_by_ai and a.stage <> 'ready' as "toCheck", p.id::text as "pictureId", a.version
   from marketing_ads a left join crm_campaigns c on c.id = a.campaign_id left join marketing_ad_pictures p on p.ad_id = a.id`;
 
-export async function listAds(tx: OrgTx, filter: { campaignId?: unknown } = {}): Promise<Ad[]> {
+export async function listAds(tx: OrgTx, filter: { campaignId?: unknown; stage?: unknown; toCheck?: unknown; from?: unknown; to?: unknown } = {}): Promise<Ad[]> {
   await requireMarketing(tx);
-  return (await tx.query<Ad>(`${SELECT} where $1::bigint is null or a.campaign_id = $1 order by a.planned_on nulls last, a.id desc limit 2000`, [optionalId(filter.campaignId, "campaignId")])).rows;
+  const values = [
+    optionalId(filter.campaignId, "campaignId"),
+    filter.stage == null ? null : requireOneOf(filter.stage, "stage", AD_STAGES),
+    filter.toCheck === true,
+    parseOptionalIsoDate(filter.from, "from"),
+    parseOptionalIsoDate(filter.to, "to"),
+  ];
+  return (
+    await tx.query<Ad>(
+      `${SELECT} where ($1::bigint is null or a.campaign_id = $1) and ($2::text is null or a.stage = $2) and (not $3::boolean or (a.made_by_ai and a.stage <> 'ready'))
+         and ($4::date is null or a.planned_on >= $4) and ($5::date is null or a.planned_on <= $5)
+       order by a.planned_on nulls last, a.id desc limit 2000`,
+      values,
+    )
+  ).rows;
 }
 
 export async function getAd(tx: OrgTx, idInput: unknown): Promise<Ad> {
@@ -70,7 +85,7 @@ function linkOf(input: unknown): string {
 }
 
 /** Makes an ad (no id) or changes one: only what's sent changes. `version` is the one being changed, so two people can't undo each other's work. `ai`: an AI is making it, and can't call it ready. */
-export async function saveAd(tx: OrgTx, idInput: unknown, input: Record<string, unknown>, ai: { key: string } | null = null): Promise<Ad> {
+export async function saveAd(tx: OrgTx, idInput: unknown, input: Record<string, unknown>, ai: { key: string; picture?: boolean } | null = null): Promise<Ad> {
   await requireMarketing(tx);
   if (ai && input.stage === "ready") throw new ValidationError("A person marks an ad ready, once they've looked at it. Use draft.");
   if (ai && idInput === null) {
@@ -79,7 +94,9 @@ export async function saveAd(tx: OrgTx, idInput: unknown, input: Record<string, 
   }
   const now = idInput === null ? null : await getAd(tx, idInput);
   if (now && input.version !== undefined && input.version !== now.version) throw new ConflictError("Someone changed this ad since you opened it. Open it again to see their changes.");
-  const was = now ?? { ...NEW, name: "", pictureId: null };
+  const channel = now || input.channel === undefined ? NEW.channel : requireOneOf(input.channel, "channel", AD_CHANNELS);
+  // A new one starts in the organisation's own colour and its place's usual shape.
+  const was = now ?? { ...NEW, name: "", pictureId: null, toCheck: false, format: USUAL_FORMAT[channel], colour: ((await readBrand(tx)).colour ?? NEW.colour).toUpperCase() };
   const pick = <T>(value: unknown, current: T, read: (raw: unknown) => T): T => (value === undefined ? current : read(value));
   const words = (label: string, maxLength: number) => (raw: unknown) => optionalString(raw, label, { maxLength }) ?? "";
   const next = {
@@ -88,7 +105,7 @@ export async function saveAd(tx: OrgTx, idInput: unknown, input: Record<string, 
     channel: pick(input.channel, was.channel, (raw) => requireOneOf(raw, "channel", AD_CHANNELS)),
     format: pick(input.format, was.format, (raw) => requireOneOf(raw, "format", AD_FORMATS)),
     stage: pick(input.stage, was.stage, (raw) => requireOneOf(raw, "stage", AD_STAGES)),
-    headline: pick(input.headline, was.headline, words("The headline", 200)),
+    headline: pick(input.headline, was.headline, words("The headline", 500)),
     body: pick(input.body, was.body, words("The words", 2200)),
     button: pick(input.button, was.button, words("The button", 30)),
     link: pick(input.link, was.link, linkOf),
@@ -100,6 +117,10 @@ export async function saveAd(tx: OrgTx, idInput: unknown, input: Record<string, 
     }),
     plannedOn: pick(input.plannedOn, was.plannedOn, (raw) => parseOptionalIsoDate(raw, "date")),
   };
+  // An AI changing what an ad says or looks like sends it back to be checked. Moving its day, or filing it, doesn't.
+  const reads = ["channel", "format", "headline", "body", "button", "link", "layout", "colour"] as const;
+  const remade = ai !== null && (!now || ai.picture === true || reads.some((field) => next[field] !== now[field]));
+  if (remade && now?.stage === "ready") next.stage = "draft";
   if (next.campaignId && next.campaignId !== was.campaignId) await getCampaign(tx, next.campaignId);
   if (next.stage === "ready") {
     const needs = adNeeds({ ...next, hasPicture: was.pictureId !== null });
@@ -110,7 +131,7 @@ export async function saveAd(tx: OrgTx, idInput: unknown, input: Record<string, 
     ? await tx.query<{ id: string }>(
         `update marketing_ads set campaign_id = $1, name = $2, channel = $3, format = $4, stage = $5, headline = $6, body = $7, button = $8, link = $9, note = $10, layout = $11, colour = $12,
                 planned_on = $13, made_by_ai = made_by_ai or $16, version = version + 1, updated_at = now() where id = $14 and version = $15 returning id::text`,
-        [...values, now.id, now.version, ai !== null],
+        [...values, now.id, now.version, remade],
       )
     : await tx.query<{ id: string }>(
         `insert into marketing_ads (campaign_id, name, channel, format, stage, headline, body, button, link, note, layout, colour, planned_on, created_by_email, made_by_ai, operation_key)
@@ -120,6 +141,20 @@ export async function saveAd(tx: OrgTx, idInput: unknown, input: Record<string, 
   if (!saved.rows[0]) throw new ConflictError("Someone changed this ad since you opened it. Open it again to see their changes.");
   await writeAuditEvent(tx, { eventType: now ? "marketing.ad_changed" : "marketing.ad_made", entityType: "marketing_ad", entityId: saved.rows[0].id, details: next });
   return getAd(tx, saved.rows[0].id);
+}
+
+/** Another ad like one there is (MKT17), picture and all, with anything in `changes` different. It starts as being made, with no day. */
+export async function copyAd(tx: OrgTx, idInput: unknown, changes: Record<string, unknown>, ai: { key: string } | null = null): Promise<Ad> {
+  const { id, name, campaignId, channel, format, headline, body, button, link, layout, colour, pictureId } = await getAd(tx, idInput);
+  const made = await saveAd(tx, null, { campaignId, channel, format, headline, body, button, link, layout, colour, name: `${name.slice(0, 93)} (copy)`, stage: "draft", ...changes }, ai);
+  if (pictureId && !made.pictureId) {
+    await tx.query(
+      `insert into marketing_ad_pictures (ad_id, file_name, content_type, byte_size, content, created_by_email)
+       select $1, file_name, content_type, byte_size, content, $3 from marketing_ad_pictures where ad_id = $2`,
+      [made.id, id, tx.actor.email],
+    );
+  }
+  return getAd(tx, made.id);
 }
 
 export async function removeAd(tx: OrgTx, idInput: unknown): Promise<void> {
