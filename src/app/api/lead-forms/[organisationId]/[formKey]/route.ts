@@ -24,17 +24,18 @@ function safeThankYouUrl(value: string | null): string | null {
 
 /** A plain page for a browser that posted the form, or JSON for a script. */
 function answer(request: Request, status: number, message: string, thankYouUrl: string | null = null): Response {
-  const baseHeaders: Record<string, string> = {
+  const headers: Record<string, string> = {
+    // On the redirect too: a script on the website that posts the form can't read the answer without it.
+    "access-control-allow-origin": "*",
     "cache-control": "no-store",
     "x-content-type-options": "nosniff",
     "referrer-policy": "no-referrer",
   };
-  const headers: Record<string, string> = { ...baseHeaders, "access-control-allow-origin": "*" };
   if ((request.headers.get("accept") ?? "").includes("application/json")) {
     return new Response(JSON.stringify(status < 300 ? { ok: true } : { error: message }), { status, headers: { ...headers, "content-type": "application/json" } });
   }
   const safeRedirect = status < 300 ? safeThankYouUrl(thankYouUrl) : null;
-  if (safeRedirect) return new Response(null, { status: 303, headers: { ...baseHeaders, location: safeRedirect } });
+  if (safeRedirect) return new Response(null, { status: 303, headers: { ...headers, location: safeRedirect } });
   const page = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escape(
     status < 300 ? "Thank you" : "Not sent",
   )}</title></head><body style="font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;padding:0 1rem"><p>${escape(message)}</p></body></html>`;
