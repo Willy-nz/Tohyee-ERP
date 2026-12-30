@@ -10,6 +10,9 @@ updates:
       day: monday
     open-pull-requests-limit: 5
     groups:
+      # The Android app's parts only install together, so a new major comes as one pull request.
+      capacitor:
+        patterns: ["@capacitor/*", "@capacitor-community/*"]
       npm:
         patterns: ["*"]
         update-types: [minor, patch]
