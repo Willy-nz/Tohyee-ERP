@@ -280,6 +280,8 @@ describeWithDatabase("connect your own AI (MCP)", () => {
         "get_draft_journal",
         "get_fertiliser_plan",
         "get_fixed_asset",
+        "get_home_kitchen",
+        "get_home_kitchen_photo",
         "get_invoice",
         "get_item",
         "get_organisation",
@@ -296,6 +298,7 @@ describeWithDatabase("connect your own AI (MCP)", () => {
         "get_spreading_suggestions",
         "get_spreading_worksheet",
         "get_supplier_credit_note",
+        "get_work_photo",
         "gst_return",
         "list_accounts",
         "list_ai_dashboards",
@@ -349,6 +352,7 @@ describeWithDatabase("connect your own AI (MCP)", () => {
         "list_staff",
         "list_supplements_fed",
         "list_supplier_credit_notes",
+        "list_work_photos",
         "list_tracking",
         "livestock_overview",
         "mob_bcs",
@@ -503,6 +507,8 @@ describeWithDatabase("connect your own AI (MCP)", () => {
     // Tools with a minimum role (income tax, owners and admins) aren't offered to the viewer's key; ird-documents tests them.
     const refusedGroups = new Set<string>();
     for (const tool of AI_TOOLS.filter((entry) => entry.level === "read" && !entry.minRole)) {
+      // BooBooHome's have their own tests (home-kitchen-ai, work-photos-ai), and this one is at the key's rate limit.
+      if (["get_home_kitchen", "get_home_kitchen_photo", "list_work_photos", "get_work_photo"].includes(tool.name)) continue;
       const hidden = moduleHidesTool(tool.name, MODULES_HERE);
       if (hidden) {
         // : a tool for a module that's off is refused with the reason (the farm tools are tested in ai-farm-*).

@@ -48,7 +48,7 @@ export function parseWorkPhotoId(input: unknown): string {
   return input;
 }
 
-async function ask(target: WorkPhotoTarget, path: string, options: { range?: string | null; signal?: AbortSignal } = {}): Promise<Response> {
+async function ask(target: WorkPhotoTarget, path: string, options: { range?: string | null; signal?: AbortSignal; api?: "work" | "kitchen"; body?: string } = {}): Promise<Response> {
   const { address, local } = parseWorkPhotoAddress(target.address);
   const away = "Can't reach BooBooHome just now. Check it's running, then try again.";
   let addresses = ["127.0.0.1"];
@@ -65,15 +65,17 @@ async function ask(target: WorkPhotoTarget, path: string, options: { range?: str
   const timer = setTimeout(() => stop.abort(), WAIT_MS);
   const headers: Record<string, string> = { authorization: `Bearer ${target.key}` };
   if (options.range) headers.range = options.range;
+  if (options.body !== undefined) headers["content-type"] = "application/json";
   let response: Response;
   try {
-    response = await fetchChecked(`${address}/api/work/v1/${path}`, { headers, signal: options.signal ? AbortSignal.any([stop.signal, options.signal]) : stop.signal }, addresses);
+    response = await fetchChecked(`${address}/api/${options.api ?? "work"}/v1${path ? `/${path}` : ""}`, { headers, ...(options.body === undefined ? {} : { method: "POST", body: options.body }), signal: options.signal ? AbortSignal.any([stop.signal, options.signal]) : stop.signal }, addresses);
   } catch {
     throw new UnavailableError(away);
   } finally {
     clearTimeout(timer);
   }
   if (response.ok || response.status === 416) return response;
+  if (options.api === "kitchen" && (response.status === 400 || response.status === 403 || response.status === 404)) throw new ConflictError(await kitchenRefusal(response));
   await response.body?.cancel();
   if (response.status === 401) throw new ConflictError("BooBooHome didn't accept the key. Make a new one there, then link it again.");
   if (response.status === 404) throw new NotFoundError("That isn't in BooBooHome's Work folder any more. If nothing shows, BooBooHome may need updating.");
@@ -136,4 +138,75 @@ export async function workPhotoFile(target: WorkPhotoTarget, id: string, size: W
   const name = /filename\*=UTF-8''([A-Za-z0-9%._~!$&+^`|-]+)$/.exec(response.headers.get("content-disposition") ?? "")?.[1];
   if (size === "original") headers.set("content-disposition", `${shows && !options.download ? "inline" : "attachment"}${name ? `; filename*=UTF-8''${name}` : ""}`);
   return new Response(response.body, { status: response.status, headers });
+}
+
+/** The most one picture may be: what a report's image and a look by an AI allow. */
+const MAX_PICTURE_BYTES = 5 * 1024 * 1024;
+export type WorkPhotoPicture = { fileName: string; contentType: "image/jpeg"; content: Buffer };
+
+/** The name a photo has in BooBooHome, from its first byte's headers. */
+async function nameOf(target: WorkPhotoTarget, id: string): Promise<string> {
+  const response = await ask(target, `${id}/${PATHS.original}`, { range: "bytes=0-0" });
+  await response.body?.cancel();
+  const sent = /filename\*=UTF-8''([A-Za-z0-9%._~!$&+^`|-]+)$/.exec(response.headers.get("content-disposition") ?? "")?.[1];
+  try {
+    return (sent ? decodeURIComponent(sent) : "work photo").slice(0, 200);
+  } catch {
+    return "work photo";
+  }
+}
+
+/**
+ * One picture to keep: on a report, on a job, or for an AI to look at (WPH8,
+ * WPH9). It's BooBooHome's screen-sized JPEG (1,920 pixels at most), which
+ * never says where the photo was taken. A video gives its preview picture,
+ * when it has one.
+ */
+export async function workPhotoPicture(target: WorkPhotoTarget, idInput: unknown): Promise<WorkPhotoPicture> {
+  const id = parseWorkPhotoId(idInput);
+  const response = await workPhotoFile(target, id, "large", { range: null, download: false }).catch((error: unknown) => {
+    if (error instanceof NotFoundError) throw new NotFoundError("There's no picture to use. It's a video without a preview picture, or it isn't in BooBooHome's Work folder any more.");
+    throw error;
+  });
+  const content = await readLimitedBytes(response, MAX_PICTURE_BYTES, "That picture");
+  if (!(content[0] === 0xff && content[1] === 0xd8 && content[2] === 0xff)) throw new UnavailableError("BooBooHome didn't send a picture for that one.");
+  const name = (await nameOf(target, id)).replace(/\.[A-Za-z0-9]{1,5}$/, "").replace(/[^\p{L}\p{N}._ ()-]+/gu, " ").trim();
+  return { fileName: `${name.slice(0, 120) || "work photo"}.jpg`, contentType: "image/jpeg", content };
+}
+
+/** Where the list carries on from after this item. */
+export const afterWorkPhoto = (photo: Pick<WorkPhoto, "id" | "takenAt">) => `${new Date(photo.takenAt).getTime()}_${photo.id}`;
+
+const MAX_KITCHEN_BYTES = 1024 * 1024;
+
+/** Why the fridge said no, in BooBooHome's words. An older BooBooHome doesn't have one. */
+async function kitchenRefusal(response: Response): Promise<string> {
+  const old = "This BooBooHome doesn't have the fridge yet. Update it, then try again.";
+  try {
+    const answer = JSON.parse((await readLimitedBytes(response, 10_000, "BooBooHome's answer")).toString("utf8")) as { error?: unknown };
+    if (typeof answer.error !== "string" || /doesn't have that/.test(answer.error)) return old;
+    return answer.error.slice(0, 300);
+  } catch {
+    return old;
+  }
+}
+
+/** A photo someone took of the fridge, freezers or pantry for their AI to look at (HKT4). BooBooHome made it smaller and took out where it was taken. */
+export async function homeKitchenPhoto(target: WorkPhotoTarget, idInput: unknown): Promise<WorkPhotoPicture> {
+  if (typeof idInput !== "string" || !/^[0-9a-f]{24}$/.test(idInput)) throw new NotFoundError("That photo isn't there. get_home_kitchen lists the ones waiting.");
+  const content = await readLimitedBytes(await ask(target, `photo/${idInput}`, { api: "kitchen" }), MAX_PICTURE_BYTES, "That picture");
+  if (!(content[0] === 0xff && content[1] === 0xd8 && content[2] === 0xff)) throw new UnavailableError("BooBooHome didn't send a picture for that one.");
+  return { fileName: "fridge.jpg", contentType: "image/jpeg", content };
+}
+
+/** What's in the linked BooBooHome's fridge, freezer and pantry, its groceries and its meals (HKT1), or the result of a change to the first two (HKT2). */
+export async function homeKitchen(target: WorkPhotoTarget, change?: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const response = await ask(target, "", { api: "kitchen", ...(change ? { body: JSON.stringify(change) } : {}) });
+  try {
+    const answer: unknown = JSON.parse((await readLimitedBytes(response, MAX_KITCHEN_BYTES, "BooBooHome's answer")).toString("utf8"));
+    if (!answer || typeof answer !== "object" || Array.isArray(answer)) throw new Error("not an object");
+    return answer as Record<string, unknown>;
+  } catch {
+    throw new UnavailableError("BooBooHome's answer about the fridge didn't make sense. It may need updating.");
+  }
 }

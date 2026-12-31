@@ -169,7 +169,8 @@ function Viewer({ items, at, address, onGo }: { items: WorkPhoto[]; at: number; 
   );
 }
 
-function LinkForm({ organisationId, onLinked }: { organisationId: string; onLinked: () => void }) {
+/** Also on Analytics › Data sources. */
+export function LinkForm({ organisationId, onLinked }: { organisationId: string; onLinked: () => void }) {
   const [address, setAddress] = useState("http://localhost:8099");
   const [key, setKey] = useState("");
   const [busy, setBusy] = useState(false);
@@ -188,7 +189,7 @@ function LinkForm({ organisationId, onLinked }: { organisationId: string; onLink
   };
   return (
     <Card title="Link BooBooHome">
-      <Notice>Everyone in this organisation will see the Work folder, except farm staff and report viewers. Personal photos are never shared.</Notice>
+      <Notice>People in this organisation, and any AI they connect, will see the Work folder. Farm staff and report viewers won&apos;t. Personal photos are never shared.</Notice>
       {error ? <Notice tone="error">{error}</Notice> : null}
       <form className={styles.form} onSubmit={(event) => void submit(event)}>
         <Field label="Key" hint="In BooBooHome: More, then Work photos in Tohyee">

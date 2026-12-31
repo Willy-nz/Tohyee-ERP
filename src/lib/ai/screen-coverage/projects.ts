@@ -3,6 +3,8 @@ import type { ScreenCoverage } from "@/lib/ai/screen-coverage";
 /** Projects, jobs and the shared calendar: part of SCREEN_COVERAGE. */
 export const PROJECTS_COVERAGE: Record<string, ScreenCoverage> = {
   "POST /api/calendar/events": {"next": "calendar"},
+  "POST /api/analytics/work-photos": {"tool": "refresh_analytics_sources"},
+  "POST /api/analytics/dashboards/[dashboardId]/images/work-photo": {"tool": "add_analytics_image"},
   "POST /api/work-photos/link": {"person": "Links another program with its key; an owner or admin does that."},
   "DELETE /api/work-photos/link": {"person": "An owner or admin unlinks BooBooHome."},
   "PATCH /api/calendar/events/[eventId]": {"next": "calendar"},

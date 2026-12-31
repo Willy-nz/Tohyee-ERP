@@ -1,5 +1,6 @@
 "use client";
 
+import { WorkPhotoPicker } from "@/components/work-photo-picker";
 import { useState } from "react";
 import type { Dashboard } from "@/lib/analytics/dashboards";
 import { api, errorMessage } from "@/lib/client/api";
@@ -109,6 +110,7 @@ export function ReportCoverPicker({
               onChange={(event) => { void uploadCover(event.target.files?.[0]); event.currentTarget.value = ""; }}
             />
           </label>
+          <WorkPhotoPicker organisationId={organisationId} dashboardId={report.id} disabled={saving} onPicked={(image) => saveCover(image.id)} />
           {sources.length ? (
             <label className={styles.uploadLabel}>
               Or use a picture already in the report

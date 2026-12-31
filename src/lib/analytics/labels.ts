@@ -7,6 +7,7 @@ import { YT_TABLES } from "@/lib/analytics/youtube-reports";
 import { META_TABLES } from "@/lib/analytics/meta-reports";
 import { TIKTOK_TABLES } from "@/lib/analytics/tiktok-reports";
 import { SHOPIFY_TABLES } from "@/lib/analytics/shopify-tables";
+import { WORK_PHOTOS_TABLES } from "@/lib/analytics/work-photos-tables";
 import type { Measure } from "@/lib/analytics/query";
 
 /**
@@ -66,6 +67,7 @@ const TABLES: Record<string, TableText> = {
   // TikTok.
   ...Object.fromEntries(TIKTOK_TABLES.map((table) => [table.table, { label: table.label, noun: table.noun, description: table.description }])),
   // Shopify.
+  ...Object.fromEntries(WORK_PHOTOS_TABLES.map((table) => [table.table, { label: table.label, noun: table.noun, description: table.description }])),
   ...Object.fromEntries(SHOPIFY_TABLES.map((table) => [table.table, { label: table.label, noun: table.noun, description: table.description }])),
 };
 
