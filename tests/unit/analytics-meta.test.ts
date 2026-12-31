@@ -223,6 +223,9 @@ describe("Meta figures", () => {
       { name: "follows", values: [{ value: 2 }] },
     ];
     expect(asRecord("meta_instagram_posts", metaInstagramPostRow(media, insights, "2026-10-04"))).toMatchObject({ date: "2026-10-29", type: "Photo", likes: "51", comments: "4", reach: "700", saves: "12", follows: "2", views: null });
+    // MKT24: the whole caption keeps its lines, to Instagram's 2,200 characters; the short one is 300 on one line.
+    const long = asRecord("meta_instagram_posts", metaInstagramPostRow({ ...media, caption: `One\r\n\r\ntwo ${"x".repeat(3000)}` }, insights, "2026-10-04"));
+    expect([long.caption!.length, long.caption!.slice(0, 7), long.whole_caption!.length, long.whole_caption!.slice(0, 8)]).toEqual([300, "One two", 2200, "One\n\ntwo"]);
     expect(asRecord("meta_instagram_posts", metaInstagramPostRow(media, null, "2026-10-04"))).toMatchObject({ likes: "51", comments: "4", reach: null, saves: null });
   });
 

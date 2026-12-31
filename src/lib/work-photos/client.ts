@@ -174,6 +174,15 @@ export async function workPhotoPicture(target: WorkPhotoTarget, idInput: unknown
   return { fileName: `${name.slice(0, 120) || "work photo"}.jpg`, contentType: "image/jpeg", content };
 }
 
+/** A clip to use by pointing at it (MKT18): that it's there, that it's a video, and its name. Only its first byte is asked for. */
+export async function workVideo(target: WorkPhotoTarget, idInput: unknown): Promise<{ id: string; name: string }> {
+  const id = parseWorkPhotoId(idInput);
+  const response = await workPhotoFile(target, id, "original", { range: "bytes=0-0", download: false });
+  await response.body?.cancel();
+  if (!(response.headers.get("content-type") ?? "").startsWith("video/")) throw new ValidationError("Choose a video: an MP4 or MOV.");
+  return { id, name: await nameOf(target, id) };
+}
+
 /** Where the list carries on from after this item. */
 export const afterWorkPhoto = (photo: Pick<WorkPhoto, "id" | "takenAt">) => `${new Date(photo.takenAt).getTime()}_${photo.id}`;
 

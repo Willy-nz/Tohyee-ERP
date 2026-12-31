@@ -1,33 +1,69 @@
 "use client";
 
+import { Move } from "lucide-react";
 import Link from "next/link";
-import { type DragEvent, useState } from "react";
-import { Button, Notice, PageHeader } from "@/components/ui";
+import { type DragEvent, type ReactNode, useEffect, useState } from "react";
+import { DateInput } from "@/components/date-input";
+import { useShownColumns } from "@/components/shown-columns";
+import { Button, Notice, PageHeader, ui } from "@/components/ui";
+import { usePhone } from "@/components/use-phone";
 import { useWorkspace } from "@/components/workspace";
 import { api, errorMessage } from "@/lib/client/api";
 import { formatDate, todayInBrowser } from "@/lib/format";
-import type { Ad } from "@/lib/marketing/ads";
-import { AD_CHANNEL_WORDS, monthWeeks, shiftMonth } from "@/lib/marketing/rules";
-import { datesWords, NewAdButton, useAds, useCampaigns } from "./shared";
+import { isLoose, listPlan, PLAN_KINDS, PLAN_VIEWS, type PlanItem, planItems, type PlanView, readPlace, searchPlan, shiftDays, weekOf } from "@/lib/marketing/plan";
+import { monthWeeks, shiftMonth } from "@/lib/marketing/rules";
+import { datesWords, KindBadge, MarkBadge, NewPostButton, useAds, useCampaigns, usePosts } from "./shared";
+import own from "./content.module.css";
 import styles from "./marketing.module.css";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const NO_DAY = "none";
+const VIEW_WORDS: Record<PlanView, string> = { month: "Month", week: "Week", list: "List" };
+const PLACE = "tohyee.marketing-calendar.place";
+/** How many finished ones the list shows at first. */
+const SOME = 30;
+
+const dayName = (date: string) => DAYS[(new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7];
+const dayOf = (place: string) => (place === NO_DAY ? null : place);
+
+function whereIWas() {
+  try {
+    return readPlace(window.sessionStorage.getItem(PLACE));
+  } catch {
+    return null;
+  }
+}
 
 /**
- * A month of planned ads, with the campaigns running through it. An ad is
- * dragged to another day, or to and from "No day yet". Without a mouse, pick it
- * up with its Move button and choose the day.
+ * Posts, stories, emails and ads together (MKT19), by month, week or in a list.
+ * One is dragged to another day, or to and from "No day yet". Without a mouse,
+ * pick it up with its Move button and choose the day.
  */
 export function MarketingCalendar({ organisationId }: { organisationId: string }) {
-  const { can } = useWorkspace();
+  const { can, user } = useWorkspace();
   const edit = can("bookkeeper");
+  const phone = usePhone();
   const today = todayInBrowser();
-  const [month, setMonth] = useState(today.slice(0, 7));
-  const loaded = useAds(organisationId);
+  // Opening a card and coming back finds the same view and month.
+  const [was] = useState(whereIWas);
+  const [chosen, setChosen] = useState<PlanView | null>(was?.view ?? null);
+  const [on, setOn] = useState(was?.on ?? today);
+  const view = chosen ?? (phone ? "list" : "month");
+  useEffect(() => {
+    try {
+      if (chosen || on !== today) window.sessionStorage.setItem(PLACE, JSON.stringify({ view, on: on === today ? null : on }));
+      else window.sessionStorage.removeItem(PLACE);
+    } catch {
+      // Not kept: it opens on today next time.
+    }
+  }, [chosen, view, on, today]);
+  const kinds = useShownColumns(`tohyee.marketing-calendar.kinds:${user.id}`, PLAN_KINDS, PLAN_KINDS);
+  const [query, setQuery] = useState("");
+  const posts = usePosts(organisationId);
+  const ads = useAds(organisationId);
   const campaigns = useCampaigns(organisationId);
-  // Where an ad was just put, shown at once until its saved copy arrives.
-  const [moved, setMoved] = useState<{ id: string; version: number; day: string | null } | null>(null);
+  // Where one was just put, shown at once until its saved copy arrives.
+  const [moved, setMoved] = useState<{ key: string; version: number; day: string | null } | null>(null);
   const [saving, setSaving] = useState(false);
   // Picked up with Move, or being dragged. Apart, as adding buttons to the page as a drag starts would stop it.
   const [picked, setPicked] = useState<string | null>(null);
@@ -35,33 +71,40 @@ export function MarketingCalendar({ organisationId }: { organisationId: string }
   const [over, setOver] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [said, setSaid] = useState("");
-  const ads = (loaded.data?.ads ?? []).map((ad) => (moved?.id === ad.id && moved.version === ad.version ? { ...ad, plannedOn: moved.day } : ad));
-  const held = ads.find((ad) => ad.id === picked) ?? null;
-  const dragged = ads.find((ad) => ad.id === dragging) ?? null;
-  const title = new Date(`${month}-01T00:00:00Z`).toLocaleDateString("en-NZ", { month: "long", year: "numeric", timeZone: "UTC" });
-  const running = (campaigns.data?.campaigns ?? []).filter((campaign) => (campaign.startDate || campaign.endDate) && (campaign.startDate ?? "0000") <= `${month}-31` && (campaign.endDate ?? "9999") >= `${month}-01`);
 
-  async function put(ad: Ad, place: string) {
+  const all = planItems(posts.data?.posts ?? [], ads.data?.ads ?? []).map((item) => (moved?.key === item.key && moved.version === item.version ? { ...item, day: moved.day } : item));
+  const items = all.filter((item) => kinds.shows(item.kind));
+  const held = items.find((item) => item.key === picked) ?? null;
+  const dragged = items.find((item) => item.key === dragging) ?? null;
+  const month = on.slice(0, 7);
+  const week = weekOf(on);
+  const [from, to] = view === "week" ? [week[0], week[6]] : [`${month}-01`, `${month}-31`];
+  const title = view === "list" ? "Calendar" : view === "week" ? datesWords(from, to) : new Date(`${month}-01T00:00:00Z`).toLocaleDateString("en-NZ", { month: "long", year: "numeric", timeZone: "UTC" });
+  const running = view === "list" ? [] : (campaigns.data?.campaigns ?? []).filter((campaign) => (campaign.startDate || campaign.endDate) && (campaign.startDate ?? "0000") <= to && (campaign.endDate ?? "9999") >= from);
+  const loadError = posts.error ?? ads.error ?? campaigns.error;
+  const step = (by: number) => setOn(view === "week" ? shiftDays(on, by * 7) : `${shiftMonth(month, by)}-01`);
+
+  async function put(item: PlanItem, place: string) {
     setPicked(null);
     setDragging(null);
     setOver(null);
-    const day = place === NO_DAY ? null : place;
-    if (saving || ad.plannedOn === day) return;
+    const day = dayOf(place);
+    if (saving || item.day === day) return;
     setSaving(true);
     setProblem(null);
-    setMoved({ id: ad.id, version: ad.version, day });
+    setMoved({ key: item.key, version: item.version, day });
     try {
-      await api(`/api/marketing/ads/${ad.id}`, { method: "PATCH", body: { organisationId, plannedOn: day, version: ad.version } });
-      setSaid(`${ad.name} moved to ${day ? formatDate(day) : "no day yet"}.`);
+      await api(item.path, { method: "PATCH", body: { organisationId, plannedOn: day, version: item.version } });
+      setSaid(`${item.title} moved to ${day ? formatDate(day) : "no day yet"}.`);
     } catch (caught) {
       setMoved(null);
       setProblem(errorMessage(caught));
     } finally {
       setSaving(false);
-      loaded.reload();
+      (item.ad ? ads : posts).reload();
     }
   }
-  /** What makes a day, or "No day yet", somewhere an ad can be dropped. */
+  /** What makes a day, or "No day yet", somewhere one can be dropped. */
   const target = (place: string) =>
     edit
       ? {
@@ -80,73 +123,137 @@ export function MarketingCalendar({ organisationId }: { organisationId: string }
           },
         }
       : {};
-  const chip = (ad: Ad) => (
-    <div
-      key={ad.id}
-      className={`${styles.chip} ${dragging === ad.id || picked === ad.id ? styles.held : ""}`}
-      style={{ borderLeftColor: ad.colour }}
-      draggable={edit && !saving}
-      onDragStart={(event) => {
-        event.dataTransfer.effectAllowed = "move";
-        event.dataTransfer.setData("text/plain", ad.name);
-        setPicked(null);
-        setDragging(ad.id);
-      }}
-      onDragEnd={() => { setDragging(null); setOver(null); }}
-    >
-      <Link href={`/marketing/ads/${ad.id}`} draggable={false} title={`${ad.name}, ${AD_CHANNEL_WORDS[ad.channel]}`}>{ad.name}</Link>
-      {edit ? <button type="button" className={styles.move} disabled={saving} aria-pressed={picked === ad.id} aria-label={`Move ${ad.name}`} onClick={() => setPicked(picked === ad.id ? null : ad.id)}>Move</button> : null}
+  const drag = (item: PlanItem) => ({
+    draggable: edit && !saving && !item.fixed,
+    onDragStart: (event: DragEvent) => {
+      event.dataTransfer.effectAllowed = "move";
+      event.dataTransfer.setData("text/plain", item.title);
+      setPicked(null);
+      setDragging(item.key);
+    },
+    onDragEnd: () => { setDragging(null); setOver(null); },
+  });
+  const heldClass = (item: PlanItem) => (dragging === item.key || picked === item.key ? own.held : "");
+  const moveButton = (item: PlanItem) =>
+    edit && !item.fixed ? <button type="button" className={own.move} disabled={saving} aria-pressed={picked === item.key} aria-label={`Move ${item.title}`} title="Move" onClick={() => setPicked(picked === item.key ? null : item.key)}><Move size={14} aria-hidden="true" /></button> : null;
+  const chip = (item: PlanItem) => (
+    <div key={item.key} className={`${own.item} ${own[item.kind]} ${item.mark === "posted" ? own.posted : ""} ${heldClass(item)}`} {...drag(item)}>
+      <KindBadge kind={item.kind} short />
+      <Link href={item.href} draggable={false} title={item.title}><span className={own.title}>{item.title}</span></Link>
+      <MarkBadge mark={item.mark} word={item.markWord} short />
+      {moveButton(item)}
     </div>
   );
-  const here = (place: string, words: string) => (held && held.plannedOn !== (place === NO_DAY ? null : place) ? <button type="button" className={styles.here} aria-label={`Put ${held.name} on ${words}`} onClick={() => void put(held, place)}>Here</button> : null);
-  const loose = ads.filter((ad) => ad.plannedOn === null);
+  const row = (item: PlanItem) => (
+    <div key={item.key} className={`${own.row} ${own[item.kind]} ${item.mark === "posted" ? own.rowPosted : ""} ${dragging === item.key ? own.held : ""}`} {...drag(item)}>
+      <KindBadge kind={item.kind} />
+      <Link href={item.href} draggable={false}><strong>{item.title}</strong>{item.hook.trim() && item.hook !== item.title ? <span className={`${styles.quiet} ${own.title}`}>{item.hook}</span> : null}</Link>
+      <MarkBadge mark={item.mark} word={item.markWord} />
+      {moveButton(item)}
+      {picked === item.key ? (
+        <div className={own.when}>
+          <DateInput aria-label={`Move ${item.title} to`} autoFocus value={item.day ?? ""} onChange={(event) => { if (event.target.value) void put(item, event.target.value); }} />
+          {item.day ? <Button size="small" variant="secondary" onClick={() => void put(item, NO_DAY)}>No day yet</Button> : null}
+        </div>
+      ) : null}
+    </div>
+  );
+  const here = (place: string, words: string) => (held && held.day !== dayOf(place) ? <button type="button" className={styles.here} aria-label={`Put ${held.title} on ${words}`} onClick={() => void put(held, place)}>Here</button> : null);
+  const loose = items.filter(isLoose);
+  const cell = (date: string, extra: string) => {
+    const planned = items.filter((item) => item.day === date);
+    return (
+      <div key={date} className={`${styles.day} ${extra} ${planned.length || view === "week" ? "" : styles.free} ${over === date ? styles.over : ""}`} aria-current={date === today ? "date" : undefined} {...target(date)}>
+        <span className={styles.between}>
+          <span className={styles.dayNumber}><span className={styles.dayWord}>{dayName(date)} </span>{Number(date.slice(8))}</span>
+          {held ? here(date, formatDate(date)) : edit ? <NewPostButton organisationId={organisationId} plannedOn={date} day={formatDate(date)} /> : null}
+        </span>
+        {planned.map(chip)}
+      </div>
+    );
+  };
   return (
     <>
       <PageHeader
         title={title}
         actions={
           <>
-            <Button variant="secondary" aria-label="Month before" onClick={() => setMonth(shiftMonth(month, -1))}>‹</Button>
-            <Button variant="secondary" onClick={() => setMonth(today.slice(0, 7))}>Today</Button>
-            <Button variant="secondary" aria-label="Month after" onClick={() => setMonth(shiftMonth(month, 1))}>›</Button>
-            {edit ? <NewAdButton organisationId={organisationId} /> : null}
+            {view === "list" ? null : (
+              <>
+                <Button variant="secondary" aria-label={view === "week" ? "Week before" : "Month before"} onClick={() => step(-1)}>‹</Button>
+                <Button variant="secondary" onClick={() => setOn(today)}>Today</Button>
+                <Button variant="secondary" aria-label={view === "week" ? "Week after" : "Month after"} onClick={() => step(1)}>›</Button>
+              </>
+            )}
+            {edit ? <NewPostButton organisationId={organisationId} /> : null}
           </>
         }
       />
-      {loaded.error || campaigns.error || problem ? <Notice tone="error">{problem ?? loaded.error ?? campaigns.error}</Notice> : null}
+      {problem || loadError ? <Notice tone="error">{problem ?? loadError}</Notice> : null}
       <p role="status" className={styles.said}>{said}</p>
+      <div className={own.bar}>
+        <div className={own.switch} role="group" aria-label="View">
+          {PLAN_VIEWS.map((name) => <button key={name} type="button" aria-pressed={view === name} onClick={() => { setPicked(null); setChosen(name); }}>{VIEW_WORDS[name]}</button>)}
+        </div>
+        <div className={own.filters} role="group" aria-label="Show">
+          {PLAN_KINDS.map((kind) => <button key={kind} type="button" className={own[kind]} aria-pressed={kinds.shows(kind)} onClick={() => kinds.toggle(kind, !kinds.shows(kind))}><KindBadge kind={kind} /></button>)}
+        </div>
+        {view === "list" ? <input type="search" aria-label="Search titles, hooks and captions" placeholder="Search" value={query} onChange={(event) => setQuery(event.target.value)} /> : null}
+      </div>
+      {(!posts.data || !ads.data) && !loadError ? <p role="status">Loading…</p> : null}
       {running.length ? (
-        <ul className={styles.running} aria-label="Campaigns this month">
+        <ul className={styles.running} aria-label={`Campaigns this ${view}`}>
           {running.map((campaign) => <li key={campaign.id}><Link href={`/marketing/campaigns/${campaign.id}`}><strong>{campaign.name}</strong> <span className={styles.quiet}>{datesWords(campaign.startDate, campaign.endDate)}</span></Link></li>)}
         </ul>
       ) : null}
-      {edit || loose.length ? (
-        <section className={`${styles.loose} ${over === NO_DAY ? styles.over : ""}`} aria-label="No day yet" {...target(NO_DAY)}>
+      {view === "list" ? (
+        posts.data && ads.data ? <PlanList items={searchPlan(items, query)} searching={query.trim() !== ""} hidden={all.length > items.length} today={today} row={row} over={over} target={target} add={(date) => (edit ? <NewPostButton organisationId={organisationId} plannedOn={date} day={formatDate(date)} /> : null)} /> : null
+      ) : (
+        <>
+          {edit || loose.length ? (
+            <section className={`${styles.loose} ${over === NO_DAY ? styles.over : ""}`} aria-label="No day yet" {...target(NO_DAY)}>
+              <h2>No day yet</h2>
+              {here(NO_DAY, "no day")}
+              {loose.map(chip)}
+            </section>
+          ) : null}
+          <div className={`${styles.month} ${view === "week" ? own.week : ""} ${held ? styles.moving : ""}`}>
+            {DAYS.map((day) => <span key={day} className={styles.dayName} aria-hidden="true">{day}</span>)}
+            {view === "week" ? week.map((date) => cell(date, "")) : monthWeeks(month).flat().map((date) => cell(date, date.startsWith(month) ? "" : styles.outside))}
+          </div>
+        </>
+      )}
+    </>
+  );
+}
+
+/** Everything, by day from today. What's posted or gone is folded away, unless it's being searched for. */
+function PlanList({ items, searching, hidden, today, row, over, target, add }: { items: PlanItem[]; searching: boolean; hidden: boolean; today: string; row: (item: PlanItem) => ReactNode; over: string | null; target: (place: string) => object; add: (date: string) => ReactNode }) {
+  const [most, setMost] = useState(SOME);
+  const { late, days, loose, earlier } = listPlan(items, today);
+  if (!items.length) return <p className={ui.muted}>{searching ? "Nothing found." : hidden ? "Nothing of the kinds you're showing." : "Nothing planned yet."}</p>;
+  return (
+    <div className={own.list}>
+      {late.length ? <section className={own.group} aria-label="Its day has gone"><h2>Its day has gone</h2><div>{late.map((item) => <div key={item.key}><span className={styles.quiet}>{formatDate(item.day)}</span>{row(item)}</div>)}</div></section> : null}
+      {days.map(({ day, items: planned }) => (
+        <section key={day} className={`${own.group} ${over === day ? styles.over : ""}`} aria-label={formatDate(day)} {...target(day)}>
+          <div className={styles.between}><h2>{day === today ? "Today, " : ""}{dayName(day)} {formatDate(day)}</h2>{add(day)}</div>
+          <div>{planned.map(row)}</div>
+        </section>
+      ))}
+      {loose.length || !searching ? (
+        <section className={`${own.group} ${over === NO_DAY ? styles.over : ""}`} aria-label="No day yet" {...target(NO_DAY)}>
           <h2>No day yet</h2>
-          {here(NO_DAY, "no day")}
-          {loose.length ? loose.map(chip) : <span className={styles.quiet}>Drag an ad here to take it off the calendar.</span>}
+          <div>{loose.map(row)}</div>
         </section>
       ) : null}
-      <div className={`${styles.month} ${held ? styles.moving : ""}`}>
-        {DAYS.map((day) => <div key={day} className={styles.dayName} aria-hidden="true">{day}</div>)}
-        {monthWeeks(month).flat().map((date) => {
-          const planned = ads.filter((ad) => ad.plannedOn === date);
-          return (
-            <div
-              key={date}
-              className={`${styles.day} ${date.startsWith(month) ? "" : styles.outside} ${planned.length ? "" : styles.free} ${over === date ? styles.over : ""}`}
-              aria-current={date === today ? "date" : undefined}
-              {...target(date)}
-            >
-              <span className={styles.between}>
-                <span className={styles.dayNumber}><span className={styles.dayWord}>{DAYS[(new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7]} </span>{Number(date.slice(8))}</span>
-                {held ? here(date, formatDate(date)) : edit ? <NewAdButton organisationId={organisationId} plannedOn={date} day={formatDate(date)} /> : null}
-              </span>
-              {planned.map(chip)}
-            </div>
-          );
-        })}
-      </div>
-    </>
+      {earlier.length ? (
+        <details key={String(searching)} className={own.group} open={searching}>
+          <summary>Earlier ({earlier.length})</summary>
+          {earlier.slice(0, most).map((item) => <div key={item.key}>{item.day ? <span className={styles.quiet}>{formatDate(item.day)}</span> : null}{row(item)}</div>)}
+          {earlier.length > most ? <Button size="small" variant="secondary" onClick={() => setMost(most + SOME)}>Show more</Button> : null}
+        </details>
+      ) : null}
+    </div>
   );
 }

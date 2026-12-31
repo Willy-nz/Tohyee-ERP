@@ -8,7 +8,8 @@ import { Badge, Card, Notice, PageHeader, ui } from "@/components/ui";
 import { formatDate, formatMoney } from "@/lib/format";
 import type { MarketingFigures } from "@/lib/marketing/figures";
 import { PAID_SOURCE_WORDS, VIEW_PERIODS, type ViewPeriod } from "@/lib/marketing/rules";
-import { type Boost, ENOUGH_POSTS, FAIR_GO_VIEWS, type JudgedAd, type Verdict, VERDICT_WORDS } from "@/lib/marketing/verdicts";
+import { type Boost, ENOUGH_POSTS, FAIR_GO_VIEWS, type JudgedAd, type PostFigures, type Verdict, VERDICT_WORDS } from "@/lib/marketing/verdicts";
+import { type BoostChoice, boostedWords, BoostedMark, ChooseBoosted } from "./post-results";
 import { POST_SOURCE_WORDS, whole } from "./shared";
 import styles from "./marketing.module.css";
 
@@ -29,6 +30,31 @@ export function BoostList({ posts }: { posts: Boost[] }) {
         );
       })}
     </ul>
+  );
+}
+
+/** The posts seen most, with what the boosted ones cost (MKT27). */
+function SeenMost({ figures }: { figures: MarketingFigures }) {
+  const [which, setWhich] = useState<BoostChoice>("all");
+  const split = figures.boostedPosts.length > 0 || figures.notBoostedPosts.length > 0;
+  const posts: PostFigures[] = !split || which === "all" ? figures.posts : which === "boosted" ? figures.boostedPosts : figures.notBoostedPosts;
+  if (!figures.posts.length) return null;
+  return (
+    <Card title="Posts people saw most" actions={split ? <ChooseBoosted value={which} onChange={setWhich} /> : undefined}>
+      {posts.length ? (
+        <ul className={styles.boosts}>
+          {posts.map((post, index) => {
+            const words = post.words.trim().slice(0, 90) || "No words";
+            return (
+              <li key={index}>
+                <span><strong>{post.link ? <a href={post.link} target="_blank" rel="noreferrer">{words}</a> : words}</strong><BoostedMark boosted={post.boosted} /></span>
+                <span className={styles.quiet}>{POST_SOURCE_WORDS[post.source]}, {formatDate(post.date)}. {whole(post.views)} views.{post.boosted ? ` Boosted: ${boostedWords(post.boosted)}.` : ""}</span>
+              </li>
+            );
+          })}
+        </ul>
+      ) : <p className={ui.muted}>None in these days.</p>}
+    </Card>
   );
 }
 
@@ -75,9 +101,10 @@ export function Working({ organisationId }: { organisationId: string }) {
       {figures && !figures.analyticsOn ? <Notice>This comes from Analytics, which is off. An admin can turn it on in Settings › Modules.</Notice> : null}
       {figures?.analyticsOn ? (
         <>
-          <Card title="Worth boosting" actions={<InfoTip label="How these are picked">Posts seen at least one and a half times as often as your middle post in the same place over 90 days, and liked at least as readily. A place needs {ENOUGH_POSTS} posts first. Tohyee doesn&apos;t boost them or spend anything.</InfoTip>}>
+          <Card title="Worth boosting" actions={<InfoTip label="How these are picked">Posts seen at least one and a half times as often as your middle post in the same place over 90 days, and liked at least as readily. A place needs {ENOUGH_POSTS} posts first. Ones you&apos;ve boosted are left out. Tohyee doesn&apos;t boost them or spend anything.</InfoTip>}>
             {figures.boost.length ? <BoostList posts={figures.boost} /> : <p className={ui.muted}>{figures.posts.length ? "No post stands out in these days." : <>No posts loaded. Connect Facebook, Instagram or YouTube in <Link href="/analytics/sources">Analytics › Data sources</Link>.</>}</p>}
           </Card>
+          <SeenMost figures={figures} />
           <Card title="Your ads" actions={<InfoTip label="How ads are judged">Each is compared with your own others in the same place, on what a click cost, or what a result cost when they all count the same thing. Three quarters of your average or less is doing well; one and a half times or more is costing more. Under {whole(FAIR_GO_VIEWS)} times shown is too early to say. Google Ads is by campaign. It can&apos;t see profit, so check before you stop one.</InfoTip>}>
             {figures.ads.length ? <AdVerdicts ads={figures.ads} /> : <p className={ui.muted}>No paid ads in these days.</p>}
           </Card>

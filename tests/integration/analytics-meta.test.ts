@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterAll, beforeAll, expect, it, onTestFinished } from "vitest";
+import { afterAll, beforeAll, expect, it, onTestFinished, vi } from "vitest";
 import * as metaRoute from "@/app/api/analytics/meta/route";
 import * as metaAppRoute from "@/app/api/analytics/meta/app/route";
 import * as metaAccountsRoute from "@/app/api/analytics/meta/accounts/route";
@@ -12,7 +12,7 @@ import * as dashboardsRoute from "@/app/api/analytics/dashboards/route";
 import * as freshnessRoute from "@/app/api/analytics/dashboards/[dashboardId]/freshness/route";
 import * as queryRoute from "@/app/api/analytics/query/route";
 import * as sourcesRoute from "@/app/api/analytics/sources/route";
-import { closeAnalytics, listTables, queryAnalytics } from "@/lib/analytics/engine";
+import { closeAnalytics, listTables, queryAnalytics, withAnalytics } from "@/lib/analytics/engine";
 import {
   saveMetaApp,
   availableMetaAccounts,
@@ -38,6 +38,7 @@ import type { OrgTx } from "@/lib/db/org-transaction";
 import { coreQuery } from "@/lib/db/transactions";
 import { getOrganisation, type OrganisationRecord } from "@/lib/organisations/registry";
 import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
+import { matchAfterLoad } from "@/lib/marketing/post-results";
 import { apiRequest, createTestOrganisation, createTestUser, describeWithDatabase, inOrganisation, params, sessionCookieFor, startTestServer, type TestServer } from "../helpers/test-server";
 
 const ORG = "meta-social";
@@ -61,6 +62,11 @@ const nextDay = (value: string) => new Date(Date.parse(`${value}T00:00:00Z`) + 8
 const endTime = (value: string) => `${new Date(metaMidnight(nextDay(value)) * 1000).toISOString().slice(0, 19)}+0000`;
 
 /** Examples META1-META10 in docs/ACCOUNTING-EXAMPLES.md (Meta, following common practice, not yet reviewed). Meta is a fake throughout. */
+vi.mock("@/lib/marketing/post-results", async (original) => {
+  const real = await original<typeof import("@/lib/marketing/post-results")>();
+  return { ...real, matchAfterLoad: vi.fn(real.matchAfterLoad) };
+});
+
 describeWithDatabase("analytics: Meta (Facebook Page, Instagram and ads)", () => {
   let server: TestServer;
   let owner: SessionUser;
@@ -168,13 +174,17 @@ describeWithDatabase("analytics: Meta (Facebook Page, Instagram and ads)", () =>
       return reply({
         data: [
           { id: "m3", caption: "Koru's pendant pendant", media_type: "IMAGE", media_product_type: "FEED", timestamp: "2026-10-30T01:00:00+0000", permalink: "https://www.instagram.com/p/m3/", like_count: 51, comments_count: 4 },
-          { id: "m2", caption: "Making a fern print ring", media_type: "VIDEO", media_product_type: "REELS", timestamp: "2026-10-26T01:00:00+0000", permalink: "https://www.instagram.com/reel/m2/", like_count: 120, comments_count: 9 },
+          { id: "m2", caption: "Making a fern print ring\n\nFrom start to finish", media_type: "VIDEO", media_product_type: "REELS", timestamp: "2026-10-26T01:00:00+0000", permalink: "https://www.instagram.com/reel/m2/", like_count: 120, comments_count: 9 },
           { id: "m1", caption: "Our first post", media_type: "IMAGE", media_product_type: "FEED", timestamp: "2025-01-10T01:00:00+0000", permalink: "https://www.instagram.com/p/m1/", like_count: 7, comments_count: 0 },
         ],
       });
     }
     if (p === "/m1/insights") return reply({ error: { message: "Media posted before business account conversion", code: 100, error_subcode: 2108006 } }, 400);
     if (/^\/m\d\/insights$/.test(p)) return reply({ data: q.get("metric")!.split(",").map((name) => ({ name, period: "lifetime", values: [{ value: name === "reach" ? (p === "/m3/insights" ? 700 : 2400) : 12 }] })) });
+    if (p === `/${AD}/ads`) {
+      return reply({ data: [{ id: "9001", creative: { id: "c1", source_instagram_media_id: "m2", effective_instagram_media_id: "m2", instagram_permalink_url: "https://www.instagram.com/reel/m2/" } }, ...(late ? [] : [{ id: "9002", creative: { id: "c2", effective_instagram_media_id: "dark1" } }]), { id: "9003", creative: { id: "c3" } }] });
+    }
+    if (p === `/${AD}/insights` && !q.get("time_increment")) return reply({ data: [{ ad_id: "9001", reach: "5200" }, { ad_id: "9002", reach: "800" }] });
     if (p === `/${AD}/insights`) {
       const range = JSON.parse(q.get("time_range")!) as { since: string; until: string };
       const rows: Array<Record<string, unknown>> = [];
@@ -317,6 +327,8 @@ describeWithDatabase("analytics: Meta (Facebook Page, Instagram and ads)", () =>
     calls = [];
     const run = await refreshMeta(organisation, actor(), "manual", NOW);
     expect(run).toMatchObject({ status: "ok", error: null, sourceName: "Meta (Facebook and Instagram)", fileName: "Silver Leaf NZ, @silverleaf.nz, ads: Silver Leaf ads" });
+    // Marketing then looks for its cards that have gone up (MKT24).
+    expect(vi.mocked(matchAfterLoad)).toHaveBeenCalledWith(organisation);
     // Page insights: 2 years in 90-day questions, each with Pacific midnights.
     const pageAsks = asked(new RegExp(`/${PAGE}/insights$`));
     expect(pageAsks).toHaveLength(9);
@@ -369,6 +381,12 @@ describeWithDatabase("analytics: Meta (Facebook Page, Instagram and ads)", () =>
       { campaign: "Christmas gift guide", ad: "Gift guide", spend: "5.50" },
     ]);
     expect((await as(owner, (tx) => getMetaStatus(tx, true, NOW))).connection).toMatchObject({ facebookLoadedThrough: "2026-10-31", instagramLoadedThrough: "2026-10-31", adsLoadedThrough: "2026-11-01" });
+    // MKT27: which Instagram post each ad was made from, archived ads too, and how many people each reached.
+    const adPosts = "select ad_id, post_id, ad_post_id, reach::int as reach from meta_ads_posts order by ad_id";
+    expect(await queryAnalytics(ORG, adPosts)).toEqual([{ ad_id: "9001", post_id: "m2", ad_post_id: "m2", reach: 5200 }, { ad_id: "9002", post_id: null, ad_post_id: "dark1", reach: 800 }]);
+    expect(asked(new RegExp(`/${AD}/ads$`))[0].url.searchParams.get("effective_status")).toContain("ARCHIVED");
+    // MKT24: the whole caption, with its lines; the short one stays on one line.
+    expect(await queryAnalytics(ORG, "select caption, whole_caption from meta_instagram_posts where post_id = 'm2'")).toEqual([{ caption: "Making a fern print ring From start to finish", whole_caption: "Making a fern print ring\n\nFrom start to finish" }]);
     // A CSV source can't take the prefix.
     const csv = await sourcesRoute.POST(
       apiRequest("/api/analytics/sources", { method: "POST", cookie: ownerCookie, body: { organisationId: ORG, name: "x", tableName: "meta_extra", fileName: "x.csv", columns: [{ source: "a", name: "a", kind: "text" }] } }),
@@ -396,7 +414,31 @@ describeWithDatabase("analytics: Meta (Facebook Page, Instagram and ads)", () =>
     expect(await scalar("select count(*)::int from meta_instagram_followers")).toBe(2);
     expect(await scalar("select count(*)::int from meta_instagram_posts")).toBe(3);
     expect(await scalar("select count(*)::int from meta_ads_daily")).toBe(16);
+    // An ad Meta no longer lists is kept.
+    expect(await scalar("select string_agg(ad_id, ',' order by ad_id) from meta_ads_posts")).toBe("9001,9002");
     late = false;
+  });
+
+  it("MKT24 MKT27 tables from before are caught up once, and not knowing what was boosted doesn't fail the load", async () => {
+    await withAnalytics(ORG, async (connection) => {
+      await connection.run("alter table meta_instagram_posts drop column whole_caption");
+      await connection.run("drop table meta_ads_posts");
+    });
+    calls = [];
+    failures = [{ path: new RegExp(`/${AD}/ads$`), reply: () => reply({ error: { message: "Not allowed", code: 200 } }, 403) }];
+    const run = await refreshMeta(organisation, actor(), "manual", NEXT_DAY);
+    expect(run).toMatchObject({ status: "ok", error: expect.stringContaining("Everything else loaded, but not which Instagram posts were boosted") });
+    // Every post is read again, from 2025 too, but not every day of the account or the ads.
+    expect(asked(/\/m1\/insights$/)).toHaveLength(1);
+    expect(await scalar("select count(*)::int from meta_instagram_posts where whole_caption is not null")).toBe(3);
+    expect(asked(new RegExp(`/${IG}/insights$`))).toHaveLength(6);
+    expect(await scalar("select count(*)::int from information_schema.tables where table_name = 'meta_ads_posts'")).toBe(0);
+    // The next load reads only recent posts, and the ads' posts without their history.
+    calls = [];
+    expect(await refreshMeta(organisation, actor(), "manual", NEXT_DAY)).toMatchObject({ status: "ok", error: null });
+    expect(asked(/\/m1\/insights$/)).toHaveLength(0);
+    expect(JSON.parse(asked(new RegExp(`/${AD}/insights$`))[0].url.searchParams.get("time_range")!).since).toBe("2026-10-26");
+    expect(await scalar("select count(*)::int from meta_ads_posts")).toBe(2);
   });
 
   it("META7 Meta's limits are retried; one Meta says lasts stops calling and keeps the parts already read", async () => {

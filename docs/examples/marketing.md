@@ -4,7 +4,8 @@ Part of the [worked examples](../ACCOUNTING-EXAMPLES.md), the acceptance tests. 
 read a mark such as MKT1, and which file has which mark, is in that index.
 
 Following common practice, not yet reviewed. Tested in
-`tests/integration/marketing.test.ts` and `tests/unit/marketing-rules.test.ts`.
+`tests/integration/marketing.test.ts` and `tests/unit/marketing-rules.test.ts`; MKT19 to
+MKT21 in `tests/integration/marketing-posts.test.ts` and `tests/unit/marketing-calendar.test.ts`.
 Nothing here posts to the books.
 
 - **MKT1 Its own app.** Off until an admin turns it on. Off hides it; what's in
@@ -66,3 +67,91 @@ Nothing here posts to the books.
 - **MKT17 Another like it.** Copying "Square" makes "Square (copy)" with the same
   words, look, campaign and picture, being made, with no day. "Square" is left
   as it is.
+- **MKT18 A video in an ad.** A bookkeeper chooses "polishing.mov" (48 MB) from
+  the linked BooBooHome's Work folder for "Reel", which was ready. "Reel" goes
+  back to being made and keeps only which clip it is and its name: the clip
+  plays from BooBooHome and isn't in Tohyee or its backups. With a video it
+  needs no picture or headline. A photo can't be chosen as a video, a viewer
+  can't choose one, and a page opened before someone else's change is refused.
+  Copying "Reel" copies which clip it uses. Taking the video off leaves the
+  clip in BooBooHome.
+- **MKT19 One calendar.** The reel "Oven day" and the ad "Mugs", both for 20 Apr,
+  are both on 20 Apr, each marked with what it is and how far along. The week of
+  25 Apr 2027 is 19 to 25 Apr. In the list, on 20 Apr: a post for 18 Apr that
+  isn't posted comes first, then each day from today, then what has no day, then
+  what's finished with. Searching "kiln" finds a post by its title, hook or
+  caption, with or without a day.
+- **MKT20 A post from idea to posted.** Its status is idea, drafted, ready,
+  scheduled or posted, set by a person. One marked posted with no day gets
+  today's. If someone changed it since it was opened, saving is refused. A
+  caption is at most 2,200 characters, an email 10,000. What an AI first wrote is
+  kept when the person rewrites it. An AI can't mark one ready, scheduled or
+  posted; if it rewrites a ready one, that goes back to drafted; one already
+  posted it can't change. Making another like it copies the words, not the day or
+  the clip.
+- **MKT21 What to do next, with posts.** On 20 Apr: a ready or scheduled post for
+  20 Apr is to put up, and so is one for 18 Apr until it's marked posted. One an
+  AI wrote is to check. One still being made for 27 Apr is to finish; one for
+  28 Apr is coming up. Nothing is listed twice.
+- **MKT22 Sounding like the brand.** Your brand is in sections. One person saves
+  How I sound while another saves Never say, and both are kept; saving over a
+  change to the same section is refused. With "merch" on the never say list and no
+  hyphenated words on, "New Merch, hand-made" shows "Merch" and "hand-made" to
+  look at; "merchant", my-shop.co.nz and 2027-04-20 are left alone. "Every piece
+  is fired twice" in two posts says which other post has it; four words the same
+  doesn't count. Posts within 92 days of today are compared, the nearest 60.
+  Nothing is blocked. Tested in `tests/unit/marketing-caption-checks.test.ts` and
+  `tests/integration/marketing-voice.test.ts`.
+- **MKT23 Posts from an AI.** The person's own AI writes "Kiln day" as drafted, to
+  check; it can't mark it ready, and the same retry makes no second one. Its first
+  caption is kept. When the person changes the words, the AI can read both, those
+  they marked ready or posted first, and suggest brand rules for them to agree
+  to. If it changes what a ready post says, it's drafted again; moving its day
+  doesn't. A posted one is left as it went up. Tested in the same two files.
+- **MKT25 Ideas to start from.** Tested in `tests/integration/marketing-ideas.test.ts`
+  and `tests/unit/marketing-idea-import.test.ts`. The hook "Three things we never
+  rush" starts a post with that hook, its caption and its slides. Once that post
+  is scheduled for 4 May, the hook is used, says so, and goes when used ones are
+  hidden. "Worth every cent!! 😍" from a customer who said no can't start a post;
+  from one not asked yet it goes in the post's note, saying to ask first. If they
+  say no later, the post says so and can't be marked ready, scheduled or posted
+  until their words are taken out. A
+  saved post gives only our version, never the other person's words, and none
+  until there is one.
+- **MKT26 Bringing in a list.** Four hooks pasted, one here already and one with
+  no words: 2 to add, 1 already there, 1 that can't be. The same list again adds
+  0. A saved post is known by its link, whatever is added to the end of it, and
+  a hook by its words, and a customer's words by them and who said them. Quotes keep every mark, line and emoji; only the
+  ends are trimmed. A cell that's too long is refused, not cut. At most 500 go in
+  at once, all or none. An AI adds up to 50, needs a source for a customer's
+  words, and can't change them, who said them or whether they can be shared. What
+  it adds is not asked yet, or no: only a person records that a customer agreed.
+  A list with no headings is one idea to a line. Only a clear yes, a tick or a
+  day counts as already posted.
+- **MKT24 Knowing it's gone up.** "Boots", a reel planned for yesterday, starts
+  "Three ways to keep your winter boots dry this season". A reel with those words
+  and two hashtags went up at 9pm UTC the day before, which is yesterday in New
+  Zealand. Tohyee links it, marks the card posted that day, and the history says
+  Tohyee did it. "Socks", a photo, was reworded on the phone but went up on its
+  day, so it asks "Is this it?". No is remembered; yes links it. It's only sure
+  with at least 5 words, 9 in 10 of them the same (hashtags don't count), within 7
+  days of the planned day if there is one, posted no earlier than the card was
+  made, and nothing else as close. One post is never two cards'. Undoing puts the
+  card back how it was, and Tohyee doesn't match that post to it again. A person
+  can paste the post's link instead, even when it went up as another kind of post.
+  On the calendar it's on the day it went up. Tested in
+  `tests/unit/marketing-post-match.test.ts` and
+  `tests/integration/marketing-results.test.ts`.
+- **MKT27 Boosted apart from not.** Reels with 100, 100, 100, 100 and 300 views
+  weren't boosted; one with 9,000 was, by two ads costing 20.00 and 5.00. The
+  usual reel is **100**, so the 300 one is **3.0** times it. The 9,000 one says
+  Boosted, 25.00 spent and shown 1,700 times, and is never picked to boost. Meta
+  says its views, likes and comments leave out ads, and doesn't say for reach,
+  saves and shares, so nothing is taken off or added up. Two ads' reach isn't
+  added, as one person can be in both. If Analytics hasn't loaded which posts
+  were boosted, or an ad has no figures, Tohyee doesn't say either way. Tested in
+  the same files, and the loading in `tests/integration/analytics-meta.test.ts`.
+- **MKT28 A video from an AI.** An AI saves "oven-day-final.mp4" in BooBooHome's
+  Work folder and puts it on the scheduled reel "Oven day". The reel goes back to
+  drafted, for the person to preview and check. It can do the same for an ad. It
+  can't use a photo, a clip that isn't in Work, or a post that has gone up.

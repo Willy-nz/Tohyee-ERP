@@ -1,0 +1,27 @@
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { flex: none; min-height: 32px; padding: 4px 12px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); color: var(--text); font: inherit; font-size: 0.8125rem; cursor: pointer; }
+.chip span { color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.chip:hover { border-color: var(--border-strong); }
+.chip[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-soft-text); font-weight: 600; }
+.chip:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.cards > li { display: grid; min-width: 0; }
+.card { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 16px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+.card p { margin: 0; }
+.hook, .saved, .quote { margin: 0; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
+.hook { font-size: 1.25rem; font-weight: 600; line-height: 1.3; }
+.saved { font-size: 1.0625rem; font-weight: 600; line-height: 1.4; }
+.quote { padding-left: 12px; border-left: 3px solid var(--border-strong); font-size: 1.0625rem; line-height: 1.5; }
+.part strong { color: var(--text-muted); font-size: 0.8125rem; }
+.foot { margin-top: auto; padding-top: 4px; }
+.out { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; font-size: 0.8125rem; }
+.used { flex: none; color: var(--success-text); font-size: 0.8125rem; font-weight: 600; }
+
+.preview { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.preview li { display: grid; gap: 2px; padding: 8px 12px; border-radius: 6px; background: var(--surface-sunken); overflow-wrap: anywhere; }
+.previewWords { display: -webkit-box; overflow: hidden; white-space: pre-wrap; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.problems { margin: 0; padding-left: 20px; overflow-wrap: anywhere; }
+
+/* Dozens of collections would push the cards off a phone. */
+@media (max-width: 800px) { .chips { flex-wrap: nowrap; overflow-x: auto; padding: 4px; } }

@@ -11,11 +11,13 @@ import { formatDate } from "@/lib/format";
 import type { Ad } from "@/lib/marketing/ads";
 import type { MarketingCampaign, PaidLink } from "@/lib/marketing/campaigns";
 import type { CampaignSpend } from "@/lib/marketing/figures";
+import { planItems } from "@/lib/marketing/plan";
+import type { Post } from "@/lib/marketing/posts";
 import { PAID_SOURCE_WORDS } from "@/lib/marketing/rules";
 import { cmp, dec, sub, toFixedString } from "@/lib/money/decimal";
 import { AskAiButton } from "./ai-brief";
 import { CampaignForm } from "./campaign-form";
-import { AdCard, datesWords, moneyIn, NewAdButton, StatusBadge, whole } from "./shared";
+import { AdCard, datesWords, moneyIn, NewAdButton, NewPostButton, PlanCard, StatusBadge, whole } from "./shared";
 import styles from "./marketing.module.css";
 
 type Detail = { campaign: MarketingCampaign; ads: Ad[]; baseCurrency: string; analyticsOn: boolean; spend: CampaignSpend };
@@ -24,6 +26,7 @@ export function CampaignDetail({ organisationId, campaignId }: { organisationId:
   const { can } = useWorkspace();
   const modules = useModules(organisationId);
   const loaded = useApiData<Detail>(`/api/marketing/campaigns/${campaignId}`, { organisationId });
+  const posts = useApiData<{ posts: Post[] }>("/api/marketing/posts", { organisationId, campaignId });
   const [editing, setEditing] = useState(false);
   if (loaded.error) return <Notice tone="error">{loaded.error}</Notice>;
   if (!loaded.data) return <p role="status">Loading…</p>;
@@ -47,6 +50,11 @@ export function CampaignDetail({ organisationId, campaignId }: { organisationId:
         )}
       </Card>
       <Spend key={JSON.stringify(campaign.paid)} organisationId={organisationId} detail={loaded.data} canEdit={edit} onChanged={loaded.reload} />
+      <Card title="Posts" actions={edit ? <NewPostButton organisationId={organisationId} campaignId={campaign.id} plannedOn={campaign.startDate} size="small" /> : null}>
+        {posts.error ? <Notice tone="error">{posts.error}</Notice> : null}
+        {posts.data && posts.data.posts.length === 0 ? <p className={ui.muted}>No posts yet.</p> : null}
+        <div className={styles.cards}>{planItems(posts.data?.posts ?? [], []).map((item) => <PlanCard key={item.key} organisationId={organisationId} item={item} />)}</div>
+      </Card>
       <Card title="Ads" actions={edit ? <><AskAiButton organisationId={organisationId} campaignId={campaign.id} size="small" /><NewAdButton organisationId={organisationId} campaignId={campaign.id} plannedOn={campaign.startDate} colour={ads[0]?.colour} size="small" /></> : null}>
         {ads.length === 0 ? <p className={ui.muted}>No ads yet.</p> : null}
         <div className={styles.cards}>{ads.map((ad) => <AdCard key={ad.id} organisationId={organisationId} ad={ad} showCampaign={false} />)}</div>

@@ -56,10 +56,28 @@ export function judgeAds(ads: AdFigures[]): JudgedAd[] {
   return judged.sort((a, b) => order.indexOf(a.verdict) - order.indexOf(b.verdict) || cmp(dec(b.spend), dec(a.spend)));
 }
 
-export type PostFigures = { source: "instagram" | "facebook" | "youtube"; date: string; words: string; link: string | null; views: number; reactions: number };
+/**
+ * What a boosted post's ads cost and did (MKT27). Kept apart from the post's
+ * own figures and never taken off them: Meta leaves ads out of a post's views
+ * and likes, and doesn't say for its reach.
+ */
+export type Boosted = {
+  ads: number;
+  /** For each currency. */
+  spend: Array<{ currency: string; amount: string }>;
+  /** Times its ads were shown, on Instagram and anywhere else they ran. */
+  shown: number;
+  /** People its ad reached; null with several ads, as one person can be in each. */
+  reach: number | null;
+};
+/** `boosted`: null when it wasn't, left out when Tohyee can't tell. */
+export type PostFigures = { source: "instagram" | "facebook" | "youtube"; date: string; words: string; link: string | null; views: number; reactions: number; boosted?: Boosted | null };
 export type Boost = PostFigures & { timesUsual: string };
 /** Fewer posts than this in one place aren't enough to say what's usual. */
 export const ENOUGH_POSTS = 5;
+
+/** The middle of these views, or null when there are too few to say. */
+export const usualViews = (views: number[]) => (views.length < ENOUGH_POSTS ? null : middle(views));
 
 const middle = (values: number[]) => {
   const sorted = [...values].sort((a, b) => a - b);
@@ -70,11 +88,12 @@ const middle = (values: number[]) => {
 /**
  * Posts worth boosting: seen at least one and a half times as often as the
  * middle post in the same place, and liked at least as readily. The best three.
+ * A post that has been boosted isn't picked, and doesn't set what's usual (MKT27).
  */
 export function postsToBoost(posts: PostFigures[]): Boost[] {
   const found: Array<Boost & { times: number }> = [];
   for (const source of new Set(posts.map((post) => post.source))) {
-    const here = posts.filter((post) => post.source === source && post.views > 0);
+    const here = posts.filter((post) => post.source === source && post.views > 0 && !post.boosted);
     if (here.length < ENOUGH_POSTS) continue;
     const usual = middle(here.map((post) => post.views));
     const liked = middle(here.map((post) => post.reactions / post.views));

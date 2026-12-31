@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Button, Field, Notice, ui } from "@/components/ui";
 import uiStyles from "@/components/ui.module.css";
 import { useWorkspace } from "@/components/workspace";
@@ -9,6 +9,7 @@ import type { MarketingCampaign } from "@/lib/marketing/campaigns";
 import { AD_CHANNEL_WORDS, AD_CHANNELS, type AdChannel } from "@/lib/marketing/rules";
 import { useCampaigns } from "./shared";
 import styles from "./marketing.module.css";
+import voice from "./voice.module.css";
 
 export const AI_JOBS = { ads: "Make ads", plan: "Plan a campaign and its ads", review: "Tell me what to change" } as const;
 export type AiJob = keyof typeof AI_JOBS;
@@ -28,8 +29,17 @@ export function aiBrief({ organisation, job, campaign, channel, count, idea }: A
   return [start, what, idea.trim() ? `${job === "ads" ? "My idea" : "Also"}: ${idea.trim()}` : "", job === "review" ? "" : `Put it all in Tohyee so I can check it there. ${honest}`].filter(Boolean).join("\n\n");
 }
 
-/** "Make with AI": writes the words to give the person's own AI, in a window. */
-export function AskAiButton({ organisationId, campaignId = "", size = "normal" }: { organisationId: string; campaignId?: string; size?: "normal" | "small" }) {
+/**
+ * Opens a new Claude chat with the words already in it; the person presses
+ * send (MKT23). The address holds the whole request, so a request names cards
+ * and tools, never what's on a card. Claude cuts it at about 14,000 letters.
+ */
+export const claudeLink = (brief: string, where: "web" | "app") => `${where === "web" ? "https://claude.ai/new" : "claude://claude.ai/new"}?q=${encodeURIComponent(brief)}`;
+/** The most someone can add to a request. */
+export const IDEA_LIMIT = 1000;
+
+/** A button and the window it opens. */
+export function AiDialog({ button, label, size = "normal", children }: { button: string; label: string; size?: "normal" | "small"; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -37,17 +47,57 @@ export function AskAiButton({ organisationId, campaignId = "", size = "normal" }
   }, [open]);
   return (
     <>
-      <Button variant="secondary" size={size} aria-haspopup="dialog" onClick={() => setOpen(true)}>Make with AI</Button>
+      <Button variant="secondary" size={size} aria-haspopup="dialog" onClick={() => setOpen(true)}>{button}</Button>
       {open ? (
-        <dialog ref={dialog} className={`${uiStyles.confirmDialog} ${styles.ask}`} aria-label="Make with your AI" onClose={() => setOpen(false)}>
-          <Ask organisationId={organisationId} first={campaignId} onClose={() => dialog.current?.close()} />
+        <dialog ref={dialog} className={`${uiStyles.confirmDialog} ${styles.ask}`} aria-label={label} onClose={() => setOpen(false)}>
+          {children}
         </dialog>
       ) : null}
     </>
   );
 }
 
-function Ask({ organisationId, first, onClose }: { organisationId: string; first: string; onClose: () => void }) {
+/** Where to send a request: Claude in a new tab, the Claude app, or copied for any other AI. */
+export function SendToAi({ brief }: { brief: string }) {
+  const [copied, setCopied] = useState<{ brief: string; worked: boolean } | null>(null);
+  // Said only about the words as they are now.
+  const said = copied?.brief === brief ? copied.worked : null;
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(brief);
+      setCopied({ brief, worked: true });
+    } catch {
+      setCopied({ brief, worked: false });
+    }
+  }
+  return (
+    <>
+      <details><summary>What your AI will be asked</summary><pre className={styles.brief}>{brief}</pre></details>
+      {said ? <Notice tone="success">Copied. Paste it into your AI.</Notice> : null}
+      {said === false ? <Notice tone="error">It couldn&apos;t be copied. Open &quot;What your AI will be asked&quot; and copy the words yourself.</Notice> : null}
+      <div className={voice.send}>
+        <a className={`${ui.button} ${ui.primary}`} href={claudeLink(brief, "web")} target="_blank" rel="noopener noreferrer">Open in Claude</a>
+        <a className={`${ui.button} ${ui.secondary}`} href={claudeLink(brief, "app")}>Open the Claude app</a>
+        <Button variant="secondary" onClick={() => void copy()}>Copy instead</Button>
+      </div>
+      <div className={styles.between}>
+        <Link href="/operations/ai">How to connect an AI</Link>
+        <Button variant="secondary" size="small" onClick={(event) => event.currentTarget.closest("dialog")?.close()}>Close</Button>
+      </div>
+    </>
+  );
+}
+
+/** "Make with AI": writes the words to give the person's own AI, in a window. */
+export function AskAiButton({ organisationId, campaignId = "", size = "normal" }: { organisationId: string; campaignId?: string; size?: "normal" | "small" }) {
+  return (
+    <AiDialog button="Make with AI" label="Make with your AI" size={size}>
+      <Ask organisationId={organisationId} first={campaignId} />
+    </AiDialog>
+  );
+}
+
+function Ask({ organisationId, first }: { organisationId: string; first: string }) {
   const { current } = useWorkspace();
   const campaigns = (useCampaigns(organisationId).data?.campaigns ?? []).filter((campaign) => campaign.status !== "finished" || campaign.id === first);
   const [job, setJob] = useState<AiJob>("ads");
@@ -55,41 +105,25 @@ function Ask({ organisationId, first, onClose }: { organisationId: string; first
   const [channel, setChannel] = useState<AdChannel>("instagram");
   const [count, setCount] = useState("3");
   const [idea, setIdea] = useState("");
-  const [copied, setCopied] = useState<boolean | null>(null);
   const brief = aiBrief({ organisation: current?.displayName ?? "", job, campaign: campaigns.find((campaign) => campaign.id === campaignId) ?? null, channel, count, idea });
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(brief);
-      setCopied(true);
-    } catch {
-      setCopied(false);
-    }
-  }
   return (
     <div className={ui.stack}>
       <h2>Make with your AI</h2>
       <div className={styles.fields}>
-        <Field label="What do you want?"><select value={job} onChange={(event) => { setCopied(null); setJob(event.target.value as AiJob); }}>{(Object.keys(AI_JOBS) as AiJob[]).map((name) => <option key={name} value={name}>{AI_JOBS[name]}</option>)}</select></Field>
+        <Field label="What do you want?"><select value={job} onChange={(event) => setJob(event.target.value as AiJob)}>{(Object.keys(AI_JOBS) as AiJob[]).map((name) => <option key={name} value={name}>{AI_JOBS[name]}</option>)}</select></Field>
         {job !== "plan" ? (
           <Field label="Campaign">
-            <select value={campaignId} onChange={(event) => { setCopied(null); setCampaignId(event.target.value); }}>
+            <select value={campaignId} onChange={(event) => setCampaignId(event.target.value)}>
               <option value="">{job === "review" ? "All of them" : "None"}</option>
               {campaigns.map((campaign) => <option key={campaign.id} value={campaign.id}>{campaign.name}</option>)}
             </select>
           </Field>
         ) : null}
-        {job === "ads" ? <Field label="Where they go"><select value={channel} onChange={(event) => { setCopied(null); setChannel(event.target.value as AdChannel); }}>{AD_CHANNELS.map((name) => <option key={name} value={name}>{AD_CHANNEL_WORDS[name]}</option>)}</select></Field> : null}
-        {job === "ads" ? <Field label="How many"><select value={count} onChange={(event) => { setCopied(null); setCount(event.target.value); }}>{["1", "2", "3", "5"].map((many) => <option key={many}>{many}</option>)}</select></Field> : null}
+        {job === "ads" ? <Field label="Where they go"><select value={channel} onChange={(event) => setChannel(event.target.value as AdChannel)}>{AD_CHANNELS.map((name) => <option key={name} value={name}>{AD_CHANNEL_WORDS[name]}</option>)}</select></Field> : null}
+        {job === "ads" ? <Field label="How many"><select value={count} onChange={(event) => setCount(event.target.value)}>{["1", "2", "3", "5"].map((many) => <option key={many}>{many}</option>)}</select></Field> : null}
       </div>
-      <Field label={job === "ads" ? "Your idea" : "Anything to add?"}><textarea rows={2} value={idea} onChange={(event) => { setCopied(null); setIdea(event.target.value); }} placeholder={job === "ads" ? "Leave empty to let it come up with some" : ""} /></Field>
-      <details><summary>What your AI will be asked</summary><pre className={styles.brief}>{brief}</pre></details>
-      {copied ? <Notice tone="success">Copied. Paste it into your AI, such as Claude on your computer.{job === "review" ? "" : " What it makes shows up here for you to check."}</Notice> : null}
-      {copied === false ? <Notice tone="error">It couldn&apos;t be copied. Open &quot;What your AI will be asked&quot; and copy the words yourself.</Notice> : null}
-      <div className={ui.actions}>
-        <Button onClick={() => void copy()}>Copy for your AI</Button>
-        <Button variant="secondary" onClick={onClose}>Close</Button>
-        <Link href="/operations/ai">How to connect an AI</Link>
-      </div>
+      <Field label={job === "ads" ? "Your idea" : "Anything to add?"}><textarea rows={2} maxLength={IDEA_LIMIT} value={idea} onChange={(event) => setIdea(event.target.value)} placeholder={job === "ads" ? "Leave empty to let it come up with some" : ""} /></Field>
+      <SendToAi brief={brief} />
     </div>
   );
 }

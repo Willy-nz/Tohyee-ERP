@@ -211,7 +211,7 @@ describeWithDatabase("Marketing (MKT1-MKT9)", () => {
     await as((tx) => saveBrand(tx, "#aa3355"));
     expect((await brandRoute.PATCH(await send(viewer, "PATCH", "/api/marketing/brand", { notes: "No" }), none)).status).toBe(403);
     await use("update_marketing_brand", { notes: "Warm and plain." });
-    expect((await (await brandRoute.GET(await look(viewer, "/api/marketing/brand"), none)).json()).brand).toEqual({ colour: "#aa3355", notes: "Warm and plain." });
+    expect((await (await brandRoute.GET(await look(viewer, "/api/marketing/brand"), none)).json()).brand).toMatchObject({ colour: "#aa3355", notes: "Warm and plain.", sound: null, noHyphens: false });
 
     const batch = { ads: [{ name: "Idea one", channel: "tiktok", stage: "idea", campaignId, plannedOn: "2027-05-02" }, { name: "Search", channel: "google" }], idempotencyKey: "ai-batch-00001" };
     const { ads } = await use<{ ads: Made[] }>("create_marketing_ads", batch);
