@@ -93,3 +93,18 @@ Nothing here posts to the books.
   20 Apr is to put up, and so is one for 18 Apr until it's marked posted. One an
   AI wrote is to check. One still being made for 27 Apr is to finish; one for
   28 Apr is coming up. Nothing is listed twice.
+- **MKT22 Sounding like the brand.** Your brand is in sections. One person saves
+  How I sound while another saves Never say, and both are kept; saving over a
+  change to the same section is refused. With "merch" on the never say list and no
+  hyphenated words on, "New Merch, hand-made" shows "Merch" and "hand-made" to
+  look at; "merchant", my-shop.co.nz and 2027-04-20 are left alone. "Every piece
+  is fired twice" in two posts says which other post has it; four words the same
+  doesn't count. Posts within 92 days of today are compared, the nearest 60.
+  Nothing is blocked. Tested in `tests/unit/marketing-caption-checks.test.ts` and
+  `tests/integration/marketing-voice.test.ts`.
+- **MKT23 Posts from an AI.** The person's own AI writes "Kiln day" as drafted, to
+  check; it can't mark it ready, and the same retry makes no second one. Its first
+  caption is kept. When the person changes the words, the AI can read both, those
+  they marked ready or posted first, and suggest brand rules for them to agree
+  to. If it changes what a ready post says, it's drafted again; moving its day
+  doesn't. A posted one is left as it went up. Tested in the same two files.

@@ -9,8 +9,15 @@ which area.
   cost. Viewers can look; bookkeepers and up can change things.
   - **Home** starts with what to do: posts and ads to put up today, to check,
     and to finish (MKT21).
-  - **Your brand:** notes on how it sounds and what's on offer, which an AI
-    reads before it makes anything. New ads start in the organisation's colour.
+  - **Your brand:** sections an AI reads before it makes anything (my story, how
+    I sound, words I use, never say, facts and prices, on now, captions I like,
+    anything else) and a switch for no hyphenated words (MKT22). Each saves by
+    itself. New ads start in the organisation's colour.
+  - **Caption checks** (MKT22): beside a post's caption, without an AI: long
+    dashes, hyphenated words, words on the never say list, "it's not just this,
+    it's that", a phrase another recent post also uses, too long, and common AI
+    wording. Suggestions only. The AI's first draft can be shown beside the
+    caption with the changed words marked.
   - **Campaigns** are the CRM's own campaigns with a plan beside them (goal,
     who it's for, what it says), so there's one list in both apps. Ticking the
     paid campaigns on Meta, Google or TikTok that are part of one shows its spend
@@ -39,11 +46,16 @@ which area.
     one tap changes its status (MKT20). The person puts it up themselves.
   - **What's working:** each ad judged against the organisation's own others,
     and the posts worth paying to boost. Suggestions only.
-  - **Make with AI:** copies a request for the person's own AI: make ads, plan
-    a campaign with them, or say what to change. It starts from
+  - **Make with AI:** writes a request for the person's own AI: make ads, plan
+    a campaign with them, or say what to change. It opens a new Claude chat with
+    the request in it, in the browser or the Claude app, for the person to send,
+    or is copied for another AI. It starts from
     `get_marketing_overview`, and can plan several ads at once, copy one, look
     at pictures and discard its own. A person checks them, and only a person
     marks one ready.
+  - **Make it** on a post does the same for one card: write it, give 3 hooks, or
+    shorten it. The AI can also plan several posts, and compare its first drafts
+    with what the person ended up with to suggest new brand rules (MKT23).
   - **Views** come from what Analytics has already loaded (Facebook, Instagram,
     YouTube, Google Ads, TikTok ads and Google Analytics). YouTube ads are
     bought through Google Ads, so they show there, marked "Video (YouTube)".
