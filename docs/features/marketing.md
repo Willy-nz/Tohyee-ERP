@@ -29,6 +29,13 @@ which area.
   - **Finding ads:** search names, headlines, captions and campaigns, filter by channel,
     campaign or AI review, and switch between the stage board and a gallery.
     The editor shows a caption count and keeps duplicate/delete in More actions.
+  - **Ideas** (MKT25, MKT26): hooks, customers' own words and saved posts, each
+    with search, categories, tags and a way to hide used ones. "Use this" starts
+    a post. A customer's words are kept as they said them, with whether they can
+    be shared; a saved post gives a post only your own version. Bring in a list
+    by pasting it or choosing a CSV, tab-separated, Markdown or JSON file. An AI
+    can list, add and change ideas, but not a customer's words. Saved posts have
+    no picture, only a link.
   - **Calendar:** a month of planned ads. Drag one to another day, or use Move
     without a mouse.
   - **What's working:** each ad judged against the organisation's own others,
