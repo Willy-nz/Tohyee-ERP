@@ -4,6 +4,11 @@ import type { ScreenCoverage } from "@/lib/ai/screen-coverage";
 export const MARKETING_COVERAGE: Record<string, ScreenCoverage> = {
   "POST /api/marketing/ads/[adId]/video": { person: "A person chooses which clip an ad uses." },
   "DELETE /api/marketing/ads/[adId]/video": { person: "A person chooses which clip an ad uses." },
+  "POST /api/marketing/posts": { tool: "create_marketing_post" },
+  "PATCH /api/marketing/posts/[postId]": { tool: "update_marketing_post" },
+  "DELETE /api/marketing/posts/[postId]": { person: "Removing a card is for a person, in Marketing \u203a Calendar." },
+  "POST /api/marketing/posts/[postId]/video": { person: "A person chooses which clip a card uses." },
+  "DELETE /api/marketing/posts/[postId]/video": { person: "A person chooses which clip a card uses." },
   "PATCH /api/marketing/settings": {"person": "Turning a module on or off is an admin's choice."},
   "POST /api/marketing/campaigns": {"tool": "create_marketing_campaign"},
   "PATCH /api/marketing/campaigns/[campaignId]": {"tool": "update_marketing_campaign"},
