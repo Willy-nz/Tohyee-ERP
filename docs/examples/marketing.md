@@ -66,3 +66,11 @@ Nothing here posts to the books.
 - **MKT17 Another like it.** Copying "Square" makes "Square (copy)" with the same
   words, look, campaign and picture, being made, with no day. "Square" is left
   as it is.
+- **MKT18 A video in an ad.** A bookkeeper chooses "polishing.mov" (48 MB) from
+  the linked BooBooHome's Work folder for "Reel", which was ready. "Reel" goes
+  back to being made and keeps only which clip it is and its name: the clip
+  plays from BooBooHome and isn't in Tohyee or its backups. With a video it
+  needs no picture or headline. A photo can't be chosen as a video, a viewer
+  can't choose one, and a page opened before someone else's change is refused.
+  Copying "Reel" copies which clip it uses. Taking the video off leaves the
+  clip in BooBooHome.

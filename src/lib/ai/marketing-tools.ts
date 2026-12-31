@@ -28,8 +28,8 @@ function canChange(context: ToolContext) {
 }
 
 function adForAi(ad: Ad) {
-  const { id, pictureId, ...rest } = ad;
-  return { adId: id, ...rest, hasPicture: pictureId !== null, stillNeeds: adNeeds({ ...ad, hasPicture: pictureId !== null }) };
+  const { id, pictureId, videoId, videoName, ...rest } = ad;
+  return { adId: id, ...rest, hasPicture: pictureId !== null, video: videoName, stillNeeds: adNeeds({ ...ad, hasPicture: pictureId !== null, hasVideo: videoId !== null }) };
 }
 
 /** An ad in a few words, for the overview. */
