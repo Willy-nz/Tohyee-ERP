@@ -6,7 +6,7 @@ export const MARKETING_WORDS: readonly AiToolWords[] = [
   { name: "get_marketing_ad_picture", level: "read", words: "Look at an ad's picture" },
   { name: "list_marketing_campaigns", level: "read", words: "Marketing campaigns and their plans" },
   { name: "list_marketing_ads", level: "read", words: "Ads being planned and made" },
-  { name: "get_marketing_results", level: "read", words: "Views, what ads cost, which are doing well and what to boost" },
+  { name: "get_marketing_results", level: "read", words: "Views, what ads cost, which are doing well, how your posts did and what to boost" },
   { name: "list_marketing_posts", level: "read", words: "Posts, stories and emails being planned" },
   { name: "get_marketing_post", level: "read", words: "One post, story or email in full" },
   { name: "get_marketing_voice_edits", level: "read", words: "How you changed what an AI first wrote" },

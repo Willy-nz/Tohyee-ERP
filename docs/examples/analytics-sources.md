@@ -395,6 +395,13 @@ been tried against a real Meta app or account.
   found"; the freshness line says from which day Meta may still change
   the figures. Viewers see the connection without the Facebook name;
   report viewers can't.
+- **Whole captions and boosted posts (MKT24, MKT27).** "Making a fern print
+  ring", a blank line, "From start to finish" is kept as written in
+  `whole_caption`, and on one line, at most 300 characters, in `caption`. Ad
+  9001 was made from that reel, so `meta_ads_posts` has the two together. If
+  Meta refuses that question, everything else still loads and the last load
+  says so. Tables from before are caught up by the next load: it reads every
+  post of the last two years once more, but not the ads' history.
 - **META10 Disconnecting.** Viewers can't. It deletes the sign-in, asks
   Meta to remove the app's permissions, drops every `meta_*` table, and
   keeps the saved app and the load history; Refresh now afterwards says

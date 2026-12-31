@@ -12,6 +12,8 @@ import { getMarketingBrand, saveMarketingBrand } from "@/lib/marketing/brand";
 import { BRAND_SECTIONS } from "@/lib/marketing/brand-rules";
 import { getMarketingCampaign, listMarketingCampaigns, type MarketingCampaign, saveMarketingCampaign } from "@/lib/marketing/campaigns";
 import { analyticsOn, parsePeriod, readCampaignSpend, readMarketingFigures } from "@/lib/marketing/figures";
+import { readMatchedCards } from "@/lib/marketing/post-results";
+import { listPosts } from "@/lib/marketing/posts";
 import { nextAds } from "@/lib/marketing/next";
 import { AD_CHANNELS, AD_FORMATS, AD_LAYOUTS, adNeeds, AD_SIZES, PAID_SOURCES, VIEW_PERIODS } from "@/lib/marketing/rules";
 import { requireMarketing } from "@/lib/organisations/marketing-switch";
@@ -190,13 +192,15 @@ export const MARKETING_READ_TOOLS: AiTool[] = [
     name: "get_marketing_results",
     title: "How ads and posts are doing",
     description:
-      "The last 7, 28 or 90 days, from what Analytics has loaded: views in each place against the days before, the posts seen most, posts worth boosting, and each ad with what a click or result cost (cost), what its group's cost on average (average), and a verdict against the organisation's own others (well, usual, costly, early: not shown enough yet, alone: nothing to compare with). Google Ads is by campaign. A place that isn't in the answer isn't connected; don't take it as nothing.",
+      "The last 7, 28 or 90 days, from what Analytics has loaded: views in each place against the days before, the posts seen most (posts, and boostedPosts and notBoostedPosts for Instagram), posts worth boosting (never ones already boosted), matchedCards (planned posts that have gone up on Instagram, with how each did and usualViews, the middle views of that kind that weren't boosted), and each ad with what a click or result cost (cost), what its group's cost on average (average), and a verdict against the organisation's own others (well, usual, costly, early: not shown enough yet, alone: nothing to compare with). Google Ads is by campaign. A post's boosted holds its ads' own spend, times shown and people reached; null means not boosted, and no boosted at all means Tohyee can't tell. Meta leaves ads out of an Instagram post's views, likes and comments and doesn't say for reach, saves and shares, so never subtract one from the other or call what's left organic reach. A place that isn't in the answer isn't connected; don't take it as nothing.",
     level: "read",
     inputSchema: schema({ days: { type: "integer", enum: [...VIEW_PERIODS] } }),
     run: async (tx, args) => {
       await requireMarketing(tx);
-      const { days: byDay, ...figures } = await readMarketingFigures(tx.organisationId, await analyticsOn(tx), parsePeriod(args.days));
-      return { ...figures, daysLoaded: byDay.length, ads: figures.ads.slice(0, 100), adsLeftOut: Math.max(0, figures.ads.length - 100), paid: figures.paid.slice(0, 50) };
+      const on = await analyticsOn(tx);
+      const { days: byDay, ...figures } = await readMarketingFigures(tx.organisationId, on, parsePeriod(args.days));
+      const matchedCards = on ? await readMatchedCards(tx.organisationId, await listPosts(tx, { status: "posted" }), figures.from) : [];
+      return { ...figures, matchedCards: matchedCards.slice(0, 50), daysLoaded: byDay.length, ads: figures.ads.slice(0, 100), adsLeftOut: Math.max(0, figures.ads.length - 100), paid: figures.paid.slice(0, 50) };
     },
   },
 ];

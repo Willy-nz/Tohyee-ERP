@@ -53,6 +53,18 @@ which area.
     no picture, only a link.
   - **What's working:** each ad judged against the organisation's own others,
     and the posts worth paying to boost. Suggestions only.
+  - **Has it gone up?** (MKT24) After Instagram loads in Analytics, or when a
+    card is opened, Tohyee finds the Instagram post a reel, carousel or photo
+    became, from its caption and day (posts of the last 180 days). When it's
+    sure, it marks the card posted; when it isn't, it asks. A match can be
+    undone. Stories and emails are marked posted by a person.
+  - **How it did:** reach, views, likes, comments, saves and shares, against the
+    usual for that kind of post.
+  - **Boosted or not** (MKT27): posts used in an ad on the ad account chosen in
+    Analytics are marked Boosted, with what the ads cost and did beside the
+    post's own figures. They're left out of what's usual and what to boost.
+    Views and What's working can show either kind. Instagram only: boosted
+    Facebook posts aren't marked. Not tried with a real Meta account.
   - **Make with AI:** writes a request for the person's own AI: make ads, plan
     a campaign with them, or say what to change. It opens a new Claude chat with
     the request in it, in the browser or the Claude app, for the person to send,

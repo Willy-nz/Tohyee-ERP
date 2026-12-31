@@ -13,6 +13,8 @@ export const MARKETING_COVERAGE: Record<string, ScreenCoverage> = {
   "POST /api/marketing/ideas/import": { tool: "add_marketing_ideas" },
   "PATCH /api/marketing/ideas/[ideaId]": { tool: "update_marketing_idea" },
   "DELETE /api/marketing/ideas/[ideaId]": { person: "Removing an idea is for a person, in Marketing \u203a Ideas." },
+  "POST /api/marketing/posts/[postId]/match": { person: "A person says which Instagram post a card became; Tohyee links the ones it's sure of." },
+  "DELETE /api/marketing/posts/[postId]/match": { person: "A person undoes a match." },
   "PATCH /api/marketing/settings": {"person": "Turning a module on or off is an admin's choice."},
   "POST /api/marketing/campaigns": {"tool": "create_marketing_campaign"},
   "PATCH /api/marketing/campaigns/[campaignId]": {"tool": "update_marketing_campaign"},

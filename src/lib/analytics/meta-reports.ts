@@ -23,6 +23,9 @@ import { add, cmp, dec, roundHalfUp, toFixedString, toPlainString } from "@/lib/
  *   total_interactions (feed posts and reels), profile_visits and follows
  *   (feed posts); `plays`, `impressions` and `video_views` are gone.
  *   Kept for 2 years. No insights inside a carousel's own items.
+ *   Meta's limitations there (read 31 December 2026): likes, comments, views
+ *   and total_interactions are organic only (interactions on ads aren't
+ *   counted). It doesn't say either way for reach, saved and shares.
  * - Page insights: page_follows, page_daily_follows_unique,
  *   page_daily_unfollows_unique, page_media_view,
  *   page_total_media_view_unique, page_post_engagements (period day); at
@@ -34,6 +37,11 @@ import { add, cmp, dec, roundHalfUp, toFixedString, toPlainString } from "@/lib/
  *   post_activity_by_action_type (lifetime).
  * - Ads Insights: level=campaign, time_increment=1, time_range; spend comes
  *   as text in the ad account's currency; start dates up to 37 months back.
+ * - An ad's creative (AdCreative) has source_instagram_media_id (the Instagram
+ *   post it was made from, the same ID as the Instagram account's media),
+ *   effective_instagram_media_id (the post the ad runs as) and
+ *   instagram_permalink_url. An ad account's /ads leaves archived ads out
+ *   unless effective_status asks for them; deleted ones can't be listed.
  *
  * Browser-safe.
  */
@@ -111,7 +119,8 @@ export const META_MAX_PAGES = 200;
 export type MetaColumnType = "DATE" | "TIMESTAMP" | "VARCHAR" | "BIGINT" | "DECIMAL(18,2)" | "BOOLEAN";
 export type MetaColumn = { name: string; type: MetaColumnType };
 export type MetaPart = "facebook" | "instagram" | "ads";
-export type MetaTable = { table: string; part: MetaPart; label: string; noun: string; description: string; columns: MetaColumn[]; dated: "day" | "posted" | "snapshot" };
+/** `extra`: read apart from its part, so being without it doesn't fetch the part's history again. */
+export type MetaTable = { table: string; part: MetaPart; label: string; noun: string; description: string; columns: MetaColumn[]; dated: "day" | "posted" | "snapshot"; extra?: boolean };
 
 const c = (name: string, type: MetaColumnType = "BIGINT"): MetaColumn => ({ name, type });
 const changing = c("may_still_change", "BOOLEAN");
@@ -178,7 +187,7 @@ export const META_TABLES: MetaTable[] = [
     part: "instagram",
     label: "Instagram posts",
     noun: "posts",
-    description: `The Instagram account's posts and reels: likes, comments, saves, shares, reach, views, interactions, and (for posts) profile visits and follows from them. Stories aren't loaded: Meta keeps their figures for only 24 hours. ${POSTS}`,
+    description: `The Instagram account's posts and reels: likes, comments, saves, shares, reach, views, interactions, and (for posts) profile visits and follows from them. caption is the first 300 characters on one line; whole_caption is all of it. Likes, comments, views and interactions leave out ads; Meta doesn't say whether reach, saves and shares do. Stories aren't loaded: Meta keeps their figures for only 24 hours. ${POSTS}`,
     columns: [
       date,
       c("post_id", "VARCHAR"),
@@ -196,6 +205,7 @@ export const META_TABLES: MetaTable[] = [
       c("profile_visits"),
       c("follows"),
       changing,
+      c("whole_caption", "VARCHAR"),
     ],
     dated: "posted",
   },
@@ -219,7 +229,21 @@ export const META_TABLES: MetaTable[] = [
     columns: [date, c("campaign_id", "VARCHAR"), c("campaign", "VARCHAR"), c("ad_id", "VARCHAR"), c("ad", "VARCHAR"), c("currency", "VARCHAR"), c("spend", "DECIMAL(18,2)"), c("impressions"), c("reach"), c("clicks"), c("link_clicks"), c("results", "DECIMAL(18,2)"), c("result_type", "VARCHAR"), changing],
     dated: "day",
   },
+  {
+    table: "meta_ads_posts",
+    part: "ads",
+    label: "Instagram posts used in ads",
+    noun: "ads",
+    description:
+      "Which Instagram post each ad was made from, such as a boosted post: post_id matches meta_instagram_posts, and ad_id matches the ads by ad and day. reach is how many people saw the ad over the 13 months to when it was last read; people who saw two ads are in both, and some also saw the post without the ad, so don't add or subtract it. Ads Meta no longer lists are kept as last read.",
+    columns: [date, c("ad_id", "VARCHAR"), c("post_id", "VARCHAR"), c("ad_post_id", "VARCHAR"), c("link", "VARCHAR"), c("reach")],
+    dated: "snapshot",
+    extra: true,
+  },
 ];
+
+/** Instagram's longest caption. */
+export const META_CAPTION_LIMIT = 2200;
 
 /** Whether a table is one of Meta's own. */
 export function isMetaTable(name: string): boolean {
@@ -608,6 +632,7 @@ export function metaInstagramPostRow(media: MetaMedia, insights: MetaInsight[] |
     profile_visits: value("profile_visits"),
     follows: value("follows"),
     may_still_change: String(day >= changingFrom),
+    whole_caption: typeof media.caption === "string" ? media.caption.replace(/\r\n?/g, "\n").trim().slice(0, META_CAPTION_LIMIT) : null,
   };
   return metaTable("meta_instagram_posts").columns.map((column) => values[column.name] ?? null);
 }

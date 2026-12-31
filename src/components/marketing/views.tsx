@@ -8,6 +8,7 @@ import { formatDate, formatMoney } from "@/lib/format";
 import type { MarketingFigures, ViewSource } from "@/lib/marketing/figures";
 import { PAID_SOURCE_WORDS, VIEW_PERIODS, type ViewPeriod } from "@/lib/marketing/rules";
 import { cmp, dec, divide, toFixedString } from "@/lib/money/decimal";
+import { type BoostChoice, BoostedMark, ChooseBoosted } from "./post-results";
 import { POST_SOURCE_WORDS, whole } from "./shared";
 import styles from "./marketing.module.css";
 
@@ -53,6 +54,9 @@ export function Views({ organisationId }: { organisationId: string }) {
   const [days, setDays] = useState<ViewPeriod>(28);
   const loaded = useApiData<{ figures: MarketingFigures }>("/api/marketing/views", { organisationId, days });
   const figures = loaded.data?.figures;
+  const [which, setWhich] = useState<BoostChoice>("all");
+  const split = Boolean(figures && (figures.boostedPosts.length || figures.notBoostedPosts.length));
+  const posts = !figures ? [] : !split || which === "all" ? figures.posts : which === "boosted" ? figures.boostedPosts : figures.notBoostedPosts;
   return (
     <>
       <PageHeader
@@ -72,16 +76,17 @@ export function Views({ organisationId }: { organisationId: string }) {
             {figures.views.map((entry) => <DailyViews key={entry.source} figures={figures} source={entry.source} />)}
           </Card>
           {figures.posts.length ? (
-            <Card title="Posts people saw most">
+            <Card title="Posts people saw most" actions={split ? <ChooseBoosted value={which} onChange={setWhich} /> : undefined}>
+              {posts.length ? null : <p className={ui.muted}>None in these days.</p>}
               <div className={ui.tableWrap}>
                 <table className={ui.table}>
                   <thead><tr><th>Post</th><th>Where</th><th>Posted</th><th className={ui.num}>Views</th><th className={ui.num}>Likes and reactions</th></tr></thead>
                   <tbody>
-                    {figures.posts.map((post, index) => {
+                    {posts.map((post, index) => {
                       const words = post.words.trim().slice(0, 90) || "No words";
                       return (
                         <tr key={index}>
-                          <td>{post.link ? <a href={post.link} target="_blank" rel="noreferrer">{words}</a> : words}</td>
+                          <td>{post.link ? <a href={post.link} target="_blank" rel="noreferrer">{words}</a> : words}<BoostedMark boosted={post.boosted} /></td>
                           <td>{POST_SOURCE_WORDS[post.source]}</td>
                           <td>{formatDate(post.date)}</td>
                           <td className={ui.num}>{whole(post.views)}</td>

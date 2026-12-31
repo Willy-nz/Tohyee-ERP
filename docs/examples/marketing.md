@@ -123,3 +123,24 @@ Nothing here posts to the books.
   ends are trimmed. A cell that's too long is refused, not cut. At most 500 go in
   at once, all or none. An AI adds up to 50, needs a source for a customer's
   words, and can't change them.
+- **MKT24 Knowing it's gone up.** "Boots", a reel planned for yesterday, starts
+  "Three ways to keep your winter boots dry this season". A reel with those words
+  and two hashtags went up at 9pm UTC the day before, which is yesterday in New
+  Zealand. Tohyee links it, marks the card posted that day, and the history says
+  Tohyee did it. "Socks", a photo, was reworded on the phone but went up on its
+  day, so it asks "Is this it?". No is remembered; yes links it. It's only sure
+  with at least 5 words, 8 in 10 of them the same (hashtags don't count), within 7
+  days of the planned day if there is one, posted no earlier than the card was
+  made, and nothing else as close. One post is never two cards'. Undoing puts the
+  card back how it was, and Tohyee doesn't match that post to it again. Tested in
+  `tests/unit/marketing-post-match.test.ts` and
+  `tests/integration/marketing-results.test.ts`.
+- **MKT27 Boosted apart from not.** Reels with 100, 100, 100, 100 and 300 views
+  weren't boosted; one with 9,000 was, by two ads costing 20.00 and 5.00. The
+  usual reel is **100**, so the 300 one is **3.0** times it. The 9,000 one says
+  Boosted, 25.00 spent and shown 1,700 times, and is never picked to boost. Meta
+  says its views, likes and comments leave out ads, and doesn't say for reach,
+  saves and shares, so nothing is taken off or added up. Two ads' reach isn't
+  added, as one person can be in both. If Analytics hasn't loaded which posts
+  were boosted, or an ad has no figures, Tohyee doesn't say either way. Tested in
+  the same files, and the loading in `tests/integration/analytics-meta.test.ts`.
