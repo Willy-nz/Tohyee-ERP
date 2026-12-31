@@ -1,3 +1,5 @@
+import { fetchedWorkPhoto, fetchWorkPhotos } from "@/lib/ai/work-photo-tools";
+import type { WorkPhotoPicture } from "@/lib/work-photos/client";
 import { tool } from "@/lib/ai/document-action-tools";
 import { boundedLimit, CURSOR, limitInput, pageByPosition } from "@/lib/ai/limits";
 import { type AiTool, DATE, schema, ToolFileAnswer } from "@/lib/ai/tools";
@@ -30,9 +32,9 @@ const JOB_IDS = { type: "array", minItems: 1, maxItems: 200, items: { type: "str
 const MAX_PHOTO_BYTES = 5_000_000;
 
 /** One picture onto one job (WKB12): from a file left for the AI, a public address, or the bytes themselves. */
-async function attachJobPhoto(tx: OrgTx, context: { role: Role; source: string }, args: Record<string, unknown>, key: string) {
+async function attachJobPhoto(tx: OrgTx, context: { role: Role; source: string }, args: Record<string, unknown>, key: string, workPhotos: ReadonlyMap<string, WorkPhotoPicture | Error>) {
   const job = await getJob(tx, args.jobId);
-  const file = await givenPicture(tx, args);
+  const file = await givenPicture(tx, args, workPhotos);
   const result = await addAttachment(tx, context.role, "workshop-job", job.id, { source: context.source, idempotencyKey: key, fileName: file.fileName, content: file.content });
   if (args.forNote === true && result.attachment.contentType.startsWith("image/")) await updateJob(tx, job.id, { notePhotoId: result.attachment.id });
   return {
@@ -42,6 +44,27 @@ async function attachJobPhoto(tx: OrgTx, context: { role: Role; source: string }
     forNote: args.forNote === true,
   };
 }
+
+/** Several pictures, each onto its job, done or refused by itself. */
+async function attachJobPhotos(tx: OrgTx, context: { role: Role; source: string }, args: Record<string, unknown>, key: string, workPhotos: ReadonlyMap<string, WorkPhotoPicture | Error>) {
+  const results: Array<Record<string, unknown>> = [];
+  for (const [index, raw] of (Array.isArray(args.photos) ? args.photos : []).slice(0, 20).entries()) {
+    const photo = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+    try {
+      // Each is its own piece of work, so one bad picture doesn't undo the others.
+      await tx.query("savepoint workshop_photo");
+      results.push({ ...(await attachJobPhoto(tx, context, photo, `${key}:${index + 1}`.slice(0, 120), workPhotos)), ok: true });
+      await tx.query("release savepoint workshop_photo");
+    } catch (error) {
+      await tx.query("rollback to savepoint workshop_photo");
+      results.push({ ok: false, jobId: photo.jobId ?? null, why: error instanceof Error ? error.message : String(error) });
+    }
+  }
+  return { attached: results.filter((entry) => entry.ok && entry.attached).length, refused: results.filter((entry) => !entry.ok).length, photos: results };
+}
+
+/** The work photos a list of pictures asks for. */
+const askedWorkPhotos = (photos: unknown) => (Array.isArray(photos) ? photos : []).slice(0, 20).map((photo) => (photo && typeof photo === "object" ? (photo as Record<string, unknown>).workPhotoId : null));
 
 export const WORKSHOP_READ_TOOLS: AiTool[] = [
   {
@@ -88,12 +111,13 @@ export const WORKSHOP_READ_TOOLS: AiTool[] = [
     name: "add_workshop_job_photo",
     title: "Put a photo on a workshop job",
     description:
-      "Attaches a photo or file to a job (the wax, the impression, the casting, a weight on the scales, the finished piece), where the job's panel and its card on the board show it. From one of: a picture a person left for the AI in Tohyee (uploadId, from list_ai_uploads: a JPG or PNG; look at it first with read_ai_upload), a picture at a public https address (url: a JPG or PNG, at most 10 MB), or the file itself (fileName ending .jpg, .png, .heic or .pdf, with contentBase64: its bytes, base64 encoded, at most 10 MB; make a big photo smaller first). forNote: true makes it the picture that prints on the job's casting note. Only on a job you're sure it belongs to: by the order number or name in the picture, or the person's word. It records no stage. The same idempotencyKey never attaches it twice. For several at once: add_workshop_job_photos.",
+      "Attaches a photo or file to a job (the wax, the impression, the casting, a weight on the scales, the finished piece), where the job's panel and its card on the board show it. From one of: a picture a person left for the AI in Tohyee (uploadId, from list_ai_uploads: a JPG or PNG; look at it first with read_ai_upload), a photo in the business's Work folder (workPhotoId, from list_work_photos; look at it first with get_work_photo), a picture at a public https address (url: a JPG or PNG, at most 10 MB), or the file itself (fileName ending .jpg, .png, .heic or .pdf, with contentBase64: its bytes, base64 encoded, at most 10 MB; make a big photo smaller first). forNote: true makes it the picture that prints on the job's casting note. Only on a job you're sure it belongs to: by the order number or name in the picture, or the person's word. It records no stage. The same idempotencyKey never attaches it twice. For several at once: add_workshop_job_photos.",
     level: "draft",
     inputSchema: schema(
       {
         jobId: JOB_ID,
         uploadId: { type: "string", description: "A JPG or PNG left for the AI (list_ai_uploads)." },
+        workPhotoId: { type: "string", description: "A photo in the business's Work folder (list_work_photos)." },
         url: { type: "string", maxLength: 2000, description: "A public https address of a JPG or PNG." },
         fileName: { type: "string", maxLength: 200, description: "With contentBase64: the file's name, ending .jpg, .png, .heic or .pdf. With url: a name to give it (optional)." },
         contentBase64: { type: "string", description: "The file's bytes, base64 encoded." },
@@ -102,13 +126,19 @@ export const WORKSHOP_READ_TOOLS: AiTool[] = [
       },
       ["jobId"],
     ),
-    run: async (tx, args, context) => attachJobPhoto(tx, context, args, idempotencyKey(args.idempotencyKey)),
+    // A work photo is fetched before the transaction, so a slow answer doesn't hold the books open.
+    run: async (tx, args, context) => attachJobPhoto(tx, context, args, idempotencyKey(args.idempotencyKey), await fetchWorkPhotos((work) => work(tx), [args.workPhotoId])),
+    runSteps: async (run, args, context) => {
+      const key = idempotencyKey(args.idempotencyKey);
+      const workPhotos = await fetchWorkPhotos(run, [args.workPhotoId]);
+      return run((tx) => attachJobPhoto(tx, context, args, key, workPhotos));
+    },
   },
   {
     name: "add_workshop_job_photos",
     title: "Put photos on several workshop jobs",
     description:
-      "Attaches up to 20 pictures in one go, each to its job: photos: [{ jobId, uploadId or url, fileName (optional, with url), forNote }]. uploadId is a picture a person left for the AI in Tohyee (list_ai_uploads; look at each with read_ai_upload to see whose it is); url is a public https address of a JPG or PNG. Each one is done or refused by itself: the answer says which, with why. Only on jobs you're sure of. The same idempotencyKey never attaches any of them twice.",
+      "Attaches up to 20 pictures in one go, each to its job: photos: [{ jobId, uploadId, workPhotoId or url, fileName (optional, with url), forNote }]. uploadId is a picture a person left for the AI in Tohyee (list_ai_uploads; look at each with read_ai_upload to see whose it is); workPhotoId is a photo in the business's Work folder (list_work_photos; look with get_work_photo); url is a public https address of a JPG or PNG. Each one is done or refused by itself: the answer says which, with why. Only on jobs you're sure of. The same idempotencyKey never attaches any of them twice.",
     level: "draft",
     inputSchema: schema(
       {
@@ -116,28 +146,17 @@ export const WORKSHOP_READ_TOOLS: AiTool[] = [
           type: "array",
           minItems: 1,
           maxItems: 20,
-          items: { type: "object", properties: { jobId: JOB_ID, uploadId: { type: "string" }, url: { type: "string", maxLength: 2000 }, fileName: { type: "string", maxLength: 200 }, forNote: { type: "boolean" } }, required: ["jobId"], additionalProperties: false },
+          items: { type: "object", properties: { jobId: JOB_ID, uploadId: { type: "string" }, workPhotoId: { type: "string" }, url: { type: "string", maxLength: 2000 }, fileName: { type: "string", maxLength: 200 }, forNote: { type: "boolean" } }, required: ["jobId"], additionalProperties: false },
         },
         idempotencyKey: IDEMPOTENCY,
       },
       ["photos"],
     ),
-    run: async (tx, args, context) => {
+    run: async (tx, args, context) => attachJobPhotos(tx, context, args, idempotencyKey(args.idempotencyKey), await fetchWorkPhotos((work) => work(tx), askedWorkPhotos(args.photos))),
+    runSteps: async (run, args, context) => {
       const key = idempotencyKey(args.idempotencyKey);
-      const results: Array<Record<string, unknown>> = [];
-      for (const [index, raw] of (Array.isArray(args.photos) ? args.photos : []).slice(0, 20).entries()) {
-        const photo = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
-        try {
-          // Each is its own piece of work, so one bad picture doesn't undo the others.
-          await tx.query("savepoint workshop_photo");
-          results.push({ ...(await attachJobPhoto(tx, context, photo, `${key}:${index + 1}`.slice(0, 120))), ok: true });
-          await tx.query("release savepoint workshop_photo");
-        } catch (error) {
-          await tx.query("rollback to savepoint workshop_photo");
-          results.push({ ok: false, jobId: photo.jobId ?? null, why: error instanceof Error ? error.message : String(error) });
-        }
-      }
-      return { attached: results.filter((entry) => entry.ok && entry.attached).length, refused: results.filter((entry) => !entry.ok).length, photos: results };
+      const workPhotos = await fetchWorkPhotos(run, askedWorkPhotos(args.photos));
+      return run((tx) => attachJobPhotos(tx, context, args, key, workPhotos));
     },
   },
   {

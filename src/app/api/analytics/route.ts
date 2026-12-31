@@ -3,6 +3,7 @@ import { roleAtLeast } from "@/lib/auth/roles";
 import { listSourceFiles } from "@/lib/analytics/engine";
 import { organisationSourceFolder, sourceFolderStatus } from "@/lib/analytics/folders";
 import { lastShopifyRun, shopifyLoadsNightly } from "@/lib/analytics/shopify";
+import { lastWorkPhotosRun, workPhotosLoadNightly } from "@/lib/analytics/work-photos";
 import { lastBooksRun, listSources, recentLoads, sourcesForViewer } from "@/lib/analytics/sources";
 
 /**
@@ -23,6 +24,7 @@ export const GET = route(async (request) => {
       sources: canManage ? sources : sourcesForViewer(sources),
       books: await lastBooksRun(tx),
       shopify: { connected: await shopifyLoadsNightly(tx), lastLoad: await lastShopifyRun(tx) },
+      workPhotos: { linked: await workPhotosLoadNightly(tx), lastLoad: await lastWorkPhotosRun(tx) },
       loads: await recentLoads(tx, 50),
     };
   });

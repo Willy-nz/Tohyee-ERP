@@ -25,6 +25,8 @@ import { refreshTikTok, tiktokLoadsNightly } from "@/lib/analytics/tiktok";
 import { TIKTOK_LOAD_TABLE_NAME } from "@/lib/analytics/tiktok-reports";
 import { refreshShopify, shopifyLoadsNightly } from "@/lib/analytics/shopify";
 import { SHOPIFY_LOAD_TABLE_NAME } from "@/lib/analytics/shopify-tables";
+import { refreshWorkPhotos, workPhotosLoadNightly } from "@/lib/analytics/work-photos";
+import { WORK_PHOTOS_LOAD_TABLE_NAME } from "@/lib/analytics/work-photos-tables";
 import { getOrganisation } from "@/lib/organisations/registry";
 
 /**
@@ -67,6 +69,7 @@ const YT_DUE = "youtube";
 const META_DUE = "meta";
 const TIKTOK_DUE = "tiktok";
 const SHOPIFY_DUE = "shopify";
+const WORK_PHOTOS_DUE = "work-photos";
 let running = false;
 
 /** Loads whatever is due across every organisation with analytics on. Returns what it did. */
@@ -175,6 +178,15 @@ export async function runDueLoads(now = new Date()): Promise<LoadRun[]> {
               );
               if (loadDue(now, shopify.rows.map((run) => ({ status: run.status, trigger: run.trigger, startedAt: new Date(run.started_at) })))) due.push(SHOPIFY_DUE);
             }
+            // Work photos: what's in BooBooHome's Work folder, nightly once it's linked.
+            if (await workPhotosLoadNightly(tx)) {
+              const photos = await tx.query<{ status: string; trigger: string; started_at: Date }>(
+                `select status, trigger, started_at from analytics_load_runs
+                  where source_id is null and table_name = $1 and started_at > now() - interval '2 days'`,
+                [WORK_PHOTOS_LOAD_TABLE_NAME],
+              );
+              if (loadDue(now, photos.rows.map((run) => ({ status: run.status, trigger: run.trigger, startedAt: new Date(run.started_at) })))) due.push(WORK_PHOTOS_DUE);
+            }
             return due.concat(sources.rows
               .map((source) => source.id)
               .filter((sourceId) =>
@@ -211,6 +223,8 @@ export async function runDueLoads(now = new Date()): Promise<LoadRun[]> {
                       ? await refreshTikTok(organisation, SCHEDULE_ACTOR, "schedule")
                       : sourceId === SHOPIFY_DUE
                         ? await refreshShopify(organisation, SCHEDULE_ACTOR, "schedule")
+                        : sourceId === WORK_PHOTOS_DUE
+                        ? await refreshWorkPhotos(organisation, SCHEDULE_ACTOR, "schedule")
                         : await runLoad(organisation, SCHEDULE_ACTOR, sourceId, "schedule");
             made.push(run);
             if (run.status === "failed") console.warn(`[tohyee] Analytics load of ${run.sourceName} (${id}) failed: ${run.error}`);

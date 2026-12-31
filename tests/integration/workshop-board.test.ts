@@ -341,7 +341,7 @@ describeWithDatabase("workshop board, dashboard and shop status", () => {
     // Nothing recorded: a photo isn't a stage.
     expect((await run((tx) => getJob(tx, w.plain))).reached).toBe(before);
     await expect(run((tx) => add.run(tx, { jobId: w.plain, fileName: "casting.png", contentBase64: "not base64!", idempotencyKey: "5b0e7a52-7c1d-4a51-9d7e-2f0c8f1f6a12" }, context))).rejects.toThrow("contentBase64 must be the file's bytes");
-    await expect(run((tx) => add.run(tx, { jobId: w.plain, idempotencyKey: "5b0e7a52-7c1d-4a51-9d7e-2f0c8f1f6a13" }, context))).rejects.toThrow("Give one of uploadId, url, or fileName with contentBase64.");
+    await expect(run((tx) => add.run(tx, { jobId: w.plain, idempotencyKey: "5b0e7a52-7c1d-4a51-9d7e-2f0c8f1f6a13" }, context))).rejects.toThrow("Give one of uploadId, workPhotoId, url, or fileName with contentBase64.");
     await expect(run((tx) => add.run(tx, { jobId: w.plain, fileName: "notes.exe", contentBase64: png, idempotencyKey: "5b0e7a52-7c1d-4a51-9d7e-2f0c8f1f6a14" }, context))).rejects.toThrow();
     await expect(run((tx) => add.run(tx, { jobId: "999999", fileName: "casting.png", contentBase64: png, idempotencyKey: "5b0e7a52-7c1d-4a51-9d7e-2f0c8f1f6a15" }, context))).rejects.toThrow();
   });
@@ -616,7 +616,7 @@ describeWithDatabase("workshop board, dashboard and shop status", () => {
     const other = (await run((tx) => addJob(tx, { description: "Second piece" }))).job.id;
     const many = (await run((tx) => findAiTool("add_workshop_job_photos")!.run(tx, { photos: [{ jobId: other, uploadId: "999999" }, { jobId: "999999", url: "https://example.com/x.png" }, { jobId: other }], idempotencyKey: "issue213-photos-0001" }, context))) as { attached: number; refused: number; photos: Array<{ ok: boolean; why?: string }> };
     expect(many).toMatchObject({ attached: 0, refused: 3 });
-    expect(many.photos[2].why).toContain("Give one of uploadId, url, or fileName with contentBase64.");
+    expect(many.photos[2].why).toContain("Give one of uploadId, workPhotoId, url, or fileName with contentBase64.");
     // The job is still there and usable after the refusals.
     expect((await run((tx) => getJob(tx, other))).status).toBe("active");
 

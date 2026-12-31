@@ -17,6 +17,7 @@ import { MerchantCenterCard } from "@/components/analytics-merchant-center";
 import { BUSINESS_PROFILE, GOOGLE_ADS, GoogleSourceCard, YOUTUBE } from "@/components/analytics-google-source";
 import { MetaCard } from "@/components/analytics-meta";
 import { TikTokCard } from "@/components/analytics-tiktok";
+import { WorkPhotosCard, type WorkPhotosSource } from "@/components/analytics-work-photos";
 import { useSearchParams } from "next/navigation";
 import type { ColumnKind, InspectedColumn, SourceFile } from "@/lib/analytics/engine";
 import { tableLabel } from "@/lib/analytics/labels";
@@ -34,6 +35,7 @@ type Overview = {
   sources: AnalyticsSource[];
   books: Run | null;
   shopify: { connected: boolean; lastLoad: Run | null };
+  workPhotos: WorkPhotosSource;
   loads: Run[];
 };
 
@@ -154,7 +156,7 @@ export function DataSourcesPage({ organisationId }: { organisationId: string }) 
           This organisation doesn&apos;t have an analytics folder yet. A server admin chooses it on the server computer, in the
           server settings under Analytics folders. Tohyee only reads files in that folder.
         </Notice>
-      ) : tab === "connect" && connector && connector !== "books" && connector !== "google-analytics" && connector !== "google-search-console" && connector !== "google-merchant-center" && connector !== "google-business-profile" && connector !== "google-ads" && connector !== "youtube" && connector !== "meta" && connector !== "tiktok" && connector !== "shopify" && !isDatabaseConnector(connector) && !data.folder.readable ? (
+      ) : tab === "connect" && connector && connector !== "books" && connector !== "google-analytics" && connector !== "google-search-console" && connector !== "google-merchant-center" && connector !== "google-business-profile" && connector !== "google-ads" && connector !== "youtube" && connector !== "meta" && connector !== "tiktok" && connector !== "shopify" && connector !== "work-photos" && !isDatabaseConnector(connector) && !data.folder.readable ? (
         <Notice tone="error">Tohyee can&apos;t open this organisation&apos;s analytics folder. A server admin needs to check it still exists.</Notice>
       ) : null}
 
@@ -205,6 +207,7 @@ export function DataSourcesPage({ organisationId }: { organisationId: string }) 
 
       {tab === "sources" || (tab === "connect" && connector === "books") ? <BooksCard organisationId={organisationId} data={data} onChanged={overview.reload} /> : null}
       {(tab === "sources" && (data.shopify.connected || data.shopify.lastLoad)) || (tab === "connect" && connector === "shopify") ? <ShopifyCard organisationId={organisationId} data={data} onChanged={overview.reload} /> : null}
+      {(tab === "sources" && data.workPhotos.linked) || (tab === "connect" && connector === "work-photos") ? <WorkPhotosCard organisationId={organisationId} source={data.workPhotos} canManage={data.canManage} onChanged={overview.reload} /> : null}
 
       {tab === "sources" ? <>
       <Field label="Search data sources"><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Name, file or table…" /></Field>

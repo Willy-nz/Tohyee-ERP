@@ -1,5 +1,6 @@
 "use client";
 
+import { WorkPhotoPicker } from "@/components/work-photo-picker";
 import { useEffect, useId, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { useAnalyticsEmbed } from "@/components/analytics/embed-context";
 import { ColourInput } from "@/components/analytics/colour-input";
@@ -639,6 +640,7 @@ export function ItemEditor({
                   if (file) void upload(file);
                 }} />
               </Field>
+              <WorkPhotoPicker organisationId={organisationId} dashboardId={dashboardId} disabled={uploading} onPicked={(picked, name) => setImage({ ...image, id: picked.id, alt: image?.alt ?? name })} />
               {uploading ? <p className={ui.muted}>Uploading…</p> : null}
               {uploadError ? <Notice tone="error">{uploadError}</Notice> : null}
               {image ? (

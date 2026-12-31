@@ -1,4 +1,5 @@
 import { json, readJson, route, searchParams, withOrganisation } from "@/lib/api/http";
+import { dropWorkPhotosTable, lastWorkPhotosRun } from "@/lib/analytics/work-photos";
 import { ForbiddenError } from "@/lib/errors";
 import { listWorkPhotos, parseWorkPhotoAddress, parseWorkPhotoKey } from "@/lib/work-photos/client";
 import { removeWorkPhotoLink, saveWorkPhotoLink } from "@/lib/work-photos/link";
@@ -22,6 +23,11 @@ export const POST = route(async (request) => {
 
 /** DELETE ?organisationId: forgets the link (WPH6). */
 export const DELETE = route(async (request) => {
-  await withOrganisation(request, searchParams(request).get("organisationId"), "admin", (tx) => removeWorkPhotoLink(tx));
+  const { organisationId, loaded } = await withOrganisation(request, searchParams(request).get("organisationId"), "admin", async (tx) => {
+    await removeWorkPhotoLink(tx);
+    return { organisationId: tx.organisationId, loaded: (await lastWorkPhotosRun(tx)) !== null };
+  });
+  // Its list leaves Analytics with it. The link is gone either way.
+  if (loaded) await dropWorkPhotosTable(organisationId).catch((error: unknown) => console.warn("[tohyee] Taking the work photos out of Analytics:", error instanceof Error ? error.message : error));
   return json({ linked: false });
 });

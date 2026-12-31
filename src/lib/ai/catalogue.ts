@@ -31,6 +31,8 @@ import { CRM_READ_TOOLS, CRM_WRITE_TOOLS } from "@/lib/ai/crm-tools";
 import { SPREADING_ACTION_TOOLS, SPREADING_READ_TOOLS } from "@/lib/ai/spreading-tools";
 import { TAX_READ_TOOLS, TAX_WRITE_TOOLS } from "@/lib/ai/tax-tools";
 import { type AiTool, READ_TOOLS } from "@/lib/ai/tools";
+import { HOME_KITCHEN_TOOLS } from "@/lib/ai/home-kitchen-tools";
+import { WORK_PHOTO_TOOLS } from "@/lib/ai/work-photo-tools";
 import { WRITE_TOOLS } from "@/lib/ai/write-tools";
 
 /** Every tool an AI key can be given, read tools first. */
@@ -56,6 +58,8 @@ export const AI_TOOLS: readonly AiTool[] = [
   ...LINZ_TOOLS,
   ...FARM_REPORTING_READ_TOOLS,
   ...PHOTO_READ_TOOLS,
+  ...WORK_PHOTO_TOOLS,
+  ...HOME_KITCHEN_TOOLS,
   ...FULL_READ_TOOLS,
   ...TAX_READ_TOOLS,
   ...SALES_PLATFORM_READ_TOOLS,

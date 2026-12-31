@@ -64,6 +64,9 @@ import { refreshShopify } from "@/lib/analytics/shopify";
 import { refreshTikTok } from "@/lib/analytics/tiktok";
 import { TIKTOK_LOAD_TABLE_NAME, TIKTOK_SOURCE_NAME, TIKTOK_TABLES } from "@/lib/analytics/tiktok-reports";
 import { SHOPIFY_LOAD_TABLE_NAME } from "@/lib/analytics/shopify-tables";
+import { fetchedWorkPhoto, fetchWorkPhotos } from "@/lib/ai/work-photo-tools";
+import { refreshWorkPhotos } from "@/lib/analytics/work-photos";
+import { isWorkPhotosTable, WORK_PHOTOS_LOAD_TABLE_NAME } from "@/lib/analytics/work-photos-tables";
 import { TIME_PERIODS } from "@/lib/analytics/time-intelligence";
 import type { OrgRunner, OrgTx } from "@/lib/db/org-transaction";
 import { ConflictError, ForbiddenError, HttpError, ValidationError } from "@/lib/errors";
@@ -156,6 +159,7 @@ function buildingGuide() {
 
 /** Where a table's data comes from, in words. */
 function tableSource(name: string, sources: Map<string, string>, shaped: Map<string, string>): string {
+  if (isWorkPhotosTable(name)) return "Work photos";
   if (SHOPIFY_TABLES.some((table) => table.table === name)) return "Shopify";
   if (GA_REPORTS.some((report) => report.table === name)) return "Google Analytics";
   if (GSC_TABLES.some((table) => table.table === name)) return "Google Search Console";
@@ -817,7 +821,7 @@ const REPORT_DATES: JsonSchema = {
   properties: { preset: { type: "string", enum: DATE_PRESETS.map((preset) => preset.value) }, from: DATE, to: DATE },
 };
 
-const BUILT_IN_NAMES: Record<string, string> = { books: "Books and CRM", shopify: "Shopify", ga: "Google Analytics", gsc: "Google Search Console", gmc: "Google Merchant Center", gbp: "Google Business Profile", gads: "Google Ads", youtube: "YouTube", meta: "Meta", tiktok: TIKTOK_SOURCE_NAME };
+const BUILT_IN_NAMES: Record<string, string> = { books: "Books and CRM", shopify: "Shopify", ga: "Google Analytics", gsc: "Google Search Console", gmc: "Google Merchant Center", gbp: "Google Business Profile", gads: "Google Ads", youtube: "YouTube", meta: "Meta", tiktok: TIKTOK_SOURCE_NAME, photos: "Work photos" };
 
 // --- The tools ---------------------------------------------------------------
 
@@ -1245,7 +1249,7 @@ export const ANALYTICS_WRITE_TOOLS: AiTool[] = [
             continue;
           }
           const key = loadKeyOf(table).tableName;
-          const builtIn: Record<string, string> = { [BOOKS_TABLE_NAME]: "books", [SHOPIFY_LOAD_TABLE_NAME]: "shopify", [GA_LOAD_TABLE_NAME]: "ga", [GSC_LOAD_TABLE_NAME]: "gsc", [GMC_LOAD_TABLE_NAME]: "gmc", [GBP_LOAD_TABLE_NAME]: "gbp", [GADS_LOAD_TABLE_NAME]: "gads", [YT_LOAD_TABLE_NAME]: "youtube", [META_LOAD_TABLE_NAME]: "meta", [TIKTOK_LOAD_TABLE_NAME]: "tiktok" };
+          const builtIn: Record<string, string> = { [BOOKS_TABLE_NAME]: "books", [SHOPIFY_LOAD_TABLE_NAME]: "shopify", [GA_LOAD_TABLE_NAME]: "ga", [GSC_LOAD_TABLE_NAME]: "gsc", [GMC_LOAD_TABLE_NAME]: "gmc", [GBP_LOAD_TABLE_NAME]: "gbp", [GADS_LOAD_TABLE_NAME]: "gads", [YT_LOAD_TABLE_NAME]: "youtube", [META_LOAD_TABLE_NAME]: "meta", [TIKTOK_LOAD_TABLE_NAME]: "tiktok", [WORK_PHOTOS_LOAD_TABLE_NAME]: "photos" };
           const source = sources.find((entry) => entry.tableName === table);
           const shape = shapes.find((entry) => entry.tableName === table);
           const plan = builtIn[key]
@@ -1275,6 +1279,8 @@ export const ANALYTICS_WRITE_TOOLS: AiTool[] = [
               ? await refreshBooks(organisation, actor, "manual")
               : load.kind === "shopify"
                 ? await refreshShopify(organisation, actor, "manual")
+                : load.kind === "photos"
+                ? await refreshWorkPhotos(organisation, actor, "manual")
                 : load.kind === "ga"
                   ? await refreshGa(organisation, actor, "manual")
                   : load.kind === "gsc"
@@ -1320,12 +1326,13 @@ export const ANALYTICS_WRITE_TOOLS: AiTool[] = [
     title: "Add a picture to an Analytics report",
     level: "draft",
     description:
-      "Puts a picture on a report: as an image tile (place: tile), or behind a page's tiles (place: background). The picture comes from one of: a file a person left for the AI in Tohyee (uploadId, from list_ai_uploads: a JPG or PNG there, such as a photo they couldn't paste into the chat); a picture already on a report they can open (fromReport: this one or another, imageId from get_analytics_dashboard); a public https address (url), such as a product photo on the organisation's own website; or base64 JPG or PNG contents (base64). Give exactly one. Addresses: only https and public, at most 3 redirects, 15 seconds and 5 MB. JPG or PNG, checked from its contents as an upload is. Read the report with get_analytics_dashboard first and pass its version as expectedVersion. The change goes into the report's History. Use pictures the organisation owns or may use. change_analytics_picture changes or removes one afterwards.",
+      "Puts a picture on a report: as an image tile (place: tile), or behind a page's tiles (place: background). The picture comes from one of: a file a person left for the AI in Tohyee (uploadId, from list_ai_uploads: a JPG or PNG there, such as a photo they couldn't paste into the chat); a photo in the business's Work folder (workPhotoId, from list_work_photos; look at it first with get_work_photo); a picture already on a report they can open (fromReport: this one or another, imageId from get_analytics_dashboard); a public https address (url), such as a product photo on the organisation's own website; or base64 JPG or PNG contents (base64). Give exactly one. Addresses: only https and public, at most 3 redirects, 15 seconds and 5 MB. JPG or PNG, checked from its contents as an upload is. Read the report with get_analytics_dashboard first and pass its version as expectedVersion. The change goes into the report's History. Use pictures the organisation owns or may use. change_analytics_picture changes or removes one afterwards.",
     inputSchema: schema(
       {
         dashboardId: { type: "string" },
         expectedVersion: { type: "integer", minimum: 1, description: "The version you read; refused if someone has saved since." },
         uploadId: { type: "string", description: "A JPG or PNG left for the AI (list_ai_uploads)." },
+        workPhotoId: { type: "string", description: "A photo in the business's Work folder (list_work_photos)." },
         fromReport: {
           type: "object",
           description: "A picture already on a report: its imageId (get_analytics_dashboard shows each picture tile's and background's id) and the report it's on (default this one).",
@@ -1349,8 +1356,8 @@ export const ANALYTICS_WRITE_TOOLS: AiTool[] = [
     ),
     async runSteps(run, args, context) {
       requireEditor(context);
-      const sources = [args.uploadId, args.fromReport, args.url, args.base64].filter((source) => source != null).length;
-      if (sources !== 1) throw new ValidationError("Give one of uploadId, fromReport, url or base64. Nothing was saved.");
+      const sources = [args.uploadId, args.workPhotoId, args.fromReport, args.url, args.base64].filter((source) => source != null).length;
+      if (sources !== 1) throw new ValidationError("Give one of uploadId, workPhotoId, fromReport, url or base64. Nothing was saved.");
       const place = args.place ?? "tile";
       if (place !== "tile" && place !== "background") throw new ValidationError("place is tile or background. Nothing was saved.");
       // Fetched before the transaction: a slow website doesn't hold the books open.
@@ -1359,6 +1366,8 @@ export const ANALYTICS_WRITE_TOOLS: AiTool[] = [
           ? await downloadImage(args.url)
           : args.base64 != null
             ? decodeImage(args.base64, args.fileName)
+            : args.workPhotoId != null
+            ? fetchedWorkPhoto(await fetchWorkPhotos(run, [args.workPhotoId]), args.workPhotoId)
             : await run(async (tx) => {
                 await requireAnalytics(tx);
                 if (args.uploadId != null) return aiFileImage(tx, args.uploadId);

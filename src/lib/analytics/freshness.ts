@@ -11,6 +11,7 @@ import { META_LOAD_TABLE_NAME, META_SOURCE_NAME, META_TABLE_PREFIX, metaTableCha
 import { quoteIdentifier } from "@/lib/analytics/query";
 import { TIKTOK_LOAD_TABLE_NAME, TIKTOK_SOURCE_NAME, TIKTOK_TABLE_PREFIX, tiktokTableChanges } from "@/lib/analytics/tiktok-reports";
 import { SHOPIFY_LOAD_TABLE_NAME, SHOPIFY_SOURCE_NAME, SHOPIFY_TABLE_PREFIX } from "@/lib/analytics/shopify-tables";
+import { WORK_PHOTOS_LOAD_TABLE_NAME, WORK_PHOTOS_SOURCE_NAME, WORK_PHOTOS_TABLE_PREFIX } from "@/lib/analytics/work-photos-tables";
 
 /**
  * How fresh a report's data is: for each source its
@@ -60,6 +61,7 @@ export function loadKeyOf(table: string): { tableName: string; sourceless: boole
   if (table.startsWith(META_TABLE_PREFIX)) return { tableName: META_LOAD_TABLE_NAME, sourceless: true };
   if (table.startsWith(TIKTOK_TABLE_PREFIX)) return { tableName: TIKTOK_LOAD_TABLE_NAME, sourceless: true };
   if (table.startsWith(SHOPIFY_TABLE_PREFIX)) return { tableName: SHOPIFY_LOAD_TABLE_NAME, sourceless: true };
+  if (table.startsWith(WORK_PHOTOS_TABLE_PREFIX)) return { tableName: WORK_PHOTOS_LOAD_TABLE_NAME, sourceless: true };
   return { tableName: table, sourceless: false };
 }
 
@@ -97,7 +99,7 @@ export async function reportLoadFacts(tx: OrgTx, dashboard: Dashboard): Promise<
     );
     const latest = runs.rows[0];
     const good = runs.rows.find((run) => run.status === "ok" && run.finished_at);
-    const fallbackName = key === BOOKS_TABLE_NAME ? BOOKS_SOURCE_NAME : key === GA_LOAD_TABLE_NAME ? GA_SOURCE_NAME : key === GSC_LOAD_TABLE_NAME ? GSC_SOURCE_NAME : key === GMC_LOAD_TABLE_NAME ? GMC_SOURCE_NAME : key === GBP_LOAD_TABLE_NAME ? GBP_SOURCE_NAME : key === GADS_LOAD_TABLE_NAME ? GADS_SOURCE_NAME : key === YT_LOAD_TABLE_NAME ? YT_SOURCE_NAME : key === META_LOAD_TABLE_NAME ? META_SOURCE_NAME : key === TIKTOK_LOAD_TABLE_NAME ? TIKTOK_SOURCE_NAME : key === SHOPIFY_LOAD_TABLE_NAME ? SHOPIFY_SOURCE_NAME : key;
+    const fallbackName = key === BOOKS_TABLE_NAME ? BOOKS_SOURCE_NAME : key === GA_LOAD_TABLE_NAME ? GA_SOURCE_NAME : key === GSC_LOAD_TABLE_NAME ? GSC_SOURCE_NAME : key === GMC_LOAD_TABLE_NAME ? GMC_SOURCE_NAME : key === GBP_LOAD_TABLE_NAME ? GBP_SOURCE_NAME : key === GADS_LOAD_TABLE_NAME ? GADS_SOURCE_NAME : key === YT_LOAD_TABLE_NAME ? YT_SOURCE_NAME : key === META_LOAD_TABLE_NAME ? META_SOURCE_NAME : key === TIKTOK_LOAD_TABLE_NAME ? TIKTOK_SOURCE_NAME : key === SHOPIFY_LOAD_TABLE_NAME ? SHOPIFY_SOURCE_NAME : key === WORK_PHOTOS_LOAD_TABLE_NAME ? WORK_PHOTOS_SOURCE_NAME : key;
     facts.push({
       key,
       name: (good ?? latest)?.source_name ?? fallbackName,
