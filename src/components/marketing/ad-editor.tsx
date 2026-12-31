@@ -3,12 +3,12 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useRef, useState } from "react";
-import { MoreMenu } from "@/components/more-menu";
-import { VideoPreview, videoUrl } from "./video-preview";
 import { useConfirm } from "@/components/confirm-dialog";
 import { DateInput } from "@/components/date-input";
 import { useApiData } from "@/components/hooks";
+import { MoreMenu } from "@/components/more-menu";
 import { Button, Card, Field, FormError, Notice, PageHeader, ui } from "@/components/ui";
+import { WorkChooser } from "@/components/work-photo-picker";
 import { useUnsavedForm } from "@/components/use-unsaved-form";
 import { useWorkspace } from "@/components/workspace";
 import { api, errorMessage } from "@/lib/client/api";
@@ -16,6 +16,7 @@ import type { Ad } from "@/lib/marketing/ads";
 import { AD_CHANNEL_WORDS, AD_CHANNELS, AD_FORMAT_WORDS, AD_FORMATS, AD_LAYOUT_WORDS, AD_LAYOUTS, AD_STAGE_WORDS, AD_STAGES, adNeeds, type AdChannel, type AdStage, PUT_UP_AT, SEARCH_AD_LIMITS, searchLines, USUAL_FORMAT } from "@/lib/marketing/rules";
 import { drawAd } from "./draw-ad";
 import { pictureUrl, useCampaigns } from "./shared";
+import { VideoPreview, videoUrl } from "./video-preview";
 import styles from "./marketing.module.css";
 
 export function AdEditor({ organisationId, adId }: { organisationId: string; adId: string }) {
@@ -44,8 +45,7 @@ function Form({ organisationId, ad, said, onSaved }: { organisationId: string; a
   const confirm = useConfirm();
   const campaigns = useCampaigns(organisationId).data?.campaigns ?? [];
   const [form, setForm] = useState(() => typed(ad));
-  const [videoId, setVideoId] = useState(ad.videoId);
-  const [version, setVersion] = useState(ad.version);
+  const { videoId } = ad;
   const [pictureId, setPictureId] = useState(ad.pictureId);
   const [picture, setPicture] = useState<HTMLImageElement | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -93,7 +93,7 @@ function Form({ organisationId, ad, said, onSaved }: { organisationId: string; a
   const setChannel = (channel: AdChannel) => { setMessage(null); setForm({ ...form, channel, format: form.format === USUAL_FORMAT[form.channel] ? USUAL_FORMAT[channel] : form.format }); };
   const saveAs = (stage: AdStage) =>
     void run("save", async () => {
-      const saved = await api<{ ad: Ad }>(`/api/marketing/ads/${ad.id}`, { method: "PATCH", body: { organisationId, version, ...form, stage, campaignId: form.campaignId || null, plannedOn: form.plannedOn || null } });
+      const saved = await api<{ ad: Ad }>(`/api/marketing/ads/${ad.id}`, { method: "PATCH", body: { organisationId, version: ad.version, ...form, stage, campaignId: form.campaignId || null, plannedOn: form.plannedOn || null } });
       unsaved.saved();
       onSaved(saved.ad);
     });
@@ -115,22 +115,8 @@ function Form({ organisationId, ad, said, onSaved }: { organisationId: string; a
       setPictureId(answer.ad.pictureId);
     });
   };
-  const changeVideo = (file?: File) => void run("video", async () => {
-    if (file && file.size > 10 * 1024 * 1024) throw new Error("Choose an MP4 up to 10 MB.");
-    if (!file && !(await confirm("Remove this video? The ad will need checking again."))) return;
-    const body = new FormData();
-    body.set("organisationId", organisationId);
-    body.set("version", String(version));
-    if (file) body.set("file", file);
-    const endpoint = `/api/marketing/ads/${ad.id}/video`;
-    const response = await fetch(file ? endpoint : `${endpoint}?organisationId=${encodeURIComponent(organisationId)}&version=${version}`, file ? { method: "POST", body } : { method: "DELETE" });
-    const answer = await response.json() as { ad?: Ad; error?: string };
-    if (!response.ok || !answer.ad) throw new Error(answer.error ?? "The video couldn't be saved. Try again.");
-    setVideoId(answer.ad.videoId);
-    setVersion(answer.ad.version);
-    setForm((current) => ({ ...current, stage: answer.ad!.stage }));
-    setMessage(file ? "Video saved. Play it through before marking it ready." : "Video removed.");
-  });
+  const chooseVideo = async (clip: { id: string }) => onSaved((await api<{ ad: Ad }>(`/api/marketing/ads/${ad.id}/video`, { method: "POST", body: { organisationId, version: ad.version, photoId: clip.id } })).ad);
+  const removeVideo = () => void run("video", async () => onSaved((await api<{ ad: Ad }>(`/api/marketing/ads/${ad.id}/video`, { method: "DELETE", query: { organisationId, version: ad.version } })).ad));
   const download = () =>
     void run("download", async () => {
       const blob = await new Promise<Blob | null>((done) => canvas.current?.toBlob(done, "image/png"));
@@ -147,7 +133,7 @@ function Form({ organisationId, ad, said, onSaved }: { organisationId: string; a
       setMessage("Words copied.");
     });
   async function remove() {
-    if (!(await confirm("Remove this ad and its media? This can't be undone."))) return;
+    if (!(await confirm("Remove this ad and its picture? This can't be undone."))) return;
     await run("remove", async () => {
       await api(`/api/marketing/ads/${ad.id}`, { method: "DELETE", query: { organisationId } });
       unsaved.saved();
@@ -195,12 +181,16 @@ function Form({ organisationId, ad, said, onSaved }: { organisationId: string; a
               ) : null}
             </div>
           </Card>
-          {!words ? <Card title="Video">
-            <Field label={videoId ? "Replace video" : "Upload a video"} hint={unsaved.unsaved ? "Save your changes before changing the video." : "MP4, up to 10 MB. H.264 video with AAC audio works on most phones."}>
-              <input type="file" accept="video/mp4,.mp4" disabled={busy !== null || unsaved.unsaved} onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) changeVideo(file); }} />
-            </Field>
-            {videoId ? <Button variant="secondary" disabled={busy !== null || unsaved.unsaved} onClick={() => changeVideo()}>Remove video</Button> : null}
-          </Card> : null}
+          {!words && (edit || videoId) ? (
+            <Card title="Video">
+              {ad.videoName ? <p>{ad.videoName}</p> : null}
+              {unsaved.unsaved ? <p className={styles.quiet}>Save your changes first, then choose a video.</p> : null}
+              <div className={styles.inline}>
+                <WorkChooser organisationId={organisationId} kind="video" label={videoId ? "Change the video" : "Choose a video"} disabled={busy !== null || unsaved.unsaved} onChoose={chooseVideo} unlinked={<span className={styles.quiet}>Link BooBooHome in <Link href="/operations/work-photos">Work photos</Link> to use your videos.</span>} />
+                {videoId ? <Button size="small" variant="secondary" disabled={busy !== null || unsaved.unsaved} onClick={removeVideo}>Take it off</Button> : null}
+              </div>
+            </Card>
+          ) : null}
           <Card title="Plan">
             <div className={styles.fields}>
               <Field label="Name"><input value={form.name} onChange={set("name")} required maxLength={100} /></Field>
@@ -226,14 +216,14 @@ function Form({ organisationId, ad, said, onSaved }: { organisationId: string; a
               <strong>{searchLines(form.headline).slice(0, 3).join(" | ") || "Headlines"}</strong>
               <span>{searchLines(form.body).slice(0, 2).join(" ") || "Descriptions"}</span>
             </div>
-          ) : videoId ? <VideoPreview key={videoId} src={videoUrl(organisationId, ad.id, videoId)} caption={form.body} channel={AD_CHANNEL_WORDS[form.channel]} /> : (
+          ) : videoId ? <VideoPreview key={videoId} src={videoUrl(organisationId, videoId)} caption={form.body} channel={AD_CHANNEL_WORDS[form.channel]} /> : (
             <>
               <canvas ref={canvas} role="img" aria-label={`The ad: ${form.headline || "no words yet"}`} />
               {form.body.trim() ? <p className={styles.caption}>{form.body}</p> : null}
             </>
           )}
           <div className={ui.actions}>
-            {videoId && !words ? <a className={`${ui.button} ${ui.secondary}`} href={`${videoUrl(organisationId, ad.id, videoId)}&download=1`}>Download video</a> : null}
+            {videoId && !words ? <a className={`${ui.button} ${ui.secondary}`} href={videoUrl(organisationId, videoId, true)}>Download video</a> : null}
             {!words && !videoId ? <Button variant="secondary" disabled={busy !== null || (form.layout !== "plain" && pictureId !== null && !picture)} onClick={download}>Download picture</Button> : null}
             <Button variant="secondary" disabled={busy !== null || !(form.body.trim() || form.link.trim() || (words && form.headline.trim()))} onClick={copy}>Copy words</Button>
             {edit ? <MoreMenu items={[
@@ -241,7 +231,7 @@ function Form({ organisationId, ad, said, onSaved }: { organisationId: string; a
               { label: "Remove ad", onSelect: () => void remove(), danger: true, disabled: busy !== null },
             ]} /> : null}
           </div>
-          {videoId && !words ? <p className={styles.quiet}>Video plays as uploaded. Caption is copied separately; picture text and shape do not change the video.</p> : null}
+          {videoId && !words ? <p className={styles.quiet}>The video stays in BooBooHome. Copy the words separately.</p> : null}
           <p className={ui.muted}>Tohyee doesn&apos;t post it for you. {words ? "Copy the words" : "Download it"}, then put it up yourself{place ? <> in <a href={place.url} target="_blank" rel="noreferrer">{place.name}</a></> : null}.</p>
         </section>
       </div>

@@ -1,24 +1,29 @@
-import { json, route, searchParams, withOrganisation } from "@/lib/api/http";
-import { readUploadForm, requireFormFile } from "@/lib/api/upload";
-import { changeAdVideo, readAdVideo } from "@/lib/marketing/videos";
-import { videoResponse } from "@/lib/marketing/video-rules";
+import { json, readJson, route, searchParams, withOrganisation } from "@/lib/api/http";
+import { ConflictError } from "@/lib/errors";
+import { getAd, setAdVideo } from "@/lib/marketing/ads";
+import { workVideo } from "@/lib/work-photos/client";
+import { workPhotoTarget } from "@/lib/work-photos/link";
+
 type Context = { params: Promise<{ adId: string }> };
-export const GET = route<Context>(async (request, context) => {
-  const { adId } = await context.params;
-  const query = searchParams(request);
-  const content = await withOrganisation(request, query.get("organisationId"), "viewer", (tx) => readAdVideo(tx, adId));
-  return videoResponse(content, request.headers.get("range"), query.get("download") === "1");
-});
+
+/** POST { organisationId, version, photoId }: uses a clip from BooBooHome's Work folder in the ad (MKT18). Only which one is kept: it plays from there. */
 export const POST = route<Context>(async (request, context) => {
   const { adId } = await context.params;
-  const form = await readUploadForm(request);
-  const file = await requireFormFile(form);
-  const ad = await withOrganisation(request, form.get("organisationId"), "bookkeeper", (tx) => changeAdVideo(tx, adId, form.get("version"), file));
+  const body = await readJson(request);
+  const target = await withOrganisation(request, body.organisationId, "bookkeeper", async (tx) => {
+    await getAd(tx, adId);
+    return workPhotoTarget(tx);
+  });
+  if (!target) throw new ConflictError("No work photos are linked.");
+  const video = await workVideo(target, body.photoId);
+  const ad = await withOrganisation(request, body.organisationId, "bookkeeper", (tx) => setAdVideo(tx, adId, body.version, video));
   return json({ ad }, { status: 201 });
 });
+
+/** DELETE ?organisationId&version: takes the clip off the ad. It stays in BooBooHome. */
 export const DELETE = route<Context>(async (request, context) => {
   const { adId } = await context.params;
-  const query = searchParams(request);
-  const ad = await withOrganisation(request, query.get("organisationId"), "bookkeeper", (tx) => changeAdVideo(tx, adId, query.get("version"), null));
+  const params = searchParams(request);
+  const ad = await withOrganisation(request, params.get("organisationId"), "bookkeeper", (tx) => setAdVideo(tx, adId, params.get("version"), null));
   return json({ ad });
 });

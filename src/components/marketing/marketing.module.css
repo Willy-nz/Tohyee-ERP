@@ -111,8 +111,9 @@
 .editFields { border: 0; padding: 0; margin: 0; min-width: 0; }
 .back { color: var(--text-muted); width: fit-content; text-decoration: none; }
 .videoPreview { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
-.videoFrame { position: relative; background: #16181c; border-radius: 8px; overflow: hidden; }
-.videoFrame video { display: block; width: 100%; max-height: 60vh; object-fit: contain; }
+/* As wide as the video itself, so the guides sit on it and not on bars beside it. */
+.videoFrame { position: relative; width: fit-content; max-width: 100%; justify-self: center; background: #16181c; border-radius: 8px; overflow: hidden; }
+.videoFrame video { display: block; max-width: 100%; max-height: 60vh; }
 .safeArea { position: absolute; inset: 15% 14% 22% 8%; border: 1px dashed white; pointer-events: none; color: white; text-shadow: 0 1px 4px black; }
 .safeArea span { display: block; padding: 6px; font-size: 12px; }
 .noResults { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 24px; border: 1px dashed var(--border); border-radius: 8px; }

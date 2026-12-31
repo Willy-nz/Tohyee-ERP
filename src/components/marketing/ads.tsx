@@ -21,7 +21,7 @@ export function Ads({ organisationId }: { organisationId: string }) {
   const [review, setReview] = useState(false);
   const [view, setView] = useState<"board" | "gallery">("board");
   const all = loaded.data?.ads ?? [];
-  const ads = all.filter((ad) => (!campaignId || ad.campaignId === campaignId) && (!channel || ad.channel === channel) && (!review || ad.toCheck) && `${ad.name} ${ad.body} ${ad.campaignName ?? ""}`.toLowerCase().includes(query.trim().toLowerCase()));
+  const ads = all.filter((ad) => (!campaignId || ad.campaignId === campaignId) && (!channel || ad.channel === channel) && (!review || ad.toCheck) && `${ad.name} ${ad.headline} ${ad.body} ${ad.campaignName ?? ""}`.toLowerCase().includes(query.trim().toLowerCase()));
   return (
     <>
       <PageHeader title="Ads" actions={can("bookkeeper") ? <><AskAiButton organisationId={organisationId} campaignId={campaignId} /><NewAdButton organisationId={organisationId} campaignId={campaignId || null} channel={(channel || "instagram") as AdChannel} /></> : null} />

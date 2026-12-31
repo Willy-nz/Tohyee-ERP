@@ -33,13 +33,15 @@ export type Ad = {
   toCheck: boolean;
   /** Its picture; changes when the picture does. */
   pictureId: string | null;
+  /** The clip it uses in BooBooHome's Work folder, and that clip's name (MKT18). */
   videoId: string | null;
+  videoName: string | null;
   version: number;
 };
 
 const SELECT = `select a.id::text, a.campaign_id::text as "campaignId", c.name as "campaignName", a.name, a.channel, a.format, a.stage, a.headline, a.body, a.button, a.link, a.note,
-    a.layout, a.colour, a.planned_on::text as "plannedOn", a.made_by_ai and a.stage <> 'ready' as "toCheck", p.id::text as "pictureId", v.id::text as "videoId", a.version
-  from marketing_ads a left join crm_campaigns c on c.id = a.campaign_id left join marketing_ad_pictures p on p.ad_id = a.id left join marketing_ad_videos v on v.ad_id = a.id`;
+    a.layout, a.colour, a.planned_on::text as "plannedOn", a.made_by_ai and a.stage <> 'ready' as "toCheck", p.id::text as "pictureId", a.video_id as "videoId", a.video_name as "videoName", a.version
+  from marketing_ads a left join crm_campaigns c on c.id = a.campaign_id left join marketing_ad_pictures p on p.ad_id = a.id`;
 
 export async function listAds(tx: OrgTx, filter: { campaignId?: unknown; stage?: unknown; toCheck?: unknown; from?: unknown; to?: unknown } = {}): Promise<Ad[]> {
   await requireMarketing(tx);
@@ -67,7 +69,7 @@ export async function getAd(tx: OrgTx, idInput: unknown): Promise<Ad> {
   return ad;
 }
 
-const NEW: Omit<Ad, "id" | "campaignName" | "pictureId" | "videoId" | "version" | "name" | "toCheck"> = {
+const NEW: Omit<Ad, "id" | "campaignName" | "pictureId" | "videoId" | "videoName" | "version" | "name" | "toCheck"> = {
   campaignId: null, channel: "instagram", format: "square", stage: "idea", headline: "", body: "", button: "", link: "", note: "", layout: "photo", colour: "#1F5FAE", plannedOn: null,
 };
 
@@ -97,7 +99,7 @@ export async function saveAd(tx: OrgTx, idInput: unknown, input: Record<string, 
   if (now && input.version !== undefined && input.version !== now.version) throw new ConflictError("Someone changed this ad since you opened it. Open it again to see their changes.");
   const channel = now || input.channel === undefined ? NEW.channel : requireOneOf(input.channel, "channel", AD_CHANNELS);
   // A new one starts in the organisation's own colour and its place's usual shape.
-  const was = now ?? { ...NEW, name: "", videoId: null, pictureId: null, toCheck: false, format: USUAL_FORMAT[channel], colour: ((await readBrand(tx)).colour ?? NEW.colour).toUpperCase() };
+  const was = now ?? { ...NEW, name: "", videoId: null, videoName: null, pictureId: null, toCheck: false, format: USUAL_FORMAT[channel], colour: ((await readBrand(tx)).colour ?? NEW.colour).toUpperCase() };
   const pick = <T>(value: unknown, current: T, read: (raw: unknown) => T): T => (value === undefined ? current : read(value));
   const words = (label: string, maxLength: number) => (raw: unknown) => optionalString(raw, label, { maxLength }) ?? "";
   const next = {
@@ -144,9 +146,9 @@ export async function saveAd(tx: OrgTx, idInput: unknown, input: Record<string, 
   return getAd(tx, saved.rows[0].id);
 }
 
-/** Another ad like one there is (MKT17), picture and all, with anything in `changes` different. It starts as being made, with no day. */
+/** Another ad like one there is (MKT17), picture, clip and all, with anything in `changes` different. It starts as being made, with no day. */
 export async function copyAd(tx: OrgTx, idInput: unknown, changes: Record<string, unknown>, ai: { key: string } | null = null): Promise<Ad> {
-  const { id, name, campaignId, channel, format, headline, body, button, link, layout, colour, pictureId } = await getAd(tx, idInput);
+  const { id, name, campaignId, channel, format, headline, body, button, link, layout, colour, pictureId, videoId, videoName } = await getAd(tx, idInput);
   const made = await saveAd(tx, null, { campaignId, channel, format, headline, body, button, link, layout, colour, name: `${name.slice(0, 93)} (copy)`, stage: "draft", ...changes }, ai);
   if (pictureId && !made.pictureId) {
     await tx.query(
@@ -155,9 +157,7 @@ export async function copyAd(tx: OrgTx, idInput: unknown, changes: Record<string
       [made.id, id, tx.actor.email],
     );
   }
-  await tx.query(`insert into marketing_ad_videos (ad_id, content, created_by_email)
-    select $1, content, $3 from marketing_ad_videos where ad_id = $2
-    on conflict (ad_id) do nothing`, [made.id, id, tx.actor.email]);
+  if (videoId && !made.videoId) await tx.query("update marketing_ads set video_id = $2, video_name = $3 where id = $1", [made.id, videoId, videoName]);
   return getAd(tx, made.id);
 }
 
@@ -178,6 +178,19 @@ export async function setAdPicture(tx: OrgTx, idInput: unknown, file: { fileName
     ad.id, checked.fileName, checked.contentType, file.content.length, Buffer.from(file.content), tx.actor.email,
   ]);
   await writeAuditEvent(tx, { eventType: "marketing.ad_picture_added", entityType: "marketing_ad", entityId: ad.id, details: { fileName: checked.fileName } });
+  return getAd(tx, ad.id);
+}
+
+/** Which clip an ad uses (MKT18), or none. One marked ready goes back to being made, as what it looks like has changed. */
+export async function setAdVideo(tx: OrgTx, idInput: unknown, version: unknown, video: { id: string; name: string } | null): Promise<Ad> {
+  const ad = await getAd(tx, idInput);
+  const saved = await tx.query(
+    `update marketing_ads set video_id = $3, video_name = $4, stage = case when stage = 'ready' then 'draft' else stage end, version = version + 1, updated_at = now()
+      where id = $1 and version::text = $2`,
+    [ad.id, String(version), video?.id ?? null, video?.name ?? null],
+  );
+  if (!saved.rowCount) throw new ConflictError("Someone changed this ad since you opened it. Open it again to see their changes.");
+  await writeAuditEvent(tx, { eventType: video ? "marketing.ad_video_added" : "marketing.ad_video_removed", entityType: "marketing_ad", entityId: ad.id, details: { fileName: video?.name ?? ad.videoName } });
   return getAd(tx, ad.id);
 }
 

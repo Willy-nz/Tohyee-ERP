@@ -60,6 +60,7 @@ export function adNeeds(ad: { format: AdFormat; layout: AdLayout; headline: stri
     check(searchLines(ad.body), "descriptions", SEARCH_AD_LIMITS.descriptions, SEARCH_AD_LIMITS.body);
     return needs;
   }
+  // A clip is already finished: words and all.
   if (ad.hasVideo) return needs;
   // A finished picture already has its words on it.
   if (!ad.headline.trim() && ad.layout !== "picture") needs.push("a headline");

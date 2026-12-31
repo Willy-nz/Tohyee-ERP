@@ -21,14 +21,12 @@ which area.
     when it has what it needs: a search ad takes several headlines and
     descriptions, as Google asks. Make another like it copies one, picture and
     all.
-  - **Video previews:** upload an MP4 up to 10 MB to an ad, play and seek with
-    native controls, inspect approximate safe-area guides, and download the
-    original. Videos stay in the organisation database and backups; viewers
-    can play them and bookkeepers can replace or remove them. Media changes
-    return the ad to draft; copying an ad includes its video. The browser must
-    support its codec (H.264/AAC recommended). No transcoding, caption burn-in,
-    or fetching videos from Instagram links.
-  - **Finding ads:** search names, captions and campaigns, filter by channel,
+  - **Video:** choose a clip from the linked BooBooHome's Work folder, play it
+    with the caption beside it, see roughly where Instagram and the like put
+    their buttons, and download the original. The clip stays in BooBooHome:
+    Tohyee keeps only which one it is. What plays depends on the browser. No
+    video editing.
+  - **Finding ads:** search names, headlines, captions and campaigns, filter by channel,
     campaign or AI review, and switch between the stage board and a gallery.
     The editor shows a caption count and keeps duplicate/delete in More actions.
   - **Calendar:** a month of planned ads. Drag one to another day, or use Move
