@@ -8,7 +8,7 @@ import { todayInBrowser } from "@/lib/format";
 import type { MarketingFigures } from "@/lib/marketing/figures";
 import { nextPlan } from "@/lib/marketing/next";
 import { type PlanItem, planItems } from "@/lib/marketing/plan";
-import { datesWords, NewPostButton, PlanCard, StatusBadge, useAds, useCampaigns, usePosts } from "./shared";
+import { datesWords, NewPostButton, PlanCard, StatusBadge, useAds, useCampaigns, usePosts, whole } from "./shared";
 import { VERDICT_WORDS } from "@/lib/marketing/verdicts";
 import { AskAiButton } from "./ai-brief";
 import { BoostList } from "./working";
@@ -28,14 +28,46 @@ export function MarketingHome({ organisationId }: { organisationId: string }) {
   const next = nextPlan(all, todayInBrowser());
   const up = new Set(suggested.data?.postIds ?? []);
   const gone = all.filter((item) => item.post && up.has(item.post.id));
-  const jobs: Array<[string, PlanItem[]]> = [["Has this gone up?", gone], ["Put up today", next.putUp.filter((item) => !gone.includes(item))], ["Check what your AI made", next.check], ["Finish: its day is close or gone", next.finish]];
-  const doing = jobs.some(([, list]) => list.length);
+  const jobs: Array<[string, PlanItem[], boolean]> = [
+    ["Has this gone up?", gone, true],
+    ["Put up today", next.putUp.filter((item) => !gone.includes(item)), false],
+    ["Check what your AI made", next.check, false],
+    ["Finish: its day is close or gone", next.finish, true],
+  ];
+  const todoCount = jobs.reduce((sum, [, list]) => sum + list.length, 0);
+  const doing = todoCount > 0;
   const loaded = posts.data !== null && ads.data !== null;
   const starting = campaigns.data && loaded && campaigns.data.campaigns.length === 0 && all.length === 0;
+  const runningCount = now.filter((campaign) => campaign.status === "active").length;
+  const totalViews = figures.data && figures.data.figures.views.length ? figures.data.figures.views.reduce((sum, entry) => sum + entry.views, 0) : null;
   return (
     <>
       <PageHeader title="Marketing" actions={can("bookkeeper") ? <><AskAiButton organisationId={organisationId} /><NewPostButton organisationId={organisationId} /></> : null} />
       {problem ? <Notice tone="error">{problem}</Notice> : null}
+      {!starting && loaded ? (
+        <section className={styles.pulse} aria-label="Marketing overview">
+          <Link href="/marketing/calendar" className={`${styles.pulseCard} ${doing ? styles.pulseAttention : styles.pulseAccent}`}>
+            <span className={styles.pulseLabel}>To do</span>
+            <span className={styles.pulseValue}>{todoCount}</span>
+            <span className={styles.pulseNote}>{doing ? "Posts and ads needing action" : "All caught up"}</span>
+          </Link>
+          <Link href="/marketing/calendar" className={styles.pulseCard}>
+            <span className={styles.pulseLabel}>Coming up</span>
+            <span className={styles.pulseValue}>{next.coming.length}</span>
+            <span className={styles.pulseNote}>{next.loose.length ? `${next.loose.length} without a day yet` : "Scheduled on calendar"}</span>
+          </Link>
+          <Link href="/marketing/campaigns" className={styles.pulseCard}>
+            <span className={styles.pulseLabel}>Campaigns</span>
+            <span className={styles.pulseValue}>{now.length}</span>
+            <span className={styles.pulseNote}>{runningCount ? `${runningCount} running now` : "Planned"}</span>
+          </Link>
+          <Link href="/marketing/views" className={styles.pulseCard}>
+            <span className={styles.pulseLabel}>Views, last 28 days</span>
+            <span className={styles.pulseValue}>{totalViews !== null ? whole(totalViews) : "—"}</span>
+            <span className={styles.pulseNote}>{figures.data?.figures.views.length ? `${figures.data.figures.views.length} ${figures.data.figures.views.length === 1 ? "channel" : "channels"} connected` : "Connect in Analytics"}</span>
+          </Link>
+        </section>
+      ) : null}
       {starting && can("bookkeeper") ? (
         <Card title="Getting started">
           <ol className={styles.steps}>
@@ -49,9 +81,16 @@ export function MarketingHome({ organisationId }: { organisationId: string }) {
       {doing ? (
         <Card title="To do">
           <div className={styles.columns}>
-            {jobs.filter(([, list]) => list.length).map(([title, list]) => (
+            {jobs.filter(([, list]) => list.length).map(([title, list, warn]) => (
               <section key={title} aria-label={title}>
-                <h3 className={styles.job}>{title}{list.length > 4 ? ` (4 of ${list.length})` : ""}</h3>
+                <h3 className={styles.job}>
+                  <span className={styles.jobTitle}>
+                    <span className={`${styles.jobDot} ${warn ? styles.jobDotWarn : ""}`} aria-hidden="true" />
+                    {title}
+                    <span className={styles.jobCount}>{list.length}</span>
+                  </span>
+                  {list.length > 4 ? <Link href="/marketing/calendar" className={styles.jobMore}>See all</Link> : null}
+                </h3>
                 {list.slice(0, 4).map((item) => <PlanCard key={item.key} organisationId={organisationId} item={item} />)}
               </section>
             ))}

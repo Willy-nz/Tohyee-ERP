@@ -27,7 +27,7 @@ export function ViewTotals({ figures }: { figures: MarketingFigures }) {
           <div key={entry.source} className={styles.figure}>
             <span className={styles.quiet}>{SOURCE_WORDS[entry.source]}</span>
             <strong>{whole(entry.views)}</strong>
-            <span className={change !== null && change < 0 ? styles.down : change ? styles.up : styles.quiet}>{change === null ? "No earlier days to compare" : change === 0 ? "Same as before" : `${change > 0 ? "Up" : "Down"} ${Math.abs(change)}%`}</span>
+            <span className={change !== null && change < 0 ? `${styles.trend} ${styles.down}` : change ? `${styles.trend} ${styles.up}` : styles.quiet}>{change === null ? "No earlier days to compare" : change === 0 ? "Same as before" : `${change > 0 ? "Up" : "Down"} ${Math.abs(change)}%`}</span>
             {entry.loadedTo < figures.to ? <span className={styles.quiet}>Loaded to {formatDate(entry.loadedTo)}</span> : null}
           </div>
         );

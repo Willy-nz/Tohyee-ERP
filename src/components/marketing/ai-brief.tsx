@@ -64,7 +64,19 @@ export function SendToAi({ brief }: { brief: string }) {
   const said = copied?.brief === brief ? copied.worked : null;
   async function copy() {
     try {
-      await navigator.clipboard.writeText(brief);
+      if (navigator.clipboard) {
+        await navigator.clipboard.writeText(brief);
+      } else {
+        const box = document.createElement("textarea");
+        box.value = brief;
+        box.style.position = "fixed";
+        box.style.opacity = "0";
+        document.body.append(box);
+        box.select();
+        const done = document.execCommand("copy");
+        box.remove();
+        if (!done) throw new Error("Not copied.");
+      }
       setCopied({ brief, worked: true });
     } catch {
       setCopied({ brief, worked: false });
@@ -78,7 +90,7 @@ export function SendToAi({ brief }: { brief: string }) {
       <div className={voice.send}>
         <a className={`${ui.button} ${ui.primary}`} href={claudeLink(brief, "web")} target="_blank" rel="noopener noreferrer">Open in Claude</a>
         <a className={`${ui.button} ${ui.secondary}`} href={claudeLink(brief, "app")}>Open the Claude app</a>
-        <Button variant="secondary" onClick={() => void copy()}>Copy instead</Button>
+        <Button variant="secondary" onClick={() => void copy()}>Copy for another AI</Button>
       </div>
       <div className={styles.between}>
         <Link href="/operations/ai">How to connect an AI</Link>

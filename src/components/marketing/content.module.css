@@ -17,16 +17,17 @@
 .kinds button:hover { border-color: var(--kind); }
 .kinds button:disabled { opacity: 0.6; cursor: default; }
 
-.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-sm); }
 .switch, .filters { display: flex; flex-wrap: wrap; gap: 6px; }
-.switch button, .filters button { min-height: 32px; padding: 4px 12px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text); font: inherit; font-size: 0.8125rem; cursor: pointer; }
-.switch button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+.switch button, .filters button { min-height: 32px; padding: 4px 12px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text); font: inherit; font-size: 0.8125rem; cursor: pointer; transition: border-color 120ms ease, background-color 120ms ease; }
+.switch button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 650; }
 .filters button[aria-pressed="true"] { border-color: var(--kind); background: color-mix(in srgb, var(--kind) 14%, var(--surface)); }
 .filters button[aria-pressed="false"] { border-style: dashed; }
 .filters button[aria-pressed="false"] .kind { color: var(--text-muted); text-decoration: line-through; }
 .bar input[type="search"] { flex: 1 1 200px; min-width: 0; }
 
-.item { display: flex; align-items: flex-start; gap: 6px; padding: 4px 6px; border-left: 4px solid var(--kind); border-radius: 4px; background: color-mix(in srgb, var(--kind) 14%, var(--surface)); font-size: 0.8125rem; }
+.item { display: flex; align-items: flex-start; gap: 6px; padding: 5px 7px; border-left: 3px solid var(--kind); border-radius: 6px; background: color-mix(in srgb, var(--kind) 13%, var(--surface)); font-size: 0.8125rem; transition: background-color 120ms ease, transform 120ms ease; }
+.item:hover { background: color-mix(in srgb, var(--kind) 20%, var(--surface)); }
 .item[draggable="true"] { cursor: grab; }
 .item a { flex: 1; min-width: 0; color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
 .item a:hover { text-decoration: underline; }

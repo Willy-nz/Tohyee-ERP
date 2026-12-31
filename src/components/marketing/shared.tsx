@@ -54,7 +54,7 @@ export function MarkBadge({ mark, word, short = false }: { mark: PlanMark; word:
 export function PlanCard({ organisationId, item }: { organisationId: string; item: PlanItem }) {
   if (item.ad) return <AdCard organisationId={organisationId} ad={item.ad} />;
   return (
-    <Link href={item.href} className={styles.ad}>
+    <Link href={item.href} className={`${styles.ad} ${own[item.kind]} ${styles.postCard}`}>
       <KindBadge kind={item.kind} />
       <span className={styles.adWords}>
         <strong>{item.title}</strong>

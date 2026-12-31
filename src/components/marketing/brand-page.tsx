@@ -71,19 +71,27 @@ function Sections({ organisationId, first }: { organisationId: string; first: Ma
     document.getElementById(headId(key))?.focus();
   }
 
+  const filledCount = BRAND_SECTIONS.filter(({ key }) => brandLines(brand[key]).length > 0).length;
   return (
     <>
       {saved ? <Notice tone="success">{saved}</Notice> : null}
       {!open ? <FormError error={error} /> : null}
+      <div className={voice.progress} aria-label="Brand completeness">
+        <span><strong>{filledCount} of {BRAND_SECTIONS.length}</strong> brand notes filled in</span>
+        <span className={voice.progressBar} aria-hidden="true">
+          <span className={voice.progressFill} style={{ width: `${Math.round((filledCount / BRAND_SECTIONS.length) * 100)}%` }} />
+        </span>
+      </div>
       <div className={voice.sections}>
         {BRAND_SECTIONS.map(({ key, title, max, example }) => {
           const shown = open?.key === key ? open : null;
+          const firstLine = brandLines(brand[key])[0] ?? null;
           return (
             <div key={key} className={voice.section}>
               <h2>
                 <button type="button" id={headId(key)} className={voice.head} aria-expanded={shown !== null} onClick={() => void show(shown ? null : key)}>
-                  <strong>{title}</strong>
-                  <span className={voice.first}>{shown ? "" : (brandLines(brand[key])[0] ?? "Empty")}</span>
+                  <strong><span className={`${voice.dot} ${firstLine ? voice.dotFilled : ""}`} aria-hidden="true" />{title}</strong>
+                  <span className={voice.first}>{shown ? "" : (firstLine ?? "Empty")}</span>
                   <ChevronDown size={18} className={voice.chevron} aria-hidden="true" />
                 </button>
               </h2>
