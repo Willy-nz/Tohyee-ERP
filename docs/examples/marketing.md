@@ -66,3 +66,12 @@ Nothing here posts to the books.
 - **MKT17 Another like it.** Copying "Square" makes "Square (copy)" with the same
   words, look, campaign and picture, being made, with no day. "Square" is left
   as it is.
+
+- **MKT18 Private video previews.** A bookkeeper uploads a 10 MB-or-smaller
+  MP4 to a Reel draft. Viewers can read it but cannot replace it. A stale ad
+  version refuses replacement. Byte range 4–7 returns four bytes with status
+  206; an out-of-bounds range returns 416. Copying the ad copies its video;
+  replacing or removing a video sends it back to draft. The browser previews
+  the original file, not an edited/rendered video. Container checks do not
+  prove playback: unsupported codecs show a visible error. Tests:
+  `tests/unit/marketing-video.test.ts`, `tests/integration/marketing.test.ts`.

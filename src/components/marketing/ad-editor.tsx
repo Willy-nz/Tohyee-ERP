@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useRef, useState } from "react";
+import { MoreMenu } from "@/components/more-menu";
+import { VideoPreview, videoUrl } from "./video-preview";
 import { useConfirm } from "@/components/confirm-dialog";
 import { DateInput } from "@/components/date-input";
 import { useApiData } from "@/components/hooks";
@@ -42,6 +44,8 @@ function Form({ organisationId, ad, said, onSaved }: { organisationId: string; a
   const confirm = useConfirm();
   const campaigns = useCampaigns(organisationId).data?.campaigns ?? [];
   const [form, setForm] = useState(() => typed(ad));
+  const [videoId, setVideoId] = useState(ad.videoId);
+  const [version, setVersion] = useState(ad.version);
   const [pictureId, setPictureId] = useState(ad.pictureId);
   const [picture, setPicture] = useState<HTMLImageElement | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -71,7 +75,7 @@ function Form({ organisationId, ad, said, onSaved }: { organisationId: string; a
     let stopped = false;
     void document.fonts.ready.then(() => { if (!stopped) draw(); });
     return () => { stopped = true; };
-  }, [format, layout, colour, headline, button, picture]);
+  }, [format, layout, colour, headline, button, picture, videoId]);
 
   async function run(what: string, work: () => Promise<void>) {
     setBusy(what);
@@ -89,7 +93,7 @@ function Form({ organisationId, ad, said, onSaved }: { organisationId: string; a
   const setChannel = (channel: AdChannel) => { setMessage(null); setForm({ ...form, channel, format: form.format === USUAL_FORMAT[form.channel] ? USUAL_FORMAT[channel] : form.format }); };
   const saveAs = (stage: AdStage) =>
     void run("save", async () => {
-      const saved = await api<{ ad: Ad }>(`/api/marketing/ads/${ad.id}`, { method: "PATCH", body: { organisationId, version: ad.version, ...form, stage, campaignId: form.campaignId || null, plannedOn: form.plannedOn || null } });
+      const saved = await api<{ ad: Ad }>(`/api/marketing/ads/${ad.id}`, { method: "PATCH", body: { organisationId, version, ...form, stage, campaignId: form.campaignId || null, plannedOn: form.plannedOn || null } });
       unsaved.saved();
       onSaved(saved.ad);
     });
@@ -111,6 +115,22 @@ function Form({ organisationId, ad, said, onSaved }: { organisationId: string; a
       setPictureId(answer.ad.pictureId);
     });
   };
+  const changeVideo = (file?: File) => void run("video", async () => {
+    if (file && file.size > 10 * 1024 * 1024) throw new Error("Choose an MP4 up to 10 MB.");
+    if (!file && !(await confirm("Remove this video? The ad will need checking again."))) return;
+    const body = new FormData();
+    body.set("organisationId", organisationId);
+    body.set("version", String(version));
+    if (file) body.set("file", file);
+    const endpoint = `/api/marketing/ads/${ad.id}/video`;
+    const response = await fetch(file ? endpoint : `${endpoint}?organisationId=${encodeURIComponent(organisationId)}&version=${version}`, file ? { method: "POST", body } : { method: "DELETE" });
+    const answer = await response.json() as { ad?: Ad; error?: string };
+    if (!response.ok || !answer.ad) throw new Error(answer.error ?? "The video couldn't be saved. Try again.");
+    setVideoId(answer.ad.videoId);
+    setVersion(answer.ad.version);
+    setForm((current) => ({ ...current, stage: answer.ad!.stage }));
+    setMessage(file ? "Video saved. Play it through before marking it ready." : "Video removed.");
+  });
   const download = () =>
     void run("download", async () => {
       const blob = await new Promise<Blob | null>((done) => canvas.current?.toBlob(done, "image/png"));
@@ -127,7 +147,7 @@ function Form({ organisationId, ad, said, onSaved }: { organisationId: string; a
       setMessage("Words copied.");
     });
   async function remove() {
-    if (!(await confirm("Remove this ad and its picture? This can't be undone."))) return;
+    if (!(await confirm("Remove this ad and its media? This can't be undone."))) return;
     await run("remove", async () => {
       await api(`/api/marketing/ads/${ad.id}`, { method: "DELETE", query: { organisationId } });
       unsaved.saved();
@@ -136,7 +156,7 @@ function Form({ organisationId, ad, said, onSaved }: { organisationId: string; a
   }
 
   const words = form.format === "words";
-  const needs = adNeeds({ ...form, hasPicture: pictureId !== null });
+  const needs = adNeeds({ ...form, hasPicture: pictureId !== null, hasVideo: videoId !== null });
   /** How a search ad's lines are going: how many, and which is too long. */
   const lines = (value: string, { least, most }: { least: number; most: number }, limit: number) => {
     const all = searchLines(value);
@@ -146,12 +166,13 @@ function Form({ organisationId, ad, said, onSaved }: { organisationId: string; a
   const place = PUT_UP_AT[form.channel];
   return (
     <form onSubmit={save} className={styles.form}>
+      <Link href="/marketing/ads" className={styles.back}>← Ads</Link>
       <PageHeader title={ad.name} actions={edit ? <Button type="submit" disabled={busy !== null}>{busy === "save" ? "Saving…" : "Save"}</Button> : null} />
       <FormError error={error} />
       {message ? <Notice tone="success">{message}</Notice> : null}
-      <fieldset disabled={!edit} className={styles.editor}>
-        <div className={ui.stack}>
-          <Card title={words ? "Words" : "Words and picture"}>
+      <div className={styles.editor}>
+        <fieldset disabled={!edit || busy !== null} className={`${ui.stack} ${styles.editFields}`}>
+          <Card title={words ? "Search ad" : "Content"}>
             <div className={ui.stack}>
               {ad.toCheck ? <Notice>Your AI made or changed this. Check the words, the picture and anything it says about the product before you use it.</Notice> : null}
               {ad.toCheck && ad.note ? <p className={ui.muted}>It said: {ad.note}</p> : null}
@@ -161,11 +182,11 @@ function Form({ organisationId, ad, said, onSaved }: { organisationId: string; a
                   {needs.length ? <span className={styles.quiet}>First it needs {needs.join(" and ")}.</span> : null}
                 </div>
               ) : null}
-              {words || form.layout !== "picture" ? <Field label={words ? "Headlines" : "Big words on the picture"} hint={words ? lines(form.headline, SEARCH_AD_LIMITS.headlines, SEARCH_AD_LIMITS.headline) : undefined}><textarea rows={words ? 5 : 2} value={form.headline} onChange={set("headline")} maxLength={500} placeholder={words ? "Paw print necklaces\nHandmade in New Zealand\nMade from their own print" : "Their paw print, always with you"} /></Field> : null}
-              {!words && form.layout !== "picture" ? <Field label="Button on the picture"><input value={form.button} onChange={set("button")} maxLength={30} placeholder="Shop now" /></Field> : null}
-              <Field label={words ? "Descriptions" : "Words with the post"} hint={words ? lines(form.body, SEARCH_AD_LIMITS.descriptions, SEARCH_AD_LIMITS.body) : undefined}><textarea rows={words ? 3 : 6} value={form.body} onChange={set("body")} maxLength={2200} /></Field>
+              {words || (!videoId && form.layout !== "picture") ? <Field label={words ? "Headlines" : "Big words on the picture"} hint={words ? lines(form.headline, SEARCH_AD_LIMITS.headlines, SEARCH_AD_LIMITS.headline) : undefined}><textarea rows={words ? 5 : 2} value={form.headline} onChange={set("headline")} maxLength={500} placeholder={words ? "Paw print necklaces\nHandmade in New Zealand\nMade from their own print" : "Their paw print, always with you"} /></Field> : null}
+              {!words && !videoId && form.layout !== "picture" ? <Field label="Button on the picture"><input value={form.button} onChange={set("button")} maxLength={30} placeholder="Shop now" /></Field> : null}
+              <Field label={words ? "Descriptions" : "Caption"} hint={words ? lines(form.body, SEARCH_AD_LIMITS.descriptions, SEARCH_AD_LIMITS.body) : `${form.body.length.toLocaleString()} / 2,200 characters`}><textarea rows={words ? 3 : 6} value={form.body} onChange={set("body")} maxLength={2200} /></Field>
               <Field label="Link"><input value={form.link} onChange={set("link")} maxLength={500} inputMode="url" placeholder="https://" /></Field>
-              {!words ? (
+              {!words && !videoId ? (
                 <div className={styles.fields}>
                   <Field label="Layout"><select value={form.layout} onChange={set("layout")}>{AD_LAYOUTS.map((name) => <option key={name} value={name}>{AD_LAYOUT_WORDS[name]}</option>)}</select></Field>
                   <Field label="Colour"><input type="color" value={form.colour} onChange={set("colour")} /></Field>
@@ -174,6 +195,12 @@ function Form({ organisationId, ad, said, onSaved }: { organisationId: string; a
               ) : null}
             </div>
           </Card>
+          {!words ? <Card title="Video">
+            <Field label={videoId ? "Replace video" : "Upload a video"} hint={unsaved.unsaved ? "Save your changes before changing the video." : "MP4, up to 10 MB. H.264 video with AAC audio works on most phones."}>
+              <input type="file" accept="video/mp4,.mp4" disabled={busy !== null || unsaved.unsaved} onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) changeVideo(file); }} />
+            </Field>
+            {videoId ? <Button variant="secondary" disabled={busy !== null || unsaved.unsaved} onClick={() => changeVideo()}>Remove video</Button> : null}
+          </Card> : null}
           <Card title="Plan">
             <div className={styles.fields}>
               <Field label="Name"><input value={form.name} onChange={set("name")} required maxLength={100} /></Field>
@@ -184,14 +211,14 @@ function Form({ organisationId, ad, said, onSaved }: { organisationId: string; a
                 </select>
               </Field>
               <Field label="Where it goes"><select value={form.channel} onChange={(event) => setChannel(event.target.value as AdChannel)}>{AD_CHANNELS.map((name) => <option key={name} value={name}>{AD_CHANNEL_WORDS[name]}</option>)}</select></Field>
-              <Field label="Shape"><select value={form.format} onChange={set("format")}>{AD_FORMATS.map((name) => <option key={name} value={name}>{AD_FORMAT_WORDS[name]}</option>)}</select></Field>
+              {!videoId ? <Field label="Shape"><select value={form.format} onChange={set("format")}>{AD_FORMATS.map((name) => <option key={name} value={name}>{AD_FORMAT_WORDS[name]}</option>)}</select></Field> : null}
               <Field label="Day to put it up"><DateInput value={form.plannedOn} onChange={set("plannedOn")} /></Field>
               <Field label="How far along" hint={needs.length ? `Before it's ready it needs ${needs.join(" and ")}.` : undefined}><select value={form.stage} onChange={set("stage")}>{AD_STAGES.map((name) => <option key={name} value={name}>{AD_STAGE_WORDS[name]}</option>)}</select></Field>
             </div>
             <Field label="Notes"><textarea rows={3} value={form.note} onChange={set("note")} maxLength={2000} /></Field>
             {form.campaignId ? <p><Link href={`/marketing/campaigns/${form.campaignId}`}>Open the campaign</Link></p> : null}
           </Card>
-        </div>
+        </fieldset>
         <section className={styles.preview} aria-label="How it looks">
           {words ? (
             <div className={styles.search}>
@@ -199,21 +226,25 @@ function Form({ organisationId, ad, said, onSaved }: { organisationId: string; a
               <strong>{searchLines(form.headline).slice(0, 3).join(" | ") || "Headlines"}</strong>
               <span>{searchLines(form.body).slice(0, 2).join(" ") || "Descriptions"}</span>
             </div>
-          ) : (
+          ) : videoId ? <VideoPreview key={videoId} src={videoUrl(organisationId, ad.id, videoId)} caption={form.body} channel={AD_CHANNEL_WORDS[form.channel]} /> : (
             <>
               <canvas ref={canvas} role="img" aria-label={`The ad: ${form.headline || "no words yet"}`} />
               {form.body.trim() ? <p className={styles.caption}>{form.body}</p> : null}
             </>
           )}
           <div className={ui.actions}>
-            {!words ? <Button variant="secondary" disabled={busy !== null || (form.layout !== "plain" && pictureId !== null && !picture)} onClick={download}>Download picture</Button> : null}
+            {videoId && !words ? <a className={`${ui.button} ${ui.secondary}`} href={`${videoUrl(organisationId, ad.id, videoId)}&download=1`}>Download video</a> : null}
+            {!words && !videoId ? <Button variant="secondary" disabled={busy !== null || (form.layout !== "plain" && pictureId !== null && !picture)} onClick={download}>Download picture</Button> : null}
             <Button variant="secondary" disabled={busy !== null || !(form.body.trim() || form.link.trim() || (words && form.headline.trim()))} onClick={copy}>Copy words</Button>
-            {edit ? <Button variant="secondary" disabled={busy !== null || unsaved.unsaved} onClick={copyAd}>{busy === "another" ? "Copying…" : "Make another like it"}</Button> : null}
-            {edit ? <Button variant="danger" disabled={busy !== null} onClick={() => void remove()}>Remove</Button> : null}
+            {edit ? <MoreMenu items={[
+              { label: "Make another like it", onSelect: copyAd, disabled: busy !== null || unsaved.unsaved },
+              { label: "Remove ad", onSelect: () => void remove(), danger: true, disabled: busy !== null },
+            ]} /> : null}
           </div>
+          {videoId && !words ? <p className={styles.quiet}>Video plays as uploaded. Caption is copied separately; picture text and shape do not change the video.</p> : null}
           <p className={ui.muted}>Tohyee doesn&apos;t post it for you. {words ? "Copy the words" : "Download it"}, then put it up yourself{place ? <> in <a href={place.url} target="_blank" rel="noreferrer">{place.name}</a></> : null}.</p>
         </section>
-      </fieldset>
+      </div>
     </form>
   );
 }

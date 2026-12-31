@@ -48,7 +48,7 @@ export const VIEW_PERIODS = [7, 28, 90] as const;
 export type ViewPeriod = (typeof VIEW_PERIODS)[number];
 
 /** What a made ad still needs before it can be used, in words; empty when nothing. */
-export function adNeeds(ad: { format: AdFormat; layout: AdLayout; headline: string; body: string; hasPicture: boolean }): string[] {
+export function adNeeds(ad: { format: AdFormat; layout: AdLayout; headline: string; body: string; hasPicture: boolean; hasVideo?: boolean }): string[] {
   const needs: string[] = [];
   if (ad.format === "words") {
     const check = (lines: string[], what: string, count: { least: number; most: number }, letters: number) => {
@@ -60,6 +60,7 @@ export function adNeeds(ad: { format: AdFormat; layout: AdLayout; headline: stri
     check(searchLines(ad.body), "descriptions", SEARCH_AD_LIMITS.descriptions, SEARCH_AD_LIMITS.body);
     return needs;
   }
+  if (ad.hasVideo) return needs;
   // A finished picture already has its words on it.
   if (!ad.headline.trim() && ad.layout !== "picture") needs.push("a headline");
   if (ad.layout !== "plain" && !ad.hasPicture) needs.push("a picture");

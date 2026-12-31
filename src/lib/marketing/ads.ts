@@ -33,12 +33,13 @@ export type Ad = {
   toCheck: boolean;
   /** Its picture; changes when the picture does. */
   pictureId: string | null;
+  videoId: string | null;
   version: number;
 };
 
 const SELECT = `select a.id::text, a.campaign_id::text as "campaignId", c.name as "campaignName", a.name, a.channel, a.format, a.stage, a.headline, a.body, a.button, a.link, a.note,
-    a.layout, a.colour, a.planned_on::text as "plannedOn", a.made_by_ai and a.stage <> 'ready' as "toCheck", p.id::text as "pictureId", a.version
-  from marketing_ads a left join crm_campaigns c on c.id = a.campaign_id left join marketing_ad_pictures p on p.ad_id = a.id`;
+    a.layout, a.colour, a.planned_on::text as "plannedOn", a.made_by_ai and a.stage <> 'ready' as "toCheck", p.id::text as "pictureId", v.id::text as "videoId", a.version
+  from marketing_ads a left join crm_campaigns c on c.id = a.campaign_id left join marketing_ad_pictures p on p.ad_id = a.id left join marketing_ad_videos v on v.ad_id = a.id`;
 
 export async function listAds(tx: OrgTx, filter: { campaignId?: unknown; stage?: unknown; toCheck?: unknown; from?: unknown; to?: unknown } = {}): Promise<Ad[]> {
   await requireMarketing(tx);
@@ -66,7 +67,7 @@ export async function getAd(tx: OrgTx, idInput: unknown): Promise<Ad> {
   return ad;
 }
 
-const NEW: Omit<Ad, "id" | "campaignName" | "pictureId" | "version" | "name" | "toCheck"> = {
+const NEW: Omit<Ad, "id" | "campaignName" | "pictureId" | "videoId" | "version" | "name" | "toCheck"> = {
   campaignId: null, channel: "instagram", format: "square", stage: "idea", headline: "", body: "", button: "", link: "", note: "", layout: "photo", colour: "#1F5FAE", plannedOn: null,
 };
 
@@ -96,7 +97,7 @@ export async function saveAd(tx: OrgTx, idInput: unknown, input: Record<string, 
   if (now && input.version !== undefined && input.version !== now.version) throw new ConflictError("Someone changed this ad since you opened it. Open it again to see their changes.");
   const channel = now || input.channel === undefined ? NEW.channel : requireOneOf(input.channel, "channel", AD_CHANNELS);
   // A new one starts in the organisation's own colour and its place's usual shape.
-  const was = now ?? { ...NEW, name: "", pictureId: null, toCheck: false, format: USUAL_FORMAT[channel], colour: ((await readBrand(tx)).colour ?? NEW.colour).toUpperCase() };
+  const was = now ?? { ...NEW, name: "", videoId: null, pictureId: null, toCheck: false, format: USUAL_FORMAT[channel], colour: ((await readBrand(tx)).colour ?? NEW.colour).toUpperCase() };
   const pick = <T>(value: unknown, current: T, read: (raw: unknown) => T): T => (value === undefined ? current : read(value));
   const words = (label: string, maxLength: number) => (raw: unknown) => optionalString(raw, label, { maxLength }) ?? "";
   const next = {
@@ -123,7 +124,7 @@ export async function saveAd(tx: OrgTx, idInput: unknown, input: Record<string, 
   if (remade && now?.stage === "ready") next.stage = "draft";
   if (next.campaignId && next.campaignId !== was.campaignId) await getCampaign(tx, next.campaignId);
   if (next.stage === "ready") {
-    const needs = adNeeds({ ...next, hasPicture: was.pictureId !== null });
+    const needs = adNeeds({ ...next, hasPicture: was.pictureId !== null, hasVideo: was.videoId !== null });
     if (needs.length) throw new ValidationError(`Before it's ready it needs ${needs.join(" and ")}.`);
   }
   const values = [next.campaignId, next.name, next.channel, next.format, next.stage, next.headline, next.body, next.button, next.link, next.note, next.layout, next.colour, next.plannedOn];
@@ -154,6 +155,9 @@ export async function copyAd(tx: OrgTx, idInput: unknown, changes: Record<string
       [made.id, id, tx.actor.email],
     );
   }
+  await tx.query(`insert into marketing_ad_videos (ad_id, content, created_by_email)
+    select $1, content, $3 from marketing_ad_videos where ad_id = $2
+    on conflict (ad_id) do nothing`, [made.id, id, tx.actor.email]);
   return getAd(tx, made.id);
 }
 

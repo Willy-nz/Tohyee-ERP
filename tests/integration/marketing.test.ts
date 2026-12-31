@@ -4,6 +4,7 @@ import path from "node:path";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import * as adRoute from "@/app/api/marketing/ads/[adId]/route";
 import * as adsRoute from "@/app/api/marketing/ads/route";
+import * as videoRoute from "@/app/api/marketing/ads/[adId]/video/route";
 import * as pictureRoute from "@/app/api/marketing/ads/[adId]/picture/route";
 import * as copyRoute from "@/app/api/marketing/ads/[adId]/copy/route";
 import * as brandRoute from "@/app/api/marketing/brand/route";
@@ -248,6 +249,38 @@ describeWithDatabase("Marketing (MKT1-MKT9)", () => {
     expect((await use<Detail>("get_marketing_campaign", { campaignId })).budgetLeft).toBe("280.00");
     await use("update_marketing_campaign", { campaignId, paid: [{ source: "google", id: "77" }, { source: "meta", id: "11" }] });
     expect((await use<Detail>("get_marketing_campaign", { campaignId })).budgetLeft).toBe("129.70");
+  });
+
+  it("MKT18 stores private video, checks versions and roles, copies it and returns to draft", async () => {
+    const made = await as((tx) => saveAd(tx, null, { name: "Reel", format: "story" }));
+    const bytes = new Uint8Array([0,0,0,24,102,116,121,112,105,115,111,109,0,0,0,0,105,115,111,109,109,112,52,50]);
+    const upload = async (who: SessionUser, version: number) => {
+      const form = new FormData();
+      form.set("organisationId", ORG); form.set("version", String(version)); form.set("file", new File([bytes], "reel.mp4"));
+      return videoRoute.POST(new Request(`http://localhost/api/marketing/ads/${made.id}/video`, { method: "POST", body: form, headers: { cookie: await sessionCookieFor(who), origin: "http://localhost" } }), params({ adId: made.id }));
+    };
+    expect((await upload(viewer, made.version)).status).toBe(403);
+    const added = await (await upload(owner, made.version)).json();
+    expect(added.ad).toMatchObject({ stage: "draft", version: made.version + 1 });
+    expect(added.ad.videoId).toBeTruthy();
+    expect((await upload(owner, made.version)).status).toBe(409);
+    const request = await look(viewer, `/api/marketing/ads/${made.id}/video`);
+    request.headers.set("range", "bytes=4-7");
+    const shown = await videoRoute.GET(request, params({ adId: made.id }));
+    expect(shown.status).toBe(206);
+    expect(Array.from(new Uint8Array(await shown.arrayBuffer()))).toEqual([102,116,121,112]);
+    const ready = await as((tx) => saveAd(tx, made.id, { stage: "ready", version: added.ad.version }));
+    const copied = await (await copyRoute.POST(await send(owner, "POST", `/api/marketing/ads/${made.id}/copy`, {}), params({ adId: made.id }))).json();
+    expect(copied.ad.videoId).toBeTruthy();
+    expect(copied.ad.videoId).not.toBe(ready.videoId);
+    const removed = await videoRoute.DELETE(apiRequest(`/api/marketing/ads/${made.id}/video?organisationId=${ORG}&version=${ready.version}`, { method: "DELETE", cookie: await sessionCookieFor(owner) }), params({ adId: made.id }));
+    expect((await removed.json()).ad).toMatchObject({ videoId: null, stage: "draft" });
+    expect((await videoRoute.GET(await look(viewer, `/api/marketing/ads/${made.id}/video`), params({ adId: made.id }))).status).toBe(404);
+    // An unrelated organisation cannot read the media through its own route context.
+    const outsider = await createTestUser("marketing-outsider@example.com");
+    expect((await videoRoute.GET(await look(outsider, `/api/marketing/ads/${copied.ad.id}/video`), params({ adId: copied.ad.id }))).status).toBe(403);
+    for (const id of [made.id, copied.ad.id]) await adRoute.DELETE(apiRequest(`/api/marketing/ads/${id}?organisationId=${ORG}`, { method: "DELETE", cookie: await sessionCookieFor(owner) }), params({ adId: id }));
+    expect((await as((tx) => tx.query("select 1 from marketing_ad_videos where ad_id = $1", [copied.ad.id]))).rowCount).toBe(0);
   });
 
   it("removing an ad takes its picture; turning Marketing off keeps the rest", async () => {

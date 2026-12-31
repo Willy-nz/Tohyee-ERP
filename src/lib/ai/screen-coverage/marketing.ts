@@ -2,6 +2,8 @@ import type { ScreenCoverage } from "@/lib/ai/screen-coverage";
 
 /** Marketing: part of SCREEN_COVERAGE. */
 export const MARKETING_COVERAGE: Record<string, ScreenCoverage> = {
+  "POST /api/marketing/ads/[adId]/video": { person: "A person selects the local video file; AI video upload is not implemented." },
+  "DELETE /api/marketing/ads/[adId]/video": { person: "A person confirms removal of the video; AI video removal is not implemented." },
   "PATCH /api/marketing/settings": {"person": "Turning a module on or off is an admin's choice."},
   "POST /api/marketing/campaigns": {"tool": "create_marketing_campaign"},
   "PATCH /api/marketing/campaigns/[campaignId]": {"tool": "update_marketing_campaign"},

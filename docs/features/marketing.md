@@ -4,7 +4,7 @@ Part of the [feature scope](../FEATURES.md): what "built" means, and which file 
 which area.
 
 - **Marketing** (its own app at `/marketing`, off until an admin turns it on in
-  Settings › Modules; MKT1-MKT17, tenant migrations 0364 and 0367, not yet reviewed):
+  Settings › Modules; MKT1-MKT18, tenant migrations 0364, 0367 and 0368, not yet reviewed):
   plan campaigns, make ads, see them on a calendar, and see views and what ads
   cost. Viewers can look; bookkeepers and up can change things.
   - **Home** starts with what to do: ads to put up today, to check, and to
@@ -21,6 +21,16 @@ which area.
     when it has what it needs: a search ad takes several headlines and
     descriptions, as Google asks. Make another like it copies one, picture and
     all.
+  - **Video previews:** upload an MP4 up to 10 MB to an ad, play and seek with
+    native controls, inspect approximate safe-area guides, and download the
+    original. Videos stay in the organisation database and backups; viewers
+    can play them and bookkeepers can replace or remove them. Media changes
+    return the ad to draft; copying an ad includes its video. The browser must
+    support its codec (H.264/AAC recommended). No transcoding, caption burn-in,
+    or fetching videos from Instagram links.
+  - **Finding ads:** search names, captions and campaigns, filter by channel,
+    campaign or AI review, and switch between the stage board and a gallery.
+    The editor shows a caption count and keeps duplicate/delete in More actions.
   - **Calendar:** a month of planned ads. Drag one to another day, or use Move
     without a mouse.
   - **What's working:** each ad judged against the organisation's own others,
@@ -34,6 +44,6 @@ which area.
     YouTube, Google Ads, TikTok ads and Google Analytics). YouTube ads are
     bought through Google Ads, so they show there, marked "Video (YouTube)".
   - Not built: putting ads up or boosting from Tohyee, more than one picture in
-    an ad, video, views of the organisation's own unpaid TikTok videos (TikTok
+    an ad, video editing, views of the organisation's own unpaid TikTok videos (TikTok
     gives that to few apps), and matching one ad to its own figures (only
     campaigns are matched).
