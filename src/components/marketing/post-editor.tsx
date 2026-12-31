@@ -191,7 +191,7 @@ function Form({ organisationId, post: first, said, onSaved }: { organisationId: 
           <fieldset className={own.steps} disabled={!edit || busy !== null} aria-label="How far along">
             {POST_STATUSES.map((status) => <button key={status} type="button" aria-pressed={post.status === status} onClick={() => { if (status !== post.status) saveAs(status); }}>{POST_STATUS_WORDS[status]}</button>)}
           </fieldset>
-          <MakeItButton organisationId={organisationId} post={post} />
+          {unsaved.unsaved ? (edit ? <p className={styles.quiet}>Save first to use Make it.</p> : null) : <MakeItButton organisationId={organisationId} post={post} />}
           <PostResults organisationId={organisationId} post={post} onChanged={changed} />
           {videoId ? <VideoPreview key={videoId} src={videoUrl(organisationId, videoId)} caption="" channel={POST_TYPE_WORDS[form.type]} /> : null}
         </section>

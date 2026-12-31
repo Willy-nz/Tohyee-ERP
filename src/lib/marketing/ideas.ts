@@ -3,7 +3,7 @@ import type { OrgTx } from "@/lib/db/org-transaction";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { IDEA_KINDS, type IdeaKind } from "@/lib/marketing/content-rules";
 import { MAX_IDEAS_AT_ONCE } from "@/lib/marketing/idea-import";
-import { cleanIdea, IDEA_LIMITS, type IdeaFields, sameIdeaKey } from "@/lib/marketing/idea-rules";
+import { cleanIdea, type IdeaFields, sameIdeaKey } from "@/lib/marketing/idea-rules";
 import { requireMarketing } from "@/lib/organisations/marketing-switch";
 import { asRecord, optionalBoolean, optionalId, optionalString, requireArray, requireId, requireOneOf } from "@/lib/validation";
 
@@ -76,33 +76,13 @@ async function alreadyHere(tx: OrgTx, kind: IdeaKind, ideas: IdeaFields[], excep
   return new Set(found.rows.map((row) => row.at));
 }
 
-/**
- * The table keeps one of each link, but many reviews share one page's. Later
- * ones keep it in their note instead, so nothing is lost.
- */
-async function shareLinks(tx: OrgTx, kind: IdeaKind, ideas: IdeaFields[], except: string | null = null): Promise<IdeaFields[]> {
-  const links = kind === "save" ? [] : ideas.flatMap(({ link }) => link ?? []);
-  if (!links.length) return ideas;
-  const taken = new Set((await tx.query<{ link: string }>("select link from marketing_ideas where kind = $1 and link = any($2::text[]) and id is distinct from $3::bigint", [kind, links, except])).rows.map((row) => row.link));
-  return ideas.map((idea) => {
-    if (!idea.link) return idea;
-    if (!taken.has(idea.link)) {
-      taken.add(idea.link);
-      return idea;
-    }
-    const note = idea.note.includes(idea.link) ? idea.note : [idea.note, idea.link].filter(Boolean).join("\n");
-    if (note.length > IDEA_LIMITS.note) throw new ValidationError("Another one has that link, and the note has no room to keep it. Shorten the note first.");
-    return { ...idea, link: null, note };
-  });
-}
-
 const DATABASE_NAMES = { body: "body", category: "category", tags: "tags", suits: "suits", caption: "caption", slides: "slides", saidBy: "said_by", source: "source", link: "link", permission: "permission", why: "why", borrow: "borrow", ours: "ours", note: "note", usedBefore: "used_before" } as const satisfies Record<keyof IdeaFields, string>;
 const FIELDS = Object.keys(DATABASE_NAMES) as Array<keyof IdeaFields>;
 const COLUMNS = Object.values(DATABASE_NAMES);
 
 /** Adds them in one go, the first on top. */
 async function insertIdeas(tx: OrgTx, kind: IdeaKind, ideas: IdeaFields[]): Promise<string[]> {
-  const rows = (await shareLinks(tx, kind, ideas)).map((idea, at) => ({ at, ...Object.fromEntries(FIELDS.map((field) => [DATABASE_NAMES[field], idea[field]])) }));
+  const rows = ideas.map((idea, at) => ({ at, ...Object.fromEntries(FIELDS.map((field) => [DATABASE_NAMES[field], idea[field]])) }));
   const types = COLUMNS.map((column) => `${column} ${column === "tags" ? "text[]" : column === "used_before" ? "boolean" : "text"}`).join(", ");
   const made = await tx.query<{ id: string }>(
     `insert into marketing_ideas (kind, created_by_email, ${COLUMNS.join(", ")})
@@ -135,9 +115,8 @@ export async function changeIdea(tx: OrgTx, idInput: unknown, input: Record<stri
   const now = await getIdea(tx, idInput);
   if (input.version !== undefined && input.version !== now.version) throw new ConflictError(CHANGED);
   const sent = Object.fromEntries(FIELDS.filter((field) => input[field] !== undefined).map((field) => [field, input[field]]));
-  const cleaned = cleanIdea(now.kind, { ...now, ...sent });
-  if (sameIdeaKey(now.kind, cleaned) !== sameIdeaKey(now.kind, now) && (await alreadyHere(tx, now.kind, [cleaned], now.id)).size) throw new ConflictError(HERE[now.kind]);
-  const [next] = await shareLinks(tx, now.kind, [cleaned], now.id);
+  const next = cleanIdea(now.kind, { ...now, ...sent });
+  if (sameIdeaKey(now.kind, next) !== sameIdeaKey(now.kind, now) && (await alreadyHere(tx, now.kind, [next], now.id)).size) throw new ConflictError(HERE[now.kind]);
   await tx.query(`update marketing_ideas set ${COLUMNS.map((column, at) => `${column} = $${at + 2}`).join(", ")}, version = version + 1, updated_at = now() where id = $1`, [now.id, ...FIELDS.map((field) => next[field])]);
   await writeAuditEvent(tx, { eventType: "marketing.idea_changed", entityType: "marketing_idea", entityId: now.id, details: next });
   return getIdea(tx, now.id);

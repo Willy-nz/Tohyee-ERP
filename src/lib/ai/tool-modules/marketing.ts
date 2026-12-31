@@ -21,6 +21,7 @@ export const MARKETING_TOOLS: readonly string[] = [
   "create_marketing_ad",
   "update_marketing_ad",
   "set_marketing_ad_picture",
+  "set_marketing_video",
   "list_marketing_ideas",
   "add_marketing_ideas",
   "update_marketing_idea",

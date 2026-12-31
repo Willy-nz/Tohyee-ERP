@@ -23,6 +23,7 @@ export const MARKETING_WORDS: readonly AiToolWords[] = [
   { name: "copy_marketing_ad", level: "draft", words: "Copy an ad, such as in another shape" },
   { name: "update_marketing_ad", level: "draft", words: "Change an ad's words, look or day" },
   { name: "set_marketing_ad_picture", level: "draft", words: "Put a picture on an ad" },
+  { name: "set_marketing_video", level: "draft", words: "Put a finished video on an ad or post for you to check" },
   { name: "discard_marketing_ad", level: "full", words: "Discard an ad an AI made, after confirming" },
   { name: "update_marketing_brand", level: "draft", words: "Save what an AI should know about your brand" },
 ];

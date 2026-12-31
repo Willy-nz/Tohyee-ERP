@@ -46,9 +46,9 @@ create table marketing_ideas (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
--- Bringing the same list in again adds nothing twice.
-create unique index marketing_ideas_link_idx on marketing_ideas (kind, link) where link is not null;
-create unique index marketing_ideas_body_idx on marketing_ideas (kind, md5(lower(body))) where link is null;
+-- Bringing the same list in again adds nothing twice: a saved post is known by its link, anything else by its words.
+create unique index marketing_ideas_link_idx on marketing_ideas (link) where kind = 'save' and link is not null;
+create unique index marketing_ideas_body_idx on marketing_ideas (kind, md5(lower(body))) where kind <> 'save' or link is null;
 
 create table marketing_posts (
   id bigserial primary key,

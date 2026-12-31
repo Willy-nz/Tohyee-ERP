@@ -10,6 +10,7 @@ import type { SessionUser } from "@/lib/auth/sessions";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { coreQuery } from "@/lib/db/transactions";
 import { type Ad, copyAd, saveAd } from "@/lib/marketing/ads";
+import { getPost, savePost } from "@/lib/marketing/posts";
 import { apiRequest, createTestOrganisation, createTestUser, describeWithDatabase, inOrganisation, params, sessionCookieFor, startTestServer, type TestServer } from "../helpers/test-server";
 
 const ORG = "marketing-video";
@@ -92,6 +93,21 @@ describeWithDatabase("A video in an ad, from BooBooHome (MKT18)", () => {
     const listed = (await as((tx) => findAiTool("list_marketing_ads")!.run(tx, {}, context))) as { ads: Array<Record<string, unknown>> };
     expect(listed.ads.find((one) => one.adId === ad.id)).toMatchObject({ video: "polishing.mov", stillNeeds: [] });
     expect(await as((tx) => copyAd(tx, ad.id, {}))).toMatchObject({ name: "Reel (copy)", videoId: CLIP, videoName: "polishing.mov", stage: "draft" });
+  });
+
+  it("MKT28 an AI puts a finished video on a post or an ad, for the person to check", async () => {
+    const run = (work: (tx: OrgTx) => Promise<unknown>) => as(work);
+    const put = (args: Record<string, unknown>) => findAiTool("set_marketing_video")!.runSteps!(run as never, args, context) as Promise<Record<string, unknown>>;
+    const post = await as((tx) => savePost(tx, null, { type: "reel", title: "Oven day", status: "scheduled" }));
+    expect(await put({ postId: post.id, workPhotoId: CLIP })).toMatchObject({ postId: post.id, video: "polishing.mov", toCheck: true });
+    expect(await as((tx) => getPost(tx, post.id))).toMatchObject({ status: "drafted", videoId: CLIP });
+    const other = await as((tx) => saveAd(tx, null, { name: "Mugs" }));
+    expect(await put({ adId: other.id, workPhotoId: CLIP })).toMatchObject({ adId: other.id, toCheck: true });
+    await expect(put({ adId: other.id, postId: post.id, workPhotoId: CLIP })).rejects.toThrow(/one of/);
+    await expect(put({ postId: post.id, workPhotoId: PHOTO })).rejects.toThrow(/Choose a video/);
+    await expect(put({ postId: post.id, workPhotoId: GONE })).rejects.toThrow(/Work folder/);
+    await as((tx) => savePost(tx, post.id, { status: "posted" }));
+    await expect(put({ postId: post.id, workPhotoId: CLIP })).rejects.toThrow(/already been posted/);
   });
 
   it("taking it off leaves the ad needing a picture again", async () => {

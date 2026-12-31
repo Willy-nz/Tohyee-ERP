@@ -182,12 +182,12 @@ export async function setAdPicture(tx: OrgTx, idInput: unknown, file: { fileName
 }
 
 /** Which clip an ad uses (MKT18), or none. One marked ready goes back to being made, as what it looks like has changed. */
-export async function setAdVideo(tx: OrgTx, idInput: unknown, version: unknown, video: { id: string; name: string } | null): Promise<Ad> {
+export async function setAdVideo(tx: OrgTx, idInput: unknown, version: unknown, video: { id: string; name: string } | null, byAi = false): Promise<Ad> {
   const ad = await getAd(tx, idInput);
   const saved = await tx.query(
-    `update marketing_ads set video_id = $3, video_name = $4, stage = case when stage = 'ready' then 'draft' else stage end, version = version + 1, updated_at = now()
+    `update marketing_ads set video_id = $3, video_name = $4, stage = case when stage = 'ready' then 'draft' else stage end, made_by_ai = made_by_ai or $5, version = version + 1, updated_at = now()
       where id = $1 and version::text = $2`,
-    [ad.id, String(version), video?.id ?? null, video?.name ?? null],
+    [ad.id, String(version), video?.id ?? null, video?.name ?? null, byAi],
   );
   if (!saved.rowCount) throw new ConflictError("Someone changed this ad since you opened it. Open it again to see their changes.");
   await writeAuditEvent(tx, { eventType: video ? "marketing.ad_video_added" : "marketing.ad_video_removed", entityType: "marketing_ad", entityId: ad.id, details: { fileName: video?.name ?? ad.videoName } });

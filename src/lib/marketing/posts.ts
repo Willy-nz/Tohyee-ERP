@@ -100,7 +100,11 @@ export async function savePost(tx: OrgTx, idInput: unknown, input: Record<string
   if (rewritten && !AI_STATUSES.includes(next.status)) next.status = "drafted";
   if (now?.instagramId && next.status !== "posted") throw new ValidationError("This is matched to a post on Instagram. Undo the match first.");
   if (next.campaignId && next.campaignId !== now?.campaignId) await getCampaign(tx, next.campaignId);
-  if (next.ideaId && next.ideaId !== now?.ideaId && !(await tx.query("select 1 from marketing_ideas where id = $1", [next.ideaId])).rowCount) throw new NotFoundError("That idea wasn't found.");
+  if (next.ideaId && next.ideaId !== now?.ideaId) {
+    const idea = (await tx.query<{ permission: string }>("select permission from marketing_ideas where id = $1", [next.ideaId])).rows[0];
+    if (!idea) throw new NotFoundError("That idea wasn't found.");
+    if (idea.permission === "no") throw new ValidationError("That customer said no to sharing their words, so they can't be used in a post.");
+  }
   // Only the first thing an AI writes, and only over nothing: later tries and the person's own words aren't its first draft.
   const firstDraft = now?.firstDraft ?? (ai && next.caption && !now?.caption ? next.caption : null);
   const values = [next.type, next.status, next.title, next.hook, next.caption, next.slides, next.shots, next.note, next.campaignId, next.ideaId, next.plannedOn, firstDraft];
@@ -121,9 +125,15 @@ export async function savePost(tx: OrgTx, idInput: unknown, input: Record<string
 }
 
 /** Which clip in BooBooHome's Work folder it uses, or none, as for an ad (MKT18). */
-export async function setPostVideo(tx: OrgTx, idInput: unknown, version: unknown, video: { id: string; name: string } | null): Promise<Post> {
+export async function setPostVideo(tx: OrgTx, idInput: unknown, version: unknown, video: { id: string; name: string } | null, byAi = false): Promise<Post> {
   const post = await getPost(tx, idInput);
-  const saved = await tx.query("update marketing_posts set video_id = $3, video_name = $4, version = version + 1, updated_at = now() where id = $1 and version::text = $2", [post.id, String(version), video?.id ?? null, video?.name ?? null]);
+  if (byAi && post.status === "posted") throw new ValidationError("That one has already been posted, so it's left as it went up.");
+  const saved = await tx.query(
+    // From an AI, it goes back to the person to check.
+    `update marketing_posts set video_id = $3, video_name = $4, status = case when $5 and status in ('ready', 'scheduled') then 'drafted' else status end, made_by_ai = made_by_ai or $5,
+            version = version + 1, updated_at = now() where id = $1 and version::text = $2`,
+    [post.id, String(version), video?.id ?? null, video?.name ?? null, byAi],
+  );
   if (!saved.rowCount) throw new ConflictError(CHANGED);
   await writeAuditEvent(tx, { eventType: video ? "marketing.post_video_added" : "marketing.post_video_removed", entityType: "marketing_post", entityId: post.id, details: { fileName: video?.name ?? post.videoName } });
   return getPost(tx, post.id);

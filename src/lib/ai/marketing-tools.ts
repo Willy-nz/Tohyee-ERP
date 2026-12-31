@@ -13,8 +13,9 @@ import { BRAND_SECTIONS } from "@/lib/marketing/brand-rules";
 import { getMarketingCampaign, listMarketingCampaigns, type MarketingCampaign, saveMarketingCampaign } from "@/lib/marketing/campaigns";
 import { analyticsOn, parsePeriod, readCampaignSpend, readMarketingFigures } from "@/lib/marketing/figures";
 import { readMatchedCards } from "@/lib/marketing/post-results";
+import { nextAds, nextPlan } from "@/lib/marketing/next";
+import { type PlanItem, planItems } from "@/lib/marketing/plan";
 import { listPosts } from "@/lib/marketing/posts";
-import { nextAds } from "@/lib/marketing/next";
 import { AD_CHANNELS, AD_FORMATS, AD_LAYOUTS, adNeeds, AD_SIZES, PAID_SOURCES, VIEW_PERIODS } from "@/lib/marketing/rules";
 import { requireMarketing } from "@/lib/organisations/marketing-switch";
 import { cmp, dec, sub, toFixedString } from "@/lib/money/decimal";
@@ -108,12 +109,14 @@ export const MARKETING_READ_TOOLS: AiTool[] = [
     name: "get_marketing_overview",
     title: "Marketing at a glance",
     description:
-      "Start here for anything about marketing, posts or ads. Gives today's date, the brand (follow it: colour, story, sound, use: words they use, never: words to never say, facts: facts and prices, now: what's on, examples: captions they like, notes, and noHyphens: true means write no hyphenated words), the campaigns that are on or planned, what needs doing (ads to check, to put up today, and to finish), and how many are ideas with no day. Then: get_marketing_results for what's working, get_marketing_campaign for one campaign, create_marketing_ad to make one, and list_marketing_posts for everyday posts, stories and emails. For what's sold and its prices, use list_items or the shop's own tools.",
+      "Start here for anything about marketing, posts or ads. Gives today's date, the brand (follow it: colour, story, sound, use: words they use, never: words to never say, facts: facts and prices, now: what's on, examples: captions they like, notes, and noHyphens: true means write no hyphenated words), the campaigns that are on or planned, what needs doing (ads and posts to check, to put up today, and to finish), and how many ads are ideas with no day. Then: get_marketing_results for what's working, get_marketing_campaign for one campaign, create_marketing_ad to make one, and list_marketing_posts for everyday posts, stories and emails. For what's sold and its prices, use list_items or the shop's own tools.",
     level: "read",
     inputSchema: schema({}),
     run: async (tx) => {
       const [brand, campaigns, ads, today] = [await getMarketingBrand(tx), await listMarketingCampaigns(tx), await listAds(tx), todayIsoDate()];
       const { check, putUp, finish } = nextAds(ads, today);
+      const plan = nextPlan(planItems(await listPosts(tx), []), today);
+      const posts = (list: PlanItem[]) => ({ count: list.length, posts: list.slice(0, 20).map(({ post, kind, title, day, mark }) => ({ postId: post!.id, type: kind, title, plannedOn: day, status: mark })) });
       const some = (list: Ad[]) => ({ count: list.length, ads: list.slice(0, 20).map(inShort) });
       return {
         today,
@@ -124,6 +127,7 @@ export const MARKETING_READ_TOOLS: AiTool[] = [
         toPutUpToday: some(putUp),
         toFinishThisWeek: some(finish),
         ideasWithNoDay: ads.filter((ad) => ad.stage === "idea" && !ad.plannedOn).length,
+        posts: { toCheckByAPerson: posts(plan.check), toPutUp: posts(plan.putUp), toFinishThisWeek: posts(plan.finish) },
         resultsAvailable: await analyticsOn(tx),
       };
     },

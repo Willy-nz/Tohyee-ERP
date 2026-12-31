@@ -32,7 +32,8 @@ which area.
     with the caption beside it, see roughly where Instagram and the like put
     their buttons, and download the original. The clip stays in BooBooHome:
     Tohyee keeps only which one it is. What plays depends on the browser. No
-    video editing.
+    video editing here, but the person's own AI can put one it edited elsewhere on
+    an ad or post, to preview and check (MKT28).
   - **Finding ads:** search names, headlines, captions and campaigns, filter by channel,
     campaign or AI review, and switch between the stage board and a gallery.
     The editor shows a caption count and keeps duplicate/delete in More actions.

@@ -144,3 +144,7 @@ Nothing here posts to the books.
   added, as one person can be in both. If Analytics hasn't loaded which posts
   were boosted, or an ad has no figures, Tohyee doesn't say either way. Tested in
   the same files, and the loading in `tests/integration/analytics-meta.test.ts`.
+- **MKT28 A video from an AI.** An AI saves "oven-day-final.mp4" in BooBooHome's
+  Work folder and puts it on the scheduled reel "Oven day". The reel goes back to
+  drafted, for the person to preview and check. It can do the same for an ad. It
+  can't use a photo, a clip that isn't in Work, or a post that has gone up.
