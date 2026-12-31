@@ -9,6 +9,8 @@ export const MARKETING_COVERAGE: Record<string, ScreenCoverage> = {
   "DELETE /api/marketing/posts/[postId]": { person: "Removing a card is for a person, in Marketing \u203a Calendar." },
   "POST /api/marketing/posts/[postId]/video": { person: "A person chooses which clip a card uses." },
   "DELETE /api/marketing/posts/[postId]/video": { person: "A person chooses which clip a card uses." },
+  "POST /api/marketing/posts/[postId]/match": { person: "A person says which Instagram post a card became; Tohyee links the ones it's sure of." },
+  "DELETE /api/marketing/posts/[postId]/match": { person: "A person undoes a match." },
   "PATCH /api/marketing/settings": {"person": "Turning a module on or off is an admin's choice."},
   "POST /api/marketing/campaigns": {"tool": "create_marketing_campaign"},
   "PATCH /api/marketing/campaigns/[campaignId]": {"tool": "update_marketing_campaign"},

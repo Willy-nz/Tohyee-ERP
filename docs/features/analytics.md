@@ -183,13 +183,18 @@ which area.
   to fix, including making Instagram a professional account linked to the
   Page. Then **Connect Meta** asks only for read permissions (ads only if
   ticked), the admin picks the Page (its Instagram comes with it) and
-  optionally an ad account, and Tohyee loads six tables: Page by day
+  optionally an ad account, and Tohyee loads eight tables: Page by day
   (followers, new and lost, views, reach, engagements), Page posts,
   Instagram by day (reach, views, accounts engaged, interactions, likes,
   comments, saves, shares, profile link taps, follows, unfollows),
   Instagram follower totals (from the first load), Instagram posts and
   reels, and ads by campaign and day in the ad account's currency (spend
-  exact to the cent, impressions, reach, clicks, link clicks, results).
+  exact to the cent, impressions, reach, clicks, link clicks, results),
+  the same by ad, and which Instagram post each ad was made from
+  (`meta_ads_posts`, with the same ads permission). Instagram posts keep the
+  whole caption too; after the update that brought it, the next nightly load
+  or Refresh now reads every post once more, so it takes longer. Nothing
+  needs connecting again.
   Only metrics Meta lists now are used: Instagram impressions became
   views. The first load goes back as far as Meta keeps (2 years for the
   Page and posts, 90 days for Instagram, 13 months of ads); after that

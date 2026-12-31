@@ -2,6 +2,7 @@ import { listTables, queryAnalytics } from "@/lib/analytics/engine";
 import { todayIsoDate } from "@/lib/dates";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { ValidationError } from "@/lib/errors";
+import { readBoosts } from "@/lib/marketing/instagram-posts";
 import type { PaidLink } from "@/lib/marketing/campaigns";
 import { type PaidSource, VIEW_PERIODS, type ViewPeriod } from "@/lib/marketing/rules";
 import { type AdFigures, type Boost, judgeAds, type JudgedAd, type PostFigures, postsToBoost } from "@/lib/marketing/verdicts";
@@ -23,7 +24,11 @@ export type MarketingFigures = {
   to: string;
   views: SourceViews[];
   days: Array<{ date: string } & Partial<Record<ViewSource, number>>>;
+  /** The ten seen most, whether boosted or not. */
   posts: PostFigures[];
+  /** The same, of the Instagram posts that were boosted and those that weren't; empty when Tohyee can't tell (MKT27). */
+  boostedPosts: PostFigures[];
+  notBoostedPosts: PostFigures[];
   paid: PaidCampaign[];
   /** Each ad, judged; Google's are by campaign, with the campaign's kind as its `campaign`. */
   ads: JudgedAd[];
@@ -70,7 +75,7 @@ export async function analyticsOn(tx: OrgTx): Promise<boolean> {
 export async function readMarketingFigures(organisationId: string, on: boolean, days: ViewPeriod, today = todayIsoDate()): Promise<MarketingFigures> {
   const to = shift(today, -1);
   const from = shift(today, -days);
-  const figures: MarketingFigures = { analyticsOn: on, from, to, views: [], days: [], posts: [], paid: [], ads: [], boost: [] };
+  const figures: MarketingFigures = { analyticsOn: on, from, to, views: [], days: [], posts: [], boostedPosts: [], notBoostedPosts: [], paid: [], ads: [], boost: [] };
   if (!on) return figures;
   const tables = await listTables(organisationId);
   const byDay = new Map<string, Partial<Record<ViewSource, number>>>();
@@ -92,17 +97,21 @@ export async function readMarketingFigures(organisationId: string, on: boolean, 
   }
   if (figures.views.length) for (let date = from; date <= to; date = shift(date, 1)) figures.days.push({ date, ...byDay.get(date) });
   const posts: PostFigures[] = [];
+  const boosted = await readBoosts(organisationId, tables);
   // What's usual is taken from 90 days of posts, whatever period is being looked at.
   const usualFrom = shift(today, -90);
   for (const [source, spec] of Object.entries(POST_TABLES) as Array<[PostFigures["source"], (typeof POST_TABLES)["instagram"]]>) {
     if (!tables.has(spec.table)) continue;
     const rows = await queryAnalytics(
       organisationId,
-      `select "date"::varchar as date, ${spec.words} as words, link, views::varchar as views, ${spec.reactions}::varchar as reactions from ${spec.table} where "date" between date '${usualFrom}' and date '${to}' and views is not null ${spec.only ? `and ${spec.only}` : ""} order by "date" desc limit 1000`,
+      `select "date"::varchar as date, ${spec.words} as words, link, views::varchar as views, ${spec.reactions}::varchar as reactions, ${source === "instagram" ? "post_id" : "null"} as id from ${spec.table} where "date" between date '${usualFrom}' and date '${to}' and views is not null ${spec.only ? `and ${spec.only}` : ""} order by "date" desc limit 1000`,
     );
-    posts.push(...rows.map((row) => ({ source, date: String(row.date), words: String(row.words ?? "").slice(0, 300), link: /^https:\/\//.test(String(row.link)) ? String(row.link) : null, views: count(row.views), reactions: count(row.reactions) })));
+    posts.push(...rows.map((row) => ({ source, date: String(row.date), words: String(row.words ?? "").slice(0, 300), link: /^https:\/\//.test(String(row.link)) ? String(row.link) : null, views: count(row.views), reactions: count(row.reactions), ...(source === "instagram" ? { boosted: boosted({ id: String(row.id), link: row.link }) } : {}) })));
   }
-  figures.posts = posts.filter((post) => post.date >= from).sort((a, b) => b.views - a.views).slice(0, 10);
+  const seen = posts.filter((post) => post.date >= from).sort((a, b) => b.views - a.views);
+  figures.posts = seen.slice(0, 10);
+  figures.boostedPosts = seen.filter((post) => post.boosted).slice(0, 10);
+  figures.notBoostedPosts = seen.filter((post) => post.boosted === null).slice(0, 10);
   figures.boost = postsToBoost(posts).filter((post) => post.date >= from);
   const ads: AdFigures[] = [];
   for (const [source, spec] of Object.entries(AD_TABLES) as Array<[PaidSource, (typeof AD_TABLES)[PaidSource]]>) {

@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { writeAuditEvent } from "@/lib/audit";
-import { type DatedTableCopy, dropTablesWithPrefix, mergeTableWindows, tablesWithPrefix } from "@/lib/analytics/engine";
+import { type DatedTableCopy, dropTablesWithPrefix, listTables, mergeTableWindows } from "@/lib/analytics/engine";
+import { readAdPosts } from "@/lib/analytics/meta-ad-posts";
 import {
   META_ADS_CHUNK_DAYS,
   META_AD_FIELDS,
@@ -67,6 +68,7 @@ import { type Actor, type OrgTx, withOrganisationTransaction } from "@/lib/db/or
 import { ConflictError, ForbiddenError, NotFoundError, UnavailableError, ValidationError } from "@/lib/errors";
 import { formatDate } from "@/lib/format";
 import type { OrganisationRecord } from "@/lib/organisations/registry";
+import { matchAfterLoad } from "@/lib/marketing/post-results";
 import { decryptSecret, encryptSecret, secretsAvailable } from "@/lib/secrets";
 
 /*
@@ -844,14 +846,15 @@ export async function refreshMeta(organisation: OrganisationRecord, actor: Actor
   const began = performance.now();
   let rows: number | null = null;
   const errors: string[] = [];
+  let note: string | null = null;
   const done: Partial<Record<MetaPart, string>> = {};
   let loaded: ConnectionRow | null = null;
   try {
     const { row } = await loadConnection(organisation, actor);
     loaded = row;
     if (row.needs_reconnect) throw new ConflictError(reconnectText(row.reconnect_reason));
-    const present = new Set(await tablesWithPrefix(organisation.id, META_TABLE_PREFIX));
-    const has = (part: MetaPart) => META_TABLES.filter((table) => table.part === part).every((table) => present.has(table.table));
+    const present = await listTables(organisation.id);
+    const has = (part: MetaPart) => META_TABLES.filter((table) => table.part === part && !table.extra).every((table) => present.has(table.table));
     const today = metaToday(now);
     const tables: DatedTableCopy[] = [];
     const parts: Array<{ part: MetaPart; read: () => Promise<PartResult> }> = [];
@@ -863,7 +866,9 @@ export async function refreshMeta(organisation: OrganisationRecord, actor: Actor
     }
     if (row.instagram_id) {
       const window = metaWindow(today, metaAddDays(today, -META_INSTAGRAM_HISTORY_DAYS), row.instagram_loaded_through, has("instagram"), META_SETTLE_DAYS);
-      const postsFrom = window.first ? metaAddDays(today, -META_PAGE_HISTORY_DAYS) : metaAddDays(row.instagram_loaded_through!, -(META_POST_REFRESH_DAYS - 1));
+      // Posts loaded before whole captions were kept are all read once more.
+      const whole = present.get("meta_instagram_posts")?.some((column) => column.name === "whole_caption");
+      const postsFrom = window.first || !whole ? metaAddDays(today, -META_PAGE_HISTORY_DAYS) : metaAddDays(row.instagram_loaded_through!, -(META_POST_REFRESH_DAYS - 1));
       parts.push({ part: "instagram", read: () => readInstagram(row, today, window, postsFrom) });
     }
     if (row.ad_account_id) {
@@ -881,6 +886,14 @@ export async function refreshMeta(organisation: OrganisationRecord, actor: Actor
         errors.push(`${PART_NAME[part]}: ${error instanceof Error ? error.message : String(error)}`);
         // Once Meta's limit is reached, more calls only make the wait longer (Meta's rate limits page).
         if (error instanceof MetaApiError && error.kind === "limit") break;
+      }
+    }
+    if (done.ads && loaded.ad_account_id) {
+      // Which Instagram posts were boosted. Without it the rest still loads, and what was known is kept.
+      try {
+        tables.push(await readAdPosts({ organisationId: organisation.id, adAccountId: loaded.ad_account_id, token: decryptSecret(loaded.user_token_ciphertext), today: done.ads, known: present.has("meta_ads_posts"), ask: graph }));
+      } catch (error) {
+        note = `Everything else loaded, but not which Instagram posts were boosted: ${error instanceof Error ? error.message : String(error)}`;
       }
     }
     if (tables.length) rows = await mergeTableWindows(organisation.id, META_TABLE_PREFIX, tables, "The Meta data couldn't be loaded");
@@ -906,7 +919,7 @@ export async function refreshMeta(organisation: OrganisationRecord, actor: Actor
     }
     const result = await tx.query<RunRow>(
       `update analytics_load_runs set status = $2, finished_at = now(), rows_loaded = $3, milliseconds = $4, error = $5 where id = $1 returning ${RUN_COLUMNS}`,
-      [started.runId, error ? "failed" : "ok", rows === null ? null : String(rows), milliseconds, error],
+      [started.runId, error ? "failed" : "ok", rows === null ? null : String(rows), milliseconds, error ?? note],
     );
     return toRun(result.rows[0]);
   });
@@ -917,6 +930,8 @@ export async function refreshMeta(organisation: OrganisationRecord, actor: Actor
       console.warn("[tohyee] Shaped tables after loading Meta:", caught instanceof Error ? caught.message : caught);
     }
   }
+  // Cards in Marketing whose post has gone up (MKT24).
+  if (done.instagram) await matchAfterLoad(organisation);
   return run;
 }
 

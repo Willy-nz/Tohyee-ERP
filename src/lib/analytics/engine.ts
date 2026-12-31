@@ -1077,6 +1077,8 @@ export function mergeTableWindows(organisationId: string, prefix: string, tables
               await connection.run(`alter table ${stagingName(table.name)} rename to ${quoteIdentifier(table.name)}`);
               continue;
             }
+            // A column added since the table was made is empty until its rows are loaded again.
+            for (const column of table.columns) await connection.run(`alter table ${quoteIdentifier(table.name)} add column if not exists ${quoteIdentifier(column.name)} ${column.type}`);
             const names = table.columns.map((column) => quoteIdentifier(column.name)).join(", ");
             await connection.run(
               `delete from ${quoteIdentifier(table.name)} where ${quoteIdentifier(table.days.dateColumn)} between cast(${quoteString(table.days.from)} as DATE) and cast(${quoteString(table.days.through)} as DATE)`,
