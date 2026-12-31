@@ -74,3 +74,18 @@ Nothing here posts to the books.
   can't choose one, and a page opened before someone else's change is refused.
   Copying "Reel" copies which clip it uses. Taking the video off leaves the
   clip in BooBooHome.
+- **MKT22 Sounding like the brand.** Your brand is in sections. One person saves
+  How I sound while another saves Never say, and both are kept; saving over a
+  change to the same section is refused. With "merch" on the never say list and no
+  hyphenated words on, "New Merch, hand-made" shows "Merch" and "hand-made" to
+  look at; "merchant", my-shop.co.nz and 2027-04-20 are left alone. "Every piece
+  is fired twice" in two posts says which other post has it; four words the same
+  doesn't count. Posts within 92 days of today are compared, the nearest 60.
+  Nothing is blocked. Tested in `tests/unit/marketing-caption-checks.test.ts` and
+  `tests/integration/marketing-voice.test.ts`.
+- **MKT23 Posts from an AI.** The person's own AI writes "Kiln day" as drafted, to
+  check; it can't mark it ready, and the same retry makes no second one. Its first
+  caption is kept. When the person changes the words, the AI can read both, those
+  they marked ready or posted first, and suggest brand rules for them to agree
+  to. If it changes what a ready post says, it's drafted again; moving its day
+  doesn't. A posted one is left as it went up. Tested in the same two files.
