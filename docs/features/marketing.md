@@ -44,6 +44,13 @@ which area.
     marking it posted at the top on a phone. It has the hook, caption, slides,
     what's still to film, a clip from BooBooHome, notes, campaign and day, and
     one tap changes its status (MKT20). The person puts it up themselves.
+  - **Ideas** (MKT25, MKT26): hooks, customers' own words and saved posts, each
+    with search, categories, tags and a way to hide used ones. "Use this" starts
+    a post. A customer's words are kept as they said them, with whether they can
+    be shared; a saved post gives a post only your own version. Bring in a list
+    by pasting it or choosing a CSV, tab-separated, Markdown or JSON file. An AI
+    can list, add and change ideas, but not a customer's words. Saved posts have
+    no picture, only a link.
   - **What's working:** each ad judged against the organisation's own others,
     and the posts worth paying to boost. Suggestions only.
   - **Make with AI:** writes a request for the person's own AI: make ads, plan

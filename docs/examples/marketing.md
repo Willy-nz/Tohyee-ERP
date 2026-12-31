@@ -108,3 +108,18 @@ Nothing here posts to the books.
   they marked ready or posted first, and suggest brand rules for them to agree
   to. If it changes what a ready post says, it's drafted again; moving its day
   doesn't. A posted one is left as it went up. Tested in the same two files.
+- **MKT25 Ideas to start from.** Tested in `tests/integration/marketing-ideas.test.ts`
+  and `tests/unit/marketing-idea-import.test.ts`. The hook "Three things we never
+  rush" starts a post with that hook, its caption and its slides. Once that post
+  is scheduled for 4 May, the hook is used, says so, and goes when used ones are
+  hidden. "Worth every cent!! 😍" from a customer who said no can't start a post;
+  from one not asked yet it goes in the post's note, saying to ask first. A
+  saved post gives only our version, never the other person's words, and none
+  until there is one.
+- **MKT26 Bringing in a list.** Four hooks pasted, one here already and one with
+  no words: 2 to add, 1 already there, 1 that can't be. The same list again adds
+  0. A saved post is known by its link, whatever is added to the end of it, and
+  anything else by its words. Quotes keep every mark, line and emoji; only the
+  ends are trimmed. A cell that's too long is refused, not cut. At most 500 go in
+  at once, all or none. An AI adds up to 50, needs a source for a customer's
+  words, and can't change them.

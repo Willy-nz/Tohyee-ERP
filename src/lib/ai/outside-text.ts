@@ -41,6 +41,7 @@ export const OUTSIDE_TEXT_TOOLS: Readonly<Record<string, string>> = {
   read_my_mail_attachment: "the attachment's name and everything in it",
   get_marketing_campaign: "the names given to paid campaigns on Meta, Google and TikTok",
   get_marketing_results: "posts' captions, and the names given to ads and campaigns on Meta, Google and TikTok",
+  list_marketing_ideas: "customers' own words and who said them, and the words, captions and account names of other people's saved posts",
   list_leads: "leads from web forms, email and Instagram or Facebook: their names, company, details and description, written by whoever sent them",
   get_lead: "the lead's names, company, details and description, if it came from a web form, email or Instagram or Facebook",
   list_social_conversations: "each person's name and username, and the words of the last message, written on Instagram or Facebook",
