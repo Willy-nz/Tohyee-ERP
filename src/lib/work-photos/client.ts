@@ -48,7 +48,7 @@ export function parseWorkPhotoId(input: unknown): string {
   return input;
 }
 
-async function ask(target: WorkPhotoTarget, path: string, options: { range?: string | null; signal?: AbortSignal } = {}): Promise<Response> {
+async function ask(target: WorkPhotoTarget, path: string, options: { range?: string | null; signal?: AbortSignal; api?: "work" | "kitchen"; body?: string } = {}): Promise<Response> {
   const { address, local } = parseWorkPhotoAddress(target.address);
   const away = "Can't reach BooBooHome just now. Check it's running, then try again.";
   let addresses = ["127.0.0.1"];
@@ -65,15 +65,17 @@ async function ask(target: WorkPhotoTarget, path: string, options: { range?: str
   const timer = setTimeout(() => stop.abort(), WAIT_MS);
   const headers: Record<string, string> = { authorization: `Bearer ${target.key}` };
   if (options.range) headers.range = options.range;
+  if (options.body !== undefined) headers["content-type"] = "application/json";
   let response: Response;
   try {
-    response = await fetchChecked(`${address}/api/work/v1/${path}`, { headers, signal: options.signal ? AbortSignal.any([stop.signal, options.signal]) : stop.signal }, addresses);
+    response = await fetchChecked(`${address}/api/${options.api ?? "work"}/v1${path ? `/${path}` : ""}`, { headers, ...(options.body === undefined ? {} : { method: "POST", body: options.body }), signal: options.signal ? AbortSignal.any([stop.signal, options.signal]) : stop.signal }, addresses);
   } catch {
     throw new UnavailableError(away);
   } finally {
     clearTimeout(timer);
   }
   if (response.ok || response.status === 416) return response;
+  if (options.api === "kitchen" && (response.status === 400 || response.status === 403 || response.status === 404)) throw new ConflictError(await kitchenRefusal(response));
   await response.body?.cancel();
   if (response.status === 401) throw new ConflictError("BooBooHome didn't accept the key. Make a new one there, then link it again.");
   if (response.status === 404) throw new NotFoundError("That isn't in BooBooHome's Work folder any more. If nothing shows, BooBooHome may need updating.");
@@ -174,3 +176,29 @@ export async function workPhotoPicture(target: WorkPhotoTarget, idInput: unknown
 
 /** Where the list carries on from after this item. */
 export const afterWorkPhoto = (photo: Pick<WorkPhoto, "id" | "takenAt">) => `${new Date(photo.takenAt).getTime()}_${photo.id}`;
+
+const MAX_KITCHEN_BYTES = 1024 * 1024;
+
+/** Why the fridge said no, in BooBooHome's words. An older BooBooHome doesn't have one. */
+async function kitchenRefusal(response: Response): Promise<string> {
+  const old = "This BooBooHome doesn't have the fridge yet. Update it, then try again.";
+  try {
+    const answer = JSON.parse((await readLimitedBytes(response, 10_000, "BooBooHome's answer")).toString("utf8")) as { error?: unknown };
+    if (typeof answer.error !== "string" || /doesn't have that/.test(answer.error)) return old;
+    return answer.error.slice(0, 300);
+  } catch {
+    return old;
+  }
+}
+
+/** What's in the linked BooBooHome's fridge, freezer and pantry, its groceries and its meals (HKT1), or the result of a change to the first two (HKT2). */
+export async function homeKitchen(target: WorkPhotoTarget, change?: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const response = await ask(target, "", { api: "kitchen", ...(change ? { body: JSON.stringify(change) } : {}) });
+  try {
+    const answer: unknown = JSON.parse((await readLimitedBytes(response, MAX_KITCHEN_BYTES, "BooBooHome's answer")).toString("utf8"));
+    if (!answer || typeof answer !== "object" || Array.isArray(answer)) throw new Error("not an object");
+    return answer as Record<string, unknown>;
+  } catch {
+    throw new UnavailableError("BooBooHome's answer about the fridge didn't make sense. It may need updating.");
+  }
+}

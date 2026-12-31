@@ -16,3 +16,7 @@ which area.
   `list_work_photos` and `get_work_photo` look; `add_analytics_image`,
   `add_workshop_job_photo` and `add_workshop_job_photos` take a workPhotoId.
   Not yet: choosing a work photo for a Workshop job on the screen.
+- **The fridge at home and the AI** (HKT1-HKT3, not yet reviewed):
+  `get_home_kitchen` and `update_home_kitchen`, for owners and admins, through
+  the same BooBooHome link. AI apps only connect on port 443, which is Tohyee's
+  on a server that runs both.

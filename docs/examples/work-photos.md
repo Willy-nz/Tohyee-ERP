@@ -49,3 +49,18 @@ Nothing here posts to the ledger.
   `add_workshop_job_photos`) by its workPhotoId. The job keeps its own copy.
   Of three sent at once with one gone from Work, two are attached and one is
   refused with why.
+
+## The fridge at home, for the owner's AI (HKT1-HKT3; built by Claude 31 Dec 2026: that their AI can update BooBooHome's fridge is the owner's; that it goes through Tohyee, and the details, are not yet reviewed)
+
+Nothing here posts to the ledger, and Tohyee keeps none of it.
+
+- **HKT1 Looking.** With BooBooHome linked and the fridge turned on there, an
+  owner's or admin's AI (`get_home_kitchen`) sees what's in the fridge, freezer
+  and pantry, how long each has left, the groceries and the planned meals. A
+  bookkeeper's or viewer's AI is told it's for owners and admins.
+- **HKT2 Changing.** With Make drafts, `update_home_kitchen` puts things in,
+  changes them, takes them out and adds to the groceries. Two to add and one to
+  take out that isn't there changes nothing. The same request sent twice is
+  done once. The audit log says how many of each, not what they were.
+- **HKT3 Turned off.** Turned off in BooBooHome, the next request is refused
+  with where to turn it on. The Work folder's photos keep working.

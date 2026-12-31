@@ -12,6 +12,7 @@ export const AI_WORKSPACE_READ_WORDS: readonly AiToolWords[] = [
   { name: "read_ai_upload", level: "read", words: "Read a file left for the AI (text, CSV or Excel), or look at a photo" },
   { name: "list_work_photos", level: "read", words: "The photos and videos in the Work folder" },
   { name: "get_work_photo", level: "read", words: "Look at a photo in the Work folder" },
+  { name: "get_home_kitchen", level: "read", words: "See the fridge, groceries and meals at home, if BooBooHome shares them (owners and admins)" },
   { name: "list_datasets", level: "read", words: "The AI's own tables in its workspace" },
   { name: "query_dataset", level: "read", words: "Rows and totals from the AI's own tables" },
   { name: "list_ai_dashboards", level: "read", words: "Dashboards over the AI's tables" },
@@ -22,4 +23,5 @@ export const AI_WORKSPACE_READ_WORDS: readonly AiToolWords[] = [
 export const AI_WORKSPACE_CHANGE_WORDS: readonly AiToolWords[] = [
   { name: "save_dataset", level: "draft", words: "Make or change a table in the AI's own workspace" },
   { name: "add_dataset_rows", level: "draft", words: "Add or rebuild rows in the AI's own tables" },
+  { name: "update_home_kitchen", level: "draft", words: "Update the fridge and groceries at home, if BooBooHome shares them (owners and admins)" },
 ];
