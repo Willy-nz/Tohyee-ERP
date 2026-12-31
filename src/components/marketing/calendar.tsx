@@ -124,7 +124,7 @@ export function MarketingCalendar({ organisationId }: { organisationId: string }
         }
       : {};
   const drag = (item: PlanItem) => ({
-    draggable: edit && !saving,
+    draggable: edit && !saving && !item.fixed,
     onDragStart: (event: DragEvent) => {
       event.dataTransfer.effectAllowed = "move";
       event.dataTransfer.setData("text/plain", item.title);
@@ -135,7 +135,7 @@ export function MarketingCalendar({ organisationId }: { organisationId: string }
   });
   const heldClass = (item: PlanItem) => (dragging === item.key || picked === item.key ? own.held : "");
   const moveButton = (item: PlanItem) =>
-    edit ? <button type="button" className={own.move} disabled={saving} aria-pressed={picked === item.key} aria-label={`Move ${item.title}`} title="Move" onClick={() => setPicked(picked === item.key ? null : item.key)}><Move size={14} aria-hidden="true" /></button> : null;
+    edit && !item.fixed ? <button type="button" className={own.move} disabled={saving} aria-pressed={picked === item.key} aria-label={`Move ${item.title}`} title="Move" onClick={() => setPicked(picked === item.key ? null : item.key)}><Move size={14} aria-hidden="true" /></button> : null;
   const chip = (item: PlanItem) => (
     <div key={item.key} className={`${own.item} ${own[item.kind]} ${item.mark === "posted" ? own.posted : ""} ${heldClass(item)}`} {...drag(item)}>
       <KindBadge kind={item.kind} short />

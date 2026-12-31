@@ -91,3 +91,10 @@ export async function readInstagramPosts(organisationId: string, tables: Tables,
     };
   });
 }
+
+/** The id of the post at an address, by the part of it that names the post. */
+export async function postIdFor(organisationId: string, code: string): Promise<string | null> {
+  if (!/^[A-Za-z0-9_-]{1,60}$/.test(code)) return null;
+  const rows = await queryAnalytics(organisationId, `select post_id, link from meta_instagram_posts where contains(link, '/${code}') limit 50`);
+  return rows.filter((row) => shortcode(row.link) === code).map((row) => String(row.post_id))[0] ?? null;
+}

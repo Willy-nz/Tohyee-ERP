@@ -5,11 +5,11 @@ import { type Actor, type OrgTx, withOrganisationTransaction } from "@/lib/db/or
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { POST_STATUSES, type PostStatus, type PostType } from "@/lib/marketing/content-rules";
 import { analyticsOn } from "@/lib/marketing/figures";
-import { type InstagramPost, readInstagramPosts } from "@/lib/marketing/instagram-posts";
+import { type InstagramPost, postIdFor, readInstagramPosts, shortcode } from "@/lib/marketing/instagram-posts";
 import { type Match, MATCHED_TYPES, type MatchCard, matchPosts } from "@/lib/marketing/post-match";
-import { getPost, type Post } from "@/lib/marketing/posts";
+import { getPost, type Post, savePost } from "@/lib/marketing/posts";
 import { usualViews } from "@/lib/marketing/verdicts";
-import { marketingEnabled } from "@/lib/organisations/marketing-switch";
+import { marketingEnabled, requireMarketing } from "@/lib/organisations/marketing-switch";
 import type { OrganisationRecord } from "@/lib/organisations/registry";
 import { requireString } from "@/lib/validation";
 
@@ -112,6 +112,19 @@ const shown = (post: InstagramPost): PostFound => {
   return rest;
 };
 
+/** What looking for cards that have gone up needs from the books' side. */
+export async function openContext(tx: OrgTx) {
+  await requireMarketing(tx);
+  return { organisationId: tx.organisationId, on: await analyticsOn(tx), open: await openCards(tx) };
+}
+
+/** Ready or scheduled cards that look like they've gone up, for a person to say. Outside any transaction. */
+export async function readSuggested({ organisationId, on, open }: Awaited<ReturnType<typeof openContext>>): Promise<string[]> {
+  const due = new Set(open.cards.filter((card) => card.status !== "idea" && card.status !== "drafted").map((card) => card.id));
+  if (!on || !due.size) return [];
+  return plan(open, await readInstagramPosts(organisationId, await listTables(organisationId), daysAgo(MATCH_DAYS + 1))).flatMap((match) => (due.has(match.cardId) ? [match.cardId] : []));
+}
+
 /** How a card did, or which post it might be. Outside any transaction. */
 export async function readPostResult({ organisationId, on, post, open }: ResultContext): Promise<PostResult> {
   if (!MATCHED_TYPES.includes(post.type) && !post.instagramId) return { state: "by-hand" };
@@ -135,11 +148,23 @@ export async function readOnePost(organisationId: string, idInput: unknown): Pro
   return found;
 }
 
+/** The Instagram post at an address a person pasted, read before the transaction. */
+export async function readLinkedPost(organisationId: string, input: unknown): Promise<InstagramPost> {
+  const code = shortcode(requireString(input, "The link", { maxLength: 500 }));
+  if (!code) throw new ValidationError("Paste the post's link from Instagram, like https://www.instagram.com/p/…");
+  const tables = await listTables(organisationId);
+  if (!tables.has("meta_instagram_posts")) throw new ConflictError("Connect Instagram in Analytics first, so its figures can be found.");
+  const id = await postIdFor(organisationId, code);
+  if (!id) throw new NotFoundError("That post isn't loaded yet. New ones come in overnight, or with Refresh now in Analytics.");
+  return readOnePost(organisationId, id);
+}
+
 /** A person says yes or no to a post. No is remembered, so it isn't asked again. */
-export async function answerMatch(tx: OrgTx, postId: unknown, found: InstagramPost, yes: unknown): Promise<Post> {
+export async function answerMatch(tx: OrgTx, postId: unknown, found: InstagramPost, yes: unknown, { version, byLink = false }: { version?: unknown; byLink?: boolean } = {}): Promise<Post> {
   if (typeof yes !== "boolean") throw new ValidationError("yes must be true or false.");
   await tx.query("select pg_advisory_xact_lock(hashtext('marketing_post_match'))");
-  const card = await getPost(tx, postId);
+  let card = await getPost(tx, postId);
+  if (version !== undefined && version !== card.version) throw new ConflictError("Someone changed this since you opened it. Open it again to see their changes.");
   if (card.instagramId) {
     if (yes && card.instagramId === found.id) return card;
     throw new ConflictError("This is matched to a post already. Undo that first.");
@@ -149,9 +174,11 @@ export async function answerMatch(tx: OrgTx, postId: unknown, found: InstagramPo
     if (saved.rowCount) await writeAuditEvent(tx, { eventType: "marketing.post_not_matched", entityType: "marketing_post", entityId: card.id, details: { instagramId: found.id } });
     return getPost(tx, card.id);
   }
-  if (found.type !== card.type) throw new ValidationError("That's a different kind of post.");
+  if (found.type !== card.type && !byLink) throw new ValidationError("That's a different kind of post.");
   const other = await tx.query<{ title: string }>("select title from marketing_posts where instagram_id = $1", [found.id]);
   if (other.rows[0]) throw new ConflictError(`That post is already matched to ${other.rows[0].title}. Undo that first.`);
+  // Planned as a reel and put up as a photo: the card becomes what went up.
+  if (found.type && found.type !== card.type) card = await savePost(tx, card.id, { type: found.type, version: card.version });
   await link(tx, card, found, "person");
   return getPost(tx, card.id);
 }

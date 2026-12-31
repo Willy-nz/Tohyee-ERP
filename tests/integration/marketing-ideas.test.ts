@@ -89,10 +89,24 @@ describeWithDatabase("Marketing ideas (MKT25, MKT26)", () => {
     const said = 'Worth  every cent!! 😍\n“best” gift’s… "wow"';
     const idea = await made({ kind: "words", body: ` ${said}\n`, saidBy: "Ada", source: "Shop review", link: "https://example.com/reviews" });
     expect(idea).toMatchObject({ body: said, permission: "unknown", link: "https://example.com/reviews" });
-    expect(await made({ kind: "words", body: "Another from there", link: "https://example.com/reviews" })).toMatchObject({ link: null, note: "https://example.com/reviews" });
+    expect(await made({ kind: "words", body: "Another from there", link: "https://example.com/reviews" })).toMatchObject({ link: "https://example.com/reviews", note: "" });
     expect((await (await change(idea.id, { permission: "no" })).json()).idea).toMatchObject({ body: said, permission: "no", link: "https://example.com/reviews" });
     expect((await add({ kind: "words", body: said.toUpperCase() })).status).toBe(409);
     expect((await change(idea.id, { body: "another FROM there" })).status).toBe(409);
+    // Someone else can say the same, and answer differently about sharing it.
+    expect(await made({ kind: "words", body: said, saidBy: "Bea", permission: "named" })).toMatchObject({ permission: "named" });
+  });
+
+  it("MKT25 a no that comes after the post was started stops it going up", async () => {
+    const idea = await made({ kind: "words", body: "Best day ever", saidBy: "Cy" });
+    const { post } = await (await postsRoute.POST(await send(owner, "POST", "/api/marketing/posts", { title: "Cy", type: "photo", ideaId: idea.id }), none)).json();
+    const save = async (fields: Record<string, unknown>) => postRoute.PATCH(await send(owner, "PATCH", `/api/marketing/posts/${post.id}`, fields), params({ postId: post.id }));
+    expect(post.ideaPermission).toBe("unknown");
+    await change(idea.id, { permission: "no" });
+    for (const status of ["ready", "scheduled", "posted"]) expect((await save({ status })).status).toBe(400);
+    expect((await (await save({ note: "Still can be worked on" })).json()).post).toMatchObject({ ideaPermission: "no" });
+    expect((await save({ ideaId: null })).status).toBe(200);
+    expect((await save({ status: "ready" })).status).toBe(200);
   });
 
   it("MKT26 brings in a list, says first what would happen, and adds nothing twice", async () => {
@@ -136,7 +150,11 @@ describeWithDatabase("Marketing ideas (MKT25, MKT26)", () => {
     await expect(use("add_marketing_ideas", { kind: "words", ideas: [{ body: "From nowhere" }] })).rejects.toThrow(/needs its source/);
     await expect(use("add_marketing_ideas", { kind: "hook", ideas: Array(51).fill({ body: "x" }) })).rejects.toThrow(/1 to 50/);
     await expect(use("add_marketing_ideas", words, { role: "viewer", source: "ai-7" } as never)).rejects.toThrow(/bookkeepers and up/);
-    await expect(use("update_marketing_idea", { ideaId: ideaIds[0], body: "I'm so happy" })).rejects.toThrow(/stay as they said them/);
+    await expect(use("update_marketing_idea", { ideaId: ideaIds[0], body: "I'm so happy" })).rejects.toThrow(/for a person to change/);
+    for (const field of [{ permission: "named" }, { saidBy: "Someone else" }, { source: "Shop" }]) await expect(use("update_marketing_idea", { ideaId: ideaIds[0], ...field })).rejects.toThrow(/for a person to change/);
+    // Only a person says a customer agreed; a no can be passed on.
+    const agreed = await use<Added>("add_marketing_ideas", { kind: "words", ideas: [{ body: "So lovely", source: "Email", permission: "named" }, { body: "Please don't share", source: "Email", permission: "no" }] });
+    expect((await list("kind=words")).ideas.filter((idea) => agreed.ideaIds.includes(idea.id)).map((idea) => idea.permission).sort()).toEqual(["no", "unknown"]);
     await use("update_marketing_idea", { ideaId: ideaIds[0], category: "Relief" });
     const found = await use<{ ideas: unknown[] }>("list_marketing_ideas", { kind: "words", q: "happy" });
     expect(found.ideas).toEqual([expect.objectContaining({ ideaId: ideaIds[0], body: "im so happy ,, 😍", category: "Relief", permission: "unknown" })]);

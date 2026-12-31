@@ -21,11 +21,14 @@ export function MarketingHome({ organisationId }: { organisationId: string }) {
   const posts = usePosts(organisationId);
   const ads = useAds(organisationId);
   const figures = useApiData<{ figures: MarketingFigures }>("/api/marketing/views", { organisationId, days: 28 });
+  const suggested = useApiData<{ postIds: string[] }>("/api/marketing/posts/suggested", { organisationId });
   const problem = campaigns.error ?? posts.error ?? ads.error;
   const now = (campaigns.data?.campaigns ?? []).filter((campaign) => campaign.status !== "finished");
   const all = planItems(posts.data?.posts ?? [], ads.data?.ads ?? []);
   const next = nextPlan(all, todayInBrowser());
-  const jobs: Array<[string, PlanItem[]]> = [["Put up today", next.putUp], ["Check what your AI made", next.check], ["Finish: its day is close or gone", next.finish]];
+  const up = new Set(suggested.data?.postIds ?? []);
+  const gone = all.filter((item) => item.post && up.has(item.post.id));
+  const jobs: Array<[string, PlanItem[]]> = [["Has this gone up?", gone], ["Put up today", next.putUp.filter((item) => !gone.includes(item))], ["Check what your AI made", next.check], ["Finish: its day is close or gone", next.finish]];
   const doing = jobs.some(([, list]) => list.length);
   const loaded = posts.data !== null && ads.data !== null;
   const starting = campaigns.data && loaded && campaigns.data.campaigns.length === 0 && all.length === 0;

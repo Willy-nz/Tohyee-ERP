@@ -209,6 +209,13 @@ function separatedTable(text: string): IdeaTable {
   const all = readSeparated(text);
   const top = all.findIndex((cells) => cells.some((cell) => cell.trim()));
   const headings = all[top].map((heading) => heading.trim());
+  // A plain list has no headings: its first line is the first idea, not a name for the rest.
+  // A long part, or a space after the comma, is a sentence and not headings.
+  const known = new Set(Object.values(IDEA_COLUMNS).flatMap((columns) => columns.flatMap((column) => column.names)));
+  if (!headings.some((heading) => known.has(plainName(heading))) && (headings.length === 1 || headings.some((heading) => heading.length > 40) || all[top].some((cell) => /^ \S/.test(cell)))) {
+    const lines = headings.length === 1 ? all : text.split("\n").map((line) => [line]);
+    return { headings: ["Text"], rows: lines.flatMap((cells, index) => (cells.some((cell) => cell.trim()) ? [{ row: index + 1, cells, extra: false }] : [])) };
+  }
   return { headings, rows: all.slice(top + 1).map((cells, index) => ({ row: top + index + 2, cells, extra: cells.slice(headings.length).some((cell) => cell.trim()) })) };
 }
 
@@ -222,8 +229,13 @@ export function readPermission(text: string): Permission {
   return /^(yes|y|ok|okay|true|granted|given|approved)$/.test(said) ? "unnamed" : "unknown";
 }
 
-/** A tick, "yes", or the day it went up. */
-const isTicked = (text: string) => !/^(|no|n|false|0|not yet|not posted|unposted|never|todo|to do|\[\s*\]|[-\u2013\u2014☐⬜✗✘❌])$/iu.test(text.trim().replaceAll("\uFE0F", ""));
+/** Only a clear yes, a tick, or the day it went up. */
+const isTicked = (text: string) => {
+  const said = text.trim().replaceAll("\uFE0F", "").toLowerCase();
+  if (/^(yes|y|true|1|x|\[x\]|posted|used|done|published|live|up|[✓✔✅☑🗸])([\s,.:!(].*)?$/u.test(said)) return !/\bnot\b|\bno\b/.test(said);
+  // 3/11/2026, 2026-11-03, 3 Nov, Nov 3 2026
+  return /^(\d{1,4}[-/.]\d{1,2}([-/.]\d{1,4})?|\d{1,2}(st|nd|rd|th)? [a-z]{3,9}\.?( \d{2,4})?|[a-z]{3,9}\.? \d{1,2}(st|nd|rd|th)?,?( \d{2,4})?)$/.test(said);
+};
 
 export type ReadIdea = { row: number; idea: IdeaFields };
 export type ListProblem = { row: number; message: string };

@@ -32,6 +32,9 @@ describe("Which Instagram post a card became (MKT24)", () => {
     expect(say([card("1", { caption: "New today" })], [post("a", { caption: "New today" })])).toEqual(["1-a?"]);
     expect(say([card("1")], [post("a", { caption: "Something else entirely about wool socks" })])).toEqual(["1-a?"]);
     expect(say([card("1", { plannedOn: null })], [post("a", { postedOn: "2027-03-31" })])).toEqual(["1-a?"]);
+    // Two products in the same words around them.
+    const shop = (what: string) => `New in the shop today: ${what}. Link in bio to order yours`;
+    expect(say([card("1", { caption: shop("fern bowl in green") })], [post("a", { caption: shop("koru mug in blue") })])).toEqual(["1-a?"]);
     // Nothing alike, and another day.
     expect(say([card("1")], [post("a", { caption: "Wool socks", postedOn: "2027-04-23" })])).toEqual([]);
   });

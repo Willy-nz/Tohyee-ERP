@@ -3,7 +3,7 @@ import { getCampaign } from "@/lib/crm/campaigns";
 import { parseOptionalIsoDate } from "@/lib/dates";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
-import { captionLimit, POST_STATUSES, POST_TYPES, type PostStatus, type PostType } from "@/lib/marketing/content-rules";
+import { captionLimit, type Permission, POST_STATUSES, POST_TYPES, type PostStatus, type PostType } from "@/lib/marketing/content-rules";
 import { requireMarketing } from "@/lib/organisations/marketing-switch";
 import { optionalId, optionalString, requireId, requireOneOf, requireString } from "@/lib/validation";
 
@@ -22,6 +22,8 @@ export type Post = {
   campaignId: string | null;
   campaignName: string | null;
   ideaId: string | null;
+  /** What the customer whose words it started from says about sharing now; null when it isn't from a customer's words. */
+  ideaPermission: Permission | null;
   plannedOn: string | null;
   videoId: string | null;
   videoName: string | null;
@@ -34,17 +36,18 @@ export type Post = {
   version: number;
 };
 
-const SELECT = `select p.id::text, p.type, p.status, p.title, p.hook, p.caption, p.slides, p.shots, p.note, p.campaign_id::text as "campaignId", c.name as "campaignName", p.idea_id::text as "ideaId",
+const SELECT = `select p.id::text, p.type, p.status, p.title, p.hook, p.caption, p.slides, p.shots, p.note, p.campaign_id::text as "campaignId", c.name as "campaignName", p.idea_id::text as "ideaId", case when i.kind = 'words' then i.permission end as "ideaPermission",
     p.planned_on::text as "plannedOn", p.video_id as "videoId", p.video_name as "videoName", p.first_draft as "firstDraft", p.made_by_ai and p.status in ('idea', 'drafted') as "toCheck",
     p.instagram_id as "instagramId", p.posted_on::text as "postedOn", p.version
-  from marketing_posts p left join crm_campaigns c on c.id = p.campaign_id`;
+  from marketing_posts p left join crm_campaigns c on c.id = p.campaign_id left join marketing_ideas i on i.id = p.idea_id`;
 
 export async function listPosts(tx: OrgTx, filter: { from?: unknown; to?: unknown; status?: unknown; type?: unknown; campaignId?: unknown } = {}): Promise<Post[]> {
   await requireMarketing(tx);
   return (
     await tx.query<Post>(
-      `${SELECT} where ($1::date is null or p.planned_on >= $1) and ($2::date is null or p.planned_on <= $2) and ($3::text is null or p.status = $3) and ($4::text is null or p.type = $4) and ($5::bigint is null or p.campaign_id = $5)
-       order by p.planned_on nulls last, p.id desc limit 2000`,
+      // Past the limit, the oldest are left out.
+      `select * from (${SELECT} where ($1::date is null or p.planned_on >= $1) and ($2::date is null or p.planned_on <= $2) and ($3::text is null or p.status = $3) and ($4::text is null or p.type = $4) and ($5::bigint is null or p.campaign_id = $5)
+       order by p.planned_on desc nulls first, p.id desc limit 5000) newest order by "plannedOn" nulls last, id::bigint desc`,
       [
         parseOptionalIsoDate(filter.from, "from"),
         parseOptionalIsoDate(filter.to, "to"),
@@ -105,6 +108,9 @@ export async function savePost(tx: OrgTx, idInput: unknown, input: Record<string
     if (!idea) throw new NotFoundError("That idea wasn't found.");
     if (idea.permission === "no") throw new ValidationError("That customer said no to sharing their words, so they can't be used in a post.");
   }
+  // A no can come after the post was started, so it's looked at again each time it moves on.
+  if (now?.ideaPermission === "no" && next.ideaId === now.ideaId && next.status !== now.status && !AI_STATUSES.includes(next.status))
+    throw new ValidationError("The customer this started from has said no to sharing their words. Take them out, then choose Words taken out.");
   // Only the first thing an AI writes, and only over nothing: later tries and the person's own words aren't its first draft.
   const firstDraft = now?.firstDraft ?? (ai && next.caption && !now?.caption ? next.caption : null);
   const values = [next.type, next.status, next.title, next.hook, next.caption, next.slides, next.shots, next.note, next.campaignId, next.ideaId, next.plannedOn, firstDraft];

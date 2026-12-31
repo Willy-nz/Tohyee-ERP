@@ -15,6 +15,8 @@ export type PlanView = (typeof PLAN_VIEWS)[number];
 export type PlanMark = PostStatus | "check";
 
 export type PlanItem = {
+  /** It went up that day on Instagram, so its day isn't one to move. */
+  fixed: boolean;
   /** Unlike the id, never shared by a post and an ad. */
   key: string;
   kind: PlanKind;
@@ -40,12 +42,12 @@ const AD_MARKS = { idea: "idea", draft: "drafted", ready: "ready" } as const;
 export function planItems(posts: Post[], ads: Ad[]): PlanItem[] {
   return [
     ...posts.map((post): PlanItem => ({
-      key: `post:${post.id}`, kind: post.type, title: post.title, hook: post.hook, day: post.plannedOn, version: post.version,
+      key: `post:${post.id}`, kind: post.type, title: post.title, hook: post.hook, day: post.postedOn ?? post.plannedOn, fixed: post.postedOn !== null, version: post.version,
       mark: post.toCheck ? "check" : post.status, markWord: post.toCheck ? TO_CHECK : POST_STATUS_WORDS[post.status],
       href: `/marketing/posts/${post.id}`, path: `/api/marketing/posts/${post.id}`, words: `${post.title}\n${post.hook}\n${post.caption}`.toLowerCase(), post, ad: null,
     })),
     ...ads.map((ad): PlanItem => ({
-      key: `ad:${ad.id}`, kind: "ad", title: ad.name, hook: ad.headline, day: ad.plannedOn, version: ad.version,
+      key: `ad:${ad.id}`, kind: "ad", title: ad.name, hook: ad.headline, day: ad.plannedOn, fixed: false, version: ad.version,
       mark: ad.toCheck ? "check" : AD_MARKS[ad.stage], markWord: ad.toCheck ? TO_CHECK : AD_STAGE_WORDS[ad.stage],
       href: `/marketing/ads/${ad.id}`, path: `/api/marketing/ads/${ad.id}`, words: `${ad.name}\n${ad.headline}\n${ad.body}`.toLowerCase(), post: null, ad,
     })),

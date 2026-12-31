@@ -126,7 +126,9 @@ export function cleanIdea(kind: IdeaKind, input: Record<string, unknown>): IdeaF
 }
 
 /** Two of a kind with the same one of these are the same idea: a saved post by its link, anything else by its words. */
-export const sameIdeaKey = (kind: IdeaKind, idea: Pick<IdeaFields, "body" | "link">) => (kind === "save" && idea.link ? `link ${idea.link}` : `words ${idea.body.toLowerCase()}`);
+export const sameIdeaKey = (kind: IdeaKind, idea: Pick<IdeaFields, "body" | "link" | "saidBy">) =>
+  // Two customers can say the same thing, and only one of them agree to share it.
+  kind === "save" && idea.link ? `link ${idea.link}` : `words ${idea.body.toLowerCase()}${kind === "words" ? `\n${idea.saidBy.toLowerCase()}` : ""}`;
 
 /** Why it can't start a post, or null when it can (MKT25). */
 export function cannotUse(kind: IdeaKind, idea: Pick<IdeaFields, "permission" | "ours">): string | null {

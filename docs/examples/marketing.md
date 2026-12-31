@@ -113,26 +113,33 @@ Nothing here posts to the books.
   rush" starts a post with that hook, its caption and its slides. Once that post
   is scheduled for 4 May, the hook is used, says so, and goes when used ones are
   hidden. "Worth every cent!! 😍" from a customer who said no can't start a post;
-  from one not asked yet it goes in the post's note, saying to ask first. A
+  from one not asked yet it goes in the post's note, saying to ask first. If they
+  say no later, the post says so and can't be marked ready, scheduled or posted
+  until their words are taken out. A
   saved post gives only our version, never the other person's words, and none
   until there is one.
 - **MKT26 Bringing in a list.** Four hooks pasted, one here already and one with
   no words: 2 to add, 1 already there, 1 that can't be. The same list again adds
   0. A saved post is known by its link, whatever is added to the end of it, and
-  anything else by its words. Quotes keep every mark, line and emoji; only the
+  a hook by its words, and a customer's words by them and who said them. Quotes keep every mark, line and emoji; only the
   ends are trimmed. A cell that's too long is refused, not cut. At most 500 go in
   at once, all or none. An AI adds up to 50, needs a source for a customer's
-  words, and can't change them.
+  words, and can't change them, who said them or whether they can be shared. What
+  it adds is not asked yet, or no: only a person records that a customer agreed.
+  A list with no headings is one idea to a line. Only a clear yes, a tick or a
+  day counts as already posted.
 - **MKT24 Knowing it's gone up.** "Boots", a reel planned for yesterday, starts
   "Three ways to keep your winter boots dry this season". A reel with those words
   and two hashtags went up at 9pm UTC the day before, which is yesterday in New
   Zealand. Tohyee links it, marks the card posted that day, and the history says
   Tohyee did it. "Socks", a photo, was reworded on the phone but went up on its
   day, so it asks "Is this it?". No is remembered; yes links it. It's only sure
-  with at least 5 words, 8 in 10 of them the same (hashtags don't count), within 7
+  with at least 5 words, 9 in 10 of them the same (hashtags don't count), within 7
   days of the planned day if there is one, posted no earlier than the card was
   made, and nothing else as close. One post is never two cards'. Undoing puts the
-  card back how it was, and Tohyee doesn't match that post to it again. Tested in
+  card back how it was, and Tohyee doesn't match that post to it again. A person
+  can paste the post's link instead, even when it went up as another kind of post.
+  On the calendar it's on the day it went up. Tested in
   `tests/unit/marketing-post-match.test.ts` and
   `tests/integration/marketing-results.test.ts`.
 - **MKT27 Boosted apart from not.** Reels with 100, 100, 100, 100 and 300 views

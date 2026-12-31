@@ -83,6 +83,9 @@ export const MARKETING_POST_READ_TOOLS: AiTool[] = [
   },
 ];
 
+/** Not written over without having been read. */
+const WORDS = ["title", "hook", "caption", "slides", "shots", "note"] as const;
+
 export const MARKETING_POST_WRITE_TOOLS: AiTool[] = [
   {
     name: "create_marketing_post",
@@ -117,13 +120,15 @@ export const MARKETING_POST_WRITE_TOOLS: AiTool[] = [
   {
     name: "update_marketing_post",
     title: "Change a post",
-    description: `Changes a card (postId from list_marketing_posts). Only the fields given change, except that an idea given a caption becomes drafted.${HOW} Send version from get_marketing_post, so the person's own changes since then aren't written over. Changing what a ready one says sends it back for the person to check; moving its day doesn't. One that's been posted can't be changed.`,
+    description: `Changes a card (postId from list_marketing_posts). Only the fields given change, except that an idea given a caption becomes drafted.${HOW} To change words already on it, send version from get_marketing_post, so the person's own changes since then aren't written over. Changing what a ready one says sends it back for the person to check; moving its day doesn't. One that's been posted can't be changed.`,
     level: "draft",
     inputSchema: schema({ postId: { type: "string" }, version: { type: "integer", description: "From get_marketing_post." }, ...POST_FIELDS }, ["postId"]),
     run: async (tx, args, context) => {
       canChange(context);
       const { postId, ...fields } = args;
       const now = await getPost(tx, postId);
+      if (now.status !== "posted" && WORDS.some((field) => fields[field] !== undefined && now[field] !== "" && fields[field] !== now[field]) && fields.version === undefined)
+        throw new ValidationError("This card has words on it already. Read it with get_marketing_post and send its version, so the person's own changes aren't written over.");
       if (fields.caption && fields.status === undefined && now.status === "idea") fields.status = "drafted";
       return { post: postForAi(await savePost(tx, postId, fields, { key: "" })), findItAt: WHERE };
     },

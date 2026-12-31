@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import * as matchRoute from "@/app/api/marketing/posts/[postId]/match/route";
+import * as suggestedRoute from "@/app/api/marketing/posts/suggested/route";
 import * as resultsRoute from "@/app/api/marketing/posts/[postId]/results/route";
 import { findAiTool } from "@/lib/ai/catalogue";
 import { closeAnalytics, replaceTableSet } from "@/lib/analytics/engine";
@@ -130,6 +131,24 @@ describeWithDatabase("Marketing: posted cards and boosted posts (MKT24, MKT27)",
     const refused = await answer(again.id, { instagramId: "boots", yes: true });
     expect([refused.status, (await refused.json()).error]).toEqual([409, "That post is already matched to Boots. Undo that first."]);
     await as((tx) => tx.query("delete from marketing_posts where id = $1", [again.id]));
+  });
+
+  it("MKT24 a changed card isn't answered for, one to ask about is listed, and a pasted link settles it", async () => {
+    const card = await make({ title: "Plain", type: "carousel", caption: "Something else", status: "ready", plannedOn: shift(-40) });
+    const suggested = async () => (await (await suggestedRoute.GET(apiRequest(`/api/marketing/posts/suggested?organisationId=${ORG}`, { cookie: await sessionCookieFor(viewer) }), params({}))).json()).postIds;
+    expect(await suggested()).toEqual([]);
+    const photo = await as((tx) => savePost(tx, card.id, { type: "reel", caption: "Plain u1" }));
+    expect(await suggested()).toEqual([card.id]);
+    expect((await answer(card.id, { instagramId: "u1", yes: true, version: card.version })).status).toBe(409);
+    const link = "https://www.instagram.com/p/u2/?igsh=abc";
+    expect((await answer(card.id, { link, version: card.version })).status).toBe(409);
+    expect((await answer(card.id, { link: "https://example.com/p/u2/" })).status).toBe(400);
+    expect((await answer(card.id, { link: "https://www.instagram.com/p/gone/" })).status).toBe(404);
+    expect((await answer(card.id, { link }, viewer)).status).toBe(403);
+    // Planned as a photo, put up as a reel.
+    await as((tx) => savePost(tx, card.id, { type: "photo", version: photo.version }));
+    expect((await (await answer(card.id, { link })).json()).post).toMatchObject({ type: "reel", instagramId: "u2", status: "posted", postedOn: shift(-10) });
+    await as((tx) => tx.query("delete from marketing_posts where id = $1", [card.id]));
   });
 
   it("MKT24 undoing puts the card back, and Tohyee doesn't match it again", async () => {

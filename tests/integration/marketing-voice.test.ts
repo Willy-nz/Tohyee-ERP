@@ -118,6 +118,7 @@ describeWithDatabase("The brand's voice, and posts from an AI (MKT22, MKT23)", (
     expect(edits.find((edit) => edit.postId === drafted)).toMatchObject({ approved: false });
     expect(edits.some((edit) => edit.postId === same)).toBe(false);
     expect((await run<{ edits: VoiceEdit[] }>("get_marketing_voice_edits", { limit: 1 })).edits).toHaveLength(1);
+    await expect(run("update_marketing_post", { postId: drafted, caption: "Over the top" })).rejects.toThrow(/send its version/);
     await expect(run("update_marketing_post", { postId: posted, caption: "Again" })).rejects.toThrow(/already been posted/);
     expect(findAiTool("get_marketing_voice_edits")!.description).toMatch(/only after they agree: never save a rule by yourself/);
   });

@@ -57,11 +57,16 @@ export const MARKETING_IDEA_READ_TOOLS: AiTool[] = [
   },
 ];
 
+/** On a customer's words, only a person changes these. */
+const THEIRS = ["body", "saidBy", "source", "link", "permission"] as const;
+/** An AI can pass on a no, but only a person says a customer agreed. */
+const withoutConsent = (idea: Record<string, unknown>) => ({ ...idea, permission: idea.permission === "no" ? "no" : "unknown" });
+
 export const MARKETING_IDEA_WRITE_TOOLS: AiTool[] = [
   {
     name: "add_marketing_ideas",
     title: "Add ideas for posts",
-    description: `Adds up to ${MOST} ideas of one kind to ${WHERE}. Ones already there are left out, so a retry adds nothing twice; all the rest are added or none are. hook: opening lines, at most ${HOOK_LIMIT} characters. words: exactly what a customer said, every word, typo and emoji, with its source; never made up, tidied, shortened or joined together. save: the words on someone else's post with its link and account; write why it works, what to borrow, and ours as a new take on the theme, never a copy.`,
+    description: `Adds up to ${MOST} ideas of one kind to ${WHERE}. Ones already there are left out, so a retry adds nothing twice; all the rest are added or none are. hook: opening lines, at most ${HOOK_LIMIT} characters. words: exactly what a customer said, every word, typo and emoji, with its source; never made up, tidied, shortened or joined together. They're added as not asked yet, unless the customer said no: a person records that they agreed. save: the words on someone else's post with its link and account; write why it works, what to borrow, and ours as a new take on the theme, never a copy.`,
     level: "draft",
     inputSchema: schema(
       {
@@ -75,20 +80,20 @@ export const MARKETING_IDEA_WRITE_TOOLS: AiTool[] = [
       if (!Array.isArray(args.ideas) || !args.ideas.length || args.ideas.length > MOST) throw new ValidationError(`ideas must be a list of 1 to ${MOST}.`);
       const sourceless = args.kind === "words" ? args.ideas.findIndex((idea) => typeof idea?.source !== "string" || !idea.source.trim()) : -1;
       if (sourceless >= 0) throw new ValidationError(`Number ${sourceless + 1} in the list needs its source: where the customer said it.`);
-      const { added, already } = await importIdeas(tx, { kind: args.kind, ideas: args.ideas }, MOST);
+      const { added, already } = await importIdeas(tx, { kind: args.kind, ideas: args.kind === "words" ? args.ideas.map(withoutConsent) : args.ideas }, MOST);
       return { added: added.length, ideaIds: added, alreadyThere: already.map((at) => at + 1), findThemAt: WHERE };
     },
   },
   {
     name: "update_marketing_idea",
     title: "Change an idea",
-    description: "Changes an idea (ideaId from list_marketing_ideas). Only the fields given change. Use it to fill in why, borrow and ours on a saved post: ours is a new take on the theme, never a copy. A customer's own words can't be changed here: a person does that, in Marketing › Ideas.",
+    description: "Changes an idea (ideaId from list_marketing_ideas). Only the fields given change. Use it to fill in why, borrow and ours on a saved post: ours is a new take on the theme, never a copy. A customer's own words, who said them, where, and whether they can be shared can't be changed here: a person does that, in Marketing › Ideas.",
     level: "draft",
     inputSchema: schema({ ideaId: { type: "string" }, body: TEXT(IDEA_LIMITS.body, "hook: the hook. save: the words on the post, as they were."), ...FIELDS }, ["ideaId"]),
     run: async (tx, args, context) => {
       canChange(context);
       const { ideaId, ...fields } = args;
-      if (fields.body !== undefined && (await getIdea(tx, ideaId)).kind === "words") throw new ValidationError("A customer's words stay as they said them. A person can correct them in Marketing › Ideas.");
+      if (THEIRS.some((field) => fields[field] !== undefined) && (await getIdea(tx, ideaId)).kind === "words") throw new ValidationError("A customer's words, who said them and whether they can be shared are for a person to change, in Marketing › Ideas.");
       const idea = await changeIdea(tx, ideaId, fields);
       return { changed: { ideaId: idea.id, kind: idea.kind, version: idea.version }, findItAt: WHERE };
     },

@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterAll, beforeAll, expect, it, onTestFinished } from "vitest";
+import { afterAll, beforeAll, expect, it, onTestFinished, vi } from "vitest";
 import * as metaRoute from "@/app/api/analytics/meta/route";
 import * as metaAppRoute from "@/app/api/analytics/meta/app/route";
 import * as metaAccountsRoute from "@/app/api/analytics/meta/accounts/route";
@@ -38,6 +38,7 @@ import type { OrgTx } from "@/lib/db/org-transaction";
 import { coreQuery } from "@/lib/db/transactions";
 import { getOrganisation, type OrganisationRecord } from "@/lib/organisations/registry";
 import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
+import { matchAfterLoad } from "@/lib/marketing/post-results";
 import { apiRequest, createTestOrganisation, createTestUser, describeWithDatabase, inOrganisation, params, sessionCookieFor, startTestServer, type TestServer } from "../helpers/test-server";
 
 const ORG = "meta-social";
@@ -61,6 +62,11 @@ const nextDay = (value: string) => new Date(Date.parse(`${value}T00:00:00Z`) + 8
 const endTime = (value: string) => `${new Date(metaMidnight(nextDay(value)) * 1000).toISOString().slice(0, 19)}+0000`;
 
 /** Examples META1-META10 in docs/ACCOUNTING-EXAMPLES.md (Meta, following common practice, not yet reviewed). Meta is a fake throughout. */
+vi.mock("@/lib/marketing/post-results", async (original) => {
+  const real = await original<typeof import("@/lib/marketing/post-results")>();
+  return { ...real, matchAfterLoad: vi.fn(real.matchAfterLoad) };
+});
+
 describeWithDatabase("analytics: Meta (Facebook Page, Instagram and ads)", () => {
   let server: TestServer;
   let owner: SessionUser;
@@ -321,6 +327,8 @@ describeWithDatabase("analytics: Meta (Facebook Page, Instagram and ads)", () =>
     calls = [];
     const run = await refreshMeta(organisation, actor(), "manual", NOW);
     expect(run).toMatchObject({ status: "ok", error: null, sourceName: "Meta (Facebook and Instagram)", fileName: "Silver Leaf NZ, @silverleaf.nz, ads: Silver Leaf ads" });
+    // Marketing then looks for its cards that have gone up (MKT24).
+    expect(vi.mocked(matchAfterLoad)).toHaveBeenCalledWith(organisation);
     // Page insights: 2 years in 90-day questions, each with Pacific midnights.
     const pageAsks = asked(new RegExp(`/${PAGE}/insights$`));
     expect(pageAsks).toHaveLength(9);

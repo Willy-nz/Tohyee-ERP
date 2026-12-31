@@ -35,6 +35,21 @@ describe("bringing in a list of ideas (MKT26)", () => {
     expect(bodies("words", `Quote,Who\n"${said}",Ada`)).toEqual([said]);
   });
 
+  it("takes a plain list, with no headings, from its first line", () => {
+    expect(bodies("hook", "Three things we never rush\nThe one I nearly kept\nWhat a year")).toEqual(["Three things we never rush", "The one I nearly kept", "What a year"]);
+    expect(bodies("hook", "Slow hands, warm kiln, and a very long afternoon\nTwo, please")).toEqual(["Slow hands, warm kiln, and a very long afternoon", "Two, please"]);
+  });
+
+  it("only counts a clear yes, a tick or a day as posted", () => {
+    const used = (said: string) => bring("hook", `Hook\tPosted\nOne\t${said}`).ideas[0].idea.usedBefore;
+    for (const said of ["Yes", "✓", "x", "Posted", "posted 3 Nov", "3/11/2026", "2026-11-03", "3 Nov", "TRUE"]) expect([said, used(said)]).toEqual([said, true]);
+    for (const said of ["", "No", "N/A", "Not used", "Unused", "Draft", "Planned", "Idea", "No, not yet", "☐"]) expect([said, used(said)]).toEqual([said, false]);
+  });
+
+  it("keeps two customers who said the same thing", () => {
+    expect(bring("words", "Quote,Who,Permission\nLove it!,Ann,no\nLove it!,Bea,yes\nlove it!,bea,yes")).toMatchObject({ repeated: 1, ideas: [{ idea: { saidBy: "Ann", permission: "no" } }, { idea: { saidBy: "Bea", permission: "unnamed" } }] });
+  });
+
   it("reads one column, and semicolons", () => {
     expect(bodies("hook", "Hook\nOne, two, three\nFour\n")).toEqual(["One, two, three", "Four"]);
     expect(bring("hook", "Hook;Category\nA, b;Winter").ideas[0].idea).toMatchObject({ body: "A, b", category: "Winter" });

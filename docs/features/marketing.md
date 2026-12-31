@@ -57,7 +57,8 @@ which area.
   - **Has it gone up?** (MKT24) After Instagram loads in Analytics, or when a
     card is opened, Tohyee finds the Instagram post a reel, carousel or photo
     became, from its caption and day (posts of the last 180 days). When it's
-    sure, it marks the card posted; when it isn't, it asks. A match can be
+    sure, it marks the card posted; when it isn't, it asks, on the card and on
+    Marketing's home page. The post's link can be pasted instead. A match can be
     undone. Stories and emails are marked posted by a person.
   - **How it did:** reach, views, likes, comments, saves and shares, against the
     usual for that kind of post.

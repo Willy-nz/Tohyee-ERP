@@ -64,13 +64,13 @@ export async function getIdea(tx: OrgTx, idInput: unknown): Promise<Idea> {
 /** One at a time, so two people adding the same list at once don't clash. Reading goes on. */
 const holdStill = (tx: OrgTx) => tx.query("lock table marketing_ideas in share row exclusive mode");
 
-/** Which of these are here already (their places in the list): a saved post by its link, anything else by its words. */
+/** Which of these are here already (their places in the list): a saved post by its link, a customer's words by them and who said them (the same person when either has no name), a hook by its words. */
 async function alreadyHere(tx: OrgTx, kind: IdeaKind, ideas: IdeaFields[], except: string | null = null): Promise<Set<number>> {
-  const given = JSON.stringify(ideas.map(({ body, link }, at) => ({ at, body, link: kind === "save" ? link : null })));
+  const given = JSON.stringify(ideas.map(({ body, link, saidBy }, at) => ({ at, body, link: kind === "save" ? link : null, said_by: kind === "words" ? saidBy : null })));
   const found = await tx.query<{ at: number }>(
-    `with given as (select * from jsonb_to_recordset($2::jsonb) as g(at int, body text, link text))
+    `with given as (select * from jsonb_to_recordset($2::jsonb) as g(at int, body text, link text, said_by text))
      select g.at from given g join marketing_ideas i on i.kind = $1 and i.link = g.link where i.id is distinct from $3::bigint
-     union select g.at from given g join marketing_ideas i on i.kind = $1 and md5(lower(i.body)) = md5(lower(g.body)) where g.link is null and ($1 <> 'save' or i.link is null) and i.id is distinct from $3::bigint`,
+     union select g.at from given g join marketing_ideas i on i.kind = $1 and md5(lower(i.body)) = md5(lower(g.body)) and (coalesce(g.said_by, '') = '' or i.said_by = '' or lower(i.said_by) = lower(g.said_by)) where g.link is null and ($1 <> 'save' or i.link is null) and i.id is distinct from $3::bigint`,
     [kind, given, except],
   );
   return new Set(found.rows.map((row) => row.at));

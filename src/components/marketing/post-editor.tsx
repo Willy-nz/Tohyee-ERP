@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type ClipboardEvent, type FormEvent, useState } from "react";
+import { type ClipboardEvent, type FormEvent, useEffect, useEffectEvent, useState } from "react";
 import { useConfirm } from "@/components/confirm-dialog";
 import { DateInput } from "@/components/date-input";
 import { useApiData } from "@/components/hooks";
@@ -116,8 +116,32 @@ function Form({ organisationId, post: first, said, onSaved }: { organisationId: 
       const made = await api<{ post: Post }>("/api/marketing/posts", { method: "POST", body: { organisationId, ...anotherLike(post) } });
       router.push(`/marketing/posts/${made.post.id}`);
     });
-  /** Changed by its results: anything typed and not saved yet stays. */
-  const changed = (next: Post) => (unsaved.unsaved ? setPost(next) : onSaved(next));
+  /** What's saved has moved on: shown straight away, unless something typed here isn't saved. Then the person says which to keep. */
+  const [newer, setNewer] = useState<Post | null>(null);
+  const changed = (next: Post) => {
+    if (!unsaved.unsaved) onSaved(next);
+    else if (JSON.stringify(typed(next)) === JSON.stringify(typed(post))) setPost(next);
+    else setNewer(next);
+  };
+  // Back from Claude, or another tab: anything it wrote on this card is shown.
+  const look = useEffectEvent(async () => {
+    if (document.visibilityState !== "visible" || busy) return;
+    try {
+      const { post: saved } = await api<{ post: Post }>(`/api/marketing/posts/${post.id}`, { query: { organisationId } });
+      if (saved.version > post.version && saved.version !== newer?.version) changed(saved);
+    } catch {
+      // Not reachable just now: saving says so if it matters.
+    }
+  });
+  useEffect(() => {
+    const again = () => void look();
+    window.addEventListener("focus", again);
+    document.addEventListener("visibilitychange", again);
+    return () => {
+      window.removeEventListener("focus", again);
+      document.removeEventListener("visibilitychange", again);
+    };
+  }, []);
   const chooseVideo = async (clip: { id: string }) => onSaved((await api<{ post: Post }>(`/api/marketing/posts/${post.id}/video`, { method: "POST", body: { organisationId, version: post.version, photoId: clip.id } })).post);
   const removeVideo = () => void run("video", async () => onSaved((await api<{ post: Post }>(`/api/marketing/posts/${post.id}/video`, { method: "DELETE", query: { organisationId, version: post.version } })).post));
   async function remove() {
@@ -136,13 +160,26 @@ function Form({ organisationId, post: first, said, onSaved }: { organisationId: 
       <PageHeader title={post.title} actions={<><KindBadge kind={post.type} />{edit ? <Button type="submit" form={formId} variant={unsaved.unsaved ? "primary" : "secondary"} disabled={busy !== null}>{busy === "save" ? "Saving…" : "Save"}</Button> : null}</>} />
       <FormError error={error} />
       {message ? <Notice tone="success">{message}</Notice> : null}
+      {newer ? (
+        <Notice tone="warning">
+          This was changed somewhere else while you were typing.{" "}
+          <Button size="small" variant="secondary" onClick={() => { unsaved.saved(); onSaved(newer); }}>Show the new version</Button>{" "}
+          <Button size="small" variant="secondary" onClick={() => { setPost(newer); setNewer(null); }}>Keep mine</Button>
+        </Notice>
+      ) : null}
+      {post.ideaPermission === "no" ? (
+        <Notice tone="error">
+          The customer this started from doesn&apos;t want their words shared.{" "}
+          {edit ? <Button size="small" variant="secondary" disabled={busy !== null || unsaved.unsaved} onClick={() => void run("idea", async () => onSaved((await api<{ post: Post }>(`/api/marketing/posts/${post.id}`, { method: "PATCH", body: { organisationId, version: post.version, ideaId: null } })).post))}>Words taken out</Button> : null}
+        </Notice>
+      ) : post.ideaPermission === "unknown" && post.status !== "posted" ? <Notice tone="warning">Ask the customer before you share their words.</Notice> : null}
       <div className={styles.editor}>
         <form id={formId} onSubmit={save}>
           <fieldset disabled={!edit || busy !== null} className={`${ui.stack} ${styles.editFields}`}>
             <Card title="Words">
               <div className={ui.stack}>
                 {post.toCheck ? <Notice>Your AI wrote this. Check the words and anything it says about the product before you use it.</Notice> : null}
-                {post.toCheck && post.note ? <p className={ui.muted}>It said: {post.note}</p> : null}
+                {post.toCheck && post.note ? <p className={ui.muted}>Note: {post.note}</p> : null}
                 {post.toCheck && edit ? <div><Button disabled={busy !== null} onClick={() => saveAs("ready")}>Looks good, mark it ready</Button></div> : null}
                 <Field label={email ? "Subject line" : "Hook"}><textarea rows={2} value={form.hook} onChange={set("hook")} maxLength={1000} /></Field>
                 <Field label={email ? "Email" : "Caption"} hint={<span className={form.caption.length > limit ? own.tooLong : undefined}>{form.caption.length.toLocaleString("en-NZ")} / {limit.toLocaleString("en-NZ")} characters</span>}><textarea rows={email ? 14 : 8} value={form.caption} onChange={set("caption")} maxLength={limit} /></Field>

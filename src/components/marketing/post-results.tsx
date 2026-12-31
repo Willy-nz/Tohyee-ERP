@@ -81,7 +81,8 @@ export function PostResults({ organisationId, post, onChanged }: { organisationI
       setBusy(false);
     }
   }
-  const answer = (instagramId: string, yes: boolean) => change(() => api(`${path}/match`, { method: "POST", body: { organisationId, instagramId, yes } }));
+  const answer = (instagramId: string, yes: boolean) => change(() => api(`${path}/match`, { method: "POST", body: { organisationId, instagramId, yes, version: post.version } }));
+  const pasted = (address: string) => change(() => api(`${path}/match`, { method: "POST", body: { organisationId, link: address, version: post.version } }));
 
   // Sure of it: linked without asking.
   useEffect(() => {
@@ -108,7 +109,15 @@ export function PostResults({ organisationId, post, onChanged }: { organisationI
   const due = post.status !== "idea" && post.status !== "drafted";
   if (result.state === "analytics-off") return due ? <p className={shared.quiet}>Results come from Analytics, which is off. An admin can turn it on in <Link href="/settings">Settings › Modules</Link>.</p> : null;
   if (result.state === "not-connected") return due ? <p className={shared.quiet}>To see how it did, connect Instagram in <Link href="/analytics/sources">Analytics › Data sources</Link>.</p> : null;
-  if (result.state === "waiting") return post.status === "posted" ? <p className={shared.quiet}>Not found on Instagram yet.</p> : null;
+  const byHand = edit && due ? <PasteLink busy={busy} onPaste={pasted} /> : null;
+  if (result.state === "waiting")
+    return due ? (
+      <section className={styles.results} aria-label="On Instagram">
+        {error ? <Notice tone="error">{error}</Notice> : null}
+        {post.status === "posted" ? <p className={shared.quiet}>Not found on Instagram yet.</p> : null}
+        {byHand}
+      </section>
+    ) : null;
   const found = result.found;
   const link = found?.link ? <a href={found.link} target="_blank" rel="noreferrer">See it on Instagram</a> : null;
   return (
@@ -134,8 +143,23 @@ export function PostResults({ organisationId, post, onChanged }: { organisationI
               <Button size="small" variant="secondary" disabled={busy} onClick={() => void answer(result.found.id, false)}>No</Button>
             </div>
           ) : null}
+          {byHand}
         </>
       )}
     </section>
+  );
+}
+
+/** For when Tohyee can't tell which post it became, or someone said no by mistake. */
+function PasteLink({ busy, onPaste }: { busy: boolean; onPaste: (address: string) => Promise<void> }) {
+  const [address, setAddress] = useState("");
+  return (
+    <details>
+      <summary>Paste its Instagram link</summary>
+      <form className={styles.line} onSubmit={(event) => { event.preventDefault(); void onPaste(address); }}>
+        <input aria-label="Instagram link" inputMode="url" placeholder="https://www.instagram.com/p/…" value={address} required maxLength={500} onChange={(event) => setAddress(event.target.value)} />
+        <Button type="submit" size="small" variant="secondary" disabled={busy}>Link it</Button>
+      </form>
+    </details>
   );
 }

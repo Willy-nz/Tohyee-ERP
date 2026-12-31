@@ -22,8 +22,8 @@ export type Match = { cardId: string; postId: string; sure: boolean };
 
 /** The kinds Instagram's figures are loaded for; stories and emails are marked posted by a person. */
 export const MATCHED_TYPES: readonly PostType[] = ["reel", "carousel", "photo"];
-/** This alike, and a sure match if the day fits too. */
-const SURE_LIKE = 0.8;
+/** This alike, and a sure match if the day fits too. High, as two products' posts can share all but a few words. */
+const SURE_LIKE = 0.9;
 /** This alike, and worth asking about. */
 const ASK_LIKE = 0.5;
 /** Fewer words than this ("New today") could be any post. */
