@@ -4,7 +4,8 @@ Part of the [worked examples](../ACCOUNTING-EXAMPLES.md), the acceptance tests. 
 read a mark such as MKT1, and which file has which mark, is in that index.
 
 Following common practice, not yet reviewed. Tested in
-`tests/integration/marketing.test.ts` and `tests/unit/marketing-rules.test.ts`.
+`tests/integration/marketing.test.ts` and `tests/unit/marketing-rules.test.ts`; MKT19 to
+MKT21 in `tests/integration/marketing-posts.test.ts` and `tests/unit/marketing-calendar.test.ts`.
 Nothing here posts to the books.
 
 - **MKT1 Its own app.** Off until an admin turns it on. Off hides it; what's in
@@ -74,3 +75,21 @@ Nothing here posts to the books.
   can't choose one, and a page opened before someone else's change is refused.
   Copying "Reel" copies which clip it uses. Taking the video off leaves the
   clip in BooBooHome.
+- **MKT19 One calendar.** The reel "Oven day" and the ad "Mugs", both for 20 Apr,
+  are both on 20 Apr, each marked with what it is and how far along. The week of
+  25 Apr 2027 is 19 to 25 Apr. In the list, on 20 Apr: a post for 18 Apr that
+  isn't posted comes first, then each day from today, then what has no day, then
+  what's finished with. Searching "kiln" finds a post by its title, hook or
+  caption, with or without a day.
+- **MKT20 A post from idea to posted.** Its status is idea, drafted, ready,
+  scheduled or posted, set by a person. One marked posted with no day gets
+  today's. If someone changed it since it was opened, saving is refused. A
+  caption is at most 2,200 characters, an email 10,000. What an AI first wrote is
+  kept when the person rewrites it. An AI can't mark one ready, scheduled or
+  posted; if it rewrites a ready one, that goes back to drafted; one already
+  posted it can't change. Making another like it copies the words, not the day or
+  the clip.
+- **MKT21 What to do next, with posts.** On 20 Apr: a ready or scheduled post for
+  20 Apr is to put up, and so is one for 18 Apr until it's marked posted. One an
+  AI wrote is to check. One still being made for 27 Apr is to finish; one for
+  28 Apr is coming up. Nothing is listed twice.

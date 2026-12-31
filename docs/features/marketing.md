@@ -7,8 +7,8 @@ which area.
   Settings › Modules; MKT1-MKT18, tenant migrations 0364, 0367 and 0368, not yet reviewed):
   plan campaigns, make ads, see them on a calendar, and see views and what ads
   cost. Viewers can look; bookkeepers and up can change things.
-  - **Home** starts with what to do: ads to put up today, to check, and to
-    finish.
+  - **Home** starts with what to do: posts and ads to put up today, to check,
+    and to finish (MKT21).
   - **Your brand:** notes on how it sounds and what's on offer, which an AI
     reads before it makes anything. New ads start in the organisation's colour.
   - **Campaigns** are the CRM's own campaigns with a plan beside them (goal,
@@ -29,8 +29,14 @@ which area.
   - **Finding ads:** search names, headlines, captions and campaigns, filter by channel,
     campaign or AI review, and switch between the stage board and a gallery.
     The editor shows a caption count and keeps duplicate/delete in More actions.
-  - **Calendar:** a month of planned ads. Drag one to another day, or use Move
-    without a mouse.
+  - **Calendar:** reels, carousels, photos, stories, emails and ads together,
+    by month, week or in a list (a phone starts with the list). Each kind has its
+    own colour and picture, and can be hidden. Drag one to another day, or use
+    Move without a mouse. The list has search and reaches what has no day (MKT19).
+  - **Posts:** one page for each, with copying the caption, saving the video and
+    marking it posted at the top on a phone. It has the hook, caption, slides,
+    what's still to film, a clip from BooBooHome, notes, campaign and day, and
+    one tap changes its status (MKT20). The person puts it up themselves.
   - **What's working:** each ad judged against the organisation's own others,
     and the posts worth paying to boost. Suggestions only.
   - **Make with AI:** copies a request for the person's own AI: make ads, plan
