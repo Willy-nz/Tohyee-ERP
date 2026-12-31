@@ -12,6 +12,7 @@ const ORG = "kitchen-ai";
 type Json = Record<string, unknown>;
 /** Set both to run this against a real BooBooHome with an empty fridge instead of the stand-in. */
 const REAL = process.env.BOOBOOHOME_ADDRESS && process.env.BOOBOOHOME_KEY ? { address: process.env.BOOBOOHOME_ADDRESS, key: process.env.BOOBOOHOME_KEY } : null;
+const PHOTO = "ab".repeat(12);
 const KEY = REAL?.key ?? `booboo_work_${"f".repeat(43)}`;
 
 /** The fridge at home through Tohyee's AI connection (HKT1-HKT3; not yet reviewed). */
@@ -58,7 +59,8 @@ describeWithDatabase("the home fridge and the AI", () => {
         const send = (status: number, body: Json) => response.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(body));
         if (request.headers.authorization !== `Bearer ${KEY}`) return void send(401, {});
         if (request.url === "/api/work/v1/list") return void send(200, { items: [], more: null, problem: null });
-        if (request.url !== "/api/kitchen/v1" || old) return void send(404, { error: "BooBooHome doesn't have that." });
+        if (!request.url?.startsWith("/api/kitchen/v1") || old) return void send(404, { error: "BooBooHome doesn't have that." });
+        if (request.url === `/api/kitchen/v1/photo/${PHOTO}` && on) return void response.writeHead(200, { "content-type": "image/jpeg" }).end(Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
         if (!on) return void send(403, { error: "The fridge isn't shared. In BooBooHome, open More, then Your AI and the fridge.", code: "kitchen_off" });
         if (request.method === "GET") return void send(200, { today: "2026-12-31", stock, groceries: [], dinners: [], meals: [] });
         const body = JSON.parse(Buffer.concat(chunks).toString("utf8")) as { add: Array<{ name: string }>; gone: Array<{ id: number }>; requestKey: string };
@@ -102,6 +104,22 @@ describeWithDatabase("the home fridge and the AI", () => {
     const audit = await inOrganisation(ORG, { userId: owner.id, email: owner.email, role: "owner" }, async (tx) => (await tx.query("select * from audit_events where event_type = 'home_kitchen.updated'")).rows);
     expect(audit).toHaveLength(3);
     expect(JSON.stringify(audit)).not.toMatch(/Chicken|Milk/);
+  });
+
+  it.skipIf(REAL !== null)("HKT4-HKT6 looks at a photo taken for it, and sends how fresh and how old", async () => {
+    rpcId += 1;
+    const looked = await mcpRoute.POST(
+      new Request("http://tohyee.test/api/mcp", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${tokens.owner}` }, body: JSON.stringify({ jsonrpc: "2.0", id: rpcId, method: "tools/call", params: { name: "get_home_kitchen_photo", arguments: { photoId: PHOTO } } }) }),
+      undefined as unknown,
+    );
+    const { result } = (await looked.json()) as { result: { isError?: boolean; content: Array<{ type: string; mimeType?: string }> } };
+    expect(result.isError ?? false).toBe(false);
+    expect(result.content).toContainEqual(expect.objectContaining({ type: "image", mimeType: "image/jpeg" }));
+    await expect(tool("bookkeeper", "get_home_kitchen_photo", { photoId: PHOTO })).rejects.toThrow(/owners and admins/);
+    await expect(tool("owner", "get_home_kitchen_photo", { photoId: "../../work/v1/list" })).rejects.toThrow(/isn't there/);
+    const add = [{ name: "Lettuce", since: "2026-12-28", sinceGuess: true, looks: "ageing", looksNote: "Brown at the edges" }];
+    await tool("owner", "update_home_kitchen", { add, photosDone: [PHOTO], say: "Couldn't read the ham." });
+    expect(asked.at(-1)).toMatchObject({ add, photosDone: [PHOTO], say: "Couldn't read the ham." });
   });
 
   it.skipIf(REAL !== null)("HKT3 turned off, or a BooBooHome too old for it, says what to do", async () => {

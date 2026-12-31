@@ -50,7 +50,7 @@ Nothing here posts to the ledger.
   Of three sent at once with one gone from Work, two are attached and one is
   refused with why.
 
-## The fridge at home, for the owner's AI (HKT1-HKT3; built by Claude 31 Dec 2026: that their AI can update BooBooHome's fridge is the owner's; that it goes through Tohyee, and the details, are not yet reviewed)
+## The fridge at home, for the owner's AI (HKT1-HKT6; built by Claude 31 Dec 2026: that their AI can update BooBooHome's fridge is the owner's; that it goes through Tohyee, and the details, are not yet reviewed)
 
 Nothing here posts to the ledger, and Tohyee keeps none of it.
 
@@ -64,3 +64,12 @@ Nothing here posts to the ledger, and Tohyee keeps none of it.
   done once. The audit log says how many of each, not what they were.
 - **HKT3 Turned off.** Turned off in BooBooHome, the next request is refused
   with where to turn it on. The Work folder's photos keep working.
+- **HKT4 Photos for the AI.** Three photos taken on BooBooHome's Fridge page
+  show as waiting. The AI looks at each (`get_home_kitchen_photo`), and can't
+  reach any other photo at home. Named in `photosDone`, they're deleted once
+  the change goes through; a change that's refused keeps them.
+- **HKT5 How fresh it looks.** Carrots that keep three weeks and look `ageing`
+  show a day left. Chicken past its time that looks `good` still says throw it
+  out: a look only brings the time forward. `off` always says so.
+- **HKT6 How old it is.** A day the AI worked out goes in with `sinceGuess`,
+  and BooBooHome says "probably". A date on the pack is only ever one it read.

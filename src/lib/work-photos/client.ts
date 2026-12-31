@@ -191,6 +191,14 @@ async function kitchenRefusal(response: Response): Promise<string> {
   }
 }
 
+/** A photo someone took of the fridge, freezers or pantry for their AI to look at (HKT4). BooBooHome made it smaller and took out where it was taken. */
+export async function homeKitchenPhoto(target: WorkPhotoTarget, idInput: unknown): Promise<WorkPhotoPicture> {
+  if (typeof idInput !== "string" || !/^[0-9a-f]{24}$/.test(idInput)) throw new NotFoundError("That photo isn't there. get_home_kitchen lists the ones waiting.");
+  const content = await readLimitedBytes(await ask(target, `photo/${idInput}`, { api: "kitchen" }), MAX_PICTURE_BYTES, "That picture");
+  if (!(content[0] === 0xff && content[1] === 0xd8 && content[2] === 0xff)) throw new UnavailableError("BooBooHome didn't send a picture for that one.");
+  return { fileName: "fridge.jpg", contentType: "image/jpeg", content };
+}
+
 /** What's in the linked BooBooHome's fridge, freezer and pantry, its groceries and its meals (HKT1), or the result of a change to the first two (HKT2). */
 export async function homeKitchen(target: WorkPhotoTarget, change?: Record<string, unknown>): Promise<Record<string, unknown>> {
   const response = await ask(target, "", { api: "kitchen", ...(change ? { body: JSON.stringify(change) } : {}) });
