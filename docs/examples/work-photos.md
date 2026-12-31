@@ -66,8 +66,9 @@ Nothing here posts to the ledger, and Tohyee keeps none of it.
   with where to turn it on. The Work folder's photos keep working.
 - **HKT4 Photos for the AI.** Three photos taken on BooBooHome's Fridge page
   show as waiting. The AI looks at each (`get_home_kitchen_photo`), and can't
-  reach any other photo at home. Named in `photosDone`, they're deleted once
-  the change goes through; a change that's refused keeps them.
+  reach any other photo at home. Named in `photosDone`, they stop
+  waiting once the change goes through, and BooBooHome clears them a day
+  later; a change that's refused leaves them waiting. The AI can't delete one.
 - **HKT5 How fresh it looks.** Carrots that keep three weeks and look `ageing`
   show a day left. Chicken past its time that looks `good` still says throw it
   out: a look only brings the time forward. `off` always says so.
