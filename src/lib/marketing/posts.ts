@@ -3,9 +3,9 @@ import { getCampaign } from "@/lib/crm/campaigns";
 import { parseOptionalIsoDate } from "@/lib/dates";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
-import { captionLimit, type Permission, POST_STATUSES, POST_TYPES, type PostStatus, type PostType } from "@/lib/marketing/content-rules";
+import { captionLimit, MADE_AS, type MadeAs, type Permission, POST_JOBS, POST_STATUSES, POST_TYPES, type PostJob, type PostStatus, type PostType } from "@/lib/marketing/content-rules";
 import { requireMarketing } from "@/lib/organisations/marketing-switch";
-import { optionalId, optionalString, requireId, requireOneOf, requireString } from "@/lib/validation";
+import { optionalBoolean, optionalId, optionalString, requireId, requireOneOf, requireString } from "@/lib/validation";
 
 /** Everyday content (MKT19, MKT20): reels, carousels, photos, stories and emails being planned. The person puts them up. */
 
@@ -25,6 +25,18 @@ export type Post = {
   /** What the customer whose words it started from says about sharing now; null when it isn't from a customer's words. */
   ideaPermission: Permission | null;
   plannedOn: string | null;
+  /** What it's for; null until someone says. */
+  job: PostJob | null;
+  /** It shows a customer's words, photo or piece. */
+  socialProof: boolean;
+  /** A trial reel. */
+  trial: boolean;
+  /** The post it was made from, and how. */
+  madeFromId: string | null;
+  madeAs: MadeAs | null;
+  /** A picture in BooBooHome's Work folder. */
+  coverId: string | null;
+  coverName: string | null;
   videoId: string | null;
   videoName: string | null;
   /** What an AI first wrote as the caption. */
@@ -37,7 +49,7 @@ export type Post = {
 };
 
 const SELECT = `select p.id::text, p.type, p.status, p.title, p.hook, p.caption, p.slides, p.shots, p.note, p.campaign_id::text as "campaignId", c.name as "campaignName", p.idea_id::text as "ideaId", case when i.kind = 'words' then i.permission end as "ideaPermission",
-    p.planned_on::text as "plannedOn", p.video_id as "videoId", p.video_name as "videoName", p.first_draft as "firstDraft", p.made_by_ai and p.status in ('idea', 'drafted') as "toCheck",
+    p.planned_on::text as "plannedOn", p.job, p.social_proof as "socialProof", p.trial, p.made_from_id::text as "madeFromId", p.made_as as "madeAs", p.cover_id as "coverId", p.cover_name as "coverName", p.video_id as "videoId", p.video_name as "videoName", p.first_draft as "firstDraft", p.made_by_ai and p.status in ('idea', 'drafted') as "toCheck",
     p.instagram_id as "instagramId", p.posted_on::text as "postedOn", p.version
   from marketing_posts p left join crm_campaigns c on c.id = p.campaign_id left join marketing_ideas i on i.id = p.idea_id`;
 
@@ -94,8 +106,19 @@ export async function savePost(tx: OrgTx, idInput: unknown, input: Record<string
     note: pick(input.note, now?.note ?? "", words("The note", 2000)),
     campaignId: pick(input.campaignId, now?.campaignId ?? null, (raw) => optionalId(raw, "campaignId")),
     ideaId: pick(input.ideaId, now?.ideaId ?? null, (raw) => optionalId(raw, "ideaId")),
+    job: pick(input.job, now?.job ?? null, (raw) => (raw === null || raw === "" ? null : requireOneOf(raw, "job", POST_JOBS))),
+    socialProof: pick(input.socialProof, now?.socialProof ?? false, (raw) => optionalBoolean(raw, "socialProof") ?? false),
+    // Only a reel can be a trial: changing what it is takes that off.
+    trial: pick(input.trial, now?.trial ?? false, (raw) => optionalBoolean(raw, "trial") ?? false),
+    madeFromId: now ? now.madeFromId : optionalId(input.madeFromId, "madeFromId"),
+    madeAs: now ? now.madeAs : input.madeAs == null ? null : requireOneOf(input.madeAs, "madeAs", MADE_AS),
     plannedOn: pick(input.plannedOn, now?.plannedOn ?? null, (raw) => parseOptionalIsoDate(raw, "date")),
   };
+  if (type !== "reel") {
+    if (input.trial === true) throw new ValidationError("Only a reel can be a trial.");
+    next.trial = false;
+  }
+  if (!now && next.madeFromId) await getPost(tx, next.madeFromId);
   if (next.caption.length > captionLimit(type)) throw new ValidationError(`Instagram takes at most ${captionLimit(type)} characters. Shorten the caption first.`);
   const reads = ["type", "hook", "caption", "slides"] as const;
   const rewritten = ai !== null && (!now || reads.some((field) => next[field] !== now[field]));
@@ -113,21 +136,30 @@ export async function savePost(tx: OrgTx, idInput: unknown, input: Record<string
     throw new ValidationError("The customer this started from has said no to sharing their words. Take them out, then choose Words taken out.");
   // Only the first thing an AI writes, and only over nothing: later tries and the person's own words aren't its first draft.
   const firstDraft = now?.firstDraft ?? (ai && next.caption && !now?.caption ? next.caption : null);
-  const values = [next.type, next.status, next.title, next.hook, next.caption, next.slides, next.shots, next.note, next.campaignId, next.ideaId, next.plannedOn, firstDraft];
+  const values = [next.type, next.status, next.title, next.hook, next.caption, next.slides, next.shots, next.note, next.campaignId, next.ideaId, next.plannedOn, firstDraft, next.job, next.socialProof, next.trial];
   const saved = now
     ? await tx.query<{ id: string }>(
-        `update marketing_posts set type = $1, status = $2, title = $3, hook = $4, caption = $5, slides = $6, shots = $7, note = $8, campaign_id = $9, idea_id = $10, planned_on = $11, first_draft = $12,
-                made_by_ai = made_by_ai or $15, version = version + 1, updated_at = now() where id = $13 and version = $14 returning id::text`,
+        `update marketing_posts set type = $1, status = $2, title = $3, hook = $4, caption = $5, slides = $6, shots = $7, note = $8, campaign_id = $9, idea_id = $10, planned_on = $11, first_draft = $12, job = $13, social_proof = $14, trial = $15,
+                made_by_ai = made_by_ai or $18, version = version + 1, updated_at = now() where id = $16 and version = $17 returning id::text`,
         [...values, now.id, now.version, rewritten],
       )
     : await tx.query<{ id: string }>(
-        `insert into marketing_posts (type, status, title, hook, caption, slides, shots, note, campaign_id, idea_id, planned_on, first_draft, created_by_email, made_by_ai, operation_key)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) returning id::text`,
-        [...values, tx.actor.email, ai !== null, ai?.key ?? null],
+        `insert into marketing_posts (type, status, title, hook, caption, slides, shots, note, campaign_id, idea_id, planned_on, first_draft, job, social_proof, trial, created_by_email, made_by_ai, operation_key, made_from_id, made_as)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20) returning id::text`,
+        [...values, tx.actor.email, ai !== null, ai?.key ?? null, next.madeFromId, next.madeAs],
       );
   if (!saved.rows[0]) throw new ConflictError(CHANGED);
   await writeAuditEvent(tx, { eventType: now ? "marketing.post_changed" : "marketing.post_made", entityType: "marketing_post", entityId: saved.rows[0].id, details: next });
   return getPost(tx, saved.rows[0].id);
+}
+
+/** Its picture from BooBooHome's Work folder, or none: a photo post's, a carousel's first, or a reel's cover. */
+export async function setPostCover(tx: OrgTx, idInput: unknown, version: unknown, photo: { id: string; name: string } | null): Promise<Post> {
+  const post = await getPost(tx, idInput);
+  const saved = await tx.query("update marketing_posts set cover_id = $3, cover_name = $4, version = version + 1, updated_at = now() where id = $1 and version::text = $2", [post.id, String(version), photo?.id ?? null, photo?.name ?? null]);
+  if (!saved.rowCount) throw new ConflictError(CHANGED);
+  await writeAuditEvent(tx, { eventType: photo ? "marketing.post_cover_added" : "marketing.post_cover_removed", entityType: "marketing_post", entityId: post.id, details: { fileName: photo?.name ?? post.coverName } });
+  return getPost(tx, post.id);
 }
 
 /** Which clip in BooBooHome's Work folder it uses, or none, as for an ad (MKT18). */

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { CheckCheck, CircleCheck, CircleFadingPlus, Clapperboard, Clock, Eye, Film, GalleryHorizontalEnd, Image as Picture, Lightbulb, type LucideIcon, Mail, Megaphone, PencilLine } from "lucide-react";
+import { CheckCheck, CircleCheck, CircleFadingPlus, Clapperboard, Clock, Eye, Film, GalleryHorizontalEnd, Image as Picture, Lightbulb, type LucideIcon, Mail, Megaphone, Music2, PencilLine } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useApiData } from "@/components/hooks";
@@ -29,7 +29,7 @@ export const useCampaigns = (organisationId: string) => useApiData<{ campaigns: 
 export const useAds = (organisationId: string) => useApiData<{ ads: Ad[] }>("/api/marketing/ads", { organisationId });
 export const usePosts = (organisationId: string) => useApiData<{ posts: Post[] }>("/api/marketing/posts", { organisationId });
 
-const KIND_ICONS: Record<PlanKind, LucideIcon> = { reel: Clapperboard, carousel: GalleryHorizontalEnd, photo: Picture, story: CircleFadingPlus, email: Mail, ad: Megaphone };
+const KIND_ICONS: Record<PlanKind, LucideIcon> = { reel: Clapperboard, carousel: GalleryHorizontalEnd, photo: Picture, story: CircleFadingPlus, tiktok: Music2, email: Mail, ad: Megaphone };
 const MARK_ICONS: Record<PlanMark, LucideIcon> = { idea: Lightbulb, drafted: PencilLine, ready: CircleCheck, scheduled: Clock, posted: CheckCheck, check: Eye };
 const MARK_TONES = { idea: "neutral", drafted: "amber", ready: "green", scheduled: "blue", posted: "neutral", check: "blue" } as const;
 
