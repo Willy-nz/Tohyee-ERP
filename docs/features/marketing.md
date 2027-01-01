@@ -113,8 +113,6 @@ which area.
     was said about them. The list is read at most once a minute, the newest 20,000.
     The screens have no automated test, and haven't been tried with a real
     BooBooHome.
-  - **What's working:** each ad judged against the organisation's own others,
-    and the posts worth paying to boost. Suggestions only.
   - **Has it gone up?** (MKT24) After Instagram loads in Analytics, or when a
     card is opened, Tohyee finds the Instagram post a reel, carousel or photo
     became, from its caption and day (posts of the last 180 days). When it's

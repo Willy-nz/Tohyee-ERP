@@ -8,7 +8,6 @@ import { formatCurrency } from "@/lib/format";
 import { barHeight } from "@/lib/marketing/hub-rules";
 import type { MarketingMoney } from "@/lib/marketing/money";
 import { dec, isZero } from "@/lib/money/decimal";
-import { HubLook } from "./hub-look";
 import { SalesCard } from "./hub-sales";
 import { SubscriptionsCard } from "./hub-subscriptions";
 import styles from "./hub.module.css";
@@ -19,7 +18,7 @@ export function MoneyScreen({ organisationId }: { organisationId: string }) {
   const [changed, setChanged] = useState<MarketingMoney | null>(null);
   const money = changed ?? loaded.data?.money ?? null;
   return (
-    <HubLook organisationId={organisationId}>
+    <>
       <PageHeader title="Money" />
       {loaded.error ? <Notice tone="error">{loaded.error}</Notice> : !money ? <p role="status">Loading…</p> : null}
       {money?.month ? (
@@ -29,7 +28,7 @@ export function MoneyScreen({ organisationId }: { organisationId: string }) {
         </div>
       ) : null}
       <SubscriptionsCard organisationId={organisationId} />
-    </HubLook>
+    </>
   );
 }
 

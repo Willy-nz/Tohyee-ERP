@@ -72,7 +72,7 @@ function Row({ post }: { post: RankedPost }) {
         </p>
         <p className={styles.figures}>{FIGURES.map(([key, label]) => (post[key] === null ? null : <span key={key}><strong>{whole(post[key])}</strong> {label}</span>))}</p>
         {post.boosted ? <p className={shared.quiet}>{boostedWords(post.boosted)}</p> : null}
-        {post.cardId ? <p className={styles.line}><Link href={`/marketing/posts/${post.cardId}?make=like`}>Make more like this</Link><Link href={`/marketing/posts/${post.cardId}?make=later`}>Make it again later</Link></p> : null}
+        {post.cardId ? <p className={styles.line}><Link href={`/marketing/posts/${post.cardId}#use-again`}>Make more like this</Link><Link href={`/marketing/posts/${post.cardId}#use-again`}>Make it again later</Link></p> : null}
       </div>
     </li>
   );

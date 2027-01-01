@@ -13,7 +13,6 @@ import { api, errorMessage } from "@/lib/client/api";
 import { formatMoney, formatQuantity, todayInBrowser } from "@/lib/format";
 import { dueWords, FOLLOWER_PLACE_WORDS, FOLLOWER_PLACES, type FollowerPlace, GOAL_MEASURE_WORDS, GOAL_MEASURES, type GoalMeasure, type GoalView, PACE_WORDS, type Step } from "@/lib/marketing/goal-rules";
 import type { GoalsPage } from "@/lib/marketing/goals";
-import { HubLook } from "./hub-look";
 import { useCampaigns } from "./shared";
 import styles from "./hub.module.css";
 
@@ -90,7 +89,7 @@ export function GoalsScreen({ organisationId }: { organisationId: string }) {
   const loose = page?.steps.filter((step) => step.goalId === null) ?? [];
   const lists = page ? (["on", "later", "done"] as const).map((status) => ({ status, list: page.goals.filter((goal) => goal.status === status) })) : [];
   return (
-    <HubLook organisationId={organisationId}>
+    <>
       <PageHeader title="Goals" actions={edit ? <Button onClick={() => setAdding(true)} disabled={adding}>New goal</Button> : null} />
       <FormError error={error} />
       {goals.error ? <Notice tone="error">{goals.error}</Notice> : !page ? <p role="status">Loading…</p> : null}
@@ -103,7 +102,7 @@ export function GoalsScreen({ organisationId }: { organisationId: string }) {
         return status === "on" ? <div key={status} className={styles.page}>{cards}</div> : <details key={status} className={styles.parked}><summary>{status === "later" ? "For later" : "Finished"} ({list.length})</summary><div className={styles.page}>{cards}</div></details>;
       })}
       {page && (loose.length || page.goals.length) ? <Card title="Other steps"><StepList steps={loose} goalId={null} busy={busy} edit={edit} send={send} /></Card> : null}
-    </HubLook>
+    </>
   );
 }
 

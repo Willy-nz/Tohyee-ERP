@@ -19,10 +19,13 @@ import { BoostList } from "./working";
 import { ViewTotals } from "./views";
 import { WorkClock } from "./hub-clock";
 import { GoalCards } from "./hub-goals";
-import { HubLook } from "./hub-look";
 import { NextThree } from "./hub-next";
 import { ReplyCard } from "./hub-replies";
 import { SalesCard } from "./hub-sales";
+import { LibraryCard } from "./library-shared";
+import { ReviewsCheck } from "./reviews-check";
+import { ReadyToShare } from "./reviews-ready";
+import { WeekBalance } from "./week-balance";
 import hub from "./hub.module.css";
 import styles from "./marketing.module.css";
 
@@ -67,7 +70,7 @@ export function MarketingHome({ organisationId }: { organisationId: string }) {
   const loaded = posts.data !== null && ads.data !== null;
   const starting = campaigns.data && loaded && campaigns.data.campaigns.length === 0 && all.length === 0;
   return (
-    <HubLook organisationId={organisationId}>
+    <>
       <header className={hub.band}>
         <div>
           <h1>{greeting(user.displayName)}</h1>
@@ -86,6 +89,12 @@ export function MarketingHome({ organisationId }: { organisationId: string }) {
       </div>
       {goals.data ? <GoalCards page={goals.data} /> : null}
       {money ? <SalesCard organisationId={organisationId} money={money} onMoney={setChangedMoney} /> : moneyLoad.error ? <Notice tone="error">{moneyLoad.error}</Notice> : null}
+      <WeekBalance organisationId={organisationId} />
+      <div className={hub.pair}>
+        <ReviewsCheck organisationId={organisationId} />
+        <LibraryCard organisationId={organisationId} />
+      </div>
+      <ReadyToShare organisationId={organisationId} most={3} />
       {starting && can("bookkeeper") ? (
         <Card title="Getting started">
           <ol className={styles.steps}>
@@ -155,6 +164,6 @@ export function MarketingHome({ organisationId }: { organisationId: string }) {
           })}
         </Card>
       ) : null}
-    </HubLook>
+    </>
   );
 }

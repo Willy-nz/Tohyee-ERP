@@ -18,6 +18,10 @@ import own from "./content.module.css";
 import styles from "./marketing.module.css";
 import plan from "./plan.module.css";
 
+/** From What's working: this loads after the page, so the browser can't find it by itself. */
+const arrive = (card: HTMLDivElement | null) => {
+  if (card && window.location.hash === "#use-again") card.scrollIntoView({ block: "start" });
+};
 const href = (post: { id: string }) => `/marketing/posts/${post.id}`;
 const flip = <T,>(list: T[], item: T) => (list.includes(item) ? list.filter((one) => one !== item) : [...list, item]);
 /** The kind it is, then when or how far along. */
@@ -65,6 +69,7 @@ export function UseAgain({ organisationId, post, unsaved }: { organisationId: st
   const made = again.made.filter((one) => one.madeAs !== "trial");
   if (!edit && !again.from && !made.length && !again.trials.length) return null;
   return (
+    <div ref={arrive}>
     <Card title="Use it again" actions={edit ? <MoreLikeThis postId={post.id} /> : undefined}>
       <div className={plan.again}>
         <FormError error={error ?? loaded.refreshError} />
@@ -116,6 +121,7 @@ export function UseAgain({ organisationId, post, unsaved }: { organisationId: st
         ) : null}
       </div>
     </Card>
+    </div>
   );
 }
 
