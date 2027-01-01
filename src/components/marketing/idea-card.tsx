@@ -15,6 +15,7 @@ import type { Idea } from "@/lib/marketing/ideas";
 import type { Post } from "@/lib/marketing/posts";
 import { copyText } from "./copy-text";
 import { IdeaForm } from "./idea-form";
+import { Stars } from "./reviews-parts";
 import shared from "./marketing.module.css";
 import styles from "./ideas.module.css";
 
@@ -60,7 +61,7 @@ export function IdeaCard({ organisationId, idea, onChanged, onOpenPost }: { orga
   if (editing) {
     return <div className={styles.card}><IdeaForm organisationId={organisationId} kind={idea.kind} idea={idea} onCancel={() => setEditing(false)} onSaved={(next) => { setEditing(false); onChanged(next); }} /></div>;
   }
-  const from = [idea.saidBy, idea.source].filter(Boolean).join(", ");
+  const from = [idea.saidBy, idea.source, idea.saidOn ? formatDate(idea.saidOn) : ""].filter(Boolean).join(", ");
   return (
     <article className={styles.card}>
       <div className={shared.between}>
@@ -68,6 +69,7 @@ export function IdeaCard({ organisationId, idea, onChanged, onOpenPost }: { orga
         <Used idea={idea} />
       </div>
       {idea.kind === "words" ? <blockquote className={styles.quote}>{idea.body}</blockquote> : <p className={idea.kind === "hook" ? styles.hook : styles.saved}>{idea.body}</p>}
+      {idea.stars ? <Stars count={idea.stars} /> : null}
       {from ? <p className={shared.quiet}>{from}</p> : null}
       {idea.kind === "words" ? <div><Badge tone={PERMISSION_TONES[idea.permission]}>{PERMISSION_WORDS[idea.permission]}</Badge></div> : null}
       {idea.tags.length ? <p className={shared.quiet}>{idea.tags.join(", ")}</p> : null}

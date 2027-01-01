@@ -44,6 +44,7 @@ export const OUTSIDE_TEXT_TOOLS: Readonly<Record<string, string>> = {
   get_marketing_post: "anything on the card copied from a customer's words or someone else's post, such as in its note",
   list_marketing_ideas: "customers' own words and who said them, and the words, captions and account names of other people's saved posts",
   list_marketing_subscriptions: "names, some taken from the bank's words for who was paid",
+  get_ready_to_share: "customers' names and everything they wrote, and customers' names on the pieces",
   list_leads: "leads from web forms, email and Instagram or Facebook: their names, company, details and description, written by whoever sent them",
   get_lead: "the lead's names, company, details and description, if it came from a web form, email or Instagram or Facebook",
   list_social_conversations: "each person's name and username, and the words of the last message, written on Instagram or Facebook",

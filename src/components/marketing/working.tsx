@@ -7,10 +7,13 @@ import { InfoTip } from "@/components/info-tip";
 import { Badge, Card, Notice, PageHeader, ui } from "@/components/ui";
 import { formatDate, formatMoney } from "@/lib/format";
 import type { MarketingFigures } from "@/lib/marketing/figures";
-import { PAID_SOURCE_WORDS, VIEW_PERIODS, type ViewPeriod } from "@/lib/marketing/rules";
-import { type Boost, ENOUGH_POSTS, FAIR_GO_VIEWS, type JudgedAd, type PostFigures, type Verdict, VERDICT_WORDS } from "@/lib/marketing/verdicts";
-import { type BoostChoice, boostedWords, BoostedMark, ChooseBoosted } from "./post-results";
+import { PAID_SOURCE_WORDS, type ViewPeriod } from "@/lib/marketing/rules";
+import { type Boost, ENOUGH_POSTS, FAIR_GO_VIEWS, type JudgedAd, type Verdict, VERDICT_WORDS } from "@/lib/marketing/verdicts";
+import type { Working as WorkingData } from "@/lib/marketing/working-posts";
 import { POST_SOURCE_WORDS, whole } from "./shared";
+import { AdsWeek } from "./working-ads";
+import { LookBack } from "./working-look-back";
+import { RankedPosts } from "./working-posts";
 import styles from "./marketing.module.css";
 
 const TONES: Record<Verdict, "green" | "red" | "neutral" | "blue"> = { well: "green", costly: "red", usual: "neutral", early: "blue", alone: "neutral" };
@@ -30,31 +33,6 @@ export function BoostList({ posts }: { posts: Boost[] }) {
         );
       })}
     </ul>
-  );
-}
-
-/** The posts seen most, with what the boosted ones cost (MKT27). */
-function SeenMost({ figures }: { figures: MarketingFigures }) {
-  const [which, setWhich] = useState<BoostChoice>("all");
-  const split = figures.boostedPosts.length > 0 || figures.notBoostedPosts.length > 0;
-  const posts: PostFigures[] = !split || which === "all" ? figures.posts : which === "boosted" ? figures.boostedPosts : figures.notBoostedPosts;
-  if (!figures.posts.length) return null;
-  return (
-    <Card title="Posts people saw most" actions={split ? <ChooseBoosted value={which} onChange={setWhich} /> : undefined}>
-      {posts.length ? (
-        <ul className={styles.boosts}>
-          {posts.map((post, index) => {
-            const words = post.words.trim().slice(0, 90) || "No words";
-            return (
-              <li key={index}>
-                <span><strong>{post.link ? <a href={post.link} target="_blank" rel="noreferrer">{words}</a> : words}</strong><BoostedMark boosted={post.boosted} /></span>
-                <span className={styles.quiet}>{POST_SOURCE_WORDS[post.source]}, {formatDate(post.date)}. {whole(post.views)} views.{post.boosted ? ` Boosted: ${boostedWords(post.boosted)}.` : ""}</span>
-              </li>
-            );
-          })}
-        </ul>
-      ) : <p className={ui.muted}>None in these days.</p>}
-    </Card>
   );
 }
 
@@ -81,31 +59,38 @@ export function AdVerdicts({ ads }: { ads: JudgedAd[] }) {
   );
 }
 
-/** Which ads are doing well, which aren't, and what to boost (MKT10, MKT11). */
+/** The two periods posts are ranked over; what's usual is always 90 days. */
+const PERIODS = [28, 90] as const satisfies readonly ViewPeriod[];
+
+/** What's working: posts from best to worst, a look back, this week's ads and each ad judged (MKT10, MKT11, MKT45). */
 export function Working({ organisationId }: { organisationId: string }) {
-  const [days, setDays] = useState<ViewPeriod>(28);
+  const [days, setDays] = useState<(typeof PERIODS)[number]>(28);
   const loaded = useApiData<{ figures: MarketingFigures }>("/api/marketing/views", { organisationId, days });
+  const ranked = useApiData<{ working: WorkingData }>("/api/marketing/working", { organisationId });
   const figures = loaded.data?.figures;
+  const working = ranked.data?.working;
+  const problem = loaded.error ?? ranked.error;
   return (
     <>
       <PageHeader
         title="What's working"
         actions={
-          <select aria-label="How far back" value={days} onChange={(event) => setDays(Number(event.target.value) as ViewPeriod)}>
-            {VIEW_PERIODS.map((period) => <option key={period} value={period}>Last {period} days</option>)}
+          <select aria-label="How far back" value={days} onChange={(event) => setDays(Number(event.target.value) as (typeof PERIODS)[number])}>
+            {PERIODS.map((period) => <option key={period} value={period}>Last {period} days</option>)}
           </select>
         }
       />
-      {loaded.error ? <Notice tone="error">{loaded.error}</Notice> : null}
-      {!figures && !loaded.error ? <p role="status">Loading…</p> : null}
+      {problem ? <Notice tone="error">{problem}</Notice> : null}
+      {(!figures || !working) && !problem ? <p role="status">Loading…</p> : null}
       {figures && !figures.analyticsOn ? <Notice>This comes from Analytics, which is off. An admin can turn it on in Settings › Modules.</Notice> : null}
+      {working?.analyticsOn ? <><LookBack posts={working.posts} /><RankedPosts posts={working.posts} days={days} /></> : null}
       {figures?.analyticsOn ? (
         <>
           <Card title="Worth boosting" actions={<InfoTip label="How these are picked">Posts seen at least one and a half times as often as your middle post in the same place over 90 days, and liked at least as readily. A place needs {ENOUGH_POSTS} posts first. Ones you&apos;ve boosted are left out. Tohyee doesn&apos;t boost them or spend anything.</InfoTip>}>
             {figures.boost.length ? <BoostList posts={figures.boost} /> : <p className={ui.muted}>{figures.posts.length ? "No post stands out in these days." : <>No posts loaded. Connect Facebook, Instagram or YouTube in <Link href="/analytics/sources">Analytics › Data sources</Link>.</>}</p>}
           </Card>
-          <SeenMost figures={figures} />
           <Card title="Your ads" actions={<InfoTip label="How ads are judged">Each is compared with your own others in the same place, on what a click cost, or what a result cost when they all count the same thing. Three quarters of your average or less is doing well; one and a half times or more is costing more. Under {whole(FAIR_GO_VIEWS)} times shown is too early to say. Google Ads is by campaign. It can&apos;t see profit, so check before you stop one.</InfoTip>}>
+            <AdsWeek ads={working?.ads ?? []} />
             {figures.ads.length ? <AdVerdicts ads={figures.ads} /> : <p className={ui.muted}>No paid ads in these days.</p>}
           </Card>
         </>

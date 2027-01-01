@@ -23,6 +23,8 @@ export const MARKETING_TOOLS: readonly string[] = [
   "set_marketing_ad_picture",
   "set_marketing_video",
   "list_marketing_ideas",
+  "get_ready_to_share",
+  "check_for_new_reviews",
   "add_marketing_ideas",
   "update_marketing_idea",
   "list_marketing_goals",

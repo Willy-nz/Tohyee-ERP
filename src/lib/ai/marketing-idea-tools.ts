@@ -5,6 +5,8 @@ import { ForbiddenError, ValidationError } from "@/lib/errors";
 import { IDEA_KINDS, PERMISSIONS } from "@/lib/marketing/content-rules";
 import { HOOK_LIMIT, IDEA_LIMITS, MAX_TAGS } from "@/lib/marketing/idea-rules";
 import { changeIdea, getIdea, type Idea, importIdeas, listIdeas } from "@/lib/marketing/ideas";
+import { getReadyToShare, type ReadyReview } from "@/lib/marketing/ready-to-share";
+import { checkReviews, type ScoredIdea } from "@/lib/marketing/reviews";
 
 /*
  * Ideas for a person's own AI (MKT25, MKT26). Customers' words and saved posts
@@ -42,7 +44,22 @@ const ideaForAi = ({ id, link, ...idea }: Idea) => ({
   ...Object.fromEntries(Object.entries({ ...idea, link }).filter(([name, value]) => value !== "" && value !== null && !(Array.isArray(value) && !value.length) && (name !== "permission" || idea.kind === "words"))),
 });
 
+const scored = ({ strength, ...idea }: ScoredIdea) => ({ ...ideaForAi(idea), strong: strength.strong, why: strength.why, quote: strength.quote });
+const ready = ({ piece, ...review }: ReadyReview) => ({ ...scored(review), ...(piece ? { workshopPiece: piece } : {}) });
+
 export const MARKETING_IDEA_READ_TOOLS: AiTool[] = [
+  {
+    name: "get_ready_to_share",
+    title: "Reviews and pieces to post next",
+    description:
+      "What could be posted next: this week's reviews (thisWeek), older strong ones no post was made from (strong), both best first, and finished Workshop pieces with photos that haven't been in a post (pieces). quote is the sentence or two Tohyee would pick, in the customer's exact words, and why says why: a suggestion. Use a customer's words only as they said them, and only when permission is named or unnamed (then leave the name out); for unknown, the person has to ask first. Photos of a customer's piece always need asking, as Tohyee doesn't record whether they may be shared. To make a post from one, use create_marketing_post.",
+    level: "read",
+    inputSchema: schema({}),
+    run: async (tx) => {
+      const { thisWeek, strong, pieces } = await getReadyToShare(tx);
+      return { thisWeek: thisWeek.map(ready), strong: strong.map(ready), pieces, findThemAt: `${WHERE} › Ready to share` };
+    },
+  },
   {
     name: "list_marketing_ideas",
     title: "Ideas for posts",
@@ -63,6 +80,25 @@ const THEIRS = ["body", "saidBy", "source", "link", "permission"] as const;
 const withoutConsent = (idea: Record<string, unknown>) => ({ ...idea, permission: idea.permission === "no" ? "no" : "unknown" });
 
 export const MARKETING_IDEA_WRITE_TOOLS: AiTool[] = [
+  {
+    name: "check_for_new_reviews",
+    title: "Check the shop for new reviews",
+    description: `Looks in the connected Shopify store for new Judge.me reviews and adds them to ${WHERE} as customers' own words, as the button there does. Ones already there aren't added twice. They come in as not asked yet: a public review isn't permission, and only a person records that a customer agreed. The answer gives the new ones' ideaIds, the strongest first, and not their words: read those with get_ready_to_share or list_marketing_ideas. The store keeps only the newest few for each product, so older ones may need bringing in from a list.`,
+    level: "draft",
+    inputSchema: schema({}),
+    // The store is called outside any transaction, as the screen does.
+    async runSteps(_run, _args, context) {
+      canChange(context);
+      if (!context.organisation || !context.actor) throw new ValidationError("Checking for reviews needs a connection to Tohyee.");
+      const { added, filled, tooLong } = await checkReviews(context.organisation, context.actor);
+      return { added: added.length, ideaIds: added.slice(0, MOST).map(({ id }) => id), filledIn: filled, tooLongToAdd: tooLong.length, findThemAt: `${WHERE} › Customer words` };
+    },
+    run(_tx, args, context) {
+      return this.runSteps!(async () => {
+        throw new ValidationError("Not used.");
+      }, args, context);
+    },
+  },
   {
     name: "add_marketing_ideas",
     title: "Add ideas for posts",

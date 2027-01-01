@@ -30,6 +30,8 @@ export const MARKETING_COVERAGE: Record<string, ScreenCoverage> = {
   "POST /api/marketing/posts/[postId]/again": { tool: "create_marketing_post" },
   "PATCH /api/marketing/posts/target": { person: "How many posts a week to aim for is a person's choice." },
   "POST /api/marketing/ideas": { tool: "add_marketing_ideas" },
+  "POST /api/marketing/reviews": { tool: "check_for_new_reviews" },
+  "POST /api/marketing/ready-to-share": { tool: "create_marketing_post" },
   "POST /api/marketing/ideas/import": { tool: "add_marketing_ideas" },
   "PATCH /api/marketing/ideas/[ideaId]": { tool: "update_marketing_idea" },
   "DELETE /api/marketing/ideas/[ideaId]": { person: "Removing an idea is for a person, in Marketing \u203a Ideas." },

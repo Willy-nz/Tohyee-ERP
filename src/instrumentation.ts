@@ -33,6 +33,10 @@
  * customers and products every 15 minutes
  * (off with TOHYEE_SALES_PLATFORM_SYNC_SCHEDULER=off).
  *
+ * And the reviews check, which looks in each connected Shopify store for new
+ * Judge.me reviews once a day while Marketing is on (off with
+ * TOHYEE_REVIEWS_SCHEDULER=off).
+ *
  * And the MetService weather forecast, which refreshes each organisation's
  * forecast when due with its own key (off with TOHYEE_WEATHER_SCHEDULER=off).
  *
@@ -239,6 +243,12 @@ export async function register() {
   if (process.env.TOHYEE_SALES_PLATFORM_SYNC_SCHEDULER !== "off") {
     const { startSalesPlatformScheduler } = await import("@/lib/sales-platforms/service");
     startSalesPlatformScheduler();
+  }
+
+  // New reviews in connected stores, once a day, for organisations with Marketing on (MKT42).
+  if (process.env.TOHYEE_REVIEWS_SCHEDULER !== "off") {
+    const { startReviewsScheduler } = await import("@/lib/marketing/reviews");
+    startReviewsScheduler();
   }
 
   // MetService forecasts with each organisation's own key: due refreshes every 10 minutes.

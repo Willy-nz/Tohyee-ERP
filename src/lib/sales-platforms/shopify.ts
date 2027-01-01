@@ -30,6 +30,7 @@ import {
 import { platformFetch } from "@/lib/sales-platforms/http";
 import { FULFILMENT_ORDERS_NOT_APPROVED, SHOPIFY_ALL_SCOPES } from "@/lib/sales-platforms/parts";
 import { type OrderParts, fetchShopifyExtras, isAccessDenied, orderExtraFields, shopifyOrderExtrasFromGraphql, shopifyShippingPlace } from "@/lib/sales-platforms/shopify-data";
+import { fetchShopifyReviewWidgets } from "@/lib/sales-platforms/shopify-reviews";
 import { SHOPIFY_AUTH_METHODS } from "@/lib/sales-platforms/types";
 import { requireOneOf, requireString } from "@/lib/validation";
 
@@ -1050,6 +1051,8 @@ export const shopifyConnector: SalesPlatformConnector = {
   fetchExtras(context, token, request) {
     return fetchShopifyExtras((query, variables) => graphql(context.storeDomain, token, query, variables), request);
   },
+
+  fetchReviewWidgets: (context, token) => fetchShopifyReviewWidgets((query, variables) => graphql(context.storeDomain, token, query, variables)),
 
   async fetchPayouts(context, token, request: PayoutsRequest): Promise<PayoutsResult> {
     const result: PayoutsResult = { payouts: [], notes: [] };

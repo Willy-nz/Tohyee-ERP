@@ -11,6 +11,8 @@ import type { Idea, IdeaPage } from "@/lib/marketing/ideas";
 import { IdeaCard } from "./idea-card";
 import { IdeaForm } from "./idea-form";
 import { IdeaImport } from "./idea-import";
+import { ReviewsCheck } from "./reviews-check";
+import { ReadyToShare } from "./reviews-ready";
 import shared from "./marketing.module.css";
 import styles from "./ideas.module.css";
 
@@ -25,25 +27,28 @@ export function Ideas({ organisationId }: { organisationId: string }) {
   const { can } = useWorkspace();
   const router = useRouter();
   const show = useSearchParams().get("show");
+  const ready = show === "ready";
   const kind = IDEA_KINDS.find((each) => ADDRESS[each] === show) ?? "hook";
   const [open, setOpen] = useState<{ what: "add" | "import"; kind: IdeaKind } | null>(null);
   const [round, setRound] = useState(0);
-  const here = open?.kind === kind ? open.what : null;
+  const here = !ready && open?.kind === kind ? open.what : null;
   const again = () => setRound((value) => value + 1);
   return (
     <>
       <PageHeader
         title="Ideas"
-        actions={can("bookkeeper") && !here ? <><Button variant="secondary" onClick={() => setOpen({ what: "import", kind })}>Bring in a list</Button><Button onClick={() => setOpen({ what: "add", kind })}>{ADD[kind]}</Button></> : null}
+        actions={can("bookkeeper") && !here && !ready ? <><Button variant="secondary" onClick={() => setOpen({ what: "import", kind })}>Bring in a list</Button><Button onClick={() => setOpen({ what: "add", kind })}>{ADD[kind]}</Button></> : null}
       />
       <nav className={ui.tabs} aria-label="Kinds of idea">
         {IDEA_KINDS.map((each) => (
-          <Link key={each} href={`/marketing/ideas?show=${ADDRESS[each]}`} className={`${ui.tab} ${each === kind ? ui.tabActive : ""}`} aria-current={each === kind ? "page" : undefined}>{TABS[each]}</Link>
+          <Link key={each} href={`/marketing/ideas?show=${ADDRESS[each]}`} className={`${ui.tab} ${each === kind && !ready ? ui.tabActive : ""}`} aria-current={each === kind && !ready ? "page" : undefined}>{TABS[each]}</Link>
         ))}
+        <Link href="/marketing/ideas?show=ready" className={`${ui.tab} ${ready ? ui.tabActive : ""}`} aria-current={ready ? "page" : undefined}>Ready to share</Link>
       </nav>
       {here === "add" ? <Card title={ADD[kind]}><IdeaForm key={kind} organisationId={organisationId} kind={kind} idea={null} onCancel={() => setOpen(null)} onSaved={() => { setOpen(null); again(); }} /></Card> : null}
       {here === "import" ? <Card title={`Bring in ${TABS[kind].toLowerCase()}`}><IdeaImport key={kind} organisationId={organisationId} kind={kind} onAdded={again} onClose={() => setOpen(null)} /></Card> : null}
-      <IdeaList key={`${kind}-${round}`} organisationId={organisationId} kind={kind} onOpenPost={(postId) => router.push(`/marketing/posts/${postId}`)} />
+      {kind === "words" && !ready ? <ReviewsCheck organisationId={organisationId} onAdded={again} /> : null}
+      {ready ? <ReadyToShare organisationId={organisationId} /> : <IdeaList key={`${kind}-${round}`} organisationId={organisationId} kind={kind} onOpenPost={(postId) => router.push(`/marketing/posts/${postId}`)} />}
     </>
   );
 }
