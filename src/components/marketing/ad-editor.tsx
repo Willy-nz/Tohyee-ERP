@@ -14,6 +14,7 @@ import { useWorkspace } from "@/components/workspace";
 import { api, errorMessage } from "@/lib/client/api";
 import type { Ad } from "@/lib/marketing/ads";
 import { AD_CHANNEL_WORDS, AD_CHANNELS, AD_FORMAT_WORDS, AD_FORMATS, AD_LAYOUT_WORDS, AD_LAYOUTS, AD_STAGE_WORDS, AD_STAGES, adNeeds, type AdChannel, type AdStage, PUT_UP_AT, SEARCH_AD_LIMITS, searchLines, USUAL_FORMAT } from "@/lib/marketing/rules";
+import { copyText } from "./copy-text";
 import { drawAd } from "./draw-ad";
 import { pictureUrl, useCampaigns } from "./shared";
 import { VideoPreview, videoUrl } from "./video-preview";
@@ -129,7 +130,7 @@ function Form({ organisationId, ad, said, onSaved }: { organisationId: string; a
     });
   const copy = () =>
     void run("copy", async () => {
-      await navigator.clipboard.writeText((form.format === "words" ? [form.headline, form.body, form.link] : [form.body, form.link]).filter((part) => part.trim()).join("\n\n"));
+      await copyText((form.format === "words" ? [form.headline, form.body, form.link] : [form.body, form.link]).filter((part) => part.trim()).join("\n\n"));
       setMessage("Words copied.");
     });
   async function remove() {

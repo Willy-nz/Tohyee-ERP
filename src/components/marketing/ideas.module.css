@@ -5,9 +5,10 @@
 .chip[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-soft-text); font-weight: 600; }
 .chip:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 
-.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 14px; margin: 0; padding: 0; list-style: none; }
 .cards > li { display: grid; min-width: 0; }
-.card { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 16px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+.card { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 18px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-sm); transition: border-color 140ms ease, box-shadow 140ms ease, transform 140ms ease; }
+.card:hover { border-color: color-mix(in srgb, var(--accent) 32%, var(--border)); box-shadow: var(--shadow); transform: translateY(-1px); }
 .card p { margin: 0; }
 .hook, .saved, .quote { margin: 0; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
 .hook { font-size: 1.25rem; font-weight: 600; line-height: 1.3; }

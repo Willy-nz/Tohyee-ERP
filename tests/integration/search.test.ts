@@ -215,7 +215,7 @@ describeWithDatabase("search API", () => {
     expect(byAmount.groups.some((group) => group.records.some((record) => record.title.includes("INV-0106")))).toBe(true);
 
     const byDate = await body(
-      await searchRoute.GET(apiRequest(`/api/search?organisationId=${ORG}&q=4 Oct&kind=all`, { cookie: viewerCookie }), noContext),
+      await searchRoute.GET(apiRequest(`/api/search?organisationId=${ORG}&q=4 Oct 2026&kind=all`, { cookie: viewerCookie }), noContext),
     );
     expect(byDate.groups.some((group) => group.records.some((record) => record.subtitle.includes("4 Oct 2026")))).toBe(true);
 

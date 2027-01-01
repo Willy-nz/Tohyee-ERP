@@ -7,6 +7,7 @@ import uiStyles from "@/components/ui.module.css";
 import { useWorkspace } from "@/components/workspace";
 import type { MarketingCampaign } from "@/lib/marketing/campaigns";
 import { AD_CHANNEL_WORDS, AD_CHANNELS, type AdChannel } from "@/lib/marketing/rules";
+import { copyText } from "./copy-text";
 import { useCampaigns } from "./shared";
 import styles from "./marketing.module.css";
 import voice from "./voice.module.css";
@@ -64,7 +65,7 @@ export function SendToAi({ brief }: { brief: string }) {
   const said = copied?.brief === brief ? copied.worked : null;
   async function copy() {
     try {
-      await navigator.clipboard.writeText(brief);
+      await copyText(brief);
       setCopied({ brief, worked: true });
     } catch {
       setCopied({ brief, worked: false });
@@ -78,7 +79,7 @@ export function SendToAi({ brief }: { brief: string }) {
       <div className={voice.send}>
         <a className={`${ui.button} ${ui.primary}`} href={claudeLink(brief, "web")} target="_blank" rel="noopener noreferrer">Open in Claude</a>
         <a className={`${ui.button} ${ui.secondary}`} href={claudeLink(brief, "app")}>Open the Claude app</a>
-        <Button variant="secondary" onClick={() => void copy()}>Copy instead</Button>
+        <Button variant="secondary" onClick={() => void copy()}>Copy for another AI</Button>
       </div>
       <div className={styles.between}>
         <Link href="/operations/ai">How to connect an AI</Link>

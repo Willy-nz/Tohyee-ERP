@@ -21,6 +21,7 @@ import { PostResults } from "./post-results";
 import { KindBadge, useCampaigns } from "./shared";
 import { VideoPreview, videoUrl } from "./video-preview";
 import own from "./content.module.css";
+import { copyText } from "./copy-text";
 import styles from "./marketing.module.css";
 
 /** One post, story or email (MKT20). */
@@ -40,20 +41,6 @@ function Editor({ organisationId, first }: { organisationId: string; first: Post
   const [post, setPost] = useState(first);
   const [said, setSaid] = useState<string | null>(null);
   return <Form key={post.version} organisationId={organisationId} post={post} said={said} onSaved={(next) => { setSaid("Saved."); setPost(next); }} />;
-}
-
-/** Copies, also on a server without https, where browsers have only the old way. */
-async function copyText(text: string) {
-  if (navigator.clipboard) return navigator.clipboard.writeText(text);
-  const box = document.createElement("textarea");
-  box.value = text;
-  box.style.position = "fixed";
-  box.style.opacity = "0";
-  document.body.append(box);
-  box.select();
-  const done = document.execCommand("copy");
-  box.remove();
-  if (!done) throw new Error("Not copied.");
 }
 
 function Form({ organisationId, post: first, said, onSaved }: { organisationId: string; post: Post; said: string | null; onSaved: (post: Post) => void }) {

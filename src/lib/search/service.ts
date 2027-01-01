@@ -24,22 +24,27 @@ function amountTerm(query: string): string | null {
   return cleaned;
 }
 
-function dateTerm(query: string): string | null {
+/**
+ * The days a search could mean: "2026-10-04", "4 Oct 2026", or "4 Oct", which
+ * is this year's and last year's, so that last October is still found in
+ * January. Empty when it isn't a day.
+ */
+export function dateTerms(query: string, today: string): string[] {
   const trimmed = query.trim();
-  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
-  const match = /^(\d{1,2})\s+([A-Za-z]{3,9})$/.exec(trimmed);
-  if (!match) return null;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return [trimmed];
+  const match = /^(\d{1,2})\s+([A-Za-z]{3,9})(?:\s+(\d{4}))?$/.exec(trimmed);
+  if (!match) return [];
   const day = Number(match[1]);
-  if (!Number.isInteger(day) || day < 1 || day > 31) return null;
-  const month = MONTHS.findIndex((month) => month === match[2].slice(0, 3).toLowerCase());
-  if (month < 0) return null;
-  const [yearText] = todayIsoDate().split("-");
-  const year = Number(yearText);
-  const date = new Date(Date.UTC(year, month, day));
-  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month || date.getUTCDate() !== day) return null;
-  const monthText = String(month + 1).padStart(2, "0");
-  const dayText = String(day).padStart(2, "0");
-  return `${year}-${monthText}-${dayText}`;
+  const month = MONTHS.findIndex((name) => name === match[2].slice(0, 3).toLowerCase());
+  if (month < 0) return [];
+  const thisYear = Number(today.slice(0, 4));
+  const years = match[3] ? [Number(match[3])] : [thisYear, thisYear - 1];
+  return years
+    .map((year) => `${String(year).padStart(4, "0")}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`)
+    .filter((date) => {
+      const real = new Date(`${date}T00:00:00Z`);
+      return !Number.isNaN(real.getTime()) && real.toISOString().slice(0, 10) === date;
+    });
 }
 
 function splitPrefix(query: string): { query: string; forcedFilter: SearchFilter | null } {
@@ -97,10 +102,10 @@ function whereParts(
     params.push(amount);
     matchers.push(`${amountColumn} = $${params.length}::numeric`);
   }
-  const date = dateTerm(query);
-  if (dateColumn && date) {
-    params.push(date);
-    matchers.push(`${dateColumn} = $${params.length}::date`);
+  const dates = dateTerms(query, todayIsoDate());
+  if (dateColumn && dates.length > 0) {
+    params.push(dates);
+    matchers.push(`${dateColumn} = any($${params.length}::date[])`);
   }
   if (matchers.length === 0) return { sql: "true", params };
   return { sql: `(${matchers.join(" or ")})`, params };

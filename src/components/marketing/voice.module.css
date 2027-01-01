@@ -1,13 +1,18 @@
 /* Your brand */
-.sections { display: grid; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); overflow: hidden; }
+.progress { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-sm); font-size: var(--text-sm); }
+.progressBar { flex: 1 1 120px; max-width: 220px; height: 7px; border-radius: var(--radius-pill); background: var(--surface-sunken); overflow: hidden; }
+.progressFill { display: block; height: 100%; border-radius: var(--radius-pill); background: var(--accent); transition: width 200ms ease; }
+.sections { display: grid; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-sm); overflow: hidden; }
 .section + .section { border-top: 1px solid var(--border); }
 .section h2 { margin: 0; font: inherit; }
-.head { display: grid; grid-template-columns: 180px minmax(0, 1fr) auto; align-items: center; gap: 4px 16px; width: 100%; min-height: 52px; padding: 12px 16px; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.head { display: grid; grid-template-columns: 196px minmax(0, 1fr) auto; align-items: center; gap: 4px 16px; width: 100%; min-height: 54px; padding: 12px 16px; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: background-color 120ms ease; }
 .head:hover { background: var(--surface-sunken); }
 .head:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.head strong { font-weight: 600; }
+.head strong { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
+.dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: var(--border-strong); opacity: 0.45; }
+.dotFilled { background: var(--success-text); opacity: 1; }
 .first { color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.chevron { color: var(--text-muted); }
+.chevron { color: var(--text-muted); transition: transform 150ms ease; }
 .head[aria-expanded="true"] .chevron { transform: rotate(180deg); }
 .body { padding: 4px 16px 16px; }
 .words { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }

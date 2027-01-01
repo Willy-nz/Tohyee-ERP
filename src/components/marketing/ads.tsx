@@ -48,9 +48,10 @@ export function Ads({ organisationId }: { organisationId: string }) {
               // A ready one whose day has gone is out of the way, but still there to copy.
               const gone = stage === "ready" ? all.filter((ad) => ad.plannedOn !== null && ad.plannedOn < today) : [];
               const here = all.filter((ad) => !gone.includes(ad));
+              const laneTone = stage === "draft" ? styles.laneDraft : stage === "ready" ? styles.laneReady : "";
               return (
-                <section key={stage} className={styles.lane} aria-label={AD_STAGE_WORDS[stage]}>
-                  <h2>{AD_STAGE_WORDS[stage]} <span className={styles.quiet}>{here.length}</span></h2>
+                <section key={stage} className={`${styles.lane} ${laneTone}`} aria-label={AD_STAGE_WORDS[stage]}>
+                  <h2>{AD_STAGE_WORDS[stage]} <span className={styles.laneCount}>{here.length}</span></h2>
                   {!all.length ? <p className={styles.quiet}>No ads at this stage.</p> : null}
                   {here.map((ad) => <AdCard key={ad.id} organisationId={organisationId} ad={ad} />)}
                   {gone.length ? <details className={styles.gone}><summary>Earlier ({gone.length})</summary>{gone.map((ad) => <AdCard key={ad.id} organisationId={organisationId} ad={ad} />)}</details> : null}
