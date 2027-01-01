@@ -4,6 +4,7 @@ import { parseOptionalIsoDate } from "@/lib/dates";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { captionLimit, MADE_AS, type MadeAs, type Permission, POST_JOBS, POST_STATUSES, POST_TYPES, type PostJob, type PostStatus, type PostType } from "@/lib/marketing/content-rules";
+import { checkMadeFrom } from "@/lib/marketing/made-from";
 import { requireMarketing } from "@/lib/organisations/marketing-switch";
 import { optionalBoolean, optionalId, optionalString, requireId, requireOneOf, requireString } from "@/lib/validation";
 
@@ -82,8 +83,8 @@ const CHANGED = "Someone changed this since you opened it. Open it again to see 
 /** What an AI may set. Ready, scheduled and posted are for a person. */
 const AI_STATUSES: readonly PostStatus[] = ["idea", "drafted"];
 
-/** Makes a post (no id) or changes one: only what's sent changes. `ai`: an AI is doing it. */
-export async function savePost(tx: OrgTx, idInput: unknown, input: Record<string, unknown>, ai: { key: string } | null = null): Promise<Post> {
+/** Makes a post (no id) or changes one: only what's sent changes. `ai`: an AI is doing it. `key`: for a new one, what it's known by, so it's only made once. */
+export async function savePost(tx: OrgTx, idInput: unknown, input: Record<string, unknown>, ai: { key: string } | null = null, key: string | null = null): Promise<Post> {
   await requireMarketing(tx);
   if (ai && idInput === null) {
     const again = await tx.query<{ id: string }>("select id::text from marketing_posts where operation_key = $1", [ai.key]);
@@ -110,15 +111,24 @@ export async function savePost(tx: OrgTx, idInput: unknown, input: Record<string
     socialProof: pick(input.socialProof, now?.socialProof ?? false, (raw) => optionalBoolean(raw, "socialProof") ?? false),
     // Only a reel can be a trial: changing what it is takes that off.
     trial: pick(input.trial, now?.trial ?? false, (raw) => optionalBoolean(raw, "trial") ?? false),
-    madeFromId: now ? now.madeFromId : optionalId(input.madeFromId, "madeFromId"),
-    madeAs: now ? now.madeAs : input.madeAs == null ? null : requireOneOf(input.madeAs, "madeAs", MADE_AS),
+    madeFromId: pick(input.madeFromId, now?.madeFromId ?? null, (raw) => optionalId(raw, "madeFromId")),
+    madeAs: pick(input.madeAs, now?.madeAs ?? null, (raw) => (raw === null || raw === "" ? null : requireOneOf(raw, "madeAs", MADE_AS))),
     plannedOn: pick(input.plannedOn, now?.plannedOn ?? null, (raw) => parseOptionalIsoDate(raw, "date")),
   };
   if (type !== "reel") {
     if (input.trial === true) throw new ValidationError("Only a reel can be a trial.");
     next.trial = false;
   }
-  if (!now && next.madeFromId) await getPost(tx, next.madeFromId);
+  const linked = next.madeFromId !== (now?.madeFromId ?? null) || next.madeAs !== (now?.madeAs ?? null);
+  if (linked) {
+    if (now?.madeFromId) throw new ValidationError("What a post was made from can't be changed.");
+    if (!next.madeFromId || !next.madeAs) throw new ValidationError("Say both which post it was made from (madeFromId) and how (madeAs).");
+    const from = await getPost(tx, next.madeFromId);
+    await checkMadeFrom(tx, { id: now?.id ?? null, from, type, madeAs: next.madeAs, hook: next.hook, plannedOn: next.plannedOn });
+    // A customer's words stay theirs: their no follows every copy.
+    next.ideaId ??= from.ideaId;
+    if (next.madeAs === "trial") next.trial = true;
+  }
   if (next.caption.length > captionLimit(type)) throw new ValidationError(`Instagram takes at most ${captionLimit(type)} characters. Shorten the caption first.`);
   const reads = ["type", "hook", "caption", "slides"] as const;
   const rewritten = ai !== null && (!now || reads.some((field) => next[field] !== now[field]));
@@ -139,14 +149,14 @@ export async function savePost(tx: OrgTx, idInput: unknown, input: Record<string
   const values = [next.type, next.status, next.title, next.hook, next.caption, next.slides, next.shots, next.note, next.campaignId, next.ideaId, next.plannedOn, firstDraft, next.job, next.socialProof, next.trial];
   const saved = now
     ? await tx.query<{ id: string }>(
-        `update marketing_posts set type = $1, status = $2, title = $3, hook = $4, caption = $5, slides = $6, shots = $7, note = $8, campaign_id = $9, idea_id = $10, planned_on = $11, first_draft = $12, job = $13, social_proof = $14, trial = $15,
+        `update marketing_posts set type = $1, status = $2, title = $3, hook = $4, caption = $5, slides = $6, shots = $7, note = $8, campaign_id = $9, idea_id = $10, planned_on = $11, first_draft = $12, job = $13, social_proof = $14, trial = $15, made_from_id = $19, made_as = $20,
                 made_by_ai = made_by_ai or $18, version = version + 1, updated_at = now() where id = $16 and version = $17 returning id::text`,
-        [...values, now.id, now.version, rewritten],
+        [...values, now.id, now.version, rewritten, next.madeFromId, next.madeAs],
       )
     : await tx.query<{ id: string }>(
         `insert into marketing_posts (type, status, title, hook, caption, slides, shots, note, campaign_id, idea_id, planned_on, first_draft, job, social_proof, trial, created_by_email, made_by_ai, operation_key, made_from_id, made_as)
          values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20) returning id::text`,
-        [...values, tx.actor.email, ai !== null, ai?.key ?? null, next.madeFromId, next.madeAs],
+        [...values, tx.actor.email, ai !== null, ai?.key ?? key, next.madeFromId, next.madeAs],
       );
   if (!saved.rows[0]) throw new ConflictError(CHANGED);
   await writeAuditEvent(tx, { eventType: now ? "marketing.post_changed" : "marketing.post_made", entityType: "marketing_post", entityId: saved.rows[0].id, details: next });

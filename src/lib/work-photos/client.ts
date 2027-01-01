@@ -183,6 +183,16 @@ export async function workVideo(target: WorkPhotoTarget, idInput: unknown): Prom
   return { id, name: await nameOf(target, id) };
 }
 
+/** A photo to use by pointing at it (MKT38): that it's there, isn't a video and can be shown, and its name. */
+export async function workPicture(target: WorkPhotoTarget, idInput: unknown): Promise<{ id: string; name: string }> {
+  const id = parseWorkPhotoId(idInput);
+  const original = await ask(target, `${id}/${PATHS.original}`, { range: "bytes=0-0" });
+  await original.body?.cancel();
+  if ((original.headers.get("content-type") ?? "").trim().toLowerCase().startsWith("video/")) throw new ValidationError("Choose a photo.");
+  await (await workPhotoFile(target, id, "small", { range: null, download: false })).body?.cancel();
+  return { id, name: await nameOf(target, id) };
+}
+
 /** Where the list carries on from after this item. */
 export const afterWorkPhoto = (photo: Pick<WorkPhoto, "id" | "takenAt">) => `${new Date(photo.takenAt).getTime()}_${photo.id}`;
 

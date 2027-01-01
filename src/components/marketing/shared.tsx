@@ -15,6 +15,7 @@ import { PLAN_KIND_WORDS, PLAN_KINDS, type PlanItem, type PlanKind, type PlanMar
 import type { Post } from "@/lib/marketing/posts";
 import { AD_CHANNEL_WORDS, AD_FORMAT_WORDS, AD_STAGE_WORDS, type AdChannel, type AdStage } from "@/lib/marketing/rules";
 import type { PostFigures } from "@/lib/marketing/verdicts";
+import { PurposeChooser, PurposeMarks, type Purpose } from "./purpose";
 import own from "./content.module.css";
 import styles from "./marketing.module.css";
 
@@ -60,6 +61,7 @@ export function PlanCard({ organisationId, item }: { organisationId: string; ite
         <strong>{item.title}</strong>
         {item.day ? <span className={styles.quiet}>{formatDate(item.day)}</span> : null}
       </span>
+      <PurposeMarks post={item.post} />
       <MarkBadge mark={item.mark} word={item.mark === "check" ? "From AI, to check" : item.markWord} />
     </Link>
   );
@@ -127,14 +129,15 @@ export function NewPostButton({ organisationId, plannedOn = null, day, campaignI
   useEffect(() => {
     if (open && dialog.current && !dialog.current.open) dialog.current.showModal();
   }, [open]);
-  const start = () => { setError(null); setOpen(true); };
+  const [purpose, setPurpose] = useState<Purpose>({ job: "", socialProof: false, trial: false });
+  const start = () => { setError(null); setPurpose({ job: "", socialProof: false, trial: false }); setOpen(true); };
   async function make(kind: PlanKind) {
     setBusy(true);
     setError(null);
     const name = `New ${PLAN_KIND_WORDS[kind].toLowerCase()}`;
     try {
       if (kind === "ad") router.push(`/marketing/ads/${(await api<{ ad: Ad }>("/api/marketing/ads", { method: "POST", body: { organisationId, name, campaignId, plannedOn } })).ad.id}`);
-      else router.push(`/marketing/posts/${(await api<{ post: Post }>("/api/marketing/posts", { method: "POST", body: { organisationId, title: name, type: kind, campaignId, plannedOn } })).post.id}`);
+      else router.push(`/marketing/posts/${(await api<{ post: Post }>("/api/marketing/posts", { method: "POST", body: { organisationId, title: name, type: kind, campaignId, plannedOn, job: purpose.job || null, socialProof: purpose.socialProof, trial: purpose.trial } })).post.id}`);
     } catch (caught) {
       setError(errorMessage(caught));
       setBusy(false);
@@ -146,10 +149,11 @@ export function NewPostButton({ organisationId, plannedOn = null, day, campaignI
       {open ? (
         <dialog ref={dialog} className={`${ui.confirmDialog} ${own.pick}`} aria-label={day ? `New on ${day}` : "New post"} onClose={() => setOpen(false)}>
           <div className={styles.between}><h2>{day ?? "New post"}</h2><Button size="small" variant="secondary" onClick={() => dialog.current?.close()}>Close</Button></div>
+          <div className={own.purpose}><PurposeChooser value={purpose} canTrial disabled={busy} onChange={(change) => setPurpose({ ...purpose, ...change })} /></div>
           <div className={own.kinds}>
             {PLAN_KINDS.map((kind) => {
               const Icon = KIND_ICONS[kind];
-              return <button key={kind} type="button" className={own[kind]} disabled={busy} onClick={() => void make(kind)}><Icon size={22} aria-hidden="true" />{PLAN_KIND_WORDS[kind]}</button>;
+              return <button key={kind} type="button" className={own[kind]} disabled={busy || (purpose.trial && kind !== "reel")} onClick={() => void make(kind)}><Icon size={22} aria-hidden="true" />{PLAN_KIND_WORDS[kind]}</button>;
             })}
           </div>
           {error ? <Notice tone="error">{error}</Notice> : null}

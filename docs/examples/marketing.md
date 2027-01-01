@@ -206,3 +206,41 @@ Nothing here posts to the books.
   listed. Only people the CRM shows its messages to see them. Three colours can
   be chosen for Marketing; the words on them are worked out to have a contrast of
   at least **4.5 to 1**, in the light and the dark theme. None chosen is Tohyee's look.
+- **MKT36 What a post is for.** A post's job is awareness (new people), community
+  (the people already here) or conversion (asking them to buy), and it can be ticked
+  as social proof. Only a reel can be a trial: turning a trial reel into a photo takes
+  that off. An AI can set all of these, but still can't mark a post ready. MKT36 to
+  MKT41 are tested in `tests/unit/marketing-plan.test.ts` and
+  `tests/integration/marketing-plan.test.ts`.
+- **MKT37 A week that leans one way.** On Wednesday 21 Apr 2027, the week of 19 to
+  25 Apr has 3 awareness posts, 1 conversion and no community: "No community posts
+  this week, and 3 awareness". A job is only named as missing when another has 3 or
+  more. None that week or the week before shows a customer's words: "No social proof
+  in 2 weeks". With 2 posts that week it says nothing. A post whose day has gone
+  without being posted isn't counted, nor are a reel's other trial hooks or any ad.
+  The target is 3 posts a week: "2 of 3 posts this week". A fourth makes it "4 posts
+  this week". Only a bookkeeper or up sets the target, from 1 to 50.
+- **MKT38 The calendar at a glance.** An email, a story, an ad and a reel on 20 Apr:
+  the month shows the reel and "+3". The order is reel, carousel, photo, TikTok, story,
+  email, ad. Of 8 posts that week, 4 are scheduled and 1 is posted: "5 of 8 scheduled".
+  The ad isn't counted. A bookkeeper chooses "mug.jpg" from the linked BooBooHome's Work
+  folder as a post's picture: only which one it is and its name are kept. A video can't
+  be a picture, a viewer can't choose one, and an old page is refused.
+- **MKT39 The board.** Posts in five columns: idea, drafted, ready, scheduled, posted.
+  The soonest come first and those with no day last; what's posted is newest first.
+  A move is held to the same rules as on the post's page: a post started from the
+  words of a customer who has since said no can't go to Ready, and one matched to
+  Instagram stays Posted.
+- **MKT40 Use it again.** "Oven day", a reel posted on 30 Nov 2026, is put elsewhere as
+  a story and an email: two linked drafts with the same hook and caption. Pressing
+  again makes nothing and gives the two back, and from the story, the reel and the
+  email are there already. Another go in 3 months is an idea planned for 28 Feb 2027,
+  saying "Same post, small tweaks"; moved to 5 March, it's still found, not made
+  again. A post with no day, or one whose later day has gone, counts from today. A
+  copy of an AI's unchecked words still needs checking, and a customer's no stops
+  every copy. A caption too long for where it's going is refused, and nothing is made.
+- **MKT41 Trial reels.** A reel can have up to 4 other hooks, each a linked trial reel
+  with the same caption. The same hook twice is made once; a fifth is
+  refused. With 1,000, 400 and 50 views, the third posted yesterday: "Most views",
+  "40% of the most" and "Too early to say", as it hasn't had 3 days. One by itself
+  has nothing to compare with.

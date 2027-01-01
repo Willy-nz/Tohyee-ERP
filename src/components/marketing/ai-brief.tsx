@@ -25,7 +25,7 @@ export function aiBrief({ organisation, job, campaign, channel, count, idea }: A
   const what = {
     ads: `Make ${many} for ${AD_CHANNEL_WORDS[channel]}${theirs}. See what has worked for me before with get_marketing_results. Make a picture for each if you can. If you can't, ask me for a photo or use one I've left for you in Tohyee.`,
     plan: "Help me plan a new marketing campaign. Ask me what I want to sell, who to and what I can spend, a few questions at a time. Once I agree, put the campaign in Tohyee, then its ads as ideas, each with a day.",
-    review: `Look at how my ads and posts are doing${theirs} with get_marketing_results. Tell me in a few short points what to do more of, what to change or stop, and what to boost. Don't change anything until I say so.`,
+    review: `Look at how my ads and posts are doing${theirs} with get_marketing_results. Tell me in a few short points what to do more of, what to change or stop, and what to boost. See what my posts are for, and if this week leans one way, with list_marketing_posts. Don't change anything until I say so.`,
   }[job];
   return [start, what, idea.trim() ? `${job === "ads" ? "My idea" : "Also"}: ${idea.trim()}` : "", job === "review" ? "" : `Put it all in Tohyee so I can check it there. ${honest}`].filter(Boolean).join("\n\n");
 }
