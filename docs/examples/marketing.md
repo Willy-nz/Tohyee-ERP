@@ -155,3 +155,30 @@ Nothing here posts to the books.
   Work folder and puts it on the scheduled reel "Oven day". The reel goes back to
   drafted, for the person to preview and check. It can do the same for an ad. It
   can't use a photo, a clip that isn't in Work, or a post that has gone up.
+- **MKT46 The library.** BooBooHome's Work folder has a clip and four photos, and
+  all five show, newest first. "glaze.jpg" is filed under "b roll", so it's kept,
+  in "B roll", and tagged "mug". Its name and day come from BooBooHome, never the
+  browser. Filing two when one isn't in Work saves neither. Using the clip in a
+  post makes a reel with it; using a photo makes a photo post. Each then says which
+  post it's in, and "Not used in a post" leaves it out. Following common practice,
+  not yet reviewed. Tested in `tests/unit/marketing-library.test.ts` and
+  `tests/integration/marketing-library.test.ts`, as are MKT47 to MKT49.
+- **MKT47 Sorting.** 20 at a time. On a card 360 wide, letting go 95 across keeps or
+  leaves out; 60 doesn't, unless it was quick. "kiln.jpg" left out goes from the
+  library but not from BooBooHome, and an undo makes it not sorted yet again. An AI
+  suggests for five: three are saved, one a person had sorted and one not in Work
+  are refused. Those three stay not sorted until a person agrees. It fills in tags
+  and what it shows only where they're empty. It's asked to suggest leaving out
+  anything showing a child's face and never to say who someone is; Tohyee can't
+  check that it did. Not yet reviewed.
+- **MKT48 Likely doubles.** IMG_0412.HEIC (3.00 MB), "IMG_E0412 (1).jpg" and a 3.02
+  MB photo, all taken in one minute, are one group: the same name without what
+  copying adds, or sizes within 1 in 100. IMG_0413.HEIC (3.40 MB) isn't in it, nor
+  one taken the next minute, nor a clip with the same name. 1,000 and 990 bytes are
+  close enough; 1,000 and 989 aren't. Two an AI said are the same are a group
+  whenever they were taken. Picking one leaves the others out. Not yet reviewed.
+- **MKT49 Gone, or not linked.** "glaze.jpg" leaves Work: it's marked missing, with
+  what was said about it and its post. One nobody kept or used just goes. While
+  BooBooHome's photos drive is away nothing is called missing. With no BooBooHome
+  linked there's one line saying where to link it. A viewer can look, not sort; a
+  report viewer and another organisation see nothing. Not yet reviewed.

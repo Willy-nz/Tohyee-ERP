@@ -16,6 +16,8 @@ export const MARKETING_WORDS: readonly AiToolWords[] = [
   { name: "list_marketing_ideas", level: "read", words: "Hooks, customers' own words and saved posts" },
   { name: "add_marketing_ideas", level: "draft", words: "Add hooks, customers' own words or saved posts" },
   { name: "update_marketing_idea", level: "draft", words: "Change an idea, but never a customer's words" },
+  { name: "list_marketing_library", level: "read", words: "Your library of photos and clips, and what's been said about each" },
+  { name: "suggest_marketing_library", level: "draft", words: "Suggest how to sort photos and clips, for you to agree with" },
   { name: "create_marketing_campaign", level: "draft", words: "Plan a marketing campaign" },
   { name: "update_marketing_campaign", level: "draft", words: "Change a campaign's plan" },
   { name: "create_marketing_ad", level: "draft", words: "Make an ad for you to check" },

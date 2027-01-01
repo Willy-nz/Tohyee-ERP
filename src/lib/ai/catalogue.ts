@@ -25,6 +25,7 @@ import { PHOTO_READ_TOOLS, PHOTO_WRITE_TOOLS } from "@/lib/ai/photo-tools";
 import { MARKETING_VIDEO_TOOLS } from "@/lib/ai/marketing-video-tool";
 import { MARKETING_POST_READ_TOOLS, MARKETING_POST_WRITE_TOOLS } from "@/lib/ai/marketing-post-tools";
 import { MARKETING_IDEA_READ_TOOLS, MARKETING_IDEA_WRITE_TOOLS } from "@/lib/ai/marketing-idea-tools";
+import { MARKETING_LIBRARY_READ_TOOLS, MARKETING_LIBRARY_WRITE_TOOLS } from "@/lib/ai/marketing-library-tools";
 import { MARKETING_READ_TOOLS, MARKETING_WRITE_TOOLS } from "@/lib/ai/marketing-tools";
 import { REPORT_READ_TOOLS, REPORT_WRITE_TOOLS } from "@/lib/ai/report-tools";
 import { SALES_PLATFORM_READ_TOOLS } from "@/lib/ai/sales-platform-tools";
@@ -76,6 +77,7 @@ export const AI_TOOLS: readonly AiTool[] = [
   ...MARKETING_READ_TOOLS,
   ...MARKETING_POST_READ_TOOLS,
   ...MARKETING_IDEA_READ_TOOLS,
+  ...MARKETING_LIBRARY_READ_TOOLS,
   ...WRITE_TOOLS,
   ...REPORT_WRITE_TOOLS,
   ...BANK_WRITE_TOOLS,
@@ -104,6 +106,7 @@ export const AI_TOOLS: readonly AiTool[] = [
   ...MARKETING_POST_WRITE_TOOLS,
   ...MARKETING_VIDEO_TOOLS,
   ...MARKETING_IDEA_WRITE_TOOLS,
+  ...MARKETING_LIBRARY_WRITE_TOOLS,
 ];
 
 export function findAiTool(name: unknown): AiTool | null {
