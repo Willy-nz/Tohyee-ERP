@@ -11,6 +11,7 @@ import { useWorkspace } from "@/components/workspace";
 import { api, errorMessage } from "@/lib/client/api";
 import type { MarketingBrand } from "@/lib/marketing/brand";
 import { BRAND_SECTIONS, brandLines, type BrandSection } from "@/lib/marketing/brand-rules";
+import { LookCard } from "./hub-look";
 import styles from "./marketing.module.css";
 import voice from "./voice.module.css";
 
@@ -126,6 +127,7 @@ function Sections({ organisationId, first }: { organisationId: string; first: Ma
           {can("admin") ? <Link href="/operations/settings">{brand.colour ? "Change it" : "Choose it"}</Link> : null}
         </div>
       </Card>
+      <LookCard organisationId={organisationId} />
     </>
   );
 }

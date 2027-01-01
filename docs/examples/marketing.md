@@ -155,3 +155,54 @@ Nothing here posts to the books.
   Work folder and puts it on the scheduled reel "Oven day". The reel goes back to
   drafted, for the person to preview and check. It can do the same for an ad. It
   can't use a photo, a clip that isn't in Work, or a post that has gone up.
+- **MKT29 Goals.** "A thousand orders" started at 500 and is to reach 1,000 from 1 to
+  30 April. On 15 April an even pace is **50%** (15 of 30 days, today counted). At
+  650 it's 150 of 500, **30%**: "A bit to go". At 745 (49%) it's on pace, and at
+  800 (60%) ahead: within 10 either side is on pace. A percentage is never rounded
+  up, so 100% means reached. Steps are counted: 1 of 3 is 33%. A sales goal is
+  this month's sales, so its pace is the month's. A followers goal starts from
+  the count Analytics has when it's added. People contacted are those in a CRM
+  campaign marked sent or responded, or with a call, a meeting or an Instagram or
+  Facebook message to them since they were added: of 5, one sent, one met, one
+  messaged, one with only a note and one with nothing is **3**. When Tohyee
+  can't tell, it gives no percentage. Tested, with MKT30 to MKT35, in
+  `tests/unit/marketing-hub.test.ts` and `tests/integration/marketing-hub.test.ts`.
+- **MKT30 The next 3 things.** Steps a person chose come first, then the next step of
+  each goal that's on, in the goals' order, then steps with no goal, then the
+  rest. With a chosen step in goal 1, goal 2 gives the second. A goal that's
+  parked or finished gives none. "Not now" puts a step last until tomorrow, on
+  that browser, and the next one takes its place. An AI can suggest steps; it
+  can't tick one, say how far along a goal is, or finish one.
+- **MKT31 The focus timer.** 25 minutes, paused after 10, has 15:00 left however long
+  it's paused. It goes by the time it ends, so a tab that slept or was reloaded
+  is still right. When it's over it asks "Done?" and yes ticks the step.
+- **MKT32 Hours.** 9:00 to 11:30 and 23:00 to 00:45 on Monday is **3 h 30 min** on
+  Monday and **45 min** on Tuesday. Weeks start on Monday, in the server's time
+  zone; a day when the clocks change is still right. The average is of the 4 weeks
+  before this one, from the first with any work: 0, 0, 20 h and 30 h is **25 h**. A
+  clock that has run over 12 hours isn't counted until its person says when it
+  stopped. The same minutes can't be added twice. Nobody sees anyone else's
+  hours, whatever their role, and they aren't in the history of changes.
+- **MKT33 Sales this month.** The profit and loss report's trading income, excluding
+  GST, from the 1st to today; other income isn't sales. March had 700.00 on the
+  10th and 500.00 on the 20th. April had 1,000.00 on the 2nd. On 15 April: **1,000.00**
+  so far, on pace for about 1,000.00 x 30 / 15 = **2,000**, against 700.00 by 15 March.
+  Before the 5th it doesn't say where the month will end. 31 March is compared
+  with 28 February. With costs of 150.00 and 50.00, in is 1,000.00 (with any other
+  income), out **200.00** and kept **800.00**, the report's net profit. It's what was
+  invoiced and billed, not what went through the bank.
+- **MKT34 Subscriptions.** 20.00 a month, 120.00 a year and 3.00 a week come to
+  516.00 a year, **43.00** a month (52 weeks, 12 months). Another currency is added up
+  by itself, and one that has ended isn't counted. One that renews on 6 May is
+  mentioned on 20 April, "renews in 16 days", if it's yearly (30 days before; 7
+  for monthly). "DESIGN TOOL 8841" for 22.00 on 14 January and 14 February, then
+  23.50 on 15 March and 14 April, is suggested as monthly: the same payee without
+  its numbers, within 15%, steadily apart, at least 3 times (2 for yearly) and not
+  stopped. Two payments a month apart, or a power bill that goes up and down,
+  isn't. "Not one" is remembered. Nothing is paid or cancelled from here.
+- **MKT35 Who to reply to, and the look.** A customer who wrote on 18 and 20 April,
+  after our answer on the 17th, has waited since the **18th**. One we answered last,
+  one who took their message back, and one who wrote over 14 days ago aren't
+  listed. Only people the CRM shows its messages to see them. Three colours can
+  be chosen for Marketing; the words on them are worked out to have a contrast of
+  at least **4.5 to 1**, in the light and the dark theme. None chosen is Tohyee's look.

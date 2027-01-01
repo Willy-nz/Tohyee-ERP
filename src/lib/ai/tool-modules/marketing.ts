@@ -25,4 +25,11 @@ export const MARKETING_TOOLS: readonly string[] = [
   "list_marketing_ideas",
   "add_marketing_ideas",
   "update_marketing_idea",
+  "list_marketing_goals",
+  "create_marketing_goal",
+  "update_marketing_goal",
+  "add_marketing_steps",
+  "update_marketing_step",
+  "list_marketing_subscriptions",
+  "add_marketing_subscription",
 ];

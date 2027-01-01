@@ -7,8 +7,28 @@ which area.
   Settings › Modules; MKT1-MKT18, tenant migrations 0364, 0367 and 0368, not yet reviewed):
   plan campaigns, make ads, see them on a calendar, and see views and what ads
   cost. Viewers can look; bookkeepers and up can change things.
-  - **Home** starts with what to do: posts and ads to put up today, to check,
-    and to finish (MKT21).
+  - **Home** starts with a greeting, the next 3 things, your work clock and who to
+    reply to, then goals and sales, then posts and ads to put up today, to check,
+    and to finish (MKT21). What's empty isn't shown.
+  - **Goals** (MKT29, MKT30, migration 0370): counted by steps done, a number you
+    update, this month's sales, Instagram or Facebook followers, or people
+    contacted in a CRM campaign (the CRM has no tags). Each shows how far along it
+    is with a mark for an even pace. Reorder, park for later or finish them.
+    "Not now" on a step is remembered by that browser only, for the day.
+  - **Focus timer** (MKT31): 15, 25 or 50 minutes on one step, on home. It keeps
+    time if the tab sleeps or reloads, and shows in the tab's title while home is
+    open. Its sound is off until turned on; after a reload a browser may not
+    play it until the page is tapped.
+  - **Work clock** (MKT32): start and stop, this week against a weekly limit, and the
+    average of the last 4 weeks. Each person sees only their own. It isn't
+    payroll: nothing goes to pay runs or timesheets.
+  - **Money** (MKT33, MKT34): this month's sales against a goal, money in, out and kept,
+    from the profit and loss, for the people who can see that report; and
+    subscriptions, with ones found in the bank to say yes or no to.
+  - **Who to reply to** (MKT35): up to 5 Instagram and Facebook conversations
+    waiting on an answer. There's no way to mark one done without answering it,
+    and email isn't included.
+  - **Look** (MKT35): three colours for Marketing, in Your brand.
   - **Your brand:** sections an AI reads before it makes anything (my story, how
     I sound, words I use, never say, facts and prices, on now, captions I like,
     anything else) and a switch for no hyphenated words (MKT22). Each saves by

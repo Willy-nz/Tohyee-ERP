@@ -85,7 +85,7 @@ describe("Marketing's rules", () => {
     const can = () => true;
     expect(availableApps({ ...modules, marketing: true })).toContain("marketing");
     expect(availableApps(modules)).not.toContain("marketing");
-    expect(visibleMenus("marketing", { can, modules: { ...modules, marketing: true } }).map((menu) => menu.label)).toEqual(["Home", "Campaigns", "Ads", "Calendar", "Ideas", "What's working", "Views", "Your brand"]);
+    expect(visibleMenus("marketing", { can, modules: { ...modules, marketing: true } }).map((menu) => menu.label)).toEqual(["Home", "Goals", "Campaigns", "Ads", "Calendar", "Ideas", "What's working", "Views", "Money", "Your brand"]);
     expect(visibleMenus("marketing", { can, modules })).toEqual([]);
     for (const menu of MARKETING_MENUS) expect(iconForDestination(menu.href!), menu.href).toBeDefined();
   });
