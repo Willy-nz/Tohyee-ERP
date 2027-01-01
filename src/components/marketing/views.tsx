@@ -12,7 +12,7 @@ import { type BoostChoice, BoostedMark, ChooseBoosted } from "./post-results";
 import { POST_SOURCE_WORDS, whole } from "./shared";
 import styles from "./marketing.module.css";
 
-const SOURCE_WORDS: Record<ViewSource, string> = { instagram: "Instagram views", facebook: "Facebook views", youtube: "YouTube views", website: "Website page views" };
+export const SOURCE_WORDS: Record<ViewSource, string> = { instagram: "Instagram views", facebook: "Facebook views", youtube: "YouTube views", website: "Website page views" };
 const SOURCE_NAMES: Record<ViewSource, string> = { instagram: "Instagram", facebook: "Facebook", youtube: "YouTube", website: "Website" };
 
 /** Each place's views, against the same number of days before. */

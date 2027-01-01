@@ -7,6 +7,7 @@ import uiStyles from "@/components/ui.module.css";
 import { useWorkspace } from "@/components/workspace";
 import type { MarketingCampaign } from "@/lib/marketing/campaigns";
 import { AD_CHANNEL_WORDS, AD_CHANNELS, type AdChannel } from "@/lib/marketing/rules";
+import { copyText } from "./copy-text";
 import { useCampaigns } from "./shared";
 import styles from "./marketing.module.css";
 import voice from "./voice.module.css";
@@ -64,19 +65,7 @@ export function SendToAi({ brief }: { brief: string }) {
   const said = copied?.brief === brief ? copied.worked : null;
   async function copy() {
     try {
-      if (navigator.clipboard) {
-        await navigator.clipboard.writeText(brief);
-      } else {
-        const box = document.createElement("textarea");
-        box.value = brief;
-        box.style.position = "fixed";
-        box.style.opacity = "0";
-        document.body.append(box);
-        box.select();
-        const done = document.execCommand("copy");
-        box.remove();
-        if (!done) throw new Error("Not copied.");
-      }
+      await copyText(brief);
       setCopied({ brief, worked: true });
     } catch {
       setCopied({ brief, worked: false });

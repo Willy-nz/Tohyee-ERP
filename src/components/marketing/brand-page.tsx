@@ -76,7 +76,7 @@ function Sections({ organisationId, first }: { organisationId: string; first: Ma
     <>
       {saved ? <Notice tone="success">{saved}</Notice> : null}
       {!open ? <FormError error={error} /> : null}
-      <div className={voice.progress} aria-label="Brand completeness">
+      <div className={voice.progress}>
         <span><strong>{filledCount} of {BRAND_SECTIONS.length}</strong> brand notes filled in</span>
         <span className={voice.progressBar} aria-hidden="true">
           <span className={voice.progressFill} style={{ width: `${Math.round((filledCount / BRAND_SECTIONS.length) * 100)}%` }} />

@@ -1,5 +1,6 @@
 .columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 16px; align-items: start; }
-.pulse { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 14px; }
+.pulse { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.todo { scroll-margin-top: 80px; }
 .pulseCard {
   display: flex;
   flex-direction: column;
@@ -53,7 +54,8 @@
   font-weight: 650;
   font-variant-numeric: tabular-nums;
 }
-.jobMore { font-size: var(--text-xs); font-weight: 550; }
+.jobMore { border: 0; padding: 4px 6px; background: none; color: var(--accent); font: inherit; font-size: var(--text-xs); font-weight: 550; cursor: pointer; }
+.jobMore:hover { text-decoration: underline; }
 .between { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .inline { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 

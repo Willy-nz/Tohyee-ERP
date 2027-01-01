@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { useApiData } from "@/components/hooks";
 import { Button, Card, Empty, Notice, PageHeader, ui } from "@/components/ui";
 import { useWorkspace } from "@/components/workspace";
@@ -12,11 +13,13 @@ import { datesWords, NewPostButton, PlanCard, StatusBadge, useAds, useCampaigns,
 import { VERDICT_WORDS } from "@/lib/marketing/verdicts";
 import { AskAiButton } from "./ai-brief";
 import { BoostList } from "./working";
-import { ViewTotals } from "./views";
+import { SOURCE_WORDS, ViewTotals } from "./views";
 import styles from "./marketing.module.css";
 
 export function MarketingHome({ organisationId }: { organisationId: string }) {
   const { can } = useWorkspace();
+  /** The to-do list shown in full, by its name. */
+  const [shownAll, setShownAll] = useState<string | null>(null);
   const campaigns = useCampaigns(organisationId);
   const posts = usePosts(organisationId);
   const ads = useAds(organisationId);
@@ -39,14 +42,15 @@ export function MarketingHome({ organisationId }: { organisationId: string }) {
   const loaded = posts.data !== null && ads.data !== null;
   const starting = campaigns.data && loaded && campaigns.data.campaigns.length === 0 && all.length === 0;
   const runningCount = now.filter((campaign) => campaign.status === "active").length;
-  const totalViews = figures.data && figures.data.figures.views.length ? figures.data.figures.views.reduce((sum, entry) => sum + entry.views, 0) : null;
+  // One place's views: a view on Instagram and a page view on the website don't add up to anything.
+  const seen = figures.data?.figures.views[0] ?? null;
   return (
     <>
       <PageHeader title="Marketing" actions={can("bookkeeper") ? <><AskAiButton organisationId={organisationId} /><NewPostButton organisationId={organisationId} /></> : null} />
       {problem ? <Notice tone="error">{problem}</Notice> : null}
       {!starting && loaded ? (
         <section className={styles.pulse} aria-label="Marketing overview">
-          <Link href="/marketing/calendar" className={`${styles.pulseCard} ${doing ? styles.pulseAttention : styles.pulseAccent}`}>
+          <Link href={doing ? "#to-do" : "/marketing/calendar"} className={`${styles.pulseCard} ${doing ? styles.pulseAttention : styles.pulseAccent}`}>
             <span className={styles.pulseLabel}>To do</span>
             <span className={styles.pulseValue}>{todoCount}</span>
             <span className={styles.pulseNote}>{doing ? "Posts and ads needing action" : "All caught up"}</span>
@@ -54,17 +58,17 @@ export function MarketingHome({ organisationId }: { organisationId: string }) {
           <Link href="/marketing/calendar" className={styles.pulseCard}>
             <span className={styles.pulseLabel}>Coming up</span>
             <span className={styles.pulseValue}>{next.coming.length}</span>
-            <span className={styles.pulseNote}>{next.loose.length ? `${next.loose.length} without a day yet` : "Scheduled on calendar"}</span>
+            <span className={styles.pulseNote}>{next.loose.length ? `${next.loose.length} without a day yet` : next.coming.length ? "On the calendar" : "Nothing planned yet"}</span>
           </Link>
           <Link href="/marketing/campaigns" className={styles.pulseCard}>
             <span className={styles.pulseLabel}>Campaigns</span>
             <span className={styles.pulseValue}>{now.length}</span>
-            <span className={styles.pulseNote}>{runningCount ? `${runningCount} running now` : "Planned"}</span>
+            <span className={styles.pulseNote}>{runningCount ? `${runningCount} running now` : now.length ? "None running yet" : "None planned yet"}</span>
           </Link>
           <Link href="/marketing/views" className={styles.pulseCard}>
-            <span className={styles.pulseLabel}>Views, last 28 days</span>
-            <span className={styles.pulseValue}>{totalViews !== null ? whole(totalViews) : "—"}</span>
-            <span className={styles.pulseNote}>{figures.data?.figures.views.length ? `${figures.data.figures.views.length} ${figures.data.figures.views.length === 1 ? "channel" : "channels"} connected` : "Connect in Analytics"}</span>
+            <span className={styles.pulseLabel}>{seen ? SOURCE_WORDS[seen.source] : "Views"}</span>
+            <span className={styles.pulseValue}>{seen ? whole(seen.views) : "—"}</span>
+            <span className={styles.pulseNote}>{seen ? "Last 28 days" : figures.error ? "Couldn't be loaded" : figures.data ? "Connect in Analytics" : "Loading…"}</span>
           </Link>
         </section>
       ) : null}
@@ -79,23 +83,25 @@ export function MarketingHome({ organisationId }: { organisationId: string }) {
         </Card>
       ) : null}
       {doing ? (
-        <Card title="To do">
-          <div className={styles.columns}>
-            {jobs.filter(([, list]) => list.length).map(([title, list, warn]) => (
-              <section key={title} aria-label={title}>
-                <h3 className={styles.job}>
-                  <span className={styles.jobTitle}>
-                    <span className={`${styles.jobDot} ${warn ? styles.jobDotWarn : ""}`} aria-hidden="true" />
-                    {title}
-                    <span className={styles.jobCount}>{list.length}</span>
-                  </span>
-                  {list.length > 4 ? <Link href="/marketing/calendar" className={styles.jobMore}>See all</Link> : null}
-                </h3>
-                {list.slice(0, 4).map((item) => <PlanCard key={item.key} organisationId={organisationId} item={item} />)}
-              </section>
-            ))}
-          </div>
-        </Card>
+        <div id="to-do" className={styles.todo}>
+          <Card title="To do">
+            <div className={styles.columns}>
+              {jobs.filter(([, list]) => list.length).map(([title, list, warn]) => (
+                <section key={title} aria-label={title}>
+                  <h3 className={styles.job}>
+                    <span className={styles.jobTitle}>
+                      <span className={`${styles.jobDot} ${warn ? styles.jobDotWarn : ""}`} aria-hidden="true" />
+                      {title}
+                      <span className={styles.jobCount}>{list.length}</span>
+                    </span>
+                    {list.length > 4 ? <button type="button" className={styles.jobMore} aria-expanded={shownAll === title} onClick={() => setShownAll(shownAll === title ? null : title)}>{shownAll === title ? "Show fewer" : "Show all"}</button> : null}
+                  </h3>
+                  {(shownAll === title ? list : list.slice(0, 4)).map((item) => <PlanCard key={item.key} organisationId={organisationId} item={item} />)}
+                </section>
+              ))}
+            </div>
+          </Card>
+        </div>
       ) : null}
       <Card title="Views, last 28 days" href="/marketing/views">
         {figures.error ? <Notice tone="error">{figures.error}</Notice> : figures.data ? <ViewTotals figures={figures.data.figures} /> : <p role="status">Loading…</p>}

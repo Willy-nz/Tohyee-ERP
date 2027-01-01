@@ -13,6 +13,7 @@ import { type Permission, PERMISSION_WORDS } from "@/lib/marketing/content-rules
 import { cannotUse, postFromIdea } from "@/lib/marketing/idea-rules";
 import type { Idea } from "@/lib/marketing/ideas";
 import type { Post } from "@/lib/marketing/posts";
+import { copyText } from "./copy-text";
 import { IdeaForm } from "./idea-form";
 import shared from "./marketing.module.css";
 import styles from "./ideas.module.css";
@@ -117,7 +118,7 @@ function CopyButton({ label, words }: { label: string; words: string }) {
   const [copied, setCopied] = useState<boolean | null>(null);
   async function copy() {
     try {
-      await navigator.clipboard.writeText(words);
+      await copyText(words);
       setCopied(true);
     } catch {
       setCopied(false);
