@@ -87,7 +87,7 @@ describe("illustrated module navigation", () => {
     expect(html).not.toMatch(/<p[ >]/);
     expect(html).toContain("Add company</button>");
     expect(html).toContain('aria-hidden="true"');
-    expect(html).toContain('src="/illustrations/icons/crm.png"');
+    expect(html).toContain('src="/illustrations/icons/pipeline.png"');
     expect(html).toContain('alt=""');
     state.path = null;
     const signIn = renderToStaticMarkup(createElement(PageHeader, { title: "Sign in" }));
