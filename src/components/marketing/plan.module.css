@@ -1,0 +1,67 @@
+/* What a post is for */
+.marks { flex: none; display: inline-flex; align-items: center; gap: 5px; color: var(--text-muted); }
+.marks > span { display: inline-flex; }
+.purpose { display: grid; gap: 10px; }
+.purpose > div { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.purpose > [role="group"] { gap: 6px; }
+.purpose button { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 4px 12px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text); font: inherit; font-size: 0.8125rem; cursor: pointer; }
+.purpose button:hover { border-color: var(--border-strong); }
+.purpose button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.purpose button:disabled { cursor: default; }
+.purpose label { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; }
+
+/* The week's balance */
+.balance { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 0; padding: 0; list-style: none; }
+.balance li { display: inline-flex; align-items: center; gap: 6px; }
+.balance svg { color: var(--text-muted); }
+.balance strong { font-variant-numeric: tabular-nums; }
+.line { margin: 10px 0 0; }
+.target { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+.target label { display: inline-flex; align-items: center; gap: 8px; }
+.target input { width: 80px; }
+
+/* Calendar */
+.thumb { flex: 1 1 100%; order: -1; display: block; width: 100%; aspect-ratio: 4 / 3; border-radius: 4px; object-fit: cover; background: var(--surface-sunken); }
+.more { align-self: flex-start; min-height: 24px; padding: 0 8px; border: 0; border-radius: 999px; background: var(--surface-sunken); color: var(--text-muted); font: inherit; font-size: 0.75rem; font-weight: 600; cursor: pointer; }
+.more:hover { background: var(--accent-soft); color: var(--accent); }
+
+/* Board */
+.board { display: grid; grid-template-columns: repeat(5, minmax(200px, 1fr)); gap: 12px; align-items: start; overflow-x: auto; padding-bottom: 8px; }
+.lane { display: grid; gap: 8px; min-width: 0; min-height: 120px; align-content: start; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-sunken); }
+.lane h2 { display: flex; align-items: center; justify-content: space-between; margin: 0; font-size: 0.875rem; font-weight: 650; }
+.card { display: grid; gap: 6px; min-width: 0; padding: 10px; border: 1px solid var(--border); border-left: 3px solid var(--kind); border-radius: 8px; background: var(--surface); font-size: 0.8125rem; }
+.card[draggable="true"] { cursor: grab; }
+.card > a { color: var(--text); font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
+.card > a:hover { text-decoration: underline; }
+.card ul { margin: 0; padding-left: 18px; color: var(--text-muted); overflow-wrap: anywhere; }
+.arrows { display: flex; justify-content: space-between; }
+.arrows button { display: inline-grid; place-items: center; width: 32px; height: 28px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--text-muted); cursor: pointer; }
+.arrows button:hover { background: var(--accent-soft); color: var(--accent); }
+
+/* Use it again */
+.again { display: grid; gap: 20px; }
+.again section { display: grid; gap: 8px; align-content: start; justify-items: start; min-width: 0; }
+.again h3 { margin: 0; font-size: 0.875rem; font-weight: 600; }
+.link { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: var(--text); overflow-wrap: anywhere; }
+.ticks { display: flex; flex-wrap: wrap; gap: 8px; }
+.ticks > * { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 40px; padding: 4px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); text-decoration: none; }
+.ticks > label { cursor: pointer; }
+.ticks > label:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.ticks > a { border-style: dashed; }
+.ticks > a:hover { border-color: var(--accent); }
+.hook { display: grid; gap: 8px; justify-items: start; width: 100%; max-width: 560px; }
+.hook > :first-child { width: 100%; }
+.trials { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 10px; width: 100%; margin: 0; padding: 0; list-style: none; }
+.trials li { display: grid; gap: 4px; align-content: start; min-width: 0; padding: 12px; border: 1px solid var(--border); border-radius: 8px; overflow-wrap: anywhere; }
+.trials li[aria-current] { border-color: var(--accent); }
+.picture { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.picture img { width: 72px; height: 72px; border-radius: 8px; object-fit: cover; }
+.media { display: grid; gap: 16px; }
+
+@media (max-width: 800px) {
+  .board { grid-template-columns: repeat(5, min(78vw, 280px)); scroll-snap-type: x proximity; }
+  .lane { scroll-snap-align: start; }
+  .arrows button { width: 44px; height: 40px; }
+  /* Days are full width here: a picture doesn't need to be. */
+  .thumb { flex: none; order: 0; width: 64px; aspect-ratio: 1; }
+}

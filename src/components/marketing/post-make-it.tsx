@@ -13,19 +13,30 @@ import { AiDialog, IDEA_LIMIT, SendToAi } from "./ai-brief";
 import styles from "./marketing.module.css";
 import voice from "./voice.module.css";
 
-export const POST_JOBS = { write: "Write it", hooks: "Give me 3 hooks", shorten: "Shorten it" } as const;
-export type PostJob = keyof typeof POST_JOBS;
+export const MAKE_JOBS = { write: "Write it", hooks: "Give me 3 hooks", shorten: "Shorten it" } as const;
+/** `tweak`: a later go at a post. `more`: new ones with a hook like this one's (MKT40). */
+export type MakeJob = keyof typeof MAKE_JOBS | "tweak" | "more";
 
 /** What to ask the person's own AI for one card (MKT23). It names the card and the tools; what's on the card stays in Tohyee. */
-export function postBrief({ organisation, postId, job, idea }: { organisation: string; postId: string; job: PostJob; idea: string }): string {
+export function postBrief({ organisation, postId, job, idea }: { organisation: string; postId: string; job: MakeJob; idea: string }): string {
   const what = {
     write: "Write its hook and caption, and its slides if it has any.",
     hooks: "Give me 3 different hooks for it here. Save the one I choose as its hook.",
     shorten: "Shorten its caption. Keep my words where you can, and everything that's true.",
+    tweak: "It's an earlier post going up again on its new day, so don't rewrite it. Change only the dates, the season, prices that have changed and a few words of the hook. Leave every other word as it is. Ask me for any new price.",
+    more: "Don't change that post. Make 3 new posts with create_marketing_posts, each about something different, with a hook the same shape as this one's: the same kind of opening, length and rhythm, in new words. Say what each is for (job). list_marketing_posts shows what this week is missing: lean towards that.",
   }[job];
+  if (job === "more")
+    return [
+      `Use Tohyee, organisation "${organisation}". Start with get_marketing_overview and follow my brand.`,
+      `Then read post ${postId} with get_marketing_post.`,
+      what,
+      idea.trim() ? `My idea: ${idea.trim()}` : "",
+      "Don't make up prices, reviews or facts: ask me. They go in Tohyee for me to check.",
+    ].filter(Boolean).join("\n\n");
   return [
     `Use Tohyee, organisation "${organisation}". Start with get_marketing_overview and follow my brand.`,
-    `Then read post ${postId} with get_marketing_post, and get_marketing_voice_edits to see how I change your first drafts. Write it the way I'd have ended up with it.`,
+    `Then read post ${postId} with get_marketing_post${job === "tweak" ? "." : ", and get_marketing_voice_edits to see how I change your first drafts. Write it the way I'd have ended up with it. Keep to what it's for (its job), or suggest a job if it has none."}`,
     what,
     idea.trim() ? `My idea: ${idea.trim()}` : "",
     "Don't make up prices, reviews or facts: ask me. Save it to this same post with update_marketing_post, not a new one.",
@@ -43,19 +54,36 @@ export function MakeItButton({ post }: { organisationId: string; post: Post }) {
   );
 }
 
+/** Opens the person's own AI to make 3 new posts with a hook like this one's. */
+export function MoreLikeThis({ postId }: { postId: string }) {
+  const { current } = useWorkspace();
+  const [idea, setIdea] = useState("");
+  return (
+    <AiDialog button="3 more like this" label="3 more like this, with your AI">
+      <div className={ui.stack}>
+        <h2>3 more like this</h2>
+        <Field label="What about?"><textarea rows={2} maxLength={IDEA_LIMIT} value={idea} onChange={(event) => setIdea(event.target.value)} placeholder="Leave empty to let it choose" /></Field>
+        <SendToAi brief={postBrief({ organisation: current?.displayName ?? "", postId, job: "more", idea })} />
+      </div>
+    </AiDialog>
+  );
+}
+
 function MakeIt({ post }: { post: Post }) {
   const { current } = useWorkspace();
-  const [job, setJob] = useState<PostJob>("write");
+  // Another go at an earlier post only wants small changes.
+  const later = post.madeAs === "later";
+  const [job, setJob] = useState<MakeJob>(later ? "tweak" : "write");
   const [idea, setIdea] = useState("");
   return (
     <div className={ui.stack}>
       <h2>Make it with your AI</h2>
-      <fieldset className={voice.jobs}>
+      {later ? <p>Small tweaks only: dates, season, prices and a few words of the hook.</p> : <fieldset className={voice.jobs}>
         <legend>What do you want?</legend>
-        {(Object.keys(POST_JOBS) as PostJob[]).map((name) => (
-          <label key={name}><input type="radio" name="make-it-job" checked={job === name} onChange={() => setJob(name)} />{POST_JOBS[name]}</label>
+        {(Object.keys(MAKE_JOBS) as Array<keyof typeof MAKE_JOBS>).map((name) => (
+          <label key={name}><input type="radio" name="make-it-job" checked={job === name} onChange={() => setJob(name)} />{MAKE_JOBS[name]}</label>
         ))}
-      </fieldset>
+      </fieldset>}
       <Field label="Your idea"><textarea rows={3} maxLength={IDEA_LIMIT} value={idea} onChange={(event) => setIdea(event.target.value)} placeholder="Leave empty to work from the card" /></Field>
       {post.status === "ready" || post.status === "scheduled" ? <p className={styles.quiet}>It goes back to Drafted for you to check.</p> : null}
       <SendToAi brief={postBrief({ organisation: current?.displayName ?? "", postId: post.id, job, idea })} />

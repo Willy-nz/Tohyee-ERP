@@ -45,6 +45,19 @@ which area.
     marking it posted at the top on a phone. It has the hook, caption, slides,
     what's still to film, a clip from BooBooHome, notes, campaign and day, and
     one tap changes its status (MKT20). The person puts it up themselves.
+  - **What posts are for** (MKT36, MKT37, tenant migration 0370): each has a job
+    (awareness, community or conversion), and can be marked social proof or a trial
+    reel. The week view counts them, says in a line when a week leans one way, and
+    shows how many of the weekly target are planned.
+  - **Pictures on the calendar** (MKT38): the week shows each post's picture from
+    BooBooHome, when it's linked. The month shows each day's main post and "+2" for the
+    rest, or everything.
+  - **Board** (MKT39): posts by how far along they are, with what's still to film. Drag
+    one, or use its arrows.
+  - **Use it again** (MKT40, MKT41): from a post, make linked drafts for other places,
+    plan another go in 3, 6, 12 or 18 months, ask an AI for 3 more like it, or try up
+    to 4 other hooks as trial reels and compare their views. Views show only for
+    trials matched to their Instagram posts.
   - **Ideas** (MKT25, MKT26): hooks, customers' own words and saved posts, each
     with search, categories, tags and a way to hide used ones. "Use this" starts
     a post. A customer's words are kept as they said them, with whether they can
