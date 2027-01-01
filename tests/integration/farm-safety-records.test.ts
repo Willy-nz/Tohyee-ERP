@@ -9,6 +9,7 @@ import * as hazardRoute from "@/app/api/farming/safety/hazards/[recordId]/route"
 import * as hazardsRoute from "@/app/api/farming/safety/hazards/route";
 import * as packRoute from "@/app/api/farming/safety/pack/route";
 import * as overviewRoute from "@/app/api/farming/safety/route";
+import { todayIsoDate } from "@/lib/dates";
 import type { SessionUser } from "@/lib/auth/sessions";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { coreQuery } from "@/lib/db/transactions";
@@ -302,7 +303,8 @@ describeWithDatabase("farm safety WorkSafe pack", () => {
   });
 
   const download = async (user: SessionUser) => {
-    const today = new Date().toISOString().slice(0, 10);
+    // New Zealand's day, as the records are dated: the UTC one is still yesterday each morning.
+    const today = todayIsoDate();
     const response = await packRoute.GET(apiRequest(`/api/farming/safety/pack?organisationId=${PACK_ORG}&farmId=${w.home}&from=2026-01-01&to=${today > "2026-12-31" ? today : "2026-12-31"}`, { cookie: await sessionCookieFor(user) }), params({}) as never);
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toBe("application/zip");
