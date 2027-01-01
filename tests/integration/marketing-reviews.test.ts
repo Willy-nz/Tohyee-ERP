@@ -15,9 +15,10 @@ import { createContact } from "@/lib/contacts/service";
 import { todayIsoDate } from "@/lib/dates";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { coreQuery } from "@/lib/db/transactions";
-import { addIdea, listIdeas } from "@/lib/marketing/ideas";
-import { savePost } from "@/lib/marketing/posts";
+import { addIdea, importIdeas, listIdeas, removeIdea } from "@/lib/marketing/ideas";
+import { getPost, savePost } from "@/lib/marketing/posts";
 import type { ReadyToShare } from "@/lib/marketing/ready-to-share";
+import { makeAgain } from "@/lib/marketing/reuse";
 import { checkDueReviews, type ReviewsAnswer, type ReviewsStatus } from "@/lib/marketing/reviews";
 import type { Working } from "@/lib/marketing/working-posts";
 import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
@@ -124,6 +125,19 @@ describeWithDatabase("Marketing: reviews, ready to share and what's working (MKT
     expect(await status()).toMatchObject({ lastProblem: null, lastLookedAt: expect.any(String) });
   });
 
+  it("MKT42 a no stays with the same person, however their name or quotes are written", async () => {
+    await as((tx) => addIdea(tx, { kind: "words", body: "So lovely, thanks!", saidBy: "Ivy", permission: "no" }));
+    const removed = await as((tx) => addIdea(tx, { kind: "words", body: "Not for sharing", saidBy: "Jon", permission: "no" }));
+    await as((tx) => removeIdea(tx, removed.id));
+    const before = store.products;
+    store.products = [...before, { title: "Dish", widget: widgetHtml([review("r10", "Ivy T.", "So lovely - thanks", { product: "Dish" }), review("r11", "Jon", "Not for sharing.", { product: "Dish" })]) }];
+    expect(await found()).toMatchObject({ added: [], filled: 1 });
+    store.products = before;
+    expect((await words()).filter((idea) => /lovely|sharing/.test(idea.body)).map((idea) => [idea.saidBy, idea.permission, idea.reviewId])).toEqual([["Ivy", "no", "r10"]]);
+    // A list brought in later is matched the same way.
+    expect(await as((tx) => importIdeas(tx, { kind: "words", ideas: [{ body: LONG.replaceAll("’", "'"), saidBy: "Ada Brown" }, { body: "So lovely, thanks", saidBy: "Ivy T" }] }))).toMatchObject({ added: [], already: [0, 1] });
+  });
+
   it("MKT42 looks by itself once a day, as Tohyee", async () => {
     expect(await checkDueReviews()).toEqual({ checked: 0, failed: 0 });
     store.products.push({ title: "Plate", widget: widgetHtml([review("r7", "Gus", "A plate", { product: "Plate" })]) });
@@ -160,6 +174,12 @@ describeWithDatabase("Marketing: reviews, ready to share and what's working (MKT
     const { post } = await made.json();
     expect(post).toMatchObject({ type: "photo", status: "idea", socialProof: true, job: "conversion", ideaId: list.thisWeek[0].id });
     expect(post.note).toContain("Ask before sharing them.");
+    expect(post.hook).toMatch(/^“.+”$/);
+    expect(list.thisWeek[0].body).toContain(post.hook.slice(1, -1));
+    // An AI can't cut it loose from the customer, and a copy still says to ask.
+    await expect(as((tx) => savePost(tx, post.id, { ideaId: null }, { key: key("ai") }))).rejects.toThrow("Only a person can say those are taken out.");
+    const copies = await as(async (tx) => Promise.all((await makeAgain(tx, post.id, { channels: ["story"], months: [3] })).made.map(({ id }) => getPost(tx, id))));
+    expect(copies.map((copy) => [copy.ideaId, copy.note.includes("Ask before sharing them.")])).toEqual([[post.ideaId, true], [post.ideaId, true]]);
     const after = await ready();
     expect(after.thisWeek.some((idea) => idea.id === list.thisWeek[0].id)).toBe(false);
     expect(after.pieces).toEqual([]);

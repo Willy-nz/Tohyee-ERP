@@ -107,7 +107,7 @@ export function PostResults({ organisationId, post, onChanged }: { organisationI
   if (!result || result.state === "by-hand") return null;
   // Before it's due to go up there's nothing to say.
   const due = post.status !== "idea" && post.status !== "drafted";
-  if (result.state === "analytics-off") return due ? <p className={shared.quiet}>Results come from Analytics, which is off. An admin can turn it on in <Link href="/settings">Settings › Modules</Link>.</p> : null;
+  if (result.state === "analytics-off") return due ? <p className={shared.quiet}>Results come from Analytics, which is off. An admin can turn it on in Settings › Modules.</p> : null;
   if (result.state === "not-connected") return due ? <p className={shared.quiet}>To see how it did, connect Instagram in <Link href="/analytics/sources">Analytics › Data sources</Link>.</p> : null;
   const byHand = edit && due ? <PasteLink busy={busy} onPaste={pasted} /> : null;
   if (result.state === "waiting")

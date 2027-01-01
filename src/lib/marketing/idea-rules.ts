@@ -1,3 +1,4 @@
+import { wordsKey } from "@/lib/marketing/review-rules";
 import { ValidationError } from "@/lib/errors";
 import { type IdeaKind, type Permission, PERMISSION_WORDS, PERMISSIONS, type PostType } from "@/lib/marketing/content-rules";
 
@@ -128,7 +129,7 @@ export function cleanIdea(kind: IdeaKind, input: Record<string, unknown>): IdeaF
 /** Two of a kind with the same one of these are the same idea: a saved post by its link, anything else by its words. */
 export const sameIdeaKey = (kind: IdeaKind, idea: Pick<IdeaFields, "body" | "link" | "saidBy">) =>
   // Two customers can say the same thing, and only one of them agree to share it.
-  kind === "save" && idea.link ? `link ${idea.link}` : `words ${idea.body.toLowerCase()}${kind === "words" ? `\n${idea.saidBy.toLowerCase()}` : ""}`;
+  kind === "save" && idea.link ? `link ${idea.link}` : kind === "words" ? `words ${wordsKey(idea.body)}\n${idea.saidBy.toLowerCase()}` : `words ${idea.body.toLowerCase()}`;
 
 /** Why it can't start a post, or null when it can (MKT25). */
 export function cannotUse(kind: IdeaKind, idea: Pick<IdeaFields, "permission" | "ours">): string | null {

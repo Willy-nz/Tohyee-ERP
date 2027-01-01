@@ -1,6 +1,8 @@
 /** The library's words and rules, for the server and the screens (browser-safe; MKT46-MKT49). */
 
 /** What the folders start as. Someone can file under any other name. */
+/** Folders of what customers sent or said: they're asked before one is shared. */
+export const ASK_FIRST_FOLDERS: readonly string[] = ["Customers' own", "Social proof"];
 export const LIBRARY_FOLDERS = ["B roll", "Customers' own", "Making it", "Finished pieces", "Social proof", "Screenshots"] as const;
 export const FOLDER_LIMIT = 60;
 export const ABOUT_LIMIT = 500;

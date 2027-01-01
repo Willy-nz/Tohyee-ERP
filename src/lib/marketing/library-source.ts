@@ -20,6 +20,8 @@ export type WorkFolder = {
 
 const MOST_ITEMS = 20_000;
 const MOST_PAGES = 1000;
+/** Past this, what has been read so far is shown. */
+const MOST_MS = 30_000;
 const KEEP_MS = 60_000;
 /** One just put in Work is looked for again, but not over and over. */
 const AGAIN_MS = 3000;
@@ -29,11 +31,12 @@ const held = new Map<string, { at: number; folder: Promise<WorkFolder> }>();
 async function readFolder(target: WorkPhotoTarget): Promise<WorkFolder> {
   const items = new Map<string, WorkPhoto>();
   let before: string | null = null;
+  const started = Date.now();
   for (let pages = 1; ; pages += 1) {
     const page = await listWorkPhotos(target, before);
     for (const item of page.items) items.set(item.id, { ...item, name: item.name.replaceAll("\u0000", "").toWellFormed().trim() || "Work photo" });
     if (page.problem || !page.more) return { items, complete: !page.problem, problem: page.problem, readAt: Date.now() };
-    if (page.more === before || items.size >= MOST_ITEMS || pages >= MOST_PAGES) return { items, complete: false, problem: null, readAt: Date.now() };
+    if (page.more === before || items.size >= MOST_ITEMS || pages >= MOST_PAGES || Date.now() - started >= MOST_MS) return { items, complete: false, problem: null, readAt: Date.now() };
     before = page.more;
   }
 }

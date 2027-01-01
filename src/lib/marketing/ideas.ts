@@ -4,6 +4,7 @@ import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { IDEA_KINDS, type IdeaKind } from "@/lib/marketing/content-rules";
 import { MAX_IDEAS_AT_ONCE } from "@/lib/marketing/idea-import";
 import { cleanIdea, type IdeaFields, sameIdeaKey } from "@/lib/marketing/idea-rules";
+import { findSameReview, type KnownReview, wordsKey } from "@/lib/marketing/review-rules";
 import { requireMarketing } from "@/lib/organisations/marketing-switch";
 import { asRecord, optionalBoolean, optionalId, optionalString, requireArray, requireId, requireOneOf } from "@/lib/validation";
 
@@ -76,13 +77,23 @@ export async function unusedWords(tx: OrgTx): Promise<Idea[]> {
 /** One at a time, so two people adding the same list at once don't clash. Reading goes on. */
 export const holdStill = (tx: OrgTx) => tx.query("lock table marketing_ideas in share row exclusive mode");
 
-/** Which of these are here already (their places in the list): a saved post by its link, a customer's words by them and who said them (the same person when either has no name), a hook by its words. */
+/** Which of these are here already (their places in the list): a saved post by its link, a customer's words as the shop's reviews are matched (MKT42), a hook by its words. */
 async function alreadyHere(tx: OrgTx, kind: IdeaKind, ideas: IdeaFields[], except: string | null = null): Promise<Set<number>> {
-  const given = JSON.stringify(ideas.map(({ body, link, saidBy }, at) => ({ at, body, link: kind === "save" ? link : null, said_by: kind === "words" ? saidBy : null })));
+  if (kind === "words") {
+    const here = await tx.query<{ body: string; who: string }>("select body, said_by as who from marketing_ideas where kind = 'words' and id is distinct from $1::bigint", [except]);
+    const known: KnownReview[] = here.rows.map(({ body, who }) => ({ key: wordsKey(body), who, reviewId: null }));
+    const found = new Set<number>();
+    ideas.forEach(({ body, saidBy }, at) => {
+      if (findSameReview(known, [wordsKey(body)], saidBy, true) >= 0) found.add(at);
+      else known.push({ key: wordsKey(body), who: saidBy, reviewId: null });
+    });
+    return found;
+  }
+  const given = JSON.stringify(ideas.map(({ body, link }, at) => ({ at, body, link: kind === "save" ? link : null })));
   const found = await tx.query<{ at: number }>(
-    `with given as (select * from jsonb_to_recordset($2::jsonb) as g(at int, body text, link text, said_by text))
+    `with given as (select * from jsonb_to_recordset($2::jsonb) as g(at int, body text, link text))
      select g.at from given g join marketing_ideas i on i.kind = $1 and i.link = g.link where i.id is distinct from $3::bigint
-     union select g.at from given g join marketing_ideas i on i.kind = $1 and md5(lower(i.body)) = md5(lower(g.body)) and (coalesce(g.said_by, '') = '' or i.said_by = '' or lower(i.said_by) = lower(g.said_by)) where g.link is null and ($1 <> 'save' or i.link is null) and i.id is distinct from $3::bigint`,
+     union select g.at from given g join marketing_ideas i on i.kind = $1 and md5(lower(i.body)) = md5(lower(g.body)) where g.link is null and ($1 <> 'save' or i.link is null) and i.id is distinct from $3::bigint`,
     [kind, given, except],
   );
   return new Set(found.rows.map((row) => row.at));

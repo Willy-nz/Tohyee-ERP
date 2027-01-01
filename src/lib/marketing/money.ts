@@ -1,6 +1,7 @@
 import { writeAuditEvent } from "@/lib/audit";
 import { todayIsoDate } from "@/lib/dates";
 import type { OrgTx } from "@/lib/db/org-transaction";
+import { ValidationError } from "@/lib/errors";
 import { addDays, monthEndOf, monthStartOf } from "@/lib/financial-year";
 import { onPaceFor, sameDayLastMonth } from "@/lib/marketing/hub-rules";
 import { add, cmp, dec, isPositive, parseDecimalInput, sub, sum, toFixedString } from "@/lib/money/decimal";
@@ -77,6 +78,7 @@ export async function readMoney(tx: OrgTx, today = todayIsoDate()): Promise<Mark
 export async function saveSalesGoal(tx: OrgTx, input: unknown): Promise<void> {
   await requireMarketing(tx);
   const goal = input === null || input === "" ? null : parseDecimalInput(input, "The goal", { maxScale: 2 });
+  if (goal !== null && cmp(dec(goal), dec("100000000000")) >= 0) throw new ValidationError("The goal is too big.");
   await tx.query("update marketing_settings set sales_a_month = $1, updated_by_email = $2, updated_at = now() where id = true", [goal, tx.actor.email]);
   await writeAuditEvent(tx, { eventType: "marketing.sales_goal_changed", entityType: "organisation", entityId: tx.organisationId, details: { goal } });
 }

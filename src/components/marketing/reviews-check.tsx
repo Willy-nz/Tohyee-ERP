@@ -41,7 +41,8 @@ export function ReviewsCheck({ organisationId, onAdded }: { organisationId: stri
   }
 
   const now = status.data?.status;
-  const problem = error ?? status.error ?? (answer ? null : (now?.lastProblem ?? null));
+  const problem = error ?? status.error;
+  const before = answer || problem ? null : now?.lastProblem;
   return (
     <Card title="Reviews">
       <div className={styles.look}>
@@ -54,6 +55,7 @@ export function ReviewsCheck({ organisationId, onAdded }: { organisationId: stri
       </div>
       {answer?.tooLong.length ? <Notice tone="warning">Too long to bring in: {answer.tooLong.map(({ saidBy, product }) => [saidBy || "No name", product].filter(Boolean).join(", ")).join("; ")}</Notice> : null}
       {problem && !busy ? <Notice tone="error">{problem}</Notice> : null}
+      {before && !busy ? <p className={shared.quiet}>{before}</p> : null}
       {answer?.added.length ? (
         <ul className={styles.list}>
           {answer.added.slice(0, SHOWN).map((idea, at) => <li key={idea.id}><Found idea={idea} best={at === 0 && idea.strength.strong} /></li>)}

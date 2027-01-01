@@ -126,9 +126,11 @@ export async function savePost(tx: OrgTx, idInput: unknown, input: Record<string
     const from = await getPost(tx, next.madeFromId);
     await checkMadeFrom(tx, { id: now?.id ?? null, from, type, madeAs: next.madeAs, hook: next.hook, plannedOn: next.plannedOn });
     // A customer's words stay theirs: their no follows every copy.
+    if (from.ideaPermission && next.ideaId && next.ideaId !== from.ideaId) throw new ValidationError("It's made from a customer's words, so it stays with them.");
     next.ideaId ??= from.ideaId;
     if (next.madeAs === "trial") next.trial = true;
   }
+  if (ai && now?.ideaPermission && next.ideaId !== now.ideaId) throw new ValidationError("It started from a customer's words. Only a person can say those are taken out.");
   if (next.caption.length > captionLimit(type)) throw new ValidationError(`Instagram takes at most ${captionLimit(type)} characters. Shorten the caption first.`);
   const reads = ["type", "hook", "caption", "slides"] as const;
   const rewritten = ai !== null && (!now || reads.some((field) => next[field] !== now[field]));

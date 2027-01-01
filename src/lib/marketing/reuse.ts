@@ -92,6 +92,9 @@ const listOf = <T>(input: unknown, name: string, allowed: readonly T[]): T[] => 
   return [...new Set(input as T[])];
 };
 
+/** Its note, which may say to ask a customer first. Left alone if there's no room to add to it. */
+const laterNote = (note: string) => (!note || note.startsWith(LATER_NOTE) ? note || LATER_NOTE : note.length + LATER_NOTE.length + 2 <= 2000 ? `${LATER_NOTE}\n\n${note}` : note);
+
 /** Makes what's asked for, all or none. What's there already is in `already` and left as it is. */
 export async function makeAgain(tx: OrgTx, idInput: unknown, input: Record<string, unknown>): Promise<{ made: MadeLink[]; already: MadeLink[] }> {
   const channels = listOf<PostType>(input.channels, "channels", AGAIN_CHANNELS);
@@ -114,7 +117,7 @@ export async function makeAgain(tx: OrgTx, idInput: unknown, input: Record<strin
         continue;
       }
       if (post.caption.length > captionLimit(type)) throw new ValidationError(tooLongFor(type, captionLimit(type)));
-      made.push(toLink(await bringAlong(tx, post, await savePost(tx, null, { ...words, type, status, campaignId: post.campaignId, madeFromId: post.id, madeAs: "channel" }))));
+      made.push(toLink(await bringAlong(tx, post, await savePost(tx, null, { ...words, type, status, note: post.note, campaignId: post.campaignId, madeFromId: post.id, madeAs: "channel" }))));
     }
   }
   if (months.length) {
@@ -127,7 +130,7 @@ export async function makeAgain(tx: OrgTx, idInput: unknown, input: Record<strin
             await bringAlong(
               tx,
               post,
-              await savePost(tx, null, { ...words, type: post.type, status: "idea", plannedOn: go.day, note: LATER_NOTE, madeFromId: post.id, madeAs: "later" }, null, laterKey(post.id, wanted)),
+              await savePost(tx, null, { ...words, type: post.type, status: "idea", plannedOn: go.day, note: laterNote(post.note), madeFromId: post.id, madeAs: "later" }, null, laterKey(post.id, wanted)),
             ),
           ),
         );
@@ -143,7 +146,7 @@ export async function makeAgain(tx: OrgTx, idInput: unknown, input: Record<strin
           await bringAlong(
             tx,
             reel,
-            await savePost(tx, null, { ...words, title: reel.title, caption: reel.caption, slides: reel.slides, job: reel.job, socialProof: reel.socialProof, ideaId: reel.ideaId, type: reel.type, hook, status: "drafted", campaignId: reel.campaignId, trial: true, madeFromId: reel.id, madeAs: "trial" }),
+            await savePost(tx, null, { ...words, title: reel.title, caption: reel.caption, slides: reel.slides, job: reel.job, socialProof: reel.socialProof, ideaId: reel.ideaId, type: reel.type, hook, note: reel.note, status: "drafted", campaignId: reel.campaignId, trial: true, madeFromId: reel.id, madeAs: "trial" }),
           ),
         ),
       );

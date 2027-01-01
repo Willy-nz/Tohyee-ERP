@@ -3,7 +3,7 @@ import type { OrgTx } from "@/lib/db/org-transaction";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { cleanTags, MAX_TAGS } from "@/lib/marketing/idea-rules";
 import {
-  ABOUT_LIMIT, AI_BATCH, findDoubles, FOLDER_LIMIT, isSuggested, LIBRARY_FOLDERS, LIBRARY_SHOWS, type LibraryChoice, type LibraryFilter, type LibraryItem, type LibraryPage, type LibraryUse, matchesLibrary, MOST_CHANGES, WHY_LIMIT, worthShowing,
+  ABOUT_LIMIT, AI_BATCH, ASK_FIRST_FOLDERS, findDoubles, FOLDER_LIMIT, isSuggested, LIBRARY_FOLDERS, LIBRARY_SHOWS, type LibraryChoice, type LibraryFilter, type LibraryItem, type LibraryPage, type LibraryUse, matchesLibrary, MOST_CHANGES, WHY_LIMIT, worthShowing,
 } from "@/lib/marketing/library-rules";
 import type { WorkFolder } from "@/lib/marketing/library-source";
 import { type Post, savePost, setPostCover, setPostVideo } from "@/lib/marketing/posts";
@@ -261,9 +261,11 @@ export async function suggestLibrary(tx: OrgTx, items: Array<Record<string, unkn
 /** "Use in a post" (MKT46): a reel with the clip, or a photo post with the picture. Only which one it is goes on the post. */
 export async function postFromLibrary(tx: OrgTx, file: Pick<WorkPhoto, "id" | "kind" | "name">): Promise<Post> {
   await requireMarketing(tx);
-  const about = (await tx.query<{ about: string }>("select about from marketing_library where work_photo_id = $1", [file.id])).rows[0]?.about ?? "";
+  const said = (await tx.query<{ about: string; folder: string | null }>("select about, folder from marketing_library where work_photo_id = $1", [file.id])).rows[0];
+  const about = said?.about ?? "";
+  const customers = ASK_FIRST_FOLDERS.includes(said?.folder ?? "");
   const title = [...(about.split("\n")[0].trim() || file.name.replace(/\.[A-Za-z0-9]{1,5}$/, "").trim() || "New post")].slice(0, 50).join("").trim();
-  const post = await savePost(tx, null, { type: file.kind === "video" ? "reel" : "photo", title });
+  const post = await savePost(tx, null, { type: file.kind === "video" ? "reel" : "photo", title, ...(customers ? { socialProof: true, note: "It's a customer's. Ask before sharing it." } : {}) });
   const use = { id: file.id, name: file.name };
   return file.kind === "video" ? setPostVideo(tx, post.id, post.version, use) : setPostCover(tx, post.id, post.version, use);
 }

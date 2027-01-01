@@ -46,16 +46,17 @@ export async function reviewsStatus(tx: OrgTx): Promise<ReviewsStatus> {
 
 /** At most this many characters, never half an emoji. */
 const fit = (words: string, most: number) => words.slice(0, most).replace(/[\uD800-\uDBFF]$/, "").trim();
-const person = (name: string) => name.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
 
 /** Adds the ones that aren't here, and fills in the ones brought in by hand. Never changes a customer's words. */
 export async function addReviews(tx: OrgTx, reviews: ShopReview[]): Promise<Omit<ReviewsAnswer, "checkedAt">> {
   await requireMarketing(tx);
   await holdStill(tx);
-  const here = await tx.query<{ id: string; body: string; who: string; reviewId: string | null }>(`select id::text, body, said_by as who, review_id as "reviewId" from marketing_ideas where kind = 'words' order by marketing_ideas.id`);
-  const gone = await tx.query<{ id: string }>("select details->>'reviewId' as id from audit_events where entity_type = 'marketing_idea' and event_type = 'marketing.idea_removed' and details->>'reviewId' is not null");
-  const ids = new Set([...here.rows.flatMap(({ reviewId }) => reviewId ?? []), ...gone.rows.map(({ id }) => id)]);
-  const known: Array<KnownReview & { id: string | null }> = here.rows.map(({ id, body, who, reviewId }) => ({ id, key: wordsKey(body), who: person(who), reviewId }));
+  const here = await tx.query<{ id: string; body: string; who: string; reviewId: string | null; no: boolean }>(`select id::text, body, said_by as who, review_id as "reviewId", permission = 'no' as no from marketing_ideas where kind = 'words' order by marketing_ideas.id`);
+  // One someone took out stays out: by its number, or by its words when it had none yet.
+  const gone = await tx.query<{ id: string | null; body: string; who: string }>("select details->>'reviewId' as id, coalesce(details->>'body', '') as body, coalesce(details->>'saidBy', '') as who from audit_events where entity_type = 'marketing_idea' and event_type = 'marketing.idea_removed' and details->>'kind' = 'words'");
+  const ids = new Set([...here.rows.flatMap(({ reviewId }) => reviewId ?? []), ...gone.rows.flatMap(({ id }) => id ?? [])]);
+  const known: Array<KnownReview & { id: string | null }> = here.rows.map(({ id, body, who, reviewId, no }) => ({ id, key: wordsKey(body), who, reviewId, no }));
+  const removed: KnownReview[] = gone.rows.filter(({ id }) => !id).map(({ body, who }) => ({ key: wordsKey(body), who, reviewId: null }));
   const fresh: Parameters<typeof insertIdeas>[2] = [];
   const tooLong: ReviewsAnswer["tooLong"] = [];
   let filled = 0;
@@ -66,8 +67,9 @@ export async function addReviews(tx: OrgTx, reviews: ShopReview[]): Promise<Omit
     const body = review.body || review.title;
     const title = review.body ? review.title : "";
     const product = fit(review.product, 200);
-    const who = person(review.saidBy);
-    const at = findSameReview(known, [wordsKey(body), ...(title ? [wordsKey(`${title} ${body}`)] : [])], who);
+    const who = review.saidBy;
+    const keys = [wordsKey(body), ...(title ? [wordsKey(`${title} ${body}`)] : [])];
+    const at = findSameReview(known, keys, who);
     if (at >= 0) {
       const match = known[at];
       if (match.reviewId || !match.id) continue;
@@ -77,6 +79,7 @@ export async function addReviews(tx: OrgTx, reviews: ShopReview[]): Promise<Omit
       await writeAuditEvent(tx, { eventType: "marketing.review_filled_in", entityType: "marketing_idea", entityId: match.id, details: { reviewId, saidOn: review.saidOn, stars: review.stars, product } });
       continue;
     }
+    if (findSameReview(removed, keys, who) >= 0) continue;
     try {
       const idea = cleanIdea("words", { body, saidBy: fit(review.saidBy, 200), source: REVIEW_SOURCE, tags: product ? [fit(product, 100)] : [], note: title ? `Their title: ${fit(title, 1000)}` : "" });
       fresh.push({ ...idea, reviewId, saidOn: review.saidOn, stars: review.stars, product });

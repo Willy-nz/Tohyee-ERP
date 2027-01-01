@@ -40,6 +40,12 @@ describe("MKT42 reading reviews", () => {
     expect(findSameReview([known("Love it!", "ada", "r1")], [wordsKey("Love it")], "ada")).toBe(0);
     expect(findSameReview([known("Love it!", "")], [wordsKey("Love it")], "ben")).toBe(0);
     expect(findSameReview([known("Love it!", "", "r1")], [wordsKey("Love it")], "ben")).toBe(-1);
+    // "Ada" added by hand is the shop's "Ada B."; "Ada C." isn't; and a no is matched first, and always when it could be them.
+    expect(findSameReview([known("Love it!", "Ada")], [wordsKey("Love it")], "Ada B.")).toBe(0);
+    expect(findSameReview([known("Love it!", "Ada C.")], [wordsKey("Love it")], "Ada B.")).toBe(-1);
+    expect(findSameReview([known("Love it!", "Anonymous")], [wordsKey("Love it")], "Ben")).toBe(0);
+    expect(findSameReview([known("Love it!", "Anonymous"), { ...known("Love it!", "Ada"), no: true }], [wordsKey("Love it")], "Ada B.")).toBe(1);
+    expect(findSameReview([{ ...known("Love it!", "Ada", "r1"), no: true }], [wordsKey("Love it")], "Ada B.")).toBe(0);
     // Only emoji still tells two apart.
     expect(wordsKey("😍")).not.toBe(wordsKey("🎉"));
   });

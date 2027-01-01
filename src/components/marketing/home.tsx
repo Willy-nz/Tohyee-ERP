@@ -87,24 +87,6 @@ export function MarketingHome({ organisationId }: { organisationId: string }) {
         {hoursLoad.error ? <Notice tone="error">{hoursLoad.error}</Notice> : hours ? <WorkClock organisationId={organisationId} hours={hours} onHours={setClock} /> : null}
         <ReplyCard organisationId={organisationId} />
       </div>
-      {goals.data ? <GoalCards page={goals.data} /> : null}
-      {money ? <SalesCard organisationId={organisationId} money={money} onMoney={setChangedMoney} /> : moneyLoad.error ? <Notice tone="error">{moneyLoad.error}</Notice> : null}
-      <WeekBalance organisationId={organisationId} />
-      <div className={hub.pair}>
-        <ReviewsCheck organisationId={organisationId} />
-        <LibraryCard organisationId={organisationId} />
-      </div>
-      <ReadyToShare organisationId={organisationId} most={3} />
-      {starting && can("bookkeeper") ? (
-        <Card title="Getting started">
-          <ol className={styles.steps}>
-            <li><Link href="/marketing/brand">Say how your brand sounds</Link>, so posts and ads sound like you.</li>
-            <li><Link href="/marketing/campaigns">Plan a campaign</Link>: who it&apos;s for, what it says and the dates.</li>
-            <li>Put posts and ads on the <Link href="/marketing/calendar">calendar</Link>, yourself or with your AI.</li>
-            {figures.data?.figures.views.length ? null : <li><Link href="/analytics/sources">Connect Facebook, Instagram or Google</Link> to see what&apos;s working.</li>}
-          </ol>
-        </Card>
-      ) : null}
       {doing ? (
         <div id="to-do" className={styles.todo}>
           <Card title="To do">
@@ -125,6 +107,24 @@ export function MarketingHome({ organisationId }: { organisationId: string }) {
             </div>
           </Card>
         </div>
+      ) : null}
+      {goals.data ? <GoalCards page={goals.data} /> : null}
+      {money ? <SalesCard organisationId={organisationId} money={money} onMoney={setChangedMoney} /> : moneyLoad.error ? <Notice tone="error">{moneyLoad.error}</Notice> : null}
+      <WeekBalance organisationId={organisationId} />
+      <div className={hub.pair}>
+        <ReviewsCheck organisationId={organisationId} />
+        <LibraryCard organisationId={organisationId} />
+      </div>
+      <ReadyToShare organisationId={organisationId} most={1} />
+      {starting && can("bookkeeper") ? (
+        <Card title="Getting started">
+          <ol className={styles.steps}>
+            <li><Link href="/marketing/brand">Say how your brand sounds</Link>, so posts and ads sound like you.</li>
+            <li><Link href="/marketing/campaigns">Plan a campaign</Link>: who it&apos;s for, what it says and the dates.</li>
+            <li>Put posts and ads on the <Link href="/marketing/calendar">calendar</Link>, yourself or with your AI.</li>
+            {figures.data?.figures.views.length ? null : <li><Link href="/analytics/sources">Connect Facebook, Instagram or Google</Link> to see what&apos;s working.</li>}
+          </ol>
+        </Card>
       ) : null}
       {now.length || next.coming.length || next.loose.length ? (
         <div className={styles.columns}>

@@ -12,10 +12,10 @@ export type AgainMonths = (typeof AGAIN_MONTHS)[number];
 export const MOST_TRIALS = 4;
 export const LATER_NOTE = "Same post, small tweaks";
 
-/** The day for another go: counted from the day it went up (or is planned for), or from today when that day has gone. */
+/** The day for another go: counted from the day it went up (or is planned for), or all from today once the soonest has gone, so they stay in order. */
 export function laterDay(post: Pick<Post, "postedOn" | "plannedOn">, months: number, today: string): string {
-  const day = addMonths(post.postedOn ?? post.plannedOn ?? today, months);
-  return day > today ? day : addMonths(today, months);
+  const from = post.postedOn ?? post.plannedOn ?? today;
+  return addMonths(addMonths(from, AGAIN_MONTHS[0]) > today ? from : today, months);
 }
 
 /** The same hook, however it's spaced or capitalised. */

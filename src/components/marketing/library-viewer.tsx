@@ -4,11 +4,12 @@ import { ChevronLeft, ChevronRight, Download, ExternalLink, X } from "lucide-rea
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useRef, useState } from "react";
+import { useConfirm } from "@/components/confirm-dialog";
 import { Button, Field, Notice, ui } from "@/components/ui";
 import { useWorkspace } from "@/components/workspace";
 import { api, errorMessage } from "@/lib/client/api";
 import { formatDate } from "@/lib/format";
-import { ABOUT_LIMIT, type LibraryChange, type LibraryItem } from "@/lib/marketing/library-rules";
+import { ABOUT_LIMIT, ASK_FIRST_FOLDERS, type LibraryChange, type LibraryItem } from "@/lib/marketing/library-rules";
 import { POST_STATUS_WORDS, type PostStatus } from "@/lib/marketing/content-rules";
 import type { Post } from "@/lib/marketing/posts";
 import { FolderField, fileUrl, itemLabel } from "./library-shared";
@@ -23,22 +24,30 @@ const ownDay = (iso: string) => {
 /** One photo or clip, large, with what was said about it (MKT46). */
 export function LibraryViewer({ organisationId, items, at, folders, onGo, onSave }: { organisationId: string; items: LibraryItem[]; at: number; folders: string[]; onGo: (id: string | null) => void; onSave: (changes: LibraryChange[]) => Promise<void> }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const unsaved = useRef(false);
+  const confirm = useConfirm();
   const item = items[at];
+  async function leave(then: () => void) {
+    if (unsaved.current && !(await confirm("What you typed isn't saved.", { title: "Leave without saving?", confirmLabel: "Leave" }))) return;
+    unsaved.current = false;
+    then();
+  }
+  const close = () => void leave(() => dialog.current?.close());
   useEffect(() => {
     if (dialog.current && !dialog.current.open) dialog.current.showModal();
   }, []);
   return (
-    <dialog ref={dialog} className={styles.viewer} aria-label={itemLabel(item)} onClose={() => onGo(null)}>
+    <dialog ref={dialog} className={styles.viewer} aria-label={itemLabel(item)} onCancel={(event) => { event.preventDefault(); close(); }} onClose={() => onGo(null)}>
       <div className={shared.between}>
         <div className={shared.inline}>
-          <Button variant="secondary" size="small" disabled={at === 0} aria-label="Newer" onClick={() => onGo(items[at - 1].id)}><ChevronLeft size={18} aria-hidden="true" /></Button>
-          <Button variant="secondary" size="small" disabled={at === items.length - 1} aria-label="Older" onClick={() => onGo(items[at + 1].id)}><ChevronRight size={18} aria-hidden="true" /></Button>
+          <Button variant="secondary" size="small" disabled={at === 0} aria-label="Newer" onClick={() => void leave(() => onGo(items[at - 1].id))}><ChevronLeft size={18} aria-hidden="true" /></Button>
+          <Button variant="secondary" size="small" disabled={at === items.length - 1} aria-label="Older" onClick={() => void leave(() => onGo(items[at + 1].id))}><ChevronRight size={18} aria-hidden="true" /></Button>
         </div>
-        <Button variant="secondary" size="small" aria-label="Close" onClick={() => dialog.current?.close()}><X size={18} aria-hidden="true" /></Button>
+        <Button variant="secondary" size="small" aria-label="Close" onClick={close}><X size={18} aria-hidden="true" /></Button>
       </div>
       <div className={styles.viewerParts}>
         <Large key={item.id} organisationId={organisationId} item={item} />
-        <About key={`${item.id} ${item.version}`} organisationId={organisationId} item={item} folders={folders} onSave={onSave} />
+        <About key={`${item.id} ${item.version}`} organisationId={organisationId} item={item} folders={folders} onSave={onSave} onUnsaved={(yes) => { unsaved.current = yes; }} />
       </div>
     </dialog>
   );
@@ -61,7 +70,8 @@ function Large({ organisationId, item }: { organisationId: string; item: Library
   );
 }
 
-function About({ organisationId, item, folders, onSave }: { organisationId: string; item: LibraryItem; folders: string[]; onSave: (changes: LibraryChange[]) => Promise<void> }) {
+function About({ organisationId, item, folders, onSave, onUnsaved }: { organisationId: string; item: LibraryItem; folders: string[]; onSave: (changes: LibraryChange[]) => Promise<void>; onUnsaved: (yes: boolean) => void }) {
+  const confirm = useConfirm();
   const { can } = useWorkspace();
   const router = useRouter();
   const edit = can("bookkeeper");
@@ -88,13 +98,16 @@ function About({ organisationId, item, folders, onSave }: { organisationId: stri
       onSave([{ id: item.id, version: item.version, ...(folder.trim() !== first.folder ? { folder } : {}), ...(tags !== first.tags ? { tags: tags.split(",") } : {}), ...(about !== first.about ? { about } : {}) }]),
     );
   };
-  const use = () =>
-    void run(async () => {
+  async function use() {
+    if (ASK_FIRST_FOLDERS.includes(item.folder ?? "") && !(await confirm("It's a customer's. Ask them before you share it.", { title: "Ask first", confirmLabel: "Make the post" }))) return;
+    await run(async () => {
       const { post } = await api<{ post: Post }>(`/api/marketing/library/${item.id}/post`, { method: "POST", body: { organisationId } });
       router.push(`/marketing/posts/${post.id}`);
     });
+  }
   const choose = (choice: "keep" | "no") => void run(() => onSave([{ id: item.id, version: item.version, choice }]));
   const changed = (Object.keys(form) as Array<keyof typeof form>).some((key) => form[key] !== first[key]);
+  useEffect(() => onUnsaved(changed));
   return (
     <div className={ui.stack}>
       <div>
@@ -119,7 +132,7 @@ function About({ organisationId, item, folders, onSave }: { organisationId: stri
         </div>
       ) : null}
       <div className={ui.actions}>
-        {edit && !item.missing ? <Button variant={changed ? "secondary" : "primary"} disabled={busy || changed} onClick={use}>Use in a post</Button> : null}
+        {edit && !item.missing ? <Button variant={changed ? "secondary" : "primary"} disabled={busy || changed} onClick={() => void use()}>Use in a post</Button> : null}
         {edit ? <Button variant="secondary" disabled={busy || changed} onClick={() => choose(item.choice === "no" ? "keep" : "no")}>{item.choice === "no" ? "Put it back" : "Leave it out"}</Button> : null}
         {!item.missing ? (
           <>

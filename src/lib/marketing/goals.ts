@@ -106,6 +106,7 @@ export async function saveGoal(tx: OrgTx, idInput: unknown, input: Record<string
   await tx.query("lock table marketing_goals in share row exclusive mode");
   const now = idInput === null ? null : await goalRow(tx, idInput);
   if (now && input.version !== undefined && input.version !== now.version) throw new ConflictError(CHANGED);
+  if (options.ai && now?.status === "done") throw new ValidationError("A person finished that goal, so it's left as it is.");
   if (options.ai && (input.status === "done" || input.reached !== undefined || input.startFrom !== undefined)) throw new ValidationError("A person says how far along a goal is, and when it's done.");
   const name = now && input.name === undefined ? now.name : requireString(input.name, "The goal", { maxLength: 120 });
   const measure: GoalMeasure = now?.measure ?? requireOneOf(input.measure ?? "steps", "measure", GOAL_MEASURES);
@@ -168,7 +169,7 @@ export async function removeGoal(tx: OrgTx, idInput: unknown): Promise<void> {
 
 async function stepRow(tx: OrgTx, idInput: unknown): Promise<Step> {
   await requireMarketing(tx);
-  const step = (await tx.query<Step>(`${STEP_SELECT} where s.id = $1`, [requireId(idInput, "stepId")])).rows[0];
+  const step = (await tx.query<Step>(`${STEP_SELECT} where s.id = $1 for update of s`, [requireId(idInput, "stepId")])).rows[0];
   if (!step) throw new NotFoundError("That step wasn't found.");
   return step;
 }

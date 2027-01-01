@@ -69,6 +69,8 @@ describe("MKT40, MKT41 using a post again", () => {
     expect(laterDay({ postedOn: "2026-11-30", plannedOn: "2026-11-28" }, 3, "2026-12-05")).toBe("2027-02-28");
     expect(laterDay({ postedOn: null, plannedOn: "2027-04-30" }, 12, TODAY)).toBe("2028-04-30");
     expect(laterDay({ postedOn: null, plannedOn: null }, 6, TODAY)).toBe("2027-10-21");
+    // Once the soonest has gone, all are from today, so they stay in order.
+    expect([3, 6, 12].map((months) => laterDay({ postedOn: "2026-10-02", plannedOn: null }, months, "2027-01-02"))).toEqual(["2027-04-02", "2027-07-02", "2028-01-02"]);
     expect(laterDay({ postedOn: "2024-01-10", plannedOn: null }, 6, TODAY)).toBe("2027-10-21");
   });
 

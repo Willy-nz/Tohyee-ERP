@@ -136,7 +136,9 @@ Nothing here posts to the books.
   by hand with straight quotes is the same review: its day, stars and product are
   filled in and its words, name and permission are left alone. "Love it!" from
   Ben and "Love it" from Cat are both kept; the same long words (40 letters or
-  more) under two names are one. One a person removed doesn't come back. One over
+  more) under two names are one. "So lovely, thanks!" added by hand from Ivy, who
+  said no, is "Ivy T." in the shop, and a list brought in later is matched the same
+  way, so a no isn't lost to a second copy. One a person removed doesn't come back. One over
   2,000 characters is named and left out, not cut. Tohyee looks by itself a day
   after the last look, or a week after finding no reviews at all. Tested, with
   MKT43 to MKT45, in `tests/unit/marketing-reviews.test.ts` and
@@ -152,8 +154,8 @@ Nothing here posts to the books.
   Workshop has "Tall mug - Blue" for Ada Brown, sent 5 days ago, so its finished
   photo is beside it; the one named wax isn't. The customer, the product and the
   day all have to fit, within a year, and if two customers could have written it,
-  none is shown. "Use this" makes a photo post with social proof on, for
-  conversion, and a note to ask about the photos. Then neither the review nor the
+  none is shown. "Use this" makes a photo post with the best sentence as its
+  hook, social proof on, for conversion, and a note to ask about the photos. Then neither the review nor the
   piece is listed. A customer who says no comes off the list.
 - **MKT45 Best to worst.** Photos with 100, 100, 100, 100 and 300 views: the 300
   one is **3.0** times the usual and did well. Two thirds of the usual or less
@@ -236,7 +238,8 @@ Nothing here posts to the books.
   stopped. Two payments a month apart, or a power bill that goes up and down,
   isn't. "Not one" is remembered. Nothing is paid or cancelled from here.
 - **MKT35 Who to reply to, and the look.** A customer who wrote on 18 and 20 April,
-  after our answer on the 17th, has waited since the **18th**. One we answered last,
+  after our answer on the 17th, has waited since the **18th**. "No reply needed"
+  hides one until they write again. One we answered last,
   one who took their message back, and one who wrote over 14 days ago aren't
   listed. Only people the CRM shows its messages to see them. Three colours can
   be chosen for Marketing; the words on them are worked out to have a contrast of
@@ -271,7 +274,8 @@ Nothing here posts to the books.
   again makes nothing and gives the two back, and from the story, the reel and the
   email are there already. Another go in 3 months is an idea planned for 28 Feb 2027,
   saying "Same post, small tweaks"; moved to 5 March, it's still found, not made
-  again. A post with no day, or one whose later day has gone, counts from today. A
+  again. A post with no day, or one whose 3 months has gone, counts from today. Its note comes too, so "ask
+  before sharing" isn't lost. A
   copy of an AI's unchecked words still needs checking, and a customer's no stops
   every copy. A caption too long for where it's going is refused, and nothing is made.
 - **MKT41 Trial reels.** A reel can have up to 4 other hooks, each a linked trial reel
@@ -283,7 +287,8 @@ Nothing here posts to the books.
   all five show, newest first. "glaze.jpg" is filed under "b roll", so it's kept,
   in "B roll", and tagged "mug". Its name and day come from BooBooHome, never the
   browser. Filing two when one isn't in Work saves neither. Using the clip in a
-  post makes a reel with it; using a photo makes a photo post. Each then says which
+  post makes a reel with it; using a photo makes a photo post, and one in "Customers' own" or
+  "Social proof" says to ask first. Each then says which
   post it's in, and "Not used in a post" leaves it out. Following common practice,
   not yet reviewed. Tested in `tests/unit/marketing-library.test.ts` and
   `tests/integration/marketing-library.test.ts`, as are MKT47 to MKT49.

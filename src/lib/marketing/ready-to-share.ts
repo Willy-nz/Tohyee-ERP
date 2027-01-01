@@ -6,7 +6,7 @@ import { postFromIdea } from "@/lib/marketing/idea-rules";
 import { getIdea, type Idea, unusedWords } from "@/lib/marketing/ideas";
 import { isFinishedPhoto, pieceFor } from "@/lib/marketing/piece-match";
 import { type Post, savePost } from "@/lib/marketing/posts";
-import { scoreReview } from "@/lib/marketing/review-rules";
+import { bestQuote, scoreReview } from "@/lib/marketing/review-rules";
 import { type ScoredIdea, shopNameOf } from "@/lib/marketing/reviews";
 import { requireMarketing } from "@/lib/organisations/marketing-switch";
 import { optionalId } from "@/lib/validation";
@@ -100,9 +100,11 @@ export async function makeSharePost(tx: OrgTx, input: { ideaId?: unknown; jobId?
   const piece = jobId ? (await finishedPieces(tx)).find((each) => each.jobId === jobId && each.photoIds.length) : null;
   if (jobId && !piece) throw new NotFoundError("That piece wasn't found, or has no finished photos.");
   const start = idea ? postFromIdea("words", idea) : { title: short(piece!.description, 100), note: "" };
+  // Exactly their words, as the opening line.
+  const quote = idea ? bestQuote(idea.body, await shopNameOf(tx)) : "";
   const about = piece ? `Photos: Workshop, ${piece.orderName ? `order ${piece.orderName}` : piece.description}. Ask before sharing them.` : "";
   const note = [start.note, about].filter(Boolean).join("\n\n");
-  const post = await savePost(tx, null, { ...start, ...(piece ? { type: "photo" } : {}), note: note.length <= 2000 ? note : start.note, ideaId, socialProof: true, job: "conversion" });
+  const post = await savePost(tx, null, { ...start, ...(quote ? { hook: `“${quote}”` } : {}), type: "photo", note: note.length <= 2000 ? note : ["Their words are in Ideas, as they're too long for a note.", start.note?.split("\n\n").at(-1), about].join("\n\n"), ideaId, socialProof: true, job: "conversion" });
   if (piece) await writeAuditEvent(tx, { eventType: "marketing.piece_used", entityType: "workshop_job", entityId: piece.jobId, details: { postId: post.id } });
   return post;
 }

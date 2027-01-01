@@ -3,24 +3,38 @@
  * suggestion: plain counting, no AI, and always the customer's exact words.
  * Browser-safe.
  */
+import { samePerson } from "@/lib/marketing/piece-match";
 
 /** Letters and digits only, so curly or straight quotes, spaces and emoji don't make the same words look new. */
 export const wordsKey = (words: string) => words.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "") || words.trim();
 /** From this many letters, two people don't say the same thing by chance. */
 export const LONG_WORDS = 40;
 
-export type KnownReview = { key: string; who: string; reviewId: string | null };
+/** `who`: the name as it's written. `no`: they've said no to sharing it. */
+export type KnownReview = { key: string; who: string; reviewId: string | null; no?: boolean };
+
+const letters = (name: string) => name.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+const noName = (name: string) => ["", "anonymous", "anon"].includes(letters(name));
+/** "Ada" and "Ada B." can be the same person, and no name can be anyone. */
+const couldBe = (a: string, b: string) => noName(a) || noName(b) || samePerson(a, b) || samePerson(b, a);
 
 /**
  * The review already here with the same words, or -1 (MKT42). Long words are
- * the same whoever is named; short ones ("Love it!") only from the same person,
- * or where it was brought in with no name and no review yet.
+ * the same whoever is named. Short ones ("Love it!") are when the names match,
+ * or could be the same person and one was brought in by hand (`byHand`: this
+ * one is). Someone who said no is matched first, and always when it could be
+ * them, so their no is never lost to a second copy.
  */
-export function findSameReview(known: readonly KnownReview[], keys: readonly string[], who: string): number {
-  const same = (each: KnownReview) => keys.includes(each.key) && (each.key.length >= LONG_WORDS || each.who === who || (!each.reviewId && (!each.who || !who)));
-  // One with no review yet first: that's the one brought in by hand.
-  const open = known.findIndex((each) => !each.reviewId && same(each));
-  return open >= 0 ? open : known.findIndex(same);
+export function findSameReview(known: readonly KnownReview[], keys: readonly string[], who: string, byHand = false): number {
+  const words = (each: KnownReview) => keys.includes(each.key);
+  const named = (each: KnownReview) => letters(each.who) === letters(who);
+  const maybe = (each: KnownReview) => each.key.length >= LONG_WORDS || named(each) || ((byHand || !each.reviewId || each.no === true) && couldBe(each.who, who));
+  const tries: Array<(each: KnownReview) => boolean> = [(each) => !each.reviewId && named(each), (each) => !each.reviewId && each.no === true && maybe(each), (each) => !each.reviewId && maybe(each), maybe];
+  for (const fits of tries) {
+    const at = known.findIndex((each) => words(each) && fits(each));
+    if (at >= 0) return at;
+  }
+  return -1;
 }
 
 const FEELING = /\b(love[ds]?|loving|adore[ds]?|cried|crying|cry|tears?|teary|sobbed|happy|happier|happiest|joy|thrilled|delighted|stunned|amazed|amazing|beautiful(?:ly)?|gorgeous|stunning|special|precious|treasure[ds]?|cherish(?:ed)?|meaningful|sentimental|emotional|touched|grateful|thankful|comfort(?:ing|ed)?|proud|perfect|obsessed|speechless|heart|blown away)\b|[❤♥💕💖💗💓💞💘💙💚💛💜🤍🖤🤎🧡😍🥰🥹😭😢🥲]/iu;

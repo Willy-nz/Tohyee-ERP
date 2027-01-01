@@ -146,16 +146,24 @@ function GoalEditor({ organisationId, goal, today, busy, edit, first, last, send
 }
 
 function StepList({ steps, goalId, busy, edit, send }: { steps: Step[]; goalId: string | null; busy: boolean; edit: boolean; send: Send }) {
+  const confirm = useConfirm();
   const [words, setWords] = useState("");
+  const [ticked, setTicked] = useState<Step | null>(null);
   const open = steps.filter((step) => !step.doneOn);
   const done = steps.filter((step) => step.doneOn);
   async function add(event: FormEvent) {
     event.preventDefault();
     if (words.trim() && (await send("POST", "steps", { goalId, words }))) setWords("");
   }
+  async function tick(step: Step, done: boolean) {
+    if (await send("PATCH", `steps/${step.id}`, { done })) setTicked(done ? step : null);
+  }
+  async function remove(step: Step) {
+    if (await confirm(`Remove "${step.words}"?`, { title: "Remove this step", confirmLabel: "Remove", danger: true })) await send("DELETE", `steps/${step.id}`);
+  }
   const row = (step: Step, at: number) => (
     <li key={step.id}>
-      {edit ? <button type="button" className={styles.tick} disabled={busy} aria-pressed={step.doneOn !== null} aria-label={step.doneOn ? `Not done: ${step.words}` : `Done: ${step.words}`} title={step.doneOn ? "Not done" : "Done"} onClick={() => void send("PATCH", `steps/${step.id}`, { done: !step.doneOn })}><Check size={18} aria-hidden="true" /></button> : null}
+      {edit ? <button type="button" className={styles.tick} disabled={busy} aria-pressed={step.doneOn !== null} aria-label={step.doneOn ? `Not done: ${step.words}` : `Done: ${step.words}`} title={step.doneOn ? "Not done" : "Done"} onClick={() => void tick(step, !step.doneOn)}><Check size={18} aria-hidden="true" /></button> : null}
       <span className={step.doneOn ? styles.finished : styles.stepText}>{step.words}</span>
       {edit && !step.doneOn ? (
         <>
@@ -164,12 +172,13 @@ function StepList({ steps, goalId, busy, edit, send }: { steps: Step[]; goalId: 
           <button type="button" className={styles.icon} disabled={busy || at === open.length - 1} aria-label={`Move down: ${step.words}`} title="Move down" onClick={() => void send("PATCH", `steps/${step.id}`, { move: "down" })}><ArrowDown size={16} aria-hidden="true" /></button>
         </>
       ) : null}
-      {edit ? <button type="button" className={styles.icon} disabled={busy} aria-label={`Remove: ${step.words}`} title="Remove" onClick={() => void send("DELETE", `steps/${step.id}`)}>×</button> : null}
+      {edit ? <button type="button" className={styles.icon} disabled={busy} aria-label={`Remove: ${step.words}`} title="Remove" onClick={() => void remove(step)}>×</button> : null}
     </li>
   );
   return (
     <>
       {open.length ? <ol className={styles.stepList}>{open.map(row)}</ol> : null}
+      {ticked ? <p role="status" className={styles.line}>Done: {ticked.words} <Button size="small" variant="secondary" disabled={busy} onClick={() => void tick(ticked, false)}>Undo</Button></p> : null}
       {edit ? (
         <form className={styles.addStep} onSubmit={(event) => void add(event)}>
           <input aria-label="Add a step" placeholder="Add a step" maxLength={200} value={words} onChange={(event) => setWords(event.target.value)} />
