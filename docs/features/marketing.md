@@ -104,6 +104,17 @@ which area.
     lines, and a request for the person's own AI to look back over them and at
     their profile. This week's ads against the week before, each ad judged against
     the others, and the posts worth paying to boost. Suggestions only.
+  - **Library** (MKT46-MKT49): the photos and clips in the linked BooBooHome's
+    Work folder, in folders, with tags, what each shows and the posts it's in.
+    Search and filter, file or tag several at once, and start a post from one. Sort
+    goes through them one at a time, by swiping, buttons or arrow keys, with an
+    undo. The person's own AI can suggest first; only a person sorts. Likely doubles
+    are grouped to pick one. The files stay in BooBooHome: Tohyee keeps only what
+    was said about them. The list is read at most once a minute, the newest 20,000.
+    The screens have no automated test, and haven't been tried with a real
+    BooBooHome.
+  - **What's working:** each ad judged against the organisation's own others,
+    and the posts worth paying to boost. Suggestions only.
   - **Has it gone up?** (MKT24) After Instagram loads in Analytics, or when a
     card is opened, Tohyee finds the Instagram post a reel, carousel or photo
     became, from its caption and day (posts of the last 180 days). When it's

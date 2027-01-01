@@ -34,4 +34,6 @@ export const MARKETING_TOOLS: readonly string[] = [
   "update_marketing_step",
   "list_marketing_subscriptions",
   "add_marketing_subscription",
+  "list_marketing_library",
+  "suggest_marketing_library",
 ];

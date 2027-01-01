@@ -25,6 +25,8 @@ export const MARKETING_WORDS: readonly AiToolWords[] = [
   { name: "update_marketing_step", level: "draft", words: "Change a step, but never tick it off" },
   { name: "list_marketing_subscriptions", level: "read", words: "Subscriptions and what they cost" },
   { name: "add_marketing_subscription", level: "draft", words: "List a subscription for you to decide on" },
+  { name: "list_marketing_library", level: "read", words: "Your library of photos and clips, and what's been said about each" },
+  { name: "suggest_marketing_library", level: "draft", words: "Suggest how to sort photos and clips, for you to agree with" },
   { name: "create_marketing_campaign", level: "draft", words: "Plan a marketing campaign" },
   { name: "update_marketing_campaign", level: "draft", words: "Change a campaign's plan" },
   { name: "create_marketing_ad", level: "draft", words: "Make an ad for you to check" },
