@@ -487,7 +487,7 @@ its plugins and refuses an http:// address; an emulator isn't a real
 phone).
 
 To build a test APK from any branch: GitHub › Actions › **Android app** ›
-**Run workflow** (it's under the run's Artifacts). Pull requests that
+**Run workflow** (it's under the run's Artifacts for a day). Pull requests that
 change the app build one too.
 
 ## For developers
