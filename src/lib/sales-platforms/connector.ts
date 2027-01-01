@@ -332,6 +332,9 @@ export type PlatformCustomerMarketing = {
   createdAt: string | null;
 };
 
+/** A piece of a shop page holding reviews (MKT42), and the product it's for when it's one product's. Written by the shop's customers: never shown as HTML. */
+export type PlatformReviewWidget = { product: string | null; html: string };
+
 export type ExtrasRequest = { stock: boolean; statsDays: number | null; discounts: boolean; giftCards: boolean; abandonedCheckouts?: boolean; customerMarketing?: boolean };
 
 /** Null: not fetched (what's stored stays). */
@@ -438,6 +441,8 @@ export interface SalesPlatformConnector {
   fetchOrderLines?(context: ConnectorContext, token: AccessToken, orderIds: readonly string[]): Promise<Map<string, PlatformOrderLineState[]>>;
   /** Read-only extras: stock, shop stats, discounts, gift cards (Shopify only). Network. */
   fetchExtras?(context: ConnectorContext, token: AccessToken, request: ExtrasRequest): Promise<ExtrasResult>;
+  /** Reviews as the store's review app keeps them (MKT42; Shopify only). Network. */
+  fetchReviewWidgets?(context: ConnectorContext, token: AccessToken): Promise<PlatformReviewWidget[]>;
   /** Payouts issued since `issuedFrom` with their balance transactions (SPC15). Network. */
   fetchPayouts(context: ConnectorContext, token: AccessToken, request: PayoutsRequest): Promise<PayoutsResult>;
   /** Subscribes the platform's webhooks to `callbackUrl` (order topics too when `orders`); returns their IDs. Network. */

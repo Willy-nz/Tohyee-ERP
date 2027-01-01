@@ -7,8 +7,28 @@ which area.
   Settings › Modules; MKT1-MKT18, tenant migrations 0364, 0367 and 0368, not yet reviewed):
   plan campaigns, make ads, see them on a calendar, and see views and what ads
   cost. Viewers can look; bookkeepers and up can change things.
-  - **Home** starts with what to do: posts and ads to put up today, to check,
-    and to finish (MKT21).
+  - **Home** starts with a greeting, the next 3 things, your work clock and who to
+    reply to, then goals and sales, then posts and ads to put up today, to check,
+    and to finish (MKT21). What's empty isn't shown.
+  - **Goals** (MKT29, MKT30, migration 0370): counted by steps done, a number you
+    update, this month's sales, Instagram or Facebook followers, or people
+    contacted in a CRM campaign (the CRM has no tags). Each shows how far along it
+    is with a mark for an even pace. Reorder, park for later or finish them.
+    "Not now" on a step is remembered by that browser only, for the day.
+  - **Focus timer** (MKT31): 15, 25 or 50 minutes on one step, on home. It keeps
+    time if the tab sleeps or reloads, and shows in the tab's title while home is
+    open. Its sound is off until turned on; after a reload a browser may not
+    play it until the page is tapped.
+  - **Work clock** (MKT32): start and stop, this week against a weekly limit, and the
+    average of the last 4 weeks. Each person sees only their own. It isn't
+    payroll: nothing goes to pay runs or timesheets.
+  - **Money** (MKT33, MKT34): this month's sales against a goal, money in, out and kept,
+    from the profit and loss, for the people who can see that report; and
+    subscriptions, with ones found in the bank to say yes or no to.
+  - **Who to reply to** (MKT35): up to 5 Instagram and Facebook conversations
+    waiting on an answer. There's no way to mark one done without answering it,
+    and email isn't included.
+  - **Look** (MKT35): three colours for Marketing, in Your brand.
   - **Your brand:** sections an AI reads before it makes anything (my story, how
     I sound, words I use, never say, facts and prices, on now, captions I like,
     anything else) and a switch for no hyphenated words (MKT22). Each saves by
@@ -45,6 +65,19 @@ which area.
     marking it posted at the top on a phone. It has the hook, caption, slides,
     what's still to film, a clip from BooBooHome, notes, campaign and day, and
     one tap changes its status (MKT20). The person puts it up themselves.
+  - **What posts are for** (MKT36, MKT37, tenant migration 0370): each has a job
+    (awareness, community or conversion), and can be marked social proof or a trial
+    reel. The week view counts them, says in a line when a week leans one way, and
+    shows how many of the weekly target are planned.
+  - **Pictures on the calendar** (MKT38): the week shows each post's picture from
+    BooBooHome, when it's linked. The month shows each day's main post and "+2" for the
+    rest, or everything.
+  - **Board** (MKT39): posts by how far along they are, with what's still to film. Drag
+    one, or use its arrows.
+  - **Use it again** (MKT40, MKT41): from a post, make linked drafts for other places,
+    plan another go in 3, 6, 12 or 18 months, ask an AI for 3 more like it, or try up
+    to 4 other hooks as trial reels and compare their views. Views show only for
+    trials matched to their Instagram posts.
   - **Ideas** (MKT25, MKT26): hooks, customers' own words and saved posts, each
     with search, categories, tags and a way to hide used ones. "Use this" starts
     a post. A customer's words are kept as they said them, with whether they can
@@ -52,8 +85,34 @@ which area.
     by pasting it or choosing a CSV, tab-separated, Markdown or JSON file. An AI
     can list, add and change ideas, but not a customer's words. Saved posts have
     no picture, only a link.
-  - **What's working:** each ad judged against the organisation's own others,
-    and the posts worth paying to boost. Suggestions only.
+  - **Reviews from the shop** (MKT42): Check for new reviews, on Ideas ›
+    Customer words, looks in the connected Shopify store and adds new Judge.me
+    reviews as customers' words, with no AI. It lists the new ones, the strongest
+    first. Tohyee also looks by itself once a day. Judge.me's copy in Shopify
+    only holds the newest few for each product, so older ones are brought in from
+    a list. Only Shopify with Judge.me. Not tried with a real store.
+  - **Ready to share** (MKT43, MKT44), a tab on Ideas: this week's reviews, then
+    strong ones no post has been made from, each with the sentence or two to quote
+    and why. What the customer said about sharing is one tap. If Workshop has the
+    piece they bought, its finished photos are beside it. Finished pieces nobody
+    has posted are listed too. Workshop doesn't record whether photos can be
+    shared, so they always say to ask first. An AI can check for reviews and read
+    this list, but not say a customer agreed.
+  - **What's working** (MKT45): the organisation's posts from best to worst
+    against what's usual for that kind, over 28 or 90 days, with what didn't land
+    and, from 12 posts, what the best had in common. The last 30 days in three
+    lines, and a request for the person's own AI to look back over them and at
+    their profile. This week's ads against the week before, each ad judged against
+    the others, and the posts worth paying to boost. Suggestions only.
+  - **Library** (MKT46-MKT49): the photos and clips in the linked BooBooHome's
+    Work folder, in folders, with tags, what each shows and the posts it's in.
+    Search and filter, file or tag several at once, and start a post from one. Sort
+    goes through them one at a time, by swiping, buttons or arrow keys, with an
+    undo. The person's own AI can suggest first; only a person sorts. Likely doubles
+    are grouped to pick one. The files stay in BooBooHome: Tohyee keeps only what
+    was said about them. The list is read at most once a minute, the newest 20,000.
+    The screens have no automated test, and haven't been tried with a real
+    BooBooHome.
   - **Has it gone up?** (MKT24) After Instagram loads in Analytics, or when a
     card is opened, Tohyee finds the Instagram post a reel, carousel or photo
     became, from its caption and day (posts of the last 180 days). When it's

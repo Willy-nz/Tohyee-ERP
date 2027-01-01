@@ -255,7 +255,7 @@ function toConnection(row: ConnectionRow): SalesPlatformConnection {
 /** What order-history.ts needs of a connection. */
 const historyOf = (row: ConnectionRow) => ({ platform: row.platform, startDate: row.start_date, grantedScopes: row.granted_scopes, ordersReadFrom: row.orders_read_from });
 
-function connectorFor(platform: string): SalesPlatformConnector {
+export function connectorFor(platform: string): SalesPlatformConnector {
   const connector = CONNECTORS[platform as SalesPlatform];
   if (!connector) throw new ValidationError(`Tohyee can't connect to ${platform} yet.`);
   return connector;
@@ -270,7 +270,7 @@ export async function listConnections(tx: OrgTx): Promise<SalesPlatformConnectio
   return result.rows.map(toConnection);
 }
 
-async function readConnection(tx: OrgTx, idInput: unknown, options: { lock?: boolean } = {}): Promise<ConnectionRow> {
+export async function readConnection(tx: OrgTx, idInput: unknown, options: { lock?: boolean } = {}): Promise<ConnectionRow> {
   const id = requireId(idInput, "connectionId");
   const result = await tx.query<ConnectionRow>(
     `select ${COLUMNS} from sales_platform_connections where id = $1${options.lock ? " for update" : ""}`,
@@ -428,7 +428,7 @@ function credentialsOf(row: ConnectionRow): Record<string, string> {
   return JSON.parse(decryptSecret(row.credentials_ciphertext!)) as Record<string, string>;
 }
 
-function contextFor(row: ConnectionRow, now: Date): ConnectorContext {
+export function contextFor(row: ConnectionRow, now: Date): ConnectorContext {
   const cachedToken =
     row.access_token_ciphertext && row.access_token_expires_at
       ? { token: decryptSecret(row.access_token_ciphertext), expiresAt: iso(row.access_token_expires_at) }

@@ -93,12 +93,15 @@ function toPhoto(input: unknown): WorkPhoto | null {
 
 /** A page of the Work folder, newest first (WPH2). */
 export async function listWorkPhotos(target: WorkPhotoTarget, before: string | null): Promise<{ items: WorkPhoto[]; more: string | null; problem: string | null }> {
-  const response = await ask(target, `list${before && MORE.test(before) ? `?before=${before}` : ""}`);
+  // All of it has to come in time, not only its start.
+  const stop = AbortSignal.timeout(WAIT_MS);
+  const response = await ask(target, `list${before && MORE.test(before) ? `?before=${before}` : ""}`, { signal: stop });
   let answer: Record<string, unknown>;
   try {
     answer = JSON.parse((await readLimitedBytes(response, MAX_LIST_BYTES, "BooBooHome's answer")).toString("utf8")) as Record<string, unknown>;
     if (!Array.isArray(answer.items)) throw new Error("no items");
   } catch {
+    if (stop.aborted) throw new UnavailableError("BooBooHome is taking too long to answer. Try again soon.");
     throw new UnavailableError("That address answered, but it isn't a BooBooHome that can share its Work folder. It may need updating.");
   }
   return {
@@ -180,6 +183,16 @@ export async function workVideo(target: WorkPhotoTarget, idInput: unknown): Prom
   const response = await workPhotoFile(target, id, "original", { range: "bytes=0-0", download: false });
   await response.body?.cancel();
   if (!(response.headers.get("content-type") ?? "").startsWith("video/")) throw new ValidationError("Choose a video: an MP4 or MOV.");
+  return { id, name: await nameOf(target, id) };
+}
+
+/** A photo to use by pointing at it (MKT38): that it's there, isn't a video and can be shown, and its name. */
+export async function workPicture(target: WorkPhotoTarget, idInput: unknown): Promise<{ id: string; name: string }> {
+  const id = parseWorkPhotoId(idInput);
+  const original = await ask(target, `${id}/${PATHS.original}`, { range: "bytes=0-0" });
+  await original.body?.cancel();
+  if ((original.headers.get("content-type") ?? "").trim().toLowerCase().startsWith("video/")) throw new ValidationError("Choose a photo.");
+  await (await workPhotoFile(target, id, "small", { range: null, download: false })).body?.cancel();
   return { id, name: await nameOf(target, id) };
 }
 

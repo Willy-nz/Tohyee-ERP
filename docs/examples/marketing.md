@@ -128,6 +128,43 @@ Nothing here posts to the books.
   it adds is not asked yet, or no: only a person records that a customer agreed.
   A list with no headings is one idea to a line. Only a clear yes, a tick or a
   day counts as already posted.
+- **MKT42 New reviews from the shop.** A connected Shopify store's Judge.me
+  reviews are read, a page of products at a time. "Good bowl & lid" from Dee, 4
+  stars, left at 11:30am UTC on 1 Jan 2027, is added as said on 2 Jan (New
+  Zealand's day), about the Bowl, not asked yet, with her title in the note.
+  Every line and emoji is kept and no HTML. Looking again adds 0. One brought in
+  by hand with straight quotes is the same review: its day, stars and product are
+  filled in and its words, name and permission are left alone. "Love it!" from
+  Ben and "Love it" from Cat are both kept; the same long words (40 letters or
+  more) under two names are one. "So lovely, thanks!" added by hand from Ivy, who
+  said no, is "Ivy T." in the shop, and a list brought in later is matched the same
+  way, so a no isn't lost to a second copy. One a person removed doesn't come back. One over
+  2,000 characters is named and left out, not cut. Tohyee looks by itself a day
+  after the last look, or a week after finding no reviews at all. Tested, with
+  MKT43 to MKT45, in `tests/unit/marketing-reviews.test.ts` and
+  `tests/integration/marketing-reviews.test.ts`.
+- **MKT43 The strongest.** Out of 10: 2 each for naming a pet or person, for a
+  feeling and for answering a worry; 1 each for a detail, a good length for a
+  phone (60 to 400 characters), being 90 days old or less, and 5 stars. 6 or more
+  is strong, but never with 3 stars or fewer. "I was worried it wouldn't arrive in
+  time. Biscuit's mug made my mum cry happy tears! Thank you." gets **10**, and
+  the first two sentences are the quote. "Love it!" with 5 stars this week gets
+  **4**. A quote is always their exact words, cut only between sentences.
+- **MKT44 Ready to share.** Ada's review of the Tall mug is from 2 days ago.
+  Workshop has "Tall mug - Blue" for Ada Brown, sent 5 days ago, so its finished
+  photo is beside it; the one named wax isn't. The customer, the product and the
+  day all have to fit, within a year, and if two customers could have written it,
+  none is shown. "Use this" makes a photo post with the best sentence as its
+  hook, social proof on, for conversion, and a note to ask about the photos. Then neither the review nor the
+  piece is listed. A customer who says no comes off the list.
+- **MKT45 Best to worst.** Photos with 100, 100, 100, 100 and 300 views: the 300
+  one is **3.0** times the usual and did well. Two thirds of the usual or less
+  didn't land, and the first 3 days are too early to say. Boosted posts aren't
+  judged. With 12 posts, the best third (4) are compared with all of them: "Sunday: 4 of
+  the best 4, 4 of all 12". Under 12, nothing is said. Ads: 45.00 for 12 results
+  is 3.75 each, against 50.00 for 10, 5.00 each, so "Each result cost 25% less
+  than the week before". Different kinds of result aren't added up: clicks are
+  used. If the week before isn't all loaded, it isn't compared.
 - **MKT24 Knowing it's gone up.** "Boots", a reel planned for yesterday, starts
   "Three ways to keep your winter boots dry this season". A reel with those words
   and two hashtags went up at 9pm UTC the day before, which is yesterday in New
@@ -155,3 +192,122 @@ Nothing here posts to the books.
   Work folder and puts it on the scheduled reel "Oven day". The reel goes back to
   drafted, for the person to preview and check. It can do the same for an ad. It
   can't use a photo, a clip that isn't in Work, or a post that has gone up.
+- **MKT29 Goals.** "A thousand orders" started at 500 and is to reach 1,000 from 1 to
+  30 April. On 15 April an even pace is **50%** (15 of 30 days, today counted). At
+  650 it's 150 of 500, **30%**: "A bit to go". At 745 (49%) it's on pace, and at
+  800 (60%) ahead: within 10 either side is on pace. A percentage is never rounded
+  up, so 100% means reached. Steps are counted: 1 of 3 is 33%. A sales goal is
+  this month's sales, so its pace is the month's. A followers goal starts from
+  the count Analytics has when it's added. People contacted are those in a CRM
+  campaign marked sent or responded, or with a call, a meeting or an Instagram or
+  Facebook message to them since they were added: of 5, one sent, one met, one
+  messaged, one with only a note and one with nothing is **3**. When Tohyee
+  can't tell, it gives no percentage. Tested, with MKT30 to MKT35, in
+  `tests/unit/marketing-hub.test.ts` and `tests/integration/marketing-hub.test.ts`.
+- **MKT30 The next 3 things.** Steps a person chose come first, then the next step of
+  each goal that's on, in the goals' order, then steps with no goal, then the
+  rest. With a chosen step in goal 1, goal 2 gives the second. A goal that's
+  parked or finished gives none. "Not now" puts a step last until tomorrow, on
+  that browser, and the next one takes its place. An AI can suggest steps; it
+  can't tick one, say how far along a goal is, or finish one.
+- **MKT31 The focus timer.** 25 minutes, paused after 10, has 15:00 left however long
+  it's paused. It goes by the time it ends, so a tab that slept or was reloaded
+  is still right. When it's over it asks "Done?" and yes ticks the step.
+- **MKT32 Hours.** 9:00 to 11:30 and 23:00 to 00:45 on Monday is **3 h 30 min** on
+  Monday and **45 min** on Tuesday. Weeks start on Monday, in the server's time
+  zone; a day when the clocks change is still right. The average is of the 4 weeks
+  before this one, from the first with any work: 0, 0, 20 h and 30 h is **25 h**. A
+  clock that has run over 12 hours isn't counted until its person says when it
+  stopped. The same minutes can't be added twice. Nobody sees anyone else's
+  hours, whatever their role, and they aren't in the history of changes.
+- **MKT33 Sales this month.** The profit and loss report's trading income, excluding
+  GST, from the 1st to today; other income isn't sales. March had 700.00 on the
+  10th and 500.00 on the 20th. April had 1,000.00 on the 2nd. On 15 April: **1,000.00**
+  so far, on pace for about 1,000.00 x 30 / 15 = **2,000**, against 700.00 by 15 March.
+  Before the 5th it doesn't say where the month will end. 31 March is compared
+  with 28 February. With costs of 150.00 and 50.00, in is 1,000.00 (with any other
+  income), out **200.00** and kept **800.00**, the report's net profit. It's what was
+  invoiced and billed, not what went through the bank.
+- **MKT34 Subscriptions.** 20.00 a month, 120.00 a year and 3.00 a week come to
+  516.00 a year, **43.00** a month (52 weeks, 12 months). Another currency is added up
+  by itself, and one that has ended isn't counted. One that renews on 6 May is
+  mentioned on 20 April, "renews in 16 days", if it's yearly (30 days before; 7
+  for monthly). "DESIGN TOOL 8841" for 22.00 on 14 January and 14 February, then
+  23.50 on 15 March and 14 April, is suggested as monthly: the same payee without
+  its numbers, within 15%, steadily apart, at least 3 times (2 for yearly) and not
+  stopped. Two payments a month apart, or a power bill that goes up and down,
+  isn't. "Not one" is remembered. Nothing is paid or cancelled from here.
+- **MKT35 Who to reply to, and the look.** A customer who wrote on 18 and 20 April,
+  after our answer on the 17th, has waited since the **18th**. "No reply needed"
+  hides one until they write again. One we answered last,
+  one who took their message back, and one who wrote over 14 days ago aren't
+  listed. Only people the CRM shows its messages to see them. Three colours can
+  be chosen for Marketing; the words on them are worked out to have a contrast of
+  at least **4.5 to 1**, in the light and the dark theme. None chosen is Tohyee's look.
+- **MKT36 What a post is for.** A post's job is awareness (new people), community
+  (the people already here) or conversion (asking them to buy), and it can be ticked
+  as social proof. Only a reel can be a trial: turning a trial reel into a photo takes
+  that off. An AI can set all of these, but still can't mark a post ready. MKT36 to
+  MKT41 are tested in `tests/unit/marketing-plan.test.ts` and
+  `tests/integration/marketing-plan.test.ts`.
+- **MKT37 A week that leans one way.** On Wednesday 21 Apr 2027, the week of 19 to
+  25 Apr has 3 awareness posts, 1 conversion and no community: "No community posts
+  this week, and 3 awareness". A job is only named as missing when another has 3 or
+  more. None that week or the week before shows a customer's words: "No social proof
+  in 2 weeks". With 2 posts that week it says nothing. A post whose day has gone
+  without being posted isn't counted, nor are a reel's other trial hooks or any ad.
+  The target is 3 posts a week: "2 of 3 posts this week". A fourth makes it "4 posts
+  this week". Only a bookkeeper or up sets the target, from 1 to 50.
+- **MKT38 The calendar at a glance.** An email, a story, an ad and a reel on 20 Apr:
+  the month shows the reel and "+3". The order is reel, carousel, photo, TikTok, story,
+  email, ad. Of 8 posts that week, 4 are scheduled and 1 is posted: "5 of 8 scheduled".
+  The ad isn't counted. A bookkeeper chooses "mug.jpg" from the linked BooBooHome's Work
+  folder as a post's picture: only which one it is and its name are kept. A video can't
+  be a picture, a viewer can't choose one, and an old page is refused.
+- **MKT39 The board.** Posts in five columns: idea, drafted, ready, scheduled, posted.
+  The soonest come first and those with no day last; what's posted is newest first.
+  A move is held to the same rules as on the post's page: a post started from the
+  words of a customer who has since said no can't go to Ready, and one matched to
+  Instagram stays Posted.
+- **MKT40 Use it again.** "Oven day", a reel posted on 30 Nov 2026, is put elsewhere as
+  a story and an email: two linked drafts with the same hook and caption. Pressing
+  again makes nothing and gives the two back, and from the story, the reel and the
+  email are there already. Another go in 3 months is an idea planned for 28 Feb 2027,
+  saying "Same post, small tweaks"; moved to 5 March, it's still found, not made
+  again. A post with no day, or one whose 3 months has gone, counts from today. Its note comes too, so "ask
+  before sharing" isn't lost. A
+  copy of an AI's unchecked words still needs checking, and a customer's no stops
+  every copy. A caption too long for where it's going is refused, and nothing is made.
+- **MKT41 Trial reels.** A reel can have up to 4 other hooks, each a linked trial reel
+  with the same caption. The same hook twice is made once; a fifth is
+  refused. With 1,000, 400 and 50 views, the third posted yesterday: "Most views",
+  "40% of the most" and "Too early to say", as it hasn't had 3 days. One by itself
+  has nothing to compare with.
+- **MKT46 The library.** BooBooHome's Work folder has a clip and four photos, and
+  all five show, newest first. "glaze.jpg" is filed under "b roll", so it's kept,
+  in "B roll", and tagged "mug". Its name and day come from BooBooHome, never the
+  browser. Filing two when one isn't in Work saves neither. Using the clip in a
+  post makes a reel with it; using a photo makes a photo post, and one in "Customers' own" or
+  "Social proof" says to ask first. Each then says which
+  post it's in, and "Not used in a post" leaves it out. Following common practice,
+  not yet reviewed. Tested in `tests/unit/marketing-library.test.ts` and
+  `tests/integration/marketing-library.test.ts`, as are MKT47 to MKT49.
+- **MKT47 Sorting.** 20 at a time. On a card 360 wide, letting go 95 across keeps or
+  leaves out; 60 doesn't, unless it was quick. "kiln.jpg" left out goes from the
+  library but not from BooBooHome, and an undo makes it not sorted yet again. An AI
+  suggests for five: three are saved, one a person had sorted and one not in Work
+  are refused. Those three stay not sorted until a person agrees. It fills in tags
+  and what it shows only where they're empty. It's asked to suggest leaving out
+  anything showing a child's face and never to say who someone is; Tohyee can't
+  check that it did. Not yet reviewed.
+- **MKT48 Likely doubles.** IMG_0412.HEIC (3.00 MB), "IMG_E0412 (1).jpg" and a 3.02
+  MB photo, all taken in one minute, are one group: the same name without what
+  copying adds, or sizes within 1 in 100. IMG_0413.HEIC (3.40 MB) isn't in it, nor
+  one taken the next minute, nor a clip with the same name. 1,000 and 990 bytes are
+  close enough; 1,000 and 989 aren't. Two an AI said are the same are a group
+  whenever they were taken. Picking one leaves the others out. Not yet reviewed.
+- **MKT49 Gone, or not linked.** "glaze.jpg" leaves Work: it's marked missing, with
+  what was said about it and its post. One nobody kept or used just goes. While
+  BooBooHome's photos drive is away nothing is called missing. With no BooBooHome
+  linked there's one line saying where to link it. A viewer can look, not sort; a
+  report viewer and another organisation see nothing. Not yet reviewed.

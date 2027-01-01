@@ -1,5 +1,5 @@
 import type { Ad } from "@/lib/marketing/ads";
-import { POST_STATUS_WORDS, POST_TYPE_WORDS, POST_TYPES, type PostStatus } from "@/lib/marketing/content-rules";
+import { POST_STATUS_WORDS, POST_STATUSES, POST_TYPE_WORDS, POST_TYPES, type PostStatus } from "@/lib/marketing/content-rules";
 import type { Post } from "@/lib/marketing/posts";
 import { AD_STAGE_WORDS } from "@/lib/marketing/rules";
 
@@ -8,7 +8,7 @@ import { AD_STAGE_WORDS } from "@/lib/marketing/rules";
 export const PLAN_KINDS = [...POST_TYPES, "ad"] as const;
 export type PlanKind = (typeof PLAN_KINDS)[number];
 export const PLAN_KIND_WORDS: Record<PlanKind, string> = { ...POST_TYPE_WORDS, ad: "Ad" };
-export const PLAN_VIEWS = ["month", "week", "list"] as const;
+export const PLAN_VIEWS = ["month", "week", "list", "board"] as const;
 export type PlanView = (typeof PLAN_VIEWS)[number];
 
 /** How far along it is; "check" is an AI's work waiting on a person. */
@@ -52,6 +52,28 @@ export function planItems(posts: Post[], ads: Ad[]): PlanItem[] {
       href: `/marketing/ads/${ad.id}`, path: `/api/marketing/ads/${ad.id}`, words: `${ad.name}\n${ad.headline}\n${ad.body}`.toLowerCase(), post: null, ad,
     })),
   ];
+}
+
+/** What a full day shows first. */
+const MAIN_FIRST: readonly PlanKind[] = ["reel", "carousel", "photo", "tiktok", "story", "email", "ad"];
+/** A day on the month view: its main one, then the rest in the same order (MKT38). */
+export const mainFirst = (items: PlanItem[]) => [...items].sort((a, b) => MAIN_FIRST.indexOf(a.kind) - MAIN_FIRST.indexOf(b.kind));
+
+/** "5 of 8 scheduled": posts with a day from `from` to `to`, and how many are scheduled or already up. Ads have no such mark. Null when there are none. */
+export function scheduledWords(items: PlanItem[], from: string, to: string): string | null {
+  const posts = items.filter((item) => item.post && item.day !== null && item.day >= from && item.day <= to);
+  return posts.length ? `${posts.filter((item) => item.post!.status === "scheduled" || item.post!.status === "posted").length} of ${posts.length} scheduled` : null;
+}
+
+/** The board (MKT39): posts by how far along, soonest first and those with no day last; what's posted, newest first. */
+export function boardColumns(posts: Post[]): Record<PostStatus, Post[]> {
+  const day = (post: Post) => post.postedOn ?? post.plannedOn;
+  return Object.fromEntries(
+    POST_STATUSES.map((status) => [
+      status,
+      posts.filter((post) => post.status === status).sort((a, b) => (status === "posted" ? (day(b) ?? "").localeCompare(day(a) ?? "") : (day(a) ?? "9999").localeCompare(day(b) ?? "9999"))),
+    ]),
+  ) as Record<PostStatus, Post[]>;
 }
 
 export const searchPlan = (items: PlanItem[], query: string) => {

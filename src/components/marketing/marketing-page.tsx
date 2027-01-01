@@ -4,12 +4,13 @@ import type { ReactNode } from "react";
 import { RequireOrganisation } from "@/components/books";
 import { useModules } from "@/components/modules";
 import { Empty, Page } from "@/components/ui";
+import { HubLook } from "./hub-look";
 
 /** Every Marketing page: an organisation chosen, and Marketing on. */
 export function MarketingPage({ children }: { children: (organisationId: string) => ReactNode }) {
   return (
     <Page>
-      <RequireOrganisation>{(organisationId) => <WhileOn organisationId={organisationId}>{children(organisationId)}</WhileOn>}</RequireOrganisation>
+      <RequireOrganisation>{(organisationId) => <WhileOn organisationId={organisationId}><HubLook organisationId={organisationId}>{children(organisationId)}</HubLook></WhileOn>}</RequireOrganisation>
     </Page>
   );
 }

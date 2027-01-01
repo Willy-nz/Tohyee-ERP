@@ -3,6 +3,7 @@
 .carousel { --kind: var(--chart-1); }
 .photo { --kind: var(--chart-4); }
 .story { --kind: var(--chart-3); }
+.tiktok { --kind: var(--chart-2); }
 .email { --kind: var(--chart-7); }
 .ad { --kind: var(--chart-6); }
 .kind { flex: none; display: inline-flex; align-items: center; gap: 6px; color: var(--text); font-size: 0.8125rem; }
@@ -12,6 +13,7 @@
 
 .pick { width: min(420px, calc(100vw - 32px)); padding: 20px; }
 .pick h2 { margin: 0; font-size: 1.0625rem; }
+.purpose { margin-top: 16px; }
 .kinds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 16px; }
 .kinds button { display: grid; justify-items: center; gap: 6px; padding: 14px 4px; border: 1px solid var(--border); border-radius: 8px; background: color-mix(in srgb, var(--kind) 12%, var(--surface)); color: var(--text); font: inherit; cursor: pointer; }
 .kinds button:hover { border-color: var(--kind); }

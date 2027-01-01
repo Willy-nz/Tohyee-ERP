@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { useApiData } from "@/components/hooks";
 import { Badge, Button, Card, Empty, Field, Notice, ui } from "@/components/ui";
@@ -500,7 +501,8 @@ export function MessagesPage({ organisationId }: { organisationId: string }) {
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
   const [platform, setPlatform] = useState("");
-  const [open, setOpen] = useState<string | null>(null);
+  // A link can name one; the server still decides who may read it.
+  const [open, setOpen] = useState<string | null>(useSearchParams().get("conversation"));
   const list = useApiData<{
     conversations: ConversationSummary[];
     more: boolean;
