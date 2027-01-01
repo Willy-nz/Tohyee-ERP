@@ -87,10 +87,12 @@ describe("illustrated module navigation", () => {
     expect(html).not.toMatch(/<p[ >]/);
     expect(html).toContain("Add company</button>");
     expect(html).toContain('aria-hidden="true"');
-    expect(html).toContain('stroke="currentColor"');
-    expect(html).not.toContain("<img");
+    expect(html).toContain('src="/illustrations/icons/crm.png"');
+    expect(html).toContain('alt=""');
     state.path = null;
-    expect(renderToStaticMarkup(createElement(PageHeader, { title: "Sign in" }))).not.toContain("<svg");
+    const signIn = renderToStaticMarkup(createElement(PageHeader, { title: "Sign in" }));
+    expect(signIn).not.toContain("<svg");
+    expect(signIn).not.toContain("<img");
   });
 
   it("gives every Tax page its own picture and keeps the calculator for the Tax menu", () => {
