@@ -14,6 +14,8 @@ export const MARKETING_WORDS: readonly AiToolWords[] = [
   { name: "create_marketing_posts", level: "draft", words: "Plan several posts at once, for you to check" },
   { name: "update_marketing_post", level: "draft", words: "Change a post's words or day" },
   { name: "list_marketing_ideas", level: "read", words: "Hooks, customers' own words and saved posts" },
+  { name: "get_ready_to_share", level: "read", words: "Reviews and finished pieces to post next" },
+  { name: "check_for_new_reviews", level: "draft", words: "Check your Shopify store for new reviews and add them" },
   { name: "add_marketing_ideas", level: "draft", words: "Add hooks, customers' own words or saved posts" },
   { name: "update_marketing_idea", level: "draft", words: "Change an idea, but never a customer's words" },
   { name: "create_marketing_campaign", level: "draft", words: "Plan a marketing campaign" },

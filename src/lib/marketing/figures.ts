@@ -52,7 +52,7 @@ const PAID_TABLES: Record<PaidSource, { table: string; spend: string; clicks: st
   tiktok: { table: "tiktok_ads_daily", spend: "spend", clicks: "clicks" },
 };
 /** The ads to judge: Google Ads is loaded by campaign, the others by ad. */
-const AD_TABLES: Record<PaidSource, { table: string; id: string; name: string; campaign: string; spend: string; clicks: string; results: string; resultType: string }> = {
+export const AD_TABLES: Record<PaidSource, { table: string; id: string; name: string; campaign: string; spend: string; clicks: string; results: string; resultType: string }> = {
   meta: { table: "meta_ads_by_ad_daily", id: "ad_id", name: "ad", campaign: "campaign", spend: "spend", clicks: "link_clicks", results: "results", resultType: "result_type" },
   google: { table: "google_ads_campaign_days", id: "campaign_id", name: "campaign", campaign: "null", spend: "cost", clicks: "clicks", results: "conversions", resultType: "'Conversion'" },
   tiktok: { table: "tiktok_ads_daily", id: "ad_id", name: "ad", campaign: "campaign", spend: "spend", clicks: "clicks", results: "conversions", resultType: "'Conversion'" },

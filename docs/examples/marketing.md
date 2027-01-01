@@ -128,6 +128,41 @@ Nothing here posts to the books.
   it adds is not asked yet, or no: only a person records that a customer agreed.
   A list with no headings is one idea to a line. Only a clear yes, a tick or a
   day counts as already posted.
+- **MKT42 New reviews from the shop.** A connected Shopify store's Judge.me
+  reviews are read, a page of products at a time. "Good bowl & lid" from Dee, 4
+  stars, left at 11:30am UTC on 1 Jan 2027, is added as said on 2 Jan (New
+  Zealand's day), about the Bowl, not asked yet, with her title in the note.
+  Every line and emoji is kept and no HTML. Looking again adds 0. One brought in
+  by hand with straight quotes is the same review: its day, stars and product are
+  filled in and its words, name and permission are left alone. "Love it!" from
+  Ben and "Love it" from Cat are both kept; the same long words (40 letters or
+  more) under two names are one. One a person removed doesn't come back. One over
+  2,000 characters is named and left out, not cut. Tohyee looks by itself a day
+  after the last look, or a week after finding no reviews at all. Tested, with
+  MKT43 to MKT45, in `tests/unit/marketing-reviews.test.ts` and
+  `tests/integration/marketing-reviews.test.ts`.
+- **MKT43 The strongest.** Out of 10: 2 each for naming a pet or person, for a
+  feeling and for answering a worry; 1 each for a detail, a good length for a
+  phone (60 to 400 characters), being 90 days old or less, and 5 stars. 6 or more
+  is strong, but never with 3 stars or fewer. "I was worried it wouldn't arrive in
+  time. Biscuit's mug made my mum cry happy tears! Thank you." gets **10**, and
+  the first two sentences are the quote. "Love it!" with 5 stars this week gets
+  **4**. A quote is always their exact words, cut only between sentences.
+- **MKT44 Ready to share.** Ada's review of the Tall mug is from 2 days ago.
+  Workshop has "Tall mug - Blue" for Ada Brown, sent 5 days ago, so its finished
+  photo is beside it; the one named wax isn't. The customer, the product and the
+  day all have to fit, within a year, and if two customers could have written it,
+  none is shown. "Use this" makes a photo post with social proof on, for
+  conversion, and a note to ask about the photos. Then neither the review nor the
+  piece is listed. A customer who says no comes off the list.
+- **MKT45 Best to worst.** Photos with 100, 100, 100, 100 and 300 views: the 300
+  one is **3.0** times the usual and did well. Two thirds of the usual or less
+  didn't land, and the first 3 days are too early to say. Boosted posts aren't
+  judged. With 12 posts, the best third (4) are compared with all of them: "Sunday: 4 of
+  the best 4, 4 of all 12". Under 12, nothing is said. Ads: 45.00 for 12 results
+  is 3.75 each, against 50.00 for 10, 5.00 each, so "Each result cost 25% less
+  than the week before". Different kinds of result aren't added up: clicks are
+  used. If the week before isn't all loaded, it isn't compared.
 - **MKT24 Knowing it's gone up.** "Boots", a reel planned for yesterday, starts
   "Three ways to keep your winter boots dry this season". A reel with those words
   and two hashtags went up at 9pm UTC the day before, which is yesterday in New

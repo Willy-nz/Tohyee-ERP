@@ -52,8 +52,25 @@ which area.
     by pasting it or choosing a CSV, tab-separated, Markdown or JSON file. An AI
     can list, add and change ideas, but not a customer's words. Saved posts have
     no picture, only a link.
-  - **What's working:** each ad judged against the organisation's own others,
-    and the posts worth paying to boost. Suggestions only.
+  - **Reviews from the shop** (MKT42): Check for new reviews, on Ideas ›
+    Customer words, looks in the connected Shopify store and adds new Judge.me
+    reviews as customers' words, with no AI. It lists the new ones, the strongest
+    first. Tohyee also looks by itself once a day. Judge.me's copy in Shopify
+    only holds the newest few for each product, so older ones are brought in from
+    a list. Only Shopify with Judge.me. Not tried with a real store.
+  - **Ready to share** (MKT43, MKT44), a tab on Ideas: this week's reviews, then
+    strong ones no post has been made from, each with the sentence or two to quote
+    and why. What the customer said about sharing is one tap. If Workshop has the
+    piece they bought, its finished photos are beside it. Finished pieces nobody
+    has posted are listed too. Workshop doesn't record whether photos can be
+    shared, so they always say to ask first. An AI can check for reviews and read
+    this list, but not say a customer agreed.
+  - **What's working** (MKT45): the organisation's posts from best to worst
+    against what's usual for that kind, over 28 or 90 days, with what didn't land
+    and, from 12 posts, what the best had in common. The last 30 days in three
+    lines, and a request for the person's own AI to look back over them and at
+    their profile. This week's ads against the week before, each ad judged against
+    the others, and the posts worth paying to boost. Suggestions only.
   - **Has it gone up?** (MKT24) After Instagram loads in Analytics, or when a
     card is opened, Tohyee finds the Instagram post a reel, carousel or photo
     became, from its caption and day (posts of the last 180 days). When it's
