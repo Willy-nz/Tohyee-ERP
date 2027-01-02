@@ -106,7 +106,7 @@ export async function loadPayouts(tx: OrgTx, connectionIds: string[], from: stri
             coalesce((select array_agg(n.name order by n.name) from unnest(k.order_names) as n(name)
                        where not exists (select 1 from sales_platform_documents o
                                           where o.platform = k.platform and o.store_domain = k.store_domain and o.record_kind = 'order'
-                                            and o.name = n.name and o.state = 'done')), '{}'::text[]) as orders_not_in_books
+                                            and o.name = n.name and (o.state = 'done' or o.customer_payment_id is not null))), '{}'::text[]) as orders_not_in_books
        from known k
        left join sales_platform_documents d on d.platform = k.platform and d.store_domain = k.store_domain and d.record_kind = 'payout' and d.external_id = k.external_id
        left join bank_transfers t on t.id = d.transfer_id and t.status = 'posted'

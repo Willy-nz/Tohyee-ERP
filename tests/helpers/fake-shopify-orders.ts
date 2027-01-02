@@ -291,7 +291,8 @@ export function order1001(overrides: Partial<OrderFixture> = {}): OrderFixture {
     customer: AROHA,
     billingCountry: "NZ",
     lines: [{ id: 4001, name: "Large candle", sku: "CANDLE-L", quantity: 2, variantId: 3001, originalTotal: "46.00", tax: GST("6.00") }],
-    transactions: [sale(9001, "46.00", "2026-10-02T01:30:00Z")],
+    // Distinct orders have distinct Shopify transaction IDs, even for the same amount.
+    transactions: [sale((overrides.id ?? 5001) + 4000, "46.00", "2026-10-02T01:30:00Z")],
     ...overrides,
   };
 }

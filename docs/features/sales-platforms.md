@@ -41,6 +41,11 @@ which area.
   account to the bank with the fees. Shopify's tax rates are matched to
   tax codes; untaxed lines take the zero-rated or exempt code chosen, or
   the GST code when GST is in their price (SPC52).
+  Successful sales and captures through one gateway keep their individual
+  NZ dates (SPC61-SPC63). A confirmed part payment starts the invoice and
+  leaves the rest owing. Each later payment on the unchanged order reduces
+  the balance once. A fresh read flags earlier combined receipts spanning
+  different days for review and leaves posted history intact.
   Guest checkouts go to the customer contact chosen for them, or are
   refused (SPC24). A refund still going through waits and is read again
   until it's done (SPC59). An order paid in another currency comes in at the

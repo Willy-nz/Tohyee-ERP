@@ -134,7 +134,7 @@ async function unsettledPayments(tx: OrgTx, gateway: Gateway, date: string, days
   const found = await tx.query<{ id: string; name: string | null; payment_date: string; amount: string }>(
     `select p.id::text, d.name, p.payment_date::text, p.amount::text
        from customer_payments p
-       left join sales_platform_documents d on d.customer_payment_id = p.id and d.record_kind = 'order'
+       left join sales_platform_documents d on d.invoice_id = p.invoice_id and d.record_kind = 'order' and p.command_source = 'sales-platform'
       where p.bank_account_id = $1 and p.status = 'active'
         and p.payment_date between ($2::date - $3::int) and $2::date
         and not exists (${SETTLED})
