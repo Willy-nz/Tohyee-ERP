@@ -30,7 +30,7 @@ import { TILE_HEIGHTS, TILE_WIDTHS } from "@/lib/analytics/layout";
 import { measureFromSaved } from "@/lib/analytics/measure-library";
 import { META_TABLES } from "@/lib/analytics/meta-reports";
 import { type AnalyticsModel, loadModel } from "@/lib/analytics/model";
-import { MAX_PAGES, PAGE_WIDTHS, reportPages, tilePage } from "@/lib/analytics/pages";
+import { MAX_PAGES, MAX_TILES, PAGE_WIDTHS, reportPages, tilePage } from "@/lib/analytics/pages";
 import { SLICER_STYLES } from "@/lib/analytics/slicers";
 import { listThemes } from "@/lib/analytics/themes";
 import { BUILT_IN_IDS, BUILT_IN_THEMES, CUSTOM_PREFIX } from "@/lib/charts/report-themes";
@@ -1055,7 +1055,7 @@ export const ANALYTICS_WRITE_TOOLS: AiTool[] = [
     name: "create_analytics_dashboard",
     title: "Make an Analytics report",
     description:
-      "Makes a new report under Analytics › Reports with up to 40 tiles, using the same chart kinds, measures, filters, dates and formats as the Analytics editor. Every tile is run first: if one doesn't work, nothing is saved and you're told which tile and why. You can't see the report, so the answer's designNotes say what a person would notice (a key figure with nothing to compare, too many slices, a cramped chart), each with a fix: put them right with update_analytics_dashboard. Use list_analytics_tables first, and run_analytics_query to try questions.",
+      `Makes a new report under Analytics › Reports with up to ${MAX_TILES} tiles, using the same chart kinds, measures, filters, dates and formats as the Analytics editor. Every tile is run first: if one doesn't work, nothing is saved and you're told which tile and why. You can't see the report, so the answer's designNotes say what a person would notice (a key figure with nothing to compare, too many slices, a cramped chart), each with a fix: put them right with update_analytics_dashboard. Use list_analytics_tables first, and run_analytics_query to try questions.`,
     level: "draft",
     inputSchema: schema(
       {
@@ -1066,7 +1066,7 @@ export const ANALYTICS_WRITE_TOOLS: AiTool[] = [
         paper: REPORT_PAPER,
         pages: REPORT_PAGES,
         slicers: REPORT_SLICERS,
-        tiles: { type: "array", minItems: 1, maxItems: 40, items: TILE },
+        tiles: { type: "array", minItems: 1, maxItems: MAX_TILES, items: TILE },
       },
       ["name", "tiles"],
     ),
@@ -1126,16 +1126,16 @@ export const ANALYTICS_WRITE_TOOLS: AiTool[] = [
         dates: REPORT_DATES,
         addTiles: {
           type: "array",
-          maxItems: 40,
+          maxItems: MAX_TILES,
           items: { ...TILE, properties: { ...(TILE.properties as Record<string, JsonSchema>), position: { type: "integer", minimum: 1, description: "Where it goes: 1 is first. Default at the end." } } },
         },
         changeTiles: {
           type: "array",
-          maxItems: 40,
+          maxItems: MAX_TILES,
           items: { type: "object", properties: { tileId: TILE_ID, ...TILE_PROPERTIES }, required: ["tileId"], description: "The fields to change on one tile; null clears format, dates or height." },
         },
-        order: { type: "array", maxItems: 40, items: TILE_ID, description: "Tile ids in the order you want; tiles you leave out follow them in their current order." },
-        removeTiles: { type: "array", maxItems: 40, items: TILE_ID, description: "Tiles to take off the report. A person can put them back from the report's History." },
+        order: { type: "array", maxItems: MAX_TILES, items: TILE_ID, description: "Tile ids in the order you want; tiles you leave out follow them in their current order." },
+        removeTiles: { type: "array", maxItems: MAX_TILES, items: TILE_ID, description: "Tiles to take off the report. A person can put them back from the report's History." },
         theme: REPORT_THEME,
         paper: REPORT_PAPER,
         pages: REPORT_PAGES,

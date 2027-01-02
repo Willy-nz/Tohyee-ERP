@@ -293,7 +293,8 @@ which area.
   charts Small, Medium or Large. In edit mode, tiles can be dragged into
   place (the arrows still work from the keyboard), duplicated, or clicked
   to open, and **+ Add text** adds a heading with notes to split a
-  dashboard into sections (**+ Add item** adds an image, shape or button). Up to 40 tiles.
+  dashboard into sections (**+ Add item** adds an image, shape or button). Up to 100 tiles over all
+  its pages; only the open page's tiles are loaded.
 - **Analytics: more Prepare data steps**. Analytics › Prepare data has ten more steps, named as in Power
   Query: Pivot column, Unpivot other columns, Fill down or up, Replace
   values, Remove duplicates (choosing the columns that make a duplicate),

@@ -529,8 +529,14 @@ describeWithDatabase("analytics dashboards", () => {
     );
     expect(asked.status).toBe(400);
 
-    const tooMany = await patch(Array.from({ length: 41 }, (_, index) => ({ id: `n${index}`, title: "Note", visual: "text", width: "quarter" })));
+    // Up to 100 tiles save; one more is refused.
+    const notes = (count: number) => Array.from({ length: count }, (_, index) => ({ id: `n${index}`, title: "Note", visual: "text", width: "quarter" }));
+    const most = await patch(notes(100));
+    expect(most.status).toBe(200);
+    expect(most.data.dashboard.tiles).toHaveLength(100);
+    const tooMany = await patch(notes(101));
     expect(tooMany.status).toBe(400);
+    expect(tooMany.data.error).toMatch(/up to 100/);
     const tooLong = await patch([{ id: "long", title: "Note", visual: "text", width: "full", text: "x".repeat(2001) }]);
     expect(tooLong.data.error).toMatch(/2,000/);
     await patch([tile]);

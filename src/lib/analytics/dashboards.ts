@@ -10,7 +10,7 @@ import { checkDashboardImages } from "@/lib/analytics/images";
 import { customThemeId, parseThemeChoice, type ReportTheme } from "@/lib/charts/report-themes";
 import { listTables, runBuiltQuery } from "@/lib/analytics/engine";
 import { TILE_HEIGHTS, TILE_WIDTHS, type TileHeight, type TileWidth } from "@/lib/analytics/layout";
-import { pageForSaving, pagePictureIds, parsePages, reportPages, type ReportPage, tilePage } from "@/lib/analytics/pages";
+import { MAX_TILES, pageForSaving, pagePictureIds, parsePages, reportPages, type ReportPage, tilePage } from "@/lib/analytics/pages";
 import { isRangeStyle, parseSlicerExtras, slicerValueFields, type SlicerSetting } from "@/lib/analytics/slicers";
 import { parseBookmarks, type Bookmark } from "@/lib/analytics/bookmarks";
 import { parsePageFilters, parseTileDates, type TileDates } from "@/lib/analytics/report-filters";
@@ -164,7 +164,6 @@ export type Dashboard = {
 const VISUALS: TileVisual[] = ["column", "bar", "line", "area", "combo", "pie", "donut", "kpi", "table", "pivot", "text", "waterfall", "funnel", "gauge", "bullet", "scatter", "histogram", "boxplot", "treemap", "heatmap", "calendar", "sankey", "filledmap", "pointmap", "image", "shape", "button", "report", "signoff", "directory"];
 /** Charts that can show one total, with no grouping. */
 const UNGROUPED: TileVisual[] = ["table", "kpi", "pivot", "gauge", "bullet"];
-export const MAX_TILES = 40;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 type Row = {

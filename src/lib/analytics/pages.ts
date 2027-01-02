@@ -8,6 +8,9 @@ import type { PageFilter } from "@/lib/analytics/report-filters";
  * the page it's on, and a tile whose page has gone lands on the first.
  */
 
+/** The most tiles a report can have, over all its pages. The screen only asks for the open page's tiles, so a long report opens as fast as a short one. */
+export const MAX_TILES = 100;
+
 export const PAGE_WIDTHS = ["full", "wide", "narrow"] as const;
 export type PageWidth = (typeof PAGE_WIDTHS)[number];
 export const PAGE_WIDTH_LABELS: Record<PageWidth, string> = {

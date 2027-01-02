@@ -29,7 +29,7 @@ import { PageTabs,pageStyle } from "@/components/analytics/report-pages";
 import { rangeFilters,slicerOnPage } from "@/lib/analytics/slicers";
 import { tileDatesText } from "@/lib/analytics/report-filters";
 import { type BookmarkState } from "@/lib/analytics/bookmarks";
-import { addPage,movePage,openingPage,removePage,reportPages,tilePage,tilesOnPage,withPage,type ReportPage } from "@/lib/analytics/pages";
+import { addPage,MAX_TILES,movePage,openingPage,removePage,reportPages,tilePage,tilesOnPage,withPage,type ReportPage } from "@/lib/analytics/pages";
 import { DRILLABLE,drillDown,drillUp,drillView,expandAll,interactionMode,periodLabel,selectionLevel,TOP,type DrillState,type Selection,type TileView } from "@/lib/analytics/report-view";
 import type { Dashboard,Tile } from "@/lib/analytics/dashboards";
 import { duplicateTile,moveTileTo } from "@/lib/analytics/layout";
@@ -1020,7 +1020,7 @@ function DashboardViewInner({ organisationId, dashboardId, startEditing }: { org
                       variant="secondary"
                       aria-label={`Duplicate ${tile.title}`}
                       onClick={() => change({ ...dashboard, tiles: duplicateTile(dashboard.tiles, index, `t${Date.now().toString(36)}`) }, `duplicate ${tile.title}`)}
-                      disabled={busy || dashboard.tiles.length >= 40}
+                      disabled={busy || dashboard.tiles.length >= MAX_TILES}
                     >
                       Duplicate
                     </Button>
