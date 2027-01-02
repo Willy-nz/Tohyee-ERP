@@ -19,14 +19,12 @@ import {
   type LinkedItem,
   type PostingRules,
   PAID_STATUSES,
-  SHOPIFY_PAYMENTS_GATEWAY,
   giftCardGst,
   gstWaitReason,
   localDate,
   money,
   orderAmountsMode,
   orderPayments,
-  paymentGateway,
   planOrder,
   type PayoutLine,
   planPayout,
@@ -35,6 +33,8 @@ import {
 import { addedChargeMessage, coveredMessage, isAddedChargeMessage, orderCover } from "@/lib/sales-platforms/order-edits";
 import { SALES_PLATFORM_LABELS, type SalesPlatform, type SyncResult } from "@/lib/sales-platforms/types";
 import { enteredByHandMessage, refundEnteredByHand, refundHasCreditNote, refundPaidByHand } from "@/lib/sales-platforms/refund-recheck";
+import { paymentTarget, PLACED, refundSource } from "@/lib/sales-platforms/payment-target";
+import { combinedReceiptWarning, postReceipts, shopifyReceipts } from "@/lib/sales-platforms/shopify-receipts";
 import { restockSent } from "@/lib/sales-platforms/sent-cancelled";
 import { closeHeld, countSent, holdAfterInvoicing, holdLines, refundHeld, saveHeld, takeRefundFromHeld } from "@/lib/sales-platforms/when-sent";
 
@@ -409,63 +409,6 @@ const errorText = (error: Error) => error.message.replace(/\s+$/, "");
 // ---------------------------------------------------------------------------
 // Orders and refunds (SPC11-SPC14, SPC16-SPC18, SPC20, SPC21, SPC23)
 
-type PaymentTarget = { ok: true; accountCode: string | null; leftOwing: boolean } | { ok: false; message: string; refuse?: boolean };
-
-/** The payment method an order's money came through: WooCommerce's, or (Shopify) the gateway its payments went through. Null: nothing was paid through one. */
-function methodOf(posting: Posting, order: PlatformOrder): { ok: true; id: string | null; title: string | null } | { ok: false; message: string; refuse?: boolean } {
-  if (posting.platform === "woocommerce") {
-    const method = order.paymentMethod;
-    if (!method) return { ok: false, message: `${order.name} has no payment method, so Tohyee can't tell where its money went.` };
-    return { ok: true, id: method.id, title: method.title };
-  }
-  const gateway = paymentGateway(order);
-  if (!gateway.ok) return { ok: false, message: gateway.reason, refuse: true };
-  return { ok: true, id: gateway.gateway, title: null };
-}
-
-/**
- * Where an order's money goes (WC2-WC8, SPC42-SPC46): the account its
- * payment method (WooCommerce) or gateway (Shopify) is mapped to, or left
- * owing for the bank feed to match. Shopify Payments always goes to the
- * clearing account, which its payouts clear. A method not seen before is
- * added to the settings' list (unmapped), so an admin can choose; until then
- * its orders wait rather than going to the wrong account.
- */
-async function paymentTarget(tx: OrgTx, posting: Posting, order: PlatformOrder): Promise<PaymentTarget> {
-  const method = methodOf(posting, order);
-  if (!method.ok) return method;
-  // Nothing paid through a gateway (a Shopify order that came to 0.00): the clearing account, as before.
-  if (method.id === null) return { ok: true, accountCode: posting.clearingAccountCode, leftOwing: false };
-  await tx.query(
-    `insert into sales_platform_payment_methods (connection_id, method, title) values ($1, $2, $3)
-     on conflict (connection_id, method) do update set title = coalesce(excluded.title, sales_platform_payment_methods.title)
-      where sales_platform_payment_methods.title is distinct from coalesce(excluded.title, sales_platform_payment_methods.title)`,
-    [posting.connectionId, method.id.slice(0, 100), method.title?.slice(0, 200) ?? null],
-  );
-  if (posting.platform === "shopify" && method.id === SHOPIFY_PAYMENTS_GATEWAY) return { ok: true, accountCode: posting.clearingAccountCode, leftOwing: false };
-  const mapped = posting.paymentMethods.get(method.id);
-  if (!mapped || (!mapped.accountCode && !mapped.leftOwing)) {
-    return { ok: false, message: `Choose where ${method.id}${method.title ? ` (${method.title})` : ""} payments go in the ${platformLabel(posting)} settings.` };
-  }
-  // Only Shopify Payments payouts clear the Shopify clearing account (SPC45): another gateway's money there would never clear.
-  if (posting.platform === "shopify" && mapped.accountCode !== null && mapped.accountCode === posting.clearingAccountCode) {
-    return { ok: false, message: `${method.id} payments are set to go into ${mapped.accountCode}, the Shopify clearing account, which only Shopify Payments payouts clear. Choose where ${method.id} payments go in the Shopify settings.` };
-  }
-  return { ok: true, accountCode: mapped.accountCode, leftOwing: mapped.leftOwing };
-}
-
-/** Where a refund is paid back from: the account the order's payment went into, whatever the settings say now (SPC46); else as a new payment would go. */
-async function refundSource(tx: OrgTx, posting: Posting, order: PlatformOrder, paymentId: string | null): Promise<PaymentTarget> {
-  if (paymentId !== null) {
-    const found = await tx.query<{ code: string }>("select a.code from customer_payments p join accounts a on a.id = p.bank_account_id where p.id = $1", [paymentId]);
-    if (found.rows[0]) return { ok: true, accountCode: found.rows[0].code, leftOwing: false };
-  }
-  return paymentTarget(tx, posting, order);
-}
-
-/** WooCommerce statuses of an order that's been placed and is waiting to be paid by bank transfer or similar (WC4). */
-const PLACED = ["ON_HOLD", "PROCESSING", "COMPLETED", "PAID"];
-
 /**
  * Brings one order in, as far as it can go: the approved sales order, then
  * (paid) the invoice and its payment into the clearing account, then each
@@ -499,6 +442,13 @@ export async function postOrder(tx: OrgTx, context: PostingContext, order: Platf
     await settle();
     await refused(tx, context, kind, id, message);
   };
+
+  const shopify = posting.platform === "shopify";
+  const partial = shopify && order.financialStatus === "PARTIALLY_PAID";
+  if (shopify && order.cancelledAt && !paid && orderPayments(order).received.length > 0) {
+    await refuse(`${order.name} was cancelled with money received. Check its payments and refunds in Shopify.`);
+    return;
+  }
 
   if (!doc || doc.sales_order_id === null) {
     if (Date.parse(order.processedAt) < Date.parse(posting.startInstant)) {
@@ -675,15 +625,24 @@ export async function postOrder(tx: OrgTx, context: PostingContext, order: Platf
   // Invoiced from the sales order: paid, with the payment into the clearing account or the payment method's account
   // (SPC11-SPC13, SPC16, SPC17, WC2, WC3, WC6), or placed and left owing (WC4).
   let justInvoiced = false;
-  if (doc.invoice_id === null) {
+  // Only a part-paid Shopify invoice stays open for further receipts.
+  // Completed documents (including older combined payments) never take this path.
+  const continuing = shopify && doc.invoice_id !== null && doc.state === "open";
+  if (doc.invoice_id === null || continuing) {
+    const payments = orderPayments(order);
+    const partPaid = partial && payments.received.length > 0;
     const target = await paymentTarget(tx, posting, order);
     if (!target.ok) {
       if (target.refuse) await refuse(target.message);
-      else if (paid || PLACED.includes(order.financialStatus ?? "")) await wait(`${target.message}`, "waiting");
+      else if (paid || partial || continuing || PLACED.includes(order.financialStatus ?? "")) await wait(`${target.message}`, "waiting");
       return;
     }
     const owing = target.leftOwing && PLACED.includes(order.financialStatus ?? "");
-    if (!paid && !owing) {
+    if (continuing && !paid && !partPaid) {
+      await refuse(`${order.name} already has a part payment. Check the payment history in Shopify.`);
+      return;
+    }
+    if (!paid && !owing && !partPaid) {
       const status = (order.financialStatus ?? "unknown").toLowerCase().replace(/_/g, " ");
       if (await log(tx, context, { action: "waiting", recordKind: kind, externalId: id, message: `${order.name} isn't paid yet (${shop} says ${status}), so it isn't invoiced.` })) {
         context.counts.waiting = (context.counts.waiting ?? 0) + 1;
@@ -691,7 +650,6 @@ export async function postOrder(tx: OrgTx, context: PostingContext, order: Platf
       if (doc.retry) await saveDocument(tx, posting, kind, id, { retry: false });
       return;
     }
-    const payments = orderPayments(order);
     if (!owing && payments.giftCard && !posting.giftCardAccountCode) {
       await refuse(`${order.name} was paid (at least partly) with a gift card; choose where gift cards are held in the Shopify settings to bring it in.`);
       return;
@@ -701,7 +659,7 @@ export async function postOrder(tx: OrgTx, context: PostingContext, order: Platf
       await refuse(`${order.name} was paid with a gift card, but ${cardGst.message}`);
       return;
     }
-    if (!owing && cmp(payments.amount, dec(order.total)) !== 0) {
+    if (!owing && !partPaid && cmp(payments.amount, dec(order.total)) !== 0) {
       await refuse(`${order.name}'s payments come to ${money(payments.amount)} but its total is ${money(order.total)}, so it isn't invoiced.`);
       return;
     }
@@ -710,14 +668,34 @@ export async function postOrder(tx: OrgTx, context: PostingContext, order: Platf
     ]);
     if (cmp(dec(salesOrder.rows[0].total), dec(order.total)) !== 0) {
       await refuse(
-        `${order.name}'s total in ${shop} is now ${money(order.total)} but its sales order is ${money(salesOrder.rows[0].total)} (edited orders aren't supported yet), so it isn't invoiced.`,
+        continuing
+          ? `${order.name}'s total changed after a part payment. Check the invoice and payments before filing GST.`
+          : `${order.name}'s total in ${shop} is now ${money(order.total)} but its sales order is ${money(salesOrder.rows[0].total)} (edited orders aren't supported yet), so it isn't invoiced.`,
       );
       return;
     }
-    // Left owing: invoiced on the order's date, nothing paid (WC4). Paid: on the day it was paid.
-    let invoiceDate = localDate(owing ? order.processedAt : (payments.lastAt ?? order.processedAt));
+    const dated = shopify && !owing ? shopifyReceipts(order, payments, posting.storeDomain, salesOrder.rows[0].order_date, partPaid) : null;
+    if (dated && !dated.ok) {
+      await refuse(dated.message);
+      return;
+    }
+    const changedMethod = continuing && (owing || payments.giftCard || !dated?.receipts.length);
+    if (changedMethod || (partPaid && target.leftOwing) || (shopify && order.currency !== posting.baseCurrency)) {
+      await refuse(`${order.name}'s payment method or currency needs checking before its receipts can be recorded.`);
+      return;
+    }
+
+    // Invoice on the first collection. A later instalment pays the balance
+    // of that invoice, never another sale. WC4 keeps the order's date.
+    let invoiceDate = dated?.receipts[0]?.date ?? localDate(owing ? order.processedAt : (payments.lastAt ?? order.processedAt));
     if (invoiceDate < salesOrder.rows[0].order_date) invoiceDate = salesOrder.rows[0].order_date;
+    const reference = `${shop} ${order.name}`;
     const invoiced = await attempt(tx, async () => {
+      if (continuing) {
+        const invoice = await getInvoice(tx, doc!.invoice_id);
+        const added = await postReceipts(tx, invoice.id, dated!.receipts, target.accountCode!, reference, SOURCE, true);
+        return { invoice, payment: added[0] ?? null, fromCards: null };
+      }
       const { invoice } = await invoiceSalesOrder(tx, doc!.sales_order_id, {
         source: SOURCE,
         idempotencyKey: keyFor(posting, "order", id, "invoice"),
@@ -744,46 +722,57 @@ export async function postOrder(tx: OrgTx, context: PostingContext, order: Platf
       const rest = sub(dec(order.total), fromCards);
       const cards = isPositive(fromCards) ? `${money(fromCards)} out of ${posting.giftCardAccountCode}` : null;
       if (!isPositive(rest)) return { invoice: approved.invoice, payment: null, fromCards: cards };
+      if (dated) {
+        const added = await postReceipts(tx, invoice.id, dated.receipts, target.accountCode!, reference, SOURCE);
+        return { invoice: approved.invoice, payment: added[0], fromCards: cards };
+      }
       const { payment } = await recordPayment(tx, invoice.id, {
         source: SOURCE,
         idempotencyKey: keyFor(posting, "order", id, "payment"),
         paymentDate: invoiceDate,
         amount: money(rest),
         bankAccountCode: target.accountCode!,
-        reference: `${shop} ${order.name}`,
+        reference,
       });
       return { invoice: approved.invoice, payment, fromCards: cards };
     });
     if (!invoiced.ok) {
-      await wait(`${order.name} couldn't be invoiced: ${errorText(invoiced.error)}`);
+      await wait(continuing
+        ? `${order.name}'s further payments couldn't be recorded: ${errorText(invoiced.error)}`
+        : `${order.name} couldn't be invoiced: ${errorText(invoiced.error)}`);
       return;
     }
     await saveDocument(tx, posting, kind, id, {
-      state: "done",
+      state: partPaid ? "open" : "done",
       retry: false,
       invoice_id: invoiced.value.invoice.id,
-      ...(invoiced.value.payment ? { customer_payment_id: invoiced.value.payment.id } : {}),
+      // Keep the first payment as the pointer to the refund account (SPC46).
+      ...(!continuing && invoiced.value.payment ? { customer_payment_id: invoiced.value.payment.id } : {}),
       external_updated_at: order.updatedAt,
     });
-    context.counts.posted = (context.counts.posted ?? 0) + 1;
-    await log(tx, context, {
-      action: "posted",
-      recordKind: kind,
-      externalId: id,
-      contactId: doc.contact_id,
-      documentType: "invoice",
-      documentId: invoiced.value.invoice.id,
-      message: invoiced.value.payment
-        ? `Invoiced ${order.name} as ${invoiced.value.invoice.invoiceNumber} (${money(invoiced.value.invoice.total)}) and recorded its payment into ${target.accountCode} on ${invoiceDate}${invoiced.value.fromCards ? `, with ${invoiced.value.fromCards} paid by gift card` : ""}.`
-        : invoiced.value.fromCards
-          ? `Invoiced ${order.name} as ${invoiced.value.invoice.invoiceNumber} (${money(invoiced.value.invoice.total)}) on ${invoiceDate}, paid with a gift card (${invoiced.value.fromCards}).`
-          : `Invoiced ${order.name} as ${invoiced.value.invoice.invoiceNumber} (${money(invoiced.value.invoice.total)}) on ${invoiceDate}, left owing for the bank feed to match.`,
-    });
-    const later = await stockMovedLater(tx, "invoice", invoiced.value.invoice.id, invoiceDate);
+    if (!continuing || invoiced.value.payment) {
+      context.counts.posted = (context.counts.posted ?? 0) + 1;
+      await log(tx, context, {
+        action: "posted",
+        recordKind: kind,
+        externalId: id,
+        contactId: doc.contact_id,
+        documentType: "invoice",
+        documentId: invoiced.value.invoice.id,
+        message: dated && (partPaid || dated.receipts.length > 1)
+          ? `${order.name} (${invoiced.value.invoice.invoiceNumber}) payments into ${target.accountCode}: ${dated.receipts.map((r) => `${r.amount} on ${r.date}`).join(", ")}. ${money(sub(dec(order.total), payments.amount))} owing.`
+          : invoiced.value.payment
+            ? `Invoiced ${order.name} as ${invoiced.value.invoice.invoiceNumber} (${money(invoiced.value.invoice.total)}) and recorded its payment into ${target.accountCode} on ${invoiceDate}${invoiced.value.fromCards ? `, with ${invoiced.value.fromCards} paid by gift card` : ""}.`
+            : invoiced.value.fromCards
+              ? `Invoiced ${order.name} as ${invoiced.value.invoice.invoiceNumber} (${money(invoiced.value.invoice.total)}) on ${invoiceDate}, paid with a gift card (${invoiced.value.fromCards}).`
+              : `Invoiced ${order.name} as ${invoiced.value.invoice.invoiceNumber} (${money(invoiced.value.invoice.total)}) on ${invoiceDate}, left owing for the bank feed to match.`,
+      });
+    }
+    const later = continuing ? null : await stockMovedLater(tx, "invoice", invoiced.value.invoice.id, invoiceDate);
     if (later) await log(tx, context, { action: "posted", recordKind: kind, externalId: id, documentType: "invoice", documentId: invoiced.value.invoice.id, message: `${order.name}: ${later}` });
     doc = await findDocument(tx, posting, kind, id);
     if (!doc || doc.invoice_id === null) return;
-    justInvoiced = true;
+    justInvoiced = !continuing;
   }
 
   // SPC56-SPC57: changed in the shop after it was invoiced (an item added, a further payment taken).
@@ -803,6 +792,11 @@ export async function postOrder(tx: OrgTx, context: PostingContext, order: Platf
     } else if (cover && lastLine?.action === "failed" && isAddedChargeMessage(lastLine.message)) {
       await log(tx, context, { action: "kept", recordKind: kind, externalId: id, contactId: doc.contact_id, documentType: "invoice", documentId: doc.invoice_id, message: coveredMessage(order, cover, shop) });
     }
+  }
+
+  if (shopify && !justInvoiced && !continuing && !addedUnposted && doc.customer_payment_id) {
+    const warning = await combinedReceiptWarning(tx, order, doc.customer_payment_id);
+    if (warning) await refused(tx, context, kind, id, warning);
   }
 
   // Sales when sent for an order invoiced without it (SWS12-SWS14): its sales order was made

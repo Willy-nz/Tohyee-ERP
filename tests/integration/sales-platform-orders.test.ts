@@ -973,7 +973,7 @@ describeWithDatabase("Shopify orders into the accounts (stage 2)", () => {
       order1001({ id: 5103, name: "#1103", currency: "AUD" }),
       order1001({ id: 5104, name: "#1104", total: "50.00", transactions: [{ id: 9104, kind: "SALE", amount: "50.00", processedAt: "2026-10-02T01:30:00Z" }] }),
       order1001({ id: 5105, name: "#1105", transactions: [{ id: 9105, kind: "SALE", gateway: "gift_card", amount: "46.00", processedAt: "2026-10-02T01:30:00Z" }] }),
-      order1001({ id: 5106, name: "#1106", financialStatus: "PARTIALLY_PAID", transactions: [{ id: 9106, kind: "SALE", amount: "20.00", processedAt: "2026-10-02T01:30:00Z" }] }),
+      order1001({ id: 5106, name: "#1106", financialStatus: "PARTIALLY_PAID", transactions: [{ id: 9106, kind: "SALE", status: "PENDING", amount: "20.00", processedAt: "2026-10-02T01:30:00Z" }] }),
     );
     await w.sync("2026-10-02T02:00:00Z");
     const last = async (id: string) => (await logFor(w, id)).at(-1)!;
@@ -984,7 +984,7 @@ describeWithDatabase("Shopify orders into the accounts (stage 2)", () => {
     expect((await last("5105")).message).toContain("gift card");
     expect(await last("5106")).toMatchObject({ action: "waiting" });
     expect(await count(w, "sales_invoices")).toBe(0);
-    // Only the gift-card-paid and partly paid orders have sales orders (they're approved, not invoiced); nothing is in the ledger.
+    // Only the gift-card-paid order and the one with a pending part payment have sales orders (they're approved, not invoiced); nothing is in the ledger.
     expect(await count(w, "sales_orders")).toBe(2);
     expect(await count(w, "ledger_journals")).toBe(journals);
     // A refund with an order adjustment, on an invoiced order, is refused too.

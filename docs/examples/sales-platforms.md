@@ -304,10 +304,10 @@ The rules (our choice where Shopify, ERP software and the owner are silent):
   dated the day it was processed in New Zealand time. It's remembered by
   the store and order ID, kept after disconnecting, so a webhook sent again,
   an overlapping sync or connecting the store again never makes a second.
-  **Paid** orders (Shopify says PAID, PARTIALLY_REFUNDED or REFUNDED) are
-  invoiced from the sales order (the whole order), approved, and the
-  successful sale and capture transactions are recorded as a **customer
-  payment into the clearing account**, dated the day of the last one.
+  **Paid** orders (PAID, PARTIALLY_REFUNDED or REFUNDED) and orders with
+  a confirmed part payment (SPC61) are invoiced in full on the first
+  collection. Each successful sale or capture goes into the clearing
+  account on its own day (SPC62).
   Orders **cancelled before payment** cancel the sales order.
 - **Lines**: each order line's amount is Shopify's original total less its
   discount allocations; quantity × unit price must give that amount
@@ -467,7 +467,7 @@ are New Zealand dates (NZDT, UTC+13).
   paid in another currency comes in, SPC54); an order with a gift card line,
   or a payment by a gift card, until gift cards are set up (GC1-GC5);
   a paid order whose total Tohyee can't reproduce (e.g. with a tip or
-  duties); a partly paid order (it waits); a
+  duties); a partly paid order with no successful receipt yet (it waits, see SPC61); a
   refund with an order adjustment; a payout that's a withdrawal.
 
 - **SPC24** Guest checkouts. An admin chooses the
@@ -945,6 +945,35 @@ and `tests/unit/sales-platform-order-history.test.ts`. SPC54-SPC55:
 `tests/integration/sales-platform-order-edits.test.ts`. SPC59-SPC60:
 `tests/integration/sales-platform-pending-refund.test.ts`. Not built: posting
 the added lines and their payment without a person (see issue #136).
+
+### Shopify receipts on different days (following common practice, not yet reviewed)
+
+Use NZ dates, prices including 15% GST and the payments basis. As in SPC11,
+the successful sale or capture is when the shop receives the money in these
+examples. The bank payout is a separate transfer.
+
+- **SPC61** On 30 November a customer pays 115.00 towards a 230.00 sale.
+  Shopify says PARTIALLY_PAID. Invoice 230.00 on 30 November, put 115.00
+  into 1010 and leave 115.00 owing. Boxes 5 and 8 for October–November
+  include 115.00 and 15.00. The balance paid on 2 December adds the same
+  amounts to December–January on the same invoice. Reading either update
+  twice adds nothing. A pending payment or an authorisation adds nothing.
+- **SPC62** First seen fully paid, those two payments have the same effect,
+  including two captures of one authorisation. A 230.00 sale on 30 November
+  with 23.00 freight paid on 2 December, both already on the first import,
+  gives 230.00 and 30.00, then 23.00 and 3.00. Freight added after invoicing
+  still goes through SPC56. A later refund follows SPC14.
+- **SPC63** A second 115.00 must not create an overpayment if a person
+  has already entered the balance. An incomplete or changed payment history
+  needs checking. If November is locked, an import of both payments waits
+  as a whole. It must never move the first 115.00 to December. If the
+  order is read again and the full 230.00 is already in the books as one
+  receipt on 2 December, flag it for review and leave the posting intact.
+  A payment dated before its order is held for review, unless it was within
+  the hour before: paid at 11:59pm on 30 November for an order made at
+  12:01am on 1 December, it's recorded on 1 December with its invoice.
+
+Tests in `tests/integration/shopify-receipts.test.ts`.
 
 ### Shopify products as stock or non-stock (SSD1-SSD3; the details are Claude's, not yet reviewed)
 

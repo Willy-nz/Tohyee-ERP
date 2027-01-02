@@ -420,11 +420,12 @@ export function planOrder(order: PlatformOrder, givenRules: PostingRules, items:
 const succeeded = (transaction: PlatformTransaction) => transaction.status === "SUCCESS" && !transaction.test;
 
 /** The money received for an order: its successful sales and captures (SPC11). */
-export function orderPayments(order: PlatformOrder): { amount: Decimal; lastAt: string | null; giftCard: boolean; giftCardAmount: Decimal } {
+export function orderPayments(order: PlatformOrder): { received: PlatformTransaction[]; amount: Decimal; lastAt: string | null; giftCard: boolean; giftCardAmount: Decimal } {
   const received = order.transactions.filter((t) => succeeded(t) && (t.kind === "SALE" || t.kind === "CAPTURE"));
   let lastAt: string | null = null;
   for (const t of received) if (t.processedAt && (!lastAt || Date.parse(t.processedAt) > Date.parse(lastAt))) lastAt = t.processedAt;
   return {
+    received,
     amount: sum(received.map((t) => dec(t.amount))),
     lastAt,
     giftCard: received.some((t) => t.gateway === "gift_card"),
