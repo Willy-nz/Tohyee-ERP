@@ -8,7 +8,6 @@ import * as entryRoute from "@/app/api/marketing/hours/[entryId]/route";
 import * as hoursRoute from "@/app/api/marketing/hours/route";
 import * as lookRoute from "@/app/api/marketing/look/route";
 import * as moneyRoute from "@/app/api/marketing/money/route";
-import * as repliesRoute from "@/app/api/marketing/replies/route";
 import * as stepRoute from "@/app/api/marketing/steps/[stepId]/route";
 import * as stepsRoute from "@/app/api/marketing/steps/route";
 import * as subscriptionRoute from "@/app/api/marketing/subscriptions/[subscriptionId]/route";
@@ -20,6 +19,8 @@ import { metaTable, metaTableColumns } from "@/lib/analytics/meta-reports";
 import type { SessionUser } from "@/lib/auth/sessions";
 import { listBankAccounts } from "@/lib/bank/accounts";
 import { importStatementFile } from "@/lib/bank/imports";
+import { reconcileStatementLine } from "@/lib/bank/reconcile";
+import { createContact } from "@/lib/contacts/service";
 import { createCampaign } from "@/lib/crm/campaigns";
 import type { OrgTx } from "@/lib/db/org-transaction";
 import { coreQuery } from "@/lib/db/transactions";
@@ -27,7 +28,6 @@ import { postJournal } from "@/lib/ledger/journals";
 import type { GoalsPage } from "@/lib/marketing/goals";
 import { changeHours, type MyHours, readHours, startClock } from "@/lib/marketing/hours";
 import { type MarketingMoney, readMoney } from "@/lib/marketing/money";
-import { listWaitingReplies } from "@/lib/marketing/replies";
 import { listSubscriptions, saveSubscription, suggestSubscriptions } from "@/lib/marketing/subscriptions";
 import { updateOrganisationSettings } from "@/lib/organisation-settings/update";
 import { setMarketingEnabled } from "@/lib/organisations/marketing-switch";
@@ -77,7 +77,7 @@ describeWithDatabase("Marketing's hub (MKT29-MKT35)", () => {
   });
 
   it("is off with Marketing, and viewers only look", async () => {
-    const reads: Array<[Handler, string]> = [[goalsRoute.GET, "goals"], [hoursRoute.GET, "hours"], [subscriptionsRoute.GET, "subscriptions"], [moneyRoute.GET, "money"], [repliesRoute.GET, "replies"], [lookRoute.GET, "look"]];
+    const reads: Array<[Handler, string]> = [[goalsRoute.GET, "goals"], [hoursRoute.GET, "hours"], [subscriptionsRoute.GET, "subscriptions"], [moneyRoute.GET, "money"], [lookRoute.GET, "look"]];
     for (const [read, where] of reads) expect((await call(read, "GET", `/api/marketing/${where}`, null)).status, where).toBe(409);
     await as((tx) => setMarketingEnabled(tx, true));
     for (const [read, where] of reads) expect((await call(read, "GET", `/api/marketing/${where}`, null, none, viewer)).status, where).toBe(200);
@@ -214,6 +214,19 @@ describeWithDatabase("Marketing's hub (MKT29-MKT35)", () => {
     const csv = `Date,Amount,Payee\n${paid.map((row) => row.join(",")).join("\n")}\n`;
     await as((tx) => importStatementFile(tx, bank.id, { idempotencyKey: key("import"), fileName: "bank.csv", fileBase64: Buffer.from(csv).toString("base64") }));
     const today = "2027-04-20";
+    // The owner's own spending isn't an overhead, and neither is stock; a cost the books have as an overhead is.
+    const own = ["15/02/2027", "15/03/2027", "15/04/2027"].map((day) => `${day},-12.00,Film Club`).join("\n");
+    await as((tx) => importStatementFile(tx, bank.id, { idempotencyKey: key("import"), fileName: "own.csv", fileBase64: Buffer.from(`Date,Amount,Payee\n${own}\n`).toString("base64") }));
+    const films = await as((tx) => tx.query<{ id: string }>("select id::text from bank_statement_lines where amount = -12 order by id"));
+    const clubs = async () => (await as((tx) => suggestSubscriptions(tx, today))).filter(({ bankWords }) => bankWords === "film club").length;
+    expect(await clubs()).toBe(1);
+    const code = (type: string) => as((tx) => tx.query<{ code: string }>("select code from accounts where account_type = $1 and is_active order by code limit 1", [type])).then(({ rows }) => rows[0].code);
+    const who = (await as((tx) => createContact(tx, { idempotencyKey: key("c"), name: "Film Club", isSupplier: true }))).contact.id;
+    const post = async (line: string, accountCode: string) => as((tx) => reconcileStatementLine(tx, line, { idempotencyKey: key("match"), kind: "bank_transaction", contactId: who, amountsMode: "no_tax", lines: [{ accountCode, description: "Film club", amount: "12.00" }] }));
+    await post(films.rows[0].id, await code("expense"));
+    expect(await clubs()).toBe(1);
+    await post(films.rows[1].id, await code("equity"));
+    expect(await clubs()).toBe(0);
     const found = await as((tx) => suggestSubscriptions(tx, today));
     expect(found.map(({ bankWords, every, amount, renewsOn }) => [bankWords, every, amount, renewsOn])).toEqual([["design tool", "month", "22.00", "2027-05-14"], ["gym", "month", "30.00", "2027-05-01"]]);
     expect((await call(notRoute.POST, "POST", "/api/marketing/subscriptions/not", { bankWords: "gym" })).status).toBe(200);
@@ -228,29 +241,6 @@ describeWithDatabase("Marketing's hub (MKT29-MKT35)", () => {
     expect((await change({ note: "late", version: yearly.version })).status).toBe(409);
     expect((await as((tx) => listSubscriptions(tx, today))).totals).toEqual([{ currencyCode: "NZD", month: "22.00", year: "264.00" }]);
     for (const bad of [{ amount: "0" }, { every: "day" }, { currencyCode: "nz" }, { renewsOn: "soon" }]) expect((await change(bad)).status, JSON.stringify(bad)).toBe(400);
-  });
-
-  it("MKT35 lists who's waiting, longest first, only for people the CRM shows messages to", async () => {
-    const now = new Date("2027-04-20T12:00:00Z");
-    await as(async (tx) => {
-      const talk = async (who: string, messages: Array<[boolean, string, string | null]>) => {
-        const id = (await tx.query<{ id: string }>("insert into social_conversations (platform, account_id, participant_id, participant_name) values ('facebook', '1', $1, $2) returning id", [String(who.length * 1000 + who.charCodeAt(0)), who])).rows[0].id;
-        for (const [ours, at, body] of messages) await tx.query("insert into social_messages (conversation_id, meta_message_id, from_business, sent_at, body, received_via, unsent_at) values ($1, $2, $3, $4, $5, 'sync', case when $5::text is null then now() end)", [id, `${who}${at}`, ours, at, body]);
-      };
-      await talk("Ana", [[true, "2027-04-17T00:00:00Z", "Hi"], [false, "2027-04-18T00:00:00Z", "How long?"], [false, "2027-04-20T00:00:00Z", "Hello?"]]);
-      await talk("Ben", [[false, "2027-04-17T00:00:00Z", "<b>Price</b>?"]]);
-      await talk("Cleo", [[false, "2027-04-17T00:00:00Z", "Thanks"], [true, "2027-04-18T00:00:00Z", "Any time"]]);
-      // Taken back, so there's nothing to answer; and one from long ago.
-      await talk("Dion", [[true, "2027-04-17T00:00:00Z", "Hi"], [false, "2027-04-18T00:00:00Z", null]]);
-      await talk("Elsie", [[false, "2027-03-01T00:00:00Z", "Old"]]);
-    });
-    expect(await as((tx) => listWaitingReplies(tx, now))).toEqual({ replies: [], more: 0 });
-    await as((tx) => updateOrganisationSettings(tx, { crmEnabled: true }));
-    const waiting = await as((tx) => listWaitingReplies(tx, now));
-    expect(waiting.replies.map(({ name, since, words }) => [name, since, words])).toEqual([["Ben", "2027-04-17T00:00:00.000Z", "<b>Price</b>?"], ["Ana", "2027-04-18T00:00:00.000Z", "Hello?"]]);
-    expect((await as((tx) => listWaitingReplies(tx, now), viewer)).replies).toEqual([]);
-    await as((tx) => tx.query("update social_message_settings set who_sees = 'crm'"));
-    expect((await as((tx) => listWaitingReplies(tx, now), viewer)).replies).toHaveLength(2);
   });
 
   it("MKT35 keeps three colours, or Tohyee's", async () => {

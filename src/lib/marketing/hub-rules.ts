@@ -130,7 +130,7 @@ export function bankWords(payee: string): string {
 const GAPS: Record<Every, { least: number; most: number; times: number; stopped: number }> = {
   week: { least: 6, most: 8, times: 3, stopped: 14 },
   month: { least: 26, most: 35, times: 3, stopped: 45 },
-  year: { least: 350, most: 380, times: 2, stopped: 395 },
+  year: { least: 350, most: 380, times: 3, stopped: 395 },
 };
 
 /** The latest payments that are steadily apart. */
@@ -178,11 +178,4 @@ export function findSubscriptions(payments: readonly BankPayment[], today: strin
     }
   }
   return [...best.values()].sort((a, b) => a.name.localeCompare(b.name));
-}
-
-// How long someone has waited --------------------------------------------------------------------
-
-export function waitedWords(since: string, now: number): string {
-  const hours = Math.floor((now - Date.parse(since)) / 3_600_000);
-  return hours < 1 ? "Just now" : hours < 24 ? `${hours} h` : hours < 48 ? "1 day" : `${Math.floor(hours / 24)} days`;
 }

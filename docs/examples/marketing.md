@@ -234,14 +234,11 @@ Nothing here posts to the books.
   mentioned on 20 April, "renews in 16 days", if it's yearly (30 days before; 7
   for monthly). "DESIGN TOOL 8841" for 22.00 on 14 January and 14 February, then
   23.50 on 15 March and 14 April, is suggested as monthly: the same payee without
-  its numbers, within 15%, steadily apart, at least 3 times (2 for yearly) and not
-  stopped. Two payments a month apart, or a power bill that goes up and down,
-  isn't. "Not one" is remembered. Nothing is paid or cancelled from here.
-- **MKT35 Who to reply to, and the look.** A customer who wrote on 18 and 20 April,
-  after our answer on the 17th, has waited since the **18th**. "No reply needed"
-  hides one until they write again. One we answered last,
-  one who took their message back, and one who wrote over 14 days ago aren't
-  listed. Only people the CRM shows its messages to see them. Three colours can
+  its numbers, within 15%, steadily apart, at least 3 times (yearly too) and not
+  stopped. Two payments a month or a year apart, a power bill that goes up and
+  down, or one the books have as anything but an overhead isn't. Once "Anthropic
+  (Claude)" is listed, "ANTHROPIC* CLAUDE SUB" isn't suggested. "Not one" is remembered. Nothing is paid or cancelled from here.
+- **MKT35 The look.** Three colours can
   be chosen for Marketing; the words on them are worked out to have a contrast of
   at least **4.5 to 1**, in the light and the dark theme. None chosen is Tohyee's look.
 - **MKT36 What a post is for.** A post's job is awareness (new people), community
@@ -311,3 +308,12 @@ Nothing here posts to the books.
   BooBooHome's photos drive is away nothing is called missing. With no BooBooHome
   linked there's one line saying where to link it. A viewer can look, not sort; a
   report viewer and another organisation see nothing. Not yet reviewed.
+- **MKT50 Kits to follow up.** Ana buys a kit on 1 January and a ring on 1 February:
+  she isn't listed. Ben Hill buys a kit and extra putty on 2 February and nothing
+  since: he is, with "Maybe ordered as Cleo Hill (#4)", as she bought a ring later
+  and has his last name. A kit and a ring in one order isn't a kit-only order, nor
+  is "Pendant + impression kit". Eve had a ring before her kit: she's listed, and it
+  says so. What a product counts as can be changed in Workshop's products. A tick
+  moves an order to "Ticked as ordered", and can be taken off. Cancelled orders
+  and names to leave out aren't listed. Not yet reviewed. Tested in
+  `tests/unit/marketing-kits.test.ts` and `tests/integration/marketing-kits.test.ts`.

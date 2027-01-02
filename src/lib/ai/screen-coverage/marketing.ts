@@ -24,6 +24,7 @@ export const MARKETING_COVERAGE: Record<string, ScreenCoverage> = {
   "DELETE /api/marketing/subscriptions/[subscriptionId]": { person: "Taking one off the list is for a person, in Marketing \u203a Money." },
   "POST /api/marketing/subscriptions/not": { person: "A person says what isn't a subscription." },
   "PATCH /api/marketing/money": { person: "A person sets what a month's sales should come to." },
+  "PATCH /api/marketing/kits": { person: "A person knows whether someone ordered under another name." },
   "PATCH /api/marketing/look": { person: "A person chooses Marketing's colours." },
   "POST /api/marketing/posts/[postId]/cover": { person: "A person chooses a card's picture." },
   "DELETE /api/marketing/posts/[postId]/cover": { person: "A person chooses a card's picture." },

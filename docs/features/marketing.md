@@ -7,8 +7,8 @@ which area.
   Settings › Modules; MKT1-MKT18, tenant migrations 0364, 0367 and 0368, not yet reviewed):
   plan campaigns, make ads, see them on a calendar, and see views and what ads
   cost. Viewers can look; bookkeepers and up can change things.
-  - **Home** starts with a greeting, the next 3 things, your work clock and who to
-    reply to, then goals and sales, then posts and ads to put up today, to check,
+  - **Home** starts with a greeting, the next 3 things, your work clock and kits
+    to follow up, then goals and sales, then posts and ads to put up today, to check,
     and to finish (MKT21). What's empty isn't shown.
   - **Goals** (MKT29, MKT30, migration 0370): counted by steps done, a number you
     update, this month's sales, Instagram or Facebook followers, or people
@@ -24,10 +24,13 @@ which area.
     payroll: nothing goes to pay runs or timesheets.
   - **Money** (MKT33, MKT34): this month's sales against a goal, money in, out and kept,
     from the profit and loss, for the people who can see that report; and
-    subscriptions, with ones found in the bank to say yes or no to.
-  - **Who to reply to** (MKT35): up to 5 Instagram and Facebook conversations
-    waiting on an answer. There's no way to mark one done without answering it,
-    and email isn't included.
+    subscriptions, with ones found in the bank to say yes or no to (overheads only,
+    paid at least 3 times).
+  - **Kits to follow up** (MKT50, migration 0371): customers whose shop order was only
+    a kit, with no piece ordered since. Someone with the same last name who has
+    ordered a piece is mentioned. A tick says they ordered under another name, and
+    names can be left out for good. Connected shops only; a sale made outside the
+    shop isn't seen.
   - **Look** (MKT35): three colours for Marketing, in Your brand.
   - **Your brand:** sections an AI reads before it makes anything (my story, how
     I sound, words I use, never say, facts and prices, on now, captions I like,
