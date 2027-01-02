@@ -20,8 +20,8 @@ import { ViewTotals } from "./views";
 import { WorkClock } from "./hub-clock";
 import { GoalCards } from "./hub-goals";
 import { NextThree } from "./hub-next";
-import { ReplyCard } from "./hub-replies";
 import { SalesCard } from "./hub-sales";
+import { KitsCard } from "./kits";
 import { LibraryCard } from "./library-shared";
 import { ReviewsCheck } from "./reviews-check";
 import { ReadyToShare } from "./reviews-ready";
@@ -85,7 +85,7 @@ export function MarketingHome({ organisationId }: { organisationId: string }) {
       {goals.error ? <Notice tone="error">{goals.error}</Notice> : goals.data ? <NextThree organisationId={organisationId} page={goals.data} hours={hours} onChanged={goals.reload} onHours={setClock} /> : <p role="status">Loading…</p>}
       <div className={hub.pair}>
         {hoursLoad.error ? <Notice tone="error">{hoursLoad.error}</Notice> : hours ? <WorkClock organisationId={organisationId} hours={hours} onHours={setClock} /> : null}
-        <ReplyCard organisationId={organisationId} />
+        <KitsCard organisationId={organisationId} />
       </div>
       {doing ? (
         <div id="to-do" className={styles.todo}>

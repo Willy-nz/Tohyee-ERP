@@ -124,13 +124,9 @@
 .entry { display: flex; justify-content: space-between; gap: 12px; width: 100%; min-height: 40px; align-items: center; padding: 4px 0; border: 0; border-top: 1px solid var(--border); background: none; color: var(--text); font: inherit; cursor: pointer; }
 .entry:hover { text-decoration: underline; }
 
-.replyRow { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--border); }
-.replyRow:first-child { border-top: 0; }
-.reply { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 10px 0; color: var(--text); text-decoration: none; }
-.reply:hover strong { text-decoration: underline; }
-.reply > span:first-child { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; overflow-wrap: anywhere; }
-.waited { font-size: var(--text-sm); font-weight: 600; }
-.message { grid-column: 1 / -1; overflow: hidden; color: var(--text-muted); font-size: var(--text-sm); text-overflow: ellipsis; white-space: nowrap; }
+.maybe { color: var(--text); font-size: var(--text-sm); font-weight: 600; }
+.already { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: var(--text-sm); white-space: nowrap; cursor: pointer; }
+.already input { width: 20px; height: 20px; accent-color: var(--accent); }
 
 .totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 12px; margin: 0; }
 .totals dt { color: var(--text-muted); font-size: var(--text-sm); }

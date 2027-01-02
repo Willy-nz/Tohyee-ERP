@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { dueWords, evenPace, type Goal, goalProgress, nextSteps, percentOf, readNotNow, type Step, viewGoal } from "@/lib/marketing/goal-rules";
-import { averageWeek, type BankPayment, bankWords, barHeight, dayStart, findSubscriptions, hoursWords, minutesByDay, nextRenewal, onPaceFor, ranTooLong, renewsSoon, renewsWords, sameDayLastMonth, subscriptionTotals, waitedWords } from "@/lib/marketing/hub-rules";
+import { averageWeek, type BankPayment, bankWords, barHeight, dayStart, findSubscriptions, hoursWords, minutesByDay, nextRenewal, onPaceFor, ranTooLong, renewsSoon, renewsWords, sameDayLastMonth, subscriptionTotals } from "@/lib/marketing/hub-rules";
 import { lookColours, lookVariables, READABLE, wordsOn } from "@/lib/marketing/look-rules";
 import { clockWords, pauseTimer, readTimer, resumeTimer, startTimer, timeLeft } from "@/lib/marketing/timer-rules";
 import { contrast } from "@/lib/organisations/brand-colour";
@@ -93,7 +93,8 @@ describe("Subscriptions", () => {
   it("MKT34 finds the same payee, a similar amount, steadily apart", () => {
     const payments = [
       ...paid("DESIGN TOOL 8841", "22.00", "2027-01-14", "2027-02-14"), ...paid("Design Tool 9920", "23.50", "2027-03-15", "2027-04-14"),
-      ...paid("Web Address Co", "45.00", "2026-04-02", "2027-04-01"),
+      ...paid("Web Address Co", "45.00", "2025-04-03", "2026-04-02", "2027-04-01"),
+      ...paid("Bought Twice", "60.00", "2026-04-05", "2027-04-04"),
       ...paid("Corner Dairy", "6.50", "2027-04-01", "2027-04-03", "2027-04-15"),
       ...paid("Two Goes", "10.00", "2027-03-10", "2027-04-10"),
       ...paid("Stopped", "15.00", "2026-10-01", "2026-11-01", "2026-12-01"),
@@ -101,19 +102,14 @@ describe("Subscriptions", () => {
     ];
     expect(findSubscriptions(payments, "2027-04-20")).toEqual([
       { bankWords: "design tool", name: "Design Tool 9920", amount: "23.50", currencyCode: "NZD", every: "month", times: 4, lastOn: "2027-04-14", renewsOn: "2027-05-14" },
-      { bankWords: "web address co", name: "Web Address Co", amount: "45.00", currencyCode: "NZD", every: "year", times: 2, lastOn: "2027-04-01", renewsOn: "2028-04-01" },
+      { bankWords: "web address co", name: "Web Address Co", amount: "45.00", currencyCode: "NZD", every: "year", times: 3, lastOn: "2027-04-01", renewsOn: "2028-04-01" },
     ]);
     expect(findSubscriptions(payments, "2027-04-20", (words) => words === "design tool").map(({ name }) => name)).toEqual(["Web Address Co"]);
     expect(bankWords("  Design*Tool  #77 ")).toBe("design tool");
   });
 });
 
-describe("Who's waiting, and the look", () => {
-  it("MKT35 says how long someone has waited", () => {
-    const now = Date.parse("2027-04-20T12:00:00Z");
-    expect(["2027-04-20T11:30:00Z", "2027-04-20T06:00:00Z", "2027-04-19T06:00:00Z", "2027-04-17T06:00:00Z"].map((since) => waitedWords(since, now))).toEqual(["Just now", "6 h", "1 day", "3 days"]);
-  });
-
+describe("The look", () => {
   it("MKT35 keeps words readable whatever colours are chosen, in both themes", () => {
     const some = ["#000000", "#ffffff", "#ffff00", "#0000ff", "#ff0000", "#767676", "#777777", "#808080", "#123456", "#e8c98f", "#3f5a45", "#00ff00", "#faf6ef"];
     for (const main of some)
